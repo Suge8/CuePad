@@ -66,6 +66,7 @@ struct RailProjectRow: View, Equatable {
             }
         }
         .buttonStyle(RowStyle(selected: selected))
+        .railSpot(.project(project.id))
         .contextMenu { ProjectActions(project: project) }
         .help(running > 0 ? Text("\(running) 工作中") : Text(verbatim: project.shownName))
         .accessibilityLabel(Text(verbatim: project.shownName))
@@ -231,6 +232,8 @@ private struct RailTaskLine: View {
                     SessionRailCell(item: row.items[0], selected: marked.contains(row.items[0].id), open: open).transition(.opacity)
                 }
             }
+            .railLands(row.task)
+            .railSpot(row.task.map { .row($0) })
             if row.grouped {
                 VStack(spacing: Spacing.hair) {
                     ForEach(row.items) { item in

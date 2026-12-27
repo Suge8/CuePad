@@ -8,7 +8,6 @@ struct BoardTaskCard: View {
     /// 总览里在跑的一行（`BoardLine`）：同一件事、同样的点按与菜单，只是没有纸、排成一行。
     var line = false
     @Binding var opened: PreviewOpening?
-    @State private var check = TaskCheck()
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
 
@@ -28,7 +27,7 @@ struct BoardTaskCard: View {
             }
         }
         .help(tip)
-        .taskSpoken(task, title: Dotted(name.title, name.step).spoken, subtasks: item.steps, next: next, aside: aside(pulse), check: $check, open: open, follow: { follow(next) }, activate: tap) { menu }
+        .taskSpoken(task, title: Dotted(name.title, name.step).spoken, subtasks: item.steps, next: next, aside: aside(pulse), open: open, follow: { follow(next) }, activate: tap) { menu }
         .completionAsks(claiming: task.id)
         .taskBubbleAnchor(task.id, column: column)
     }
@@ -96,12 +95,12 @@ struct BoardTaskCard: View {
     }
 
     private func titleInk(resting: Bool) -> Color {
-        check.phase != .idle ? palette.ink3 : resting ? palette.ink2 : column.titleInk(palette)
+        resting ? palette.ink2 : column.titleInk(palette)
     }
 
     private func title(ink: Color) -> some View {
         BoardCardTitle(name.title).emphasis(column.titleWeight)
-            .strikethrough(check.phase != .idle, color: palette.ink3).foregroundStyle(ink)
+            .foregroundStyle(ink)
             .relaySpot(task: task.id)
     }
 

@@ -13,6 +13,8 @@ final class Workspace {
         var link: Route?
         var action: NoticeAction?
         var sound: Sound?
+        /// 声与触感已经在别处给过了：状态的变化照轻重表给（`StateMark`）
+        var quiet = false
 
         var isError: Bool { tone == .failure }
         var takesHits: Bool { link != nil || action != nil || isError }

@@ -25,6 +25,10 @@ final class SessionFeed {
     private(set) var board = TaskBoard.empty
     let cueFeed: CueFeed
     private(set) var marks: [String: SessionMarks] = [:]
+    /// 他来到这台的时刻（手机回到前台）：更早发生的不提示、不放动效，回来直接是最新的样子
+    @ObservationIgnored var arrived = Date.distantPast
+    @ObservationIgnored private var tracker = SessionAlertTracker()
+    @ObservationIgnored private var watchers: [UUID: AsyncStream<Stops>.Continuation] = [:]
     @ObservationIgnored fileprivate var following = false
     @ObservationIgnored private var seen: Date?
     private let launchedAt = Date()
@@ -59,6 +63,23 @@ final class SessionFeed {
 
     func relays(task: UUID) -> Bool { flight?.ends.contains { $0.task == task } == true }
 
+    /// 这一次读取里停下来的会话。
+    struct Stops {
+        /// 该告诉他的
+        var alerts: [SessionAlert]
+        /// 刚出错的
+        var failed: Set<UUID>
+        /// 有会话转过来要他：问他、Cue 留给他。关着 App 时、不在眼前时转过来的不算
+        var callsYou: Bool
+    }
+
+    func stops() -> AsyncStream<Stops> {
+        let id = UUID(), (stops, sink) = AsyncStream<Stops>.makeStream()
+        watchers[id] = sink
+        sink.onTermination = { [weak self] _ in Task { @MainActor in self?.watchers[id] = nil } }
+        return stops
+    }
+
     nonisolated struct Page: Sendable, Equatable {
         var items: [SessionListItem]
         var total: Int
@@ -87,24 +108,44 @@ final class SessionFeed {
         let since = launchedAt, host = host, widget = widget, clock = services.speechClock
         let ticking = Task { for await moment in Observations({ clock.moment }) { self.apply(self.page, at: moment) } }
         defer { ticking.cancel() }
+        _ = tracker.alerts(for: live, cue: cue)
         // 重试再起时起点是启动（或开窗口）时那一份，画面可能已换过更新的：库比起点新就当场读一份，否则库回到起点那份的样子时跟随当没变、画面停在出错前
         if services.store.commits != start.version {
             start = try snapshot(services.store)
-            take(start.value, commit: 0, version: start.version, at: clock.moment)
+            take(start.value, commit: 0, version: start.version, for: services)
         }
         for try await page in services.store.observeCommits(from: start, { try Page.read(from: $0, endedOn: host, since: since, widget: widget) }) {
-            take(page.value, commit: page.commit, version: page.version, at: clock.moment)
+            take(page.value, commit: page.commit, version: page.version, for: services)
         }
     }
 
-    private func take(_ page: Page, commit: Int, version: Int, at moment: Speech.Moment) {
-        apply(page, at: moment)
+    private func take(_ page: Page, commit: Int, version: Int, for services: AppServices) {
+        let before = self.page, since = max(launchedAt, arrived)
+        let here = { (at: Date, host: String?) in at >= since && !services.syncing.fromCatchUp(commit, on: host) }
+        if services.watched {
+            services.stage.play(StateChange.between(before, page).filter { here($0.at, $0.host) })
+        }
+        apply(page, at: services.speechClock.moment)
         cueFeed.receive(page.cueRead, commit: commit, version: version)
+        tell(from: before, to: page, here: here)
         if let next = page.relays.flight(after: seen) {
             seen = page.relays.latest
             flightCommit = commit
             flight = next
         }
+    }
+
+    private func tell(from before: Page, to page: Page, here: (Date, String?) -> Bool) {
+        let alerts = tracker.alerts(for: live, cue: cue, since: arrived) { state, handed in
+            // Cue 现在交来的可能是早就停下的一条：交过来就是刚才，只看是不是追赶时从它那台带回来的
+            handed ? here(.now, page.cueRead.digest.hostID) : here(state.stateSince, state.hostID)
+        }
+        let erred = { (items: [SessionListItem]) in items.map(\.state).filter { $0.state == .known(.error) } }
+        let failed = Set(erred(page.items).filter { here($0.stateSince, $0.hostID) }.map(\.id)).subtracting(erred(before.items).map(\.id))
+        guard !alerts.isEmpty || !failed.isEmpty else { return }
+        let asking = Set(page.cueRead.digest.tally.waiting.map(\.session.id))
+        let calls = alerts.contains { $0.fresh && ($0.handed || $0.kind == .waitingForUser && asking.contains($0.session)) }
+        for watcher in watchers.values { watcher.yield(Stops(alerts: alerts, failed: failed, callsYou: calls)) }
     }
 
     private func snapshot(_ store: CueStore) throws -> Snapshot<Page> {

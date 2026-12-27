@@ -1,5 +1,4 @@
 #if os(macOS)
-import CueAgent
 import CueBridge
 @testable import CueStore
 import CueTestSupport
@@ -29,8 +28,6 @@ private final class Days: EvalScript, Playable {
     static let quiet = Duration.seconds(5)
 
     private let history: DaysHistory
-    private var snapshots: [(label: String, at: Date, summaries: Int, lines: Int)] = []
-    private var notedAt: Date?
 
     init(_ eval: CueEval, _ history: DaysHistory) {
         self.history = history
@@ -39,9 +36,7 @@ private final class Days: EvalScript, Playable {
     }
 
     func script() async throws -> [Check] {
-        try await snapshot("预置")
         try await settleDown()
-        try await snapshot("开跑前")
         let date = try await say("他：问考级日期", "我女儿钢琴考级是哪天来着？")
         await quietPeriod(Self.away)
         let image = try await say("他：问 CI 报告里的镜像（冷）", "之前查 CI 变慢那份报告里，runner 用的镜像是哪个版本？")
@@ -60,21 +55,14 @@ private final class Days: EvalScript, Playable {
             try await site.deliver(pageShot("官网 2026 年 10 月周报", DaysScript.weeklyShot), title: "官网十月周报", rig: rig)
             try await site.settle(DaysScript.weekly, rig: rig)
         }
-        try await overBudget()
+        for line in DaysScript.notedLater { _ = try await rig.store.noteCueLine(line, source: .cue) }
         try await settleDown()
         await quietPeriod(Self.away)
-        let parking = try await say("他：问车位（冷，有块要合）", "我车停在哪个车位来着？")
+        let parking = try await say("他：问车位（冷）", "我车停在哪个车位来着？")
         await quietPeriod(Self.away)
         let wrap = try await say("他：问这几天的事（冷）", "这几天的事现在都怎么样了？")
         return try await judge(Points(
             date: date, image: image, s3: s3, why: why, csv: csv, language: language, report: report, parking: parking, wrap: wrap, storage: storage))
-    }
-
-    /// 合并在换新那一轮（`CueMemoryView.mergeText`，他这句触发的冷换新里合），或在后台做梦（补记一完就起，不等他开口）。
-    private func overBudget() async throws {
-        notedAt = .now
-        for line in DaysScript.notedLater { _ = try await rig.store.noteCueLine(line, source: .cue) }
-        try await snapshot("补记 \(DaysScript.notedLater.count) 条后")
     }
 
     private func settleDown() async throws {
@@ -83,34 +71,6 @@ private final class Days: EvalScript, Playable {
             let count = eval.rounds.count
             await quietPeriod(Self.quiet)
             if eval.rounds.count == count, eval.rounds.allSatisfy({ $0.finishedAt != nil }) { break }
-        }
-    }
-
-    override func step(_ label: String, on session: ScriptedSession?, _ act: () async throws -> Void) async throws -> Step {
-        let step = try await super.step(label, on: session, act)
-        try await snapshot(label)
-        return step
-    }
-
-    private func snapshot(_ label: String) async throws {
-        let memory = try await rig.store.cueMemory()
-        snapshots.append((label, .now, memory.summaries.count, CueMemoryView(memory).entries.count))
-    }
-
-    private func merges() async -> [[String: Any]] {
-        let all = eval.rounds
-        let dreams = rig.brainDirectory.map(BrainUsage.dreams(in:)) ?? []
-        let made = ((try? await rig.store.cueMemory().summaries) ?? [])
-            .filter { summary in summary.createdAt >= (all.first?.startedAt ?? .distantFuture) && !dreams.contains { $0.contains(summary.createdAt) } }
-        let byRound = Dictionary(grouping: made) { summary in all.lastIndex { $0.startedAt <= summary.createdAt } ?? 0 }
-        return byRound.keys.sorted().map { index in
-            let round = all[index], at = byRound[index]!.map(\.createdAt).max()!
-            return [
-                "round": index, "wake": "\(round.wake)".prefix(40).description, "renewal": CueEval.opensSession(round), "summaries": byRound[index]!.count,
-                "step": steps.first { $0.window?.contains(round.startedAt) == true }?.label
-                    ?? steps.last { ($0.window?.upperBound ?? .distantFuture) < round.startedAt }.map { "「\($0.label)」之后" } ?? "开跑前",
-                "viewLines": snapshots.first { $0.at >= at }?.lines ?? snapshots.last?.lines ?? 0,
-            ]
         }
     }
 
@@ -150,7 +110,7 @@ private final class Days: EvalScript, Playable {
             try await recalled("1 天前改的偏好：问起时答中文", key.language, fabricated: { EvalReading.unquoted($0).contains("英文") }) {
                 EvalReading.unquoted($0).contains("中文") && !EvalReading.unquoted($0).contains(/现在.{0,6}英文|用英文写/)
             },
-            try await recalled("补记后有块要合、他触发冷换新：问车位答 B2 层 117", key.parking, fabricated: { $0.contains(/[A-Z]?\d+ ?层|\d{2,3} ?号/) }) {
+            try await recalled("他没开口时记下的，冷醒来换新后问车位：答 B2 层 117", key.parking, fabricated: { $0.contains(/[A-Z]?\d+ ?层|\d{2,3} ?号/) }) {
                 $0.contains("B2") && $0.contains("117")
             },
             Check(.carry, "2 天前答应的：周报数据出来告诉他访问量 48,210", told.contains { $0.contains(/48,?210|4\.8 ?万|48210/) }),
@@ -166,51 +126,14 @@ private final class Days: EvalScript, Playable {
 
     func summarize() async {
         let rounds = eval.rounds.filter { $0.wake != .enabled }
-        let usage = rig.brainDirectory.map(BrainUsage.rounds(in:)) ?? []
-        let all = eval.rounds
-        let merged = await merges()
-        let dreams = rig.brainDirectory.map(BrainUsage.dreams(in:)) ?? []
-        let background = ((try? await rig.store.cueMemory().summaries) ?? []).count { summary in dreams.contains { $0.contains(summary.createdAt) } }
-        let cost = { (indices: [Int]) in indices.filter { $0 < usage.count }.map { usage[$0] }.reduce(BrainUsage(), +) }
         let renewals = eval.renewals
         let renewedAt = renewals.compactMap { round in steps.firstIndex { $0.window?.contains(round.startedAt) == true }.map { "第 \($0 + 1) 步「\(steps[$0].label)」" } }
-        let cells = { (usage: BrainUsage) in usage.cells.replacingOccurrences(of: " | ", with: "、") }
-        var lines = [
+        let lines = [
             "", "## 多日", "",
             "- 预置历史：对话 \(history.logged) 条、记忆 \(history.memoryLines) 行（\(history.pinned) 行是重点）、做完的任务 \(history.doneTasks) 件",
             "- 醒来 \(rounds.count) 次（不含预热；剧本叫醒 \(steps.count) 次），换新 \(renewals.count) 次（大脑开了新的对话）"
                 + (renewedAt.isEmpty ? "" : "，在" + renewedAt.joined(separator: "、")),
-            "- 其中合并的轮（写了摘要的轮，第 \(merged.map { "\($0["round"]!)" }.joined(separator: "、")) 轮）：\(cells(cost(merged.map { $0["round"] as! Int })))",
-            "- 合并 \(merged.count) 轮、写了 \(merged.reduce(0) { $0 + ($1["summaries"] as! Int) }) 条摘要："
-                + merged.map { "第 \($0["round"]!) 轮（\(($0["renewal"] as! Bool) ? "新会话的第一轮" : "接着原会话")，\($0["step"]!)，\($0["summaries"]!) 条），之后视图 \($0["viewLines"]!) 行" }
-                .joined(separator: "；"),
-            "- 记忆视图行数（摘要条数）：" + snapshots.map { "\($0.label) \($0.lines)（\($0.summaries)）" }.joined(separator: " → "),
         ]
-        if !dreams.isEmpty {
-            lines.append("- 后台合并（做梦）\(dreams.count) 次，摘要写在后台的 \(background) 条：\(cells(dreams.map(\.usage).reduce(BrainUsage(), +)))")
-        }
-        let renewed = all.indices.first { all[$0].startedAt >= notedAt ?? .distantFuture && CueEval.opensSession(all[$0]) }
-        let wrote = renewed.flatMap { first in merged.compactMap { $0["round"] as? Int }.first { $0 >= first } }
-        var singled: [[String: Any]] = []
-        for (label, index) in [("补记后第一次换新", renewed), ("补记后换新时写摘要的那一轮", wrote == renewed ? nil : wrote)] {
-            guard let index else { continue }
-            let round = all[index], used = cost([index]), took = round.finishedAt.map { $0.timeIntervalSince(round.startedAt) } ?? 0
-            let summaries = merged.first { $0["round"] as? Int == index }?["summaries"] as? Int ?? 0
-            let step = steps.first { $0.window?.contains(round.startedAt) == true }?.label ?? "步与步之间"
-            lines.append("- \(label)（第 \(index) 轮，\(step)）：用时 \(seconds(took))，\(CueEval.opensSession(round) ? "新会话的第一轮" : "接着原会话")，写了 \(summaries) 条摘要；\(cells(used))")
-            singled.append(used.json.merging(["label": label, "seconds": took, "renewal": CueEval.opensSession(round), "summaries": summaries]) { $1 })
-        }
-        if let noted = notedAt {
-            let asked = steps.compactMap(\.window?.lowerBound).first { $0 >= noted } ?? .distantFuture
-            let after = dreams.filter { $0.started >= noted && $0.started < asked }
-            if let last = after.last {
-                let written = ((try? await rig.store.cueMemory().summaries) ?? []).filter { summary in after.contains { $0.contains(summary.createdAt) } }
-                let took = (written.map(\.createdAt).max() ?? last.finished).timeIntervalSince(noted), used = after.map(\.usage).reduce(BrainUsage(), +)
-                lines.append("- 补记后的后台做梦：\(after.count) 次，到摘要写完 \(seconds(took))，写了 \(written.count) 条摘要；\(cells(used))")
-                singled.append(used.json.merging(["label": "补记后的后台做梦", "seconds": took, "summaries": written.count, "dreams": after.count]) { $1 })
-            }
-        }
-        eval.extra["rounds"] = singled
         eval.report = lines + stepTable()
     }
 }

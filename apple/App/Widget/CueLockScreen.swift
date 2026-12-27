@@ -88,14 +88,13 @@ struct CueLockScreen: View {
     let now: CueNow
     let stale: Bool
     @Environment(\.palette) private var palette
+    @Environment(\.isActivityFullscreen) private var fullscreen
     @Environment(\.self) private var environment
 
     /// 系统给锁屏这一块封顶 160pt。
     private static let height: CGFloat = 158
     private static let figure: CGFloat = 108
     private static let beside: CGFloat = 109
-
-    func fill(_ palette: Palette) -> Color { palette.signal(Poster(now, stale: stale).tone).fill }
 
     var body: some View {
         let poster = Poster(now, stale: stale)
@@ -113,8 +112,10 @@ struct CueLockScreen: View {
                 .rotationEffect(.degrees(-5)).offset(x: -8, y: 24)
         }
         .opacity(stale ? CueActivityViews.staleOpacity : 1)
-        .activityBackgroundTint(signal.fill)
-        .activitySystemActionForegroundColor(signal.ink)
+        // 底自己画：`activityBackgroundTint` 是给玻璃染色，染成什么跟着壁纸走，深壁纸上压暗发红、字的对比掉到 3 上下，系统接在卡底下的首次询问也染成一片。
+        // 待机时要铺满整屏，只有它做得到，那时归它
+        .background(fullscreen ? .clear : signal.fill)
+        .activityBackgroundTint(fullscreen ? signal.fill : nil)
     }
 
     private static func dark(_ c: Color.Resolved) -> Bool { 0.2126 * Double(c.red) + 0.7152 * Double(c.green) + 0.0722 * Double(c.blue) < 0.5 }

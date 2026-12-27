@@ -231,7 +231,7 @@ struct CueNoteRow<Glyph: View, Title: View>: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let time {
-                    Text(verbatim: [ChatTime.day(time), ChatTime.time(time)].compactMap { $0 }.joined(separator: " "))
+                    Text(verbatim: ChatTime.stamp(time))
                         .foregroundStyle(palette.ink3).fixedSize().opacity(showsTime ? 1 : 0)
                 }
             }

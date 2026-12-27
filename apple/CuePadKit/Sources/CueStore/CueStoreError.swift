@@ -45,7 +45,6 @@ public enum CueStoreError: Error, Equatable {
   case cannotChangeModel(String)
   case invalidAnswer([String])
   case memoryLineTooLong(Int)
-  case staleMemoryRange
   case cueNotEnabled
   case questionIsHis(String)
   case helperTier(String)
@@ -104,7 +103,6 @@ extension CueStoreError: LocalizedError {
     case .notStopped(let title): "会话「\(title)」没停着（在跑或已结束）"
     case .invalidAnswer(let options): "会话在等提问的回答，答案要是其中之一（原文或从 1 起的序号）：\(options.joined(separator: " / "))"
     case .memoryLineTooLong(let limit): String(localized: "一条记忆最多 \(limit) 字节（UTF-8）")
-    case .staleMemoryRange: "记忆区间的输入已变化，请读取新视图后重新整理或展开"
     case .cueNotEnabled: "Cue 没有启用"
     case .questionIsHis(let title): "会话「\(title)」在问他，这个会话没交给你全权：它问的由他自己回，没答"
     case .helperTier(let title): "会话「\(title)」是别的会话叫来帮忙的，不单独换档：它问的、出的错由他自己管"

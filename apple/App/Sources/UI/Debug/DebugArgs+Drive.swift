@@ -30,6 +30,10 @@ nonisolated struct DriveArgs: Decodable, DebugArgGroup {
     /// `-CuePadCueSays <秒>`：过这么久 Cue 说一句（配 `-CuePadVisitCue`、`-CuePadClosed`、`-CuePadReopen`）
     let cueSays: Double
     let cycle: Bool
+    /// `-CuePadFinishLog <路径>`：`-CuePadFinishTour` 每一步的时刻追加进这个文件
+    let finishLog: URL?
+    /// `-CuePadFinishTour closed,open,many,asks,seen,other,reopen`（配 `-CuePadDemo YES`）：照次序走一遍状态变化（`DebugScene+FinishTour.swift`）
+    let finishTour: String?
     /// `-CuePadFirstLook <秒>`（配新建的空库与 `-CuePadMac agents`）：就绪后这么久在「MacBook Pro」上启用 Cue（睡着的 Cue 醒来、说第一句），
     /// 再过几秒你说一件事、它建出第一件任务（看板从空到有第一张卡）。录第一次打开的那几下用
     let firstLook: Double

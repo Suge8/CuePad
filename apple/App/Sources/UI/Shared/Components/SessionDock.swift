@@ -5,6 +5,8 @@ struct SessionDock: View {
     let session: SessionState
     let digest: SessionDigest?
     let chat: ChatDerived.Facts
+    /// 它那件事做完了
+    let finished: Bool
     var revealNote: (ReplyNote) -> Void = { _ in }
     let go: (SessionState) -> Void
     let sent: () -> Void
@@ -19,6 +21,8 @@ struct SessionDock: View {
     @State private var submits = 0
     /// 它在等他时他答过了：它不再等他之后，回复框上出下一件（`NextWait`），到它这一轮歇下、有了新的话要看为止
     @State private var handled = false
+    /// 开着这一页时它那件事做完了：也出下一件，到这件事重开为止
+    @State private var closed = false
 
     private var resting: Bool { !session.runtimeState.isWorking && session.state != .known(.waitingForUser) }
 
@@ -52,9 +56,9 @@ struct SessionDock: View {
             DockedCard(endIssue?.failure?.text) { failure in
                 Callout(.failed(.other), text: String(localized: "没能休眠：\(failure)")) { recoverEnd }
             }
-            DockedCard(handled && !resting ? NextWait.after(session, in: workspace) : nil) { next in
+            DockedCard(handled && !resting || closed ? NextWait.after(session, in: workspace) : nil) { next in
                 NextWaitCard(item: next) {
-                    handled = false
+                    (handled, closed) = (false, false)
                     go(next.session)
                 }
             }
@@ -94,6 +98,7 @@ struct SessionDock: View {
             .modifier(AskPaper(asking: asking))
         }
         .onChange(of: answered) { if answered != nil { handled = true } }
+        .onChange(of: finished) { closed = finished }
         .onChange(of: resting) { if resting { (answered, handled) = (nil, false) } }
     }
     private var recoverEnd: some View {

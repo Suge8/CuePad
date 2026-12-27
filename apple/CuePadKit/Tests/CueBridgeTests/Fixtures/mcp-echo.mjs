@@ -3,6 +3,8 @@ import { appendFileSync } from "node:fs";
 
 const versions = ["2025-11-25", "2025-06-18"];
 const log = process.env.MCP_ECHO_LOG;
+// 起得慢：过这么多毫秒才答握手
+const delay = Number(process.env.MCP_ECHO_DELAY ?? 0);
 const echo = {
   name: "echo",
   description: "Echo the given text back, prefixed with 'echo:'.",
@@ -27,11 +29,11 @@ function handle({ id, method, params, result }) {
   switch (method) {
     case "initialize": {
       const asked = params?.protocolVersion;
-      return reply(id, {
+      return setTimeout(() => reply(id, {
         protocolVersion: versions.includes(asked) ? asked : versions[0],
         capabilities: { tools: {} },
         serverInfo: { name: "cuepad-echo", version: "1.0.0" },
-      });
+      }), delay);
     }
     case "ping": return reply(id, {});
     case "tools/list": return reply(id, { tools: [echo, pick] });

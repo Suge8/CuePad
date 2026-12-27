@@ -20,6 +20,7 @@ struct CueViewing: ViewModifier {
     #endif
     @State private var appeared = false
     @State private var token = UUID()
+    @State private var leaving: Task<Void, Never>?
 
     static let dwell: Duration = .seconds(1)
 
@@ -34,7 +35,7 @@ struct CueViewing: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: visiting, initial: true) { _, on in workspace.cue.visit(on) }
+            .onChange(of: visiting, initial: true) { _, on in visit(on) }
             .onAppear { appeared = true }
             .onDisappear {
                 appeared = false
@@ -52,6 +53,16 @@ struct CueViewing: ViewModifier {
             .onChange(of: lands) { land() }
             .onChange(of: thread?.unread) { land() }
             .task(id: Reading(seen: Set(seen.keys), counts: reading)) { await mark() }
+    }
+
+    /// 宽屏收起这一栏是滑出去的，滑完才算走：一走就备好下一次先看的那面，收起那一下就备的话，人还看着它往外滑，里面的对话当场换成要你定的那几件。
+    private func visit(_ on: Bool) {
+        leaving?.cancel()
+        guard !on, onScreen, workspace.layout == .wide else { return workspace.cue.visit(on) }
+        leaving = Task {
+            guard (try? await Task.sleep(for: WideSlide.duration)) != nil else { return }
+            workspace.cue.visit(false)
+        }
     }
 
     private struct Reading: Equatable {

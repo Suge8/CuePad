@@ -7,14 +7,6 @@ extension CueTools {
     catalog(toolset).map { tool in tool.definition().merging(["name": tool.name]) { $1 } }
   }
 
-  static var mergeDefinition: [String: Any] {
-    [
-      "description": "把一块待合并的记忆写成一行摘要（≤\(CueMemoryLine.maxBytes) 字节）：range 原样复制块头的引用，绑定生成时输入；输入变化则拒绝写入；回执若带 <merge>，继续合并其中新就绪的父块。",
-      "inputSchema": schema(["range": string, "text": string], required: ["range", "text"]),
-      "annotations": ["readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false],
-    ]
-  }
-
   static var saidDefinition: [String: Any] {
     [
       "description": "按词找他以前在各会话里说过的话（带会话名与时刻）：词之间空格隔开，命中任一个就算，词越少见越靠前。",
@@ -25,8 +17,8 @@ extension CueTools {
 
   static var keepDefinition: [String: Any] {
     [
-      "description": "把他在各会话里反复交代的一条做法记成重点，并告诉他。text 是给他看的一句话；rule 是那条做法（一行、≤\(CueTools.ruleLimit) 字）。",
-      "inputSchema": schema(["text": string, "rule": string], required: ["text", "rule"]),
+      "description": "把他在各会话里反复交代的一条做法记成重点，并告诉他。text 是给他看的一句话；rule 是那条做法（一行、≤\(CueTools.ruleLimit) 字）；replaces 是被它取代的重点的 UUID，同时忘掉它们，text 里要照原文引出换掉的。",
+      "inputSchema": schema(["text": string, "rule": string, "replaces": ["type": "array", "items": string]], required: ["text", "rule"]),
       "annotations": ["readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false],
     ]
   }

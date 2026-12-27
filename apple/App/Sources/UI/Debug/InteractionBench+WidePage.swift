@@ -183,7 +183,7 @@ struct WidePage {
 
     private static func scrolls(in column: WideColumnView) -> [NSScrollView] {
         func visit(_ view: NSView) -> [NSScrollView] {
-            guard !view.isHidden, view.alphaValue > 0, view.layer?.opacity != 0 else { return [] }
+            guard view.isShown else { return [] }
             let own = (view as? NSScrollView).flatMap {
                 $0.documentView != nil && !column.convert($0.bounds, from: $0).intersection(column.bounds).isEmpty ? [$0] : nil
             } ?? []
@@ -251,5 +251,10 @@ struct WidePage {
             visible.contains(CGPoint(x: frame.midX, y: frame.midY)) ? (id, frame.midY - visible.midY) : nil
         }
     }
+}
+
+extension NSView {
+    /// 没被藏起。预热的、离开了的页还挂在窗口里照样排版，只是不透明度为 0（`PageStack`）：不看这一条，挑到的可能是藏着的那一页。
+    var isShown: Bool { !isHidden && alphaValue > 0 && layer?.opacity != 0 }
 }
 #endif

@@ -8,7 +8,8 @@ import Testing
 extension CueHostTests.Rig {
     func settleTask(titled title: String) async throws {
         try await say("请建个任务并开工")
-        try await eventually("开工这一轮做完") { try await self.store.cueState()?.state == .known(.settled) && self.model.answered("开新会话") }
+        try await eventually("请了 Mac 开新会话") { self.model.answered("开新会话") }
+        try await roundDone()
         try await eventually("执行器开出会话") { !self.app.host.extensions.isEmpty }
         let session = try #require(app.host.extensions.values.first)
         try await eventually("Mac 读过会话文件") { try await self.store.checkpoint(of: session.sessionID) != nil }

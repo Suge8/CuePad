@@ -17,6 +17,7 @@ public struct ChatMessage: Identifiable, Equatable, Sendable {
   public var text: String
   public var at: Date
   public internal(set) var storedTools: StoredTools?
+  /// 回复：叫起这一轮的是什么时候的事（你的话、子代理交回、Agent 自己报的开工）。没有谁叫、说完又接着做的为空
   public var roundStartedAt: Date?
   public var question: String?
   public var shownText: ShownText?

@@ -15,7 +15,7 @@ extension AppServices {
         let namer = SessionNamer(bridge: bridge, store: store)
         for await change in bridge.aligningTitlesAtStop(changes, store: store, timing: timing) {
             if case .quota(let report) = change, !isConnected(report.reporter) { continue }
-            if let turn = try await mirror.apply(change) { sessionWaiting?(turn.sessionID, turn.waiting) }
+            try await mirror.apply(change)
             switch change {
             case .appeared(let session):
                 namer.consider(session)

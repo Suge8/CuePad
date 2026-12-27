@@ -96,12 +96,7 @@ extension CueKeeper {
                 return nil
             }
             let changes = try await self.changes(at: now)
-            func fresh(_ held: Setback) -> Bool {
-                changes.contains { change in
-                    guard change.kind != .stalled, let latest = held.latest else { return change.at > held.since }
-                    return change.seq > latest
-                }
-            }
+            func fresh(_ held: Setback) -> Bool { changes.contains { $0.request == nil && !held.told.includes($0) } }
             if setbacks.contains(where: { $0.supersedable && fresh($0) }) { setbacks.removeAll { $0.supersedable && fresh($0) } }
             if let held = setback, held.wake != .message, held.retryAt.map({ now >= $0 }) == true {
                 if try await wakeUp(held.wake), held.supersedable { edit(held.wake) { $0.stage = .awaitingChange } }
@@ -171,7 +166,7 @@ extension CueKeeper {
 
     private func outworn(_ shift: Shift) async throws -> Bool {
         if shift.retiring { return true }
-        return try await CueMemoryView(store.cueMemory()).pinned.map(\.id) != shift.pinned
+        return try await store.cueMemory(pinned: true).map(\.id) != shift.pinned
     }
 
     /// 把你的话插给以为在跑的那一轮（唯一的插话路径）。那一轮可能正好收尾、由下一轮接走：

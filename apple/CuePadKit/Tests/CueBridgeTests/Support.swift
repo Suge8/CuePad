@@ -68,7 +68,7 @@ extension History {
 }
 
 extension HistoryIndexer {
-    init(sessions: URL, agent: AgentKind = .pi, start: @escaping @Sendable (URL) async -> HistoryStart? = { _ in nil }) {
+    convenience init(sessions: URL, agent: AgentKind = .pi, start: @escaping @Sendable (URL) async -> HistoryStart? = { _ in nil }) {
         let home = sessions.deletingLastPathComponent()
         self.init(agent: agent, paths: AgentPaths(pi: PiPaths(agentDirectory: home), environment: ["CODEX_HOME": home.path]), files: scratchFiles, start: start)!
     }

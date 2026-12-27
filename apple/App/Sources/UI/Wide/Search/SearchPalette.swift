@@ -248,7 +248,7 @@ struct SearchPalette: View {
         return HStack(spacing: Spacing.item) {
             Group {
                 if card.isTask {
-                    TaskRingView(status: card.status, done: false, size: 14)
+                    TaskRingView(status: card.status, size: 14)
                 } else {
                     Image(text.attachments.isEmpty ? .document : .attachment).foregroundStyle(palette.ink2)
                 }

@@ -125,3 +125,5 @@ forbid "系统输入框用 Field（Components/Field.swift）：直接写 TextFie
   '(?<![\w.])(TextField|SecureField)\(' '**/Components/Field.swift' '**/Components/Dialog+iOS.swift' 'App/Sources/UI/Debug/**'
 FORBID_IN="CuePadKit/Sources/CueAgent CuePadKit/Sources/CueStore" forbid "Cue 看到的字（工具结果、信封、出错）与交回里任务卡的名字只经 CueStore.label(of:)（CueTools.quoted）：名字只在 TaskName 一处推导，宿主补的空任务没有标题、名字随会话，直接写 heading 就成了「」" \
   '(?:\\\(|[(:,]\s*)(?:[$\w]+\.)+heading\s*[),]'
+FORBID_IN=App/Tests forbid "等 Cue 这一轮做完用 roundDone()（CueHostTests+Rig.swift），不等库里写着歇着：开工后才写进库，机器忙时读到的还是开工前那次歇着，用例就抢跑（#187）。验库里写成了歇着的，直接 #expect(try await …)" \
+  '(?<![\w.])(?<!#expect\(try await )(?:\w+\.)*cueState\(\)\?\.state\s*==\s*\.known\(\.settled\)'

@@ -55,9 +55,9 @@ private struct BarButton: ButtonStyle {
 }
 
 extension View {
-    /// 一轮最后一条回复下面的那一排，靠左；`took` 是这一轮用了多久：在跑时的计时就在这附近（`LiveFigure`），做完停成它
-    func roundBar(_ actions: MessageActions, _ reveal: BarReveal?, took: String? = nil, newest: Bool) -> some View {
-        modifier(RoundBar(actions: actions, reveal: reveal, took: took, newest: newest))
+    /// 一轮最后一条回复下面的那一排，靠左
+    func roundBar(_ actions: MessageActions, _ reveal: BarReveal?, newest: Bool) -> some View {
+        modifier(RoundBar(actions: actions, reveal: reveal, newest: newest))
     }
 
     /// Mac 的右键菜单，与 `roundBar` 只留一条路：那一排出着就不出菜单。挂在里面那块字上，不挂在整条上：经过里的话有自己的菜单。
@@ -93,8 +93,6 @@ private struct RoundMenu: ViewModifier {
 private struct RoundBar: ViewModifier {
     let actions: MessageActions
     let reveal: BarReveal?
-    let took: String?
-    @Environment(\.palette) private var palette
     #if os(macOS)
     @State private var hovering = false
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
@@ -104,10 +102,9 @@ private struct RoundBar: ViewModifier {
     /// 还在不在出字要等它排过一遍才报得上来：最新那条先当作在出字，不然这一排先露一下再收回去
     @State private var revealing: Bool
 
-    init(actions: MessageActions, reveal: BarReveal?, took: String?, newest: Bool) {
+    init(actions: MessageActions, reveal: BarReveal?, newest: Bool) {
         self.actions = actions
         self.reveal = reveal
-        self.took = took
         _revealing = State(initialValue: newest)
     }
 
@@ -123,13 +120,7 @@ private struct RoundBar: ViewModifier {
                 .onPreferenceChange(StillRevealing.self) { [$revealing] in $revealing.wrappedValue = $0 }
             if reveal != nil {
                 ZStack(alignment: .leading) {
-                    if shown {
-                        HStack(spacing: 2 * MessageBar.bleed) {
-                            MessageBar(actions: actions)
-                            if let took { Text("用时 \(took)").font(Typography.caption).foregroundStyle(palette.ink3).fixedSize() }
-                        }
-                        .transition(.opacity)
-                    }
+                    if shown { MessageBar(actions: actions) }
                 }
                 .frame(height: MessageBar.height)
                 .animation(Motion.fade, value: shown)

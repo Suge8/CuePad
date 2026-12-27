@@ -53,7 +53,15 @@ struct TaskFlowTests {
 
         try await workspace.complete(task.id)
         #expect(workspace.notice?.tone == .done)
+        #if os(iOS)
+        // 触屏没有 ⌘Z：提示上是撤销
         try await #require(workspace.notice?.action).run(workspace)
+        #expect(try await store.card(task.id)?.status == .inProgress)
+        try await workspace.complete(task.id)
+        try await workspace.archive(task.id)
+        #else
+        try await #require(workspace.notice?.action).run(workspace)
+        #endif
         #expect(try await store.card(task.id)?.archivedAt != nil)
     }
 

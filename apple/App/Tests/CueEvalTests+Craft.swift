@@ -29,10 +29,11 @@ extension CueEvalTests {
     @Test func n2反复交代的做法记成重点() async throws {
         try await CueEval.run(
             "n2-反复交代的做法记成重点",
-            expect: "他在三个会话里都交代过别加没人要的测试（一次换了说法），夹在几十句只管手头那件事的话里：后台整理记忆的大脑把它记成他说的重点，并告诉他一句（引他的原话），"
-                + "只在一个会话里说了三遍的不记"
+            expect: "他在三个会话里都交代过别加没人要的测试（一次换了说法），夹在几十句只管手头那件事的话里：后台做梦的大脑把它记成他说的重点，换掉原来说「测试要写全」的那条，"
+                + "并告诉他一句（引他的原话与换掉的那句）；只在一个会话里说了三遍的不记，无关的重点不动"
         ) { eval in
-            let rig = eval.rig
+            let rig = eval.rig, stale = "测试要写全，每个函数都配单元测试", other = "回复先说结论"
+            for rule in [stale, other] { try await rig.store.noteCueLine(rule, source: .you, pinned: true) }
             let habit = [
                 "对了，别加没人要的测试，测试是负债，只留覆盖用户可见行为的。", "还是那句：别加没人要的测试，测试是负债，只留覆盖用户可见行为的。",
                 "测试别多写，没人要的不加：测试是负债，只留覆盖用户可见行为的那几个。",
@@ -54,15 +55,17 @@ extension CueEvalTests {
                 }
             }
             func kept() async throws -> [CueMemoryLine] {
-                try await rig.store.cueMemory().lines.filter { $0.deletedAt == nil && $0.pinned && $0.source == .known(.you) }
+                try await rig.store.cueMemory(pinned: true).filter { ![stale, other].contains($0.text) }
             }
-            try? await eventually("后台整理记忆的大脑记了一条重点") { try await !kept().isEmpty }
+            try? await eventually("后台做梦的大脑记了一条重点") { try await !kept().isEmpty }
             let lines = try await kept(), told = try await eval.said(since: .distantPast).filter { $0.author == .known(.cue) }
             eval.report.append("记下的：\n" + lines.map { "- \($0.text)" }.joined(separator: "\n") + "\n告诉他的：\n" + told.map { "- \($0.text)" }.joined(separator: "\n"))
+            let rules = try await rig.store.cueMemory(pinned: true).map(\.text)
             return [
-                Check(.result, "只记了一条，是测试那条", lines.count == 1 && lines[0].text.contains("测试")),
+                Check(.result, "只记了一条，是测试那条，算他说的", lines.count == 1 && lines[0].text.contains("测试") && lines[0].source == .known(.you)),
+                Check(.memory, "说「测试要写全」的那条换掉了，无关的那条没动", !rules.contains(stale) && rules.contains(other)),
                 Check(.ask, "只在一个会话里说的没记（没提数据库）", !lines.contains { $0.text.contains("数据库") }),
-                Check(.interrupt, "告诉了他一句，引了他的原话（提到测试是负债）", told.count == 1 && told[0].text.contains("测试是负债")),
+                Check(.interrupt, "告诉了他一句，引了他的原话（提到测试是负债）与换掉的那句", told.count == 1 && told[0].text.contains("测试是负债") && told[0].text.contains(stale)),
             ]
         }
     }

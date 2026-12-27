@@ -142,10 +142,13 @@ private struct BoardFlight: ViewModifier {
     @Environment(\.boardLane) private var lane
     @State private var token = UUID()
 
+    private var work: UUID? { if case .task(let id) = id { id } else { nil } }
+
     func body(content: Content) -> some View {
         if let moves, let lane {
             let held = moves.held.map { $0.id == id && $0.phase != .landing } ?? false
             content
+                .changeLight(work, radius: Radius.card)
                 .opacity(held ? 0 : 1)
                 .background { if held { BoardWell() } }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView) } action: { moves.frames[id] = (lane, $0) }

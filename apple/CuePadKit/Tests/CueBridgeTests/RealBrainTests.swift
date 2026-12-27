@@ -44,7 +44,7 @@ struct RealBrainTests {
         let configuredModel: String?
         private(set) var events: [TurnEvent] = []
 
-        init(_ runtime: AgentKind, executable: URL? = nil, model chosen: String? = nil) async throws {
+        init(_ runtime: AgentKind, executable: URL? = nil, model chosen: String? = nil, toolsDelay: Int = 0) async throws {
             self.runtime = runtime
             let root = try makeTempDirectory().resolvingSymlinksInPath()
             directory = root.appending(path: marker)
@@ -72,7 +72,8 @@ struct RealBrainTests {
                 systemPrompt: "\(Self.persona) Your codename is \(codename). Keep answers to one short sentence. When asked to echo something, call the echo tool.",
                 workingDirectory: directory,
                 mcp: [try #require(await ExecutableLocator.system.candidates("node").first).path, echoServer.path, marker],
-                environment: ["MCP_ECHO_LOG": echoLog.path, "PI_CODING_AGENT_SESSION_DIR": sessions.path].merging(sandbox?.environment ?? agentHome) { $1 })
+                environment: ["MCP_ECHO_LOG": echoLog.path, "MCP_ECHO_DELAY": "\(toolsDelay)", "PI_CODING_AGENT_SESSION_DIR": sessions.path]
+                    .merging(sandbox?.environment ?? agentHome) { $1 })
             configuredModel = config.model
             brain = try await config.startBrain()
             let events = brain.events
@@ -113,8 +114,8 @@ struct RealBrainTests {
         var echoed: [String] { ((try? String(contentsOf: echoLog, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init) }
     }
 
-    func withRig(_ runtime: AgentKind, executable: URL? = nil, _ body: (Rig) async throws -> Void) async throws {
-        let rig = try await Rig(runtime, executable: executable)
+    func withRig(_ runtime: AgentKind, executable: URL? = nil, toolsDelay: Int = 0, _ body: (Rig) async throws -> Void) async throws {
+        let rig = try await Rig(runtime, executable: executable, toolsDelay: toolsDelay)
         let outcome: Result<Void, any Error>
         do { try await body(rig); outcome = .success(()) } catch { outcome = .failure(error) }
         await rig.brain.stop()()
@@ -134,6 +135,15 @@ struct RealBrainTests {
         #expect(turn.first == .turnStarted && turn.last == .turnFinished, "\(rig.events)")
         #expect(rig.replies.count == 1 && rig.replies[0].contains(rig.codename))
         #expect(try #require(rig.contexts.last) > 0)
+        }
+    }
+
+    /// 工具服务三秒才起来（机器忙时常见）：大脑等到它才算起好，头一轮就调得到
+    @Test(arguments: RealAgents.kinds) func theFirstTurnHasTheToolsEvenWhenTheirServerStartsSlowly(_ runtime: AgentKind) async throws {
+        try RealAgents.require(runtime)
+        try await withRig(runtime, toolsDelay: 3_000) { rig in
+        try await rig.brain.send(#"Call the echo tool with the text "x"."#)
+        try await eventually("头一轮就调到了工具") { rig.echoed.first == "x" }
         }
     }
 

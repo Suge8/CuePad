@@ -84,17 +84,18 @@ struct DotLayer {
             phase()
         }
 
-        /// 按此刻的高定相；没挪过就不动。返回有没有重挂
-        @discardableResult fileprivate func phase() -> Bool {
-            guard plays, let look, window != nil else { return false }
-            let height = look == .tide ? height.rounded() : 0
-            let cycle = look.cycle
-            guard phasedAt != height, cycle.frames > 1 else { return false }
+        fileprivate var strayed: Bool { plays && window != nil && phasedAt != lagHeight }
+
+        private var lagHeight: CGFloat { look == .tide ? height.rounded() : 0 }
+
+        /// 按此刻的高定相；没挪过就不动
+        fileprivate func phase() {
+            guard strayed, let look, look.cycle.frames > 1 else { return }
+            let height = lagHeight, cycle = look.cycle
             phasedAt = height
             LoopLayer.Host.loop("contentsRect", every: cycle.period, frameRate: Float(cycle.frames) / Float(cycle.period), offset: look.lag(at: height), on: grid) {
                 look.frame(Int(($0 * Double(cycle.frames)).rounded()))
             }
-            return true
         }
 
         private func keepTide() {
@@ -105,22 +106,33 @@ struct DotLayer {
 
 /// 在放潮汐的那几颗，相位一直跟着各自此刻的高。
 /// 行挪了位置（懒加载的行放到位、重排、上面插进一行），里面的视图收不到通知；而位置只在主线程跑过一圈后才会变，
-/// 所以每圈末尾、Core Animation 提交之后对一遍。界面静着时主线程不转，这里也不跑。
+/// 所以每圈末尾、Core Animation 提交之后看一遍谁挪了，隔一小会儿一起对。界面静着时主线程不转，这里也不跑。
+/// 不当场对：对完要再提交一次，行在动画里时这一次又让它往前挪一步，一帧里转好几圈，会话条每次让位都多出几倍的活。
 private final class Tide {
     static let shared = Tide()
     var hosts: Set<DotLayer.Host> = []
+    private var pending = false
+    private static let pause = Duration.milliseconds(100)
 
     private init() {
         /// Core Animation 的提交是这个次序，排在它后面
         let commit = 2_000_000
         let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, commit + 1) { _, _ in
             MainActor.assumeIsolated {
-                var moved = false
-                for host in Tide.shared.hosts where host.phase() { moved = true }
-                if moved { CATransaction.flush() }
+                Tide.shared.follow()
             }
         }
         CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+    }
+
+    private func follow() {
+        guard !pending, hosts.contains(where: \.strayed) else { return }
+        pending = true
+        Task {
+            try? await Task.sleep(for: Self.pause)
+            pending = false
+            for host in hosts { host.phase() }
+        }
     }
 }
 

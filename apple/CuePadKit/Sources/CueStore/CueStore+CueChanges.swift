@@ -4,10 +4,11 @@ import Foundation
 extension CueStore {
   public func lastWrite() throws -> Int { try db.first("SELECT seq FROM writeCounter") { Int($0.int(0)) } ?? 0 }
 
-  public func cueChanges(after marks: CueMarks, at now: Date? = nil) throws -> [CueChange] {
+  public func cueChanges(after marks: CueMarks, at now: Date? = nil) throws -> CueChanges {
     let now = now ?? stamp
-    let tasks = try topTasks(where: "(t.completedAt IS NULL OR t.writeSeq > ?) AND \(Self.hasSession)", [marks.tasks])
+    let tasks = try topTasks(where: "(t.completedAt IS NULL OR t.writeSeq > ?) AND \(Self.hasSession)", [marks.writes])
     var changes: [CueChange] = []
+    var told = CueMarks(try lastWrite(), stalls: try stillRunning(marks.stalls))
     let leaves = try tasks.flatMap { task in try leaves(of: task).map { (task: task, leaf: $0) } }
     var sessions = try sessionStates(leaves.compactMap(\.leaf.piSessionID))
     for session in try select(SessionState.self, where: Self.awakeWithoutTask("piSessionStates"), orderBy: "stateSince DESC, id") {
@@ -19,15 +20,19 @@ extension CueStore {
     let duty = try cueAssignment()
     func seq(_ card: Card) -> Int { cardSeqs[card.id.uuidString.lowercased()] ?? 0 }
     func stall(_ session: SessionState, seq: Int, task: Card?, leaf: Card?) throws {
-      guard let at = session.stallsAt, at <= now, marks.stalls.map({ at > $0 }) ?? true, duty.covers(session), try wrappedUp([session]).isEmpty else { return }
+      guard let at = session.stallsAt, at <= now, duty.covers(session), try wrappedUp([session]).isEmpty else { return }
       let running = session.subagents.filter(\.isRunning).map { $0.action.isEmpty ? $0.name : "\($0.name)：\($0.action)" }
-      changes.append(CueChange(
+      let stalled = CueChange(
         kind: .stalled, task: task, leaf: leaf, session: session, at: at, seq: seq, detail: running.joined(separator: "；"), recap: session.recap,
-        tier: duty.tier(of: session)))
+        tier: duty.tier(of: session))
+      guard !marks.includes(stalled) else { return }
+      changes.append(stalled)
+      told.stalls[session.sessionID] = at
     }
     for (task, leaf) in leaves where leaf.id != task.id && task.completedAt == nil {
-      guard let done = leaf.completedAt, seq(leaf) > marks.tasks else { continue }
-      changes.append(CueChange(kind: .done, task: task, leaf: leaf, at: done, seq: seq(leaf), recap: leaf.piSessionID.flatMap { sessions[$0] }?.recap))
+      guard let at = leaf.completedAt else { continue }
+      let done = CueChange(kind: .done, task: task, leaf: leaf, at: at, seq: seq(leaf), recap: leaf.piSessionID.flatMap { sessions[$0] }?.recap)
+      if !marks.includes(done) { changes.append(done) }
     }
     let owed = Set(try owedStops(Array(sessions.values)).map(\.sessionID))
     for session in sessions.values.sorted(by: { $0.sessionID < $1.sessionID }) {
@@ -38,7 +43,7 @@ extension CueStore {
     }
     let failed = try selectWritten(
       DeliveryRequest.self, where: "origin = '\(DeliveryOrigin.cue.rawValue)' AND status = '\(DeliveryStatus.failed.rawValue)' AND cueToldAt IS NULL AND writeSeq > ?",
-      [marks.deliveries], orderBy: "writeSeq")
+      [marks.writes], orderBy: "writeSeq")
     for (request, written) in failed {
       let pairs = try request.cardID.map(failedLeaf)
         ?? request.target.ref.flatMap { ref in sessions[ref].map { _ in [(task: owners[ref]?.task, leaf: owners[ref]?.leaf)] } } ?? []
@@ -49,19 +54,27 @@ extension CueStore {
       for pair in pairs {
         changes.append(CueChange(
           kind: spoken ? .undelivered : .failed, task: pair.task, leaf: pair.leaf, session: session, at: at, seq: written,
-          detail: spoken ? reason : "\(Self.action(request.mode))：\(reason)", recap: session?.recap))
+          detail: spoken ? reason : "\(Self.action(request.mode))：\(reason)", recap: session?.recap, request: request.id))
       }
     }
-    return changes.sorted { $0.at < $1.at }
+    return CueChanges(changes: changes.sorted { $0.at < $1.at }, told: told)
   }
 
-  public func nextCueStall(after now: Date) throws -> Date? {
+  /// 报过的停住，子代理还在跑就一直记着：主会话被叫去干别的、又回来等，停住的仍是那一次。
+  private func stillRunning(_ stalls: [String: Date]) throws -> [String: Date] {
+    let sessions = try sessionStates(Array(stalls.keys))
+    return stalls.filter { sessions[$0.key]?.subagents.contains(where: \.isRunning) == true }
+  }
+
+  public func nextCueStall(after now: Date) throws -> Date? { try cueStalls().values.filter { $0 > now }.min() }
+
+  /// 归 Cue 管的会话，等着的子代理都没动静的话，何时算停住。进展不打写入序号，较活跃的那个做完、这个时刻提前了，值班靠它才知道要重排。
+  public func cueStalls() throws -> [String: Date] {
     let duty = try cueAssignment()
-    return try select(SessionState.self, where: "state = ?", [WorkState.delegating.rawValue])
-      .compactMap { session -> Date? in
-        guard let due = session.stallsAt, let until = session.runtimeUntil, due < until, duty.covers(session) else { return nil }
-        return due
-      }.filter { $0 > now }.min()
+    return Dictionary(uniqueKeysWithValues: try select(SessionState.self, where: "state = ?", [WorkState.delegating.rawValue]).compactMap { session in
+      guard let at = session.stallsAt, let until = session.runtimeUntil, at < until, duty.covers(session) else { return nil }
+      return (session.sessionID, at)
+    })
   }
 
   private func stopped(_ session: SessionState, seq: Int, task: Card?, leaf: Card?, tier: CueTier) -> CueChange {

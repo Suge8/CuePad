@@ -29,8 +29,6 @@ final class AppServices {
     #if os(macOS)
     let bridge: Bridge
     let cue: CueService
-    /// 会话桥亲眼看到一个本机会话转成等你（true）或离开等你（false），交给头像（`CueWatch.sessionWaiting`）
-    @ObservationIgnored var sessionWaiting: ((_ sessionID: String, _ waiting: Bool) -> Void)?
     /// 开预览的隧道口（手机远看的入口）
     @ObservationIgnored var openLiveTunnel = LiveTunnel.Server.open
     #endif
@@ -84,6 +82,7 @@ final class AppServices {
     @ObservationIgnored let timing: Timing
     let sessionFeed: SessionFeed
     var cueFeed: CueFeed { sessionFeed.cueFeed }
+    @ObservationIgnored private(set) lazy var stage = ChangeStage(settings: settings)
     let accountQuotas = AccountQuotas()
 
     var pendingDeepLink: DeepLink?
@@ -117,6 +116,11 @@ final class AppServices {
     @ObservationIgnored let runtimes: [AgentKind: any AgentRuntime]
     @ObservationIgnored let pasteboard: NSPasteboard
     @ObservationIgnored let historyStore: HistoryPersistence
+    @ObservationIgnored lazy var indexers: [AgentKind: HistoryIndexer] = Dictionary(uniqueKeysWithValues: AgentKind.allCases.compactMap { agent in
+        HistoryIndexer(agent: agent, paths: paths, transcriptWindow: Chat.transcriptWindow, files: store.files) { [weak self] file in
+            await self?.loadHistoryStart(for: file)
+        }.map { (agent, $0) }
+    })
     @ObservationIgnored let hotkeyBackend: any HotkeyBackend
     @ObservationIgnored var hotkeys: [GlobalHotkey] = []
     @ObservationIgnored let hostID: String
@@ -128,7 +132,7 @@ final class AppServices {
     @ObservationIgnored let macAgents: MacAgentsRecorder
     @ObservationIgnored let library: AgentLibraryFiles
     @ObservationIgnored lazy var executor = MacExecutor(
-        store: store, bridge: bridge, runtimes: runtimes, hostID: hostID, workspaces: workspaces, recorder: stateRecorder, library: library,
+        store: store, bridge: bridge, runtimes: runtimes, indexers: indexers, hostID: hostID, workspaces: workspaces, recorder: stateRecorder, library: library,
         brief: SessionBrief(cuepad: commandLineTool.helper), fetchFile: { [sync] key in try await sync.fetchFile(key) },
         refreshQuota: { [weak self] in await self?.refreshQuota(.manual) },
         reportIssue: { [weak self] in self?.reportIssue($0) })
@@ -237,6 +241,15 @@ final class AppServices {
     #if os(iOS)
     func post(_ alert: SessionAlert) { sessionAlert = alert }
     #endif
+
+    /// 他此刻看得见界面。看不见时变化不放动效，也不补放。
+    var watched: Bool {
+        #if os(macOS)
+        !viewer.covered
+        #else
+        UIApplication.shared.applicationState == .active
+        #endif
+    }
 
     /// 一条提示在这台设备上怎么到你：归它的那个开关关着就整条不到（横幅、声音都没有）；开着的按 `CueStore.reach`。
     func reach(_ subject: AlertSubject) async -> AlertPush? {

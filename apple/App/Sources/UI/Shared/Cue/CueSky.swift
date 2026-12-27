@@ -5,6 +5,19 @@ import SwiftUI
 /// 右栏放不下、拉出来盖在纸上时（抽屉），它带着自己那一块天。
 enum SkyGround {
     case page, window, drawer
+
+    /// 这一块的底边到云面。inset 是底边往上那一截安全区
+    fileprivate func floor(_ inset: CGFloat) -> CGFloat {
+        switch self {
+        case .page: CueSky.Sky.floor + inset
+        case .window: CueSky.windowFloor
+        case .drawer: CueSky.windowFloor - CuePanel.float
+        }
+    }
+
+    /// 页里能排东西的底（安全区的上沿）到 Cue 的头顶：它顶着的东西下沿搁在这。只分醒着、睡着两处：醒着时换一拍头顶差不了几点，不跟着上下挪。
+    /// 从云面往上量再扣掉安全区：宽屏里云面跟着窗底走，iPad 的横条把能排的底抬高了，不扣的话纸和头之间空出那一截。
+    func crown(_ inset: CGFloat, asleep: Bool) -> CGFloat { floor(inset) - inset + CueSky.tall(asleep: asleep) }
 }
 
 extension EnvironmentValues {
@@ -22,14 +35,27 @@ struct CueSky: View {
     @Environment(\.palette) private var palette
     @Environment(\.skyGround) private var ground
 
-    /// 举着要你定的那几件时也在：站在云上举
-    private var perched: Bool { empty || cue.face == .hold }
+    /// 举着东西时也在：站在云上举
+    private var perched: Bool { empty || cue.face != .talk }
+    #if os(iOS)
+    @Environment(\.narrowBarClearance) private var bar
+    /// 举着记忆、手机的键盘上来了：纸占满键盘以上，它沉进云里（不沉的话头顶从纸和键盘的缝里露出一截），键盘下去再钻出来把纸顶住
+    private var ducks: Bool { cue.face == .memory && bar == 0 }
+    /// 举着记忆时手机上的天不跟键盘走，一直照键盘不在时的底边：挪了看不见，收键盘时却要整张重画、换一次景。
+    /// 问窗口要，不从排版里量：键盘来的那一拍，排版把键盘和还没让开的底栏两截都算了进去。
+    private var rest: CGFloat? {
+        guard cue.face == .memory, bar != nil else { return nil }
+        return UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first.map { $0.safeAreaInsets.bottom + NarrowTabBar.clearance }
+    }
+    #else
+    private let ducks = false, rest: CGFloat? = nil
+    #endif
 
     var body: some View {
         GeometryReader { room in
             let inset = room.safeAreaInsets
             let size = CGSize(width: room.size.width + inset.leading + inset.trailing, height: room.size.height + inset.top + inset.bottom)
-            let sky = Sky(size, floor: floor(inset.bottom), period: CueSky.period(dark: palette.dark))
+            let sky = Sky(size, floor: ground.floor(rest ?? inset.bottom), period: CueSky.period(dark: palette.dark))
             ZStack(alignment: .topLeading) {
                 switch ground {
                 case .page: DitherImage(asset: sky.asset, placement: sky.placement, size: size, clouds: sky.perch) { CueOpening.shared.drewSky() }
@@ -48,15 +74,6 @@ struct CueSky: View {
         .readerHidden(true)
     }
 
-    /// 这一块的底边到云面
-    private func floor(_ inset: CGFloat) -> CGFloat {
-        switch ground {
-        case .page: Sky.floor + inset
-        case .window: Self.windowFloor
-        case .drawer: Self.windowFloor - CuePanel.float
-        }
-    }
-
     private func figure(_ sky: Sky) -> some View {
         let side = Self.side * sky.scale, bottom = sky.perch + Self.sink + side * (1 - Self.feet)
         return ZStack {
@@ -67,7 +84,7 @@ struct CueSky: View {
                     .frame(width: side, height: side)
                     .relaySpot(cue: perched ? .perch : nil)
                     .pageActive(perched)
-                    .modifier(Sinking(cue: cue, stands: empty, depth: side))
+                    .modifier(Sinking(cue: cue, stands: empty, ducks: ducks, depth: side))
             }
         }
         .frame(width: side, height: side)
@@ -81,23 +98,25 @@ struct CueSky: View {
 private struct Sinking: ViewModifier {
     let cue: CueWatch
     let stands: Bool
+    let ducks: Bool
     let depth: CGFloat
 
     func body(content: Content) -> some View {
-        let up = stands ? 1 : cue.shown(.hold)
+        let up = ducks ? 0 : stands ? 1 : 1 - cue.shown(.talk)
         content.offset(y: Motion.reduced ? 0 : depth * (1 - up)).opacity(Motion.reduced ? up : 1).turning(with: cue)
+            .animation(Motion.travel ?? Motion.fade, value: ducks)
     }
 }
 
 extension CueSky {
     /// 页底到云面（Cue 脚下）的距离、Cue 的取景顶到云面的高：欢迎页的字排在这之上。
     static var reach: CGFloat { Sky.floor + side * feet }
-    /// 页底到 Cue 的头顶：它顶着的那一摞（`CueHold`）的下沿搁在这。只分醒着、睡着两处：醒着时换一拍头顶差不了几点，不跟着上下挪。
-    static func crown(asleep: Bool) -> CGFloat { Sky.floor + side * (feet - tier.crown(asleep ? .away : .waiting)) - sink }
+    /// 云面到 Cue 的头顶
+    fileprivate static func tall(asleep: Bool) -> CGFloat { side * (feet - tier.crown(asleep ? .away : .waiting)) - sink }
     /// 宽屏窗口里云面离窗底多高：右栏四边让出的那一截加上手机上的那一截，两处 Cue 离回复框一样远。
     static let windowFloor = Sky.floor + CuePanel.float
 
-    private static let side = CueAvatar.Size.stage.side
+    static let side = CueAvatar.Size.stage.side
     /// 脚踩的线在取景里的高度（占边长）：脚落在云面上
     private static let feet = tier.ground
     private static let tier = CueLine.Tier(side: side)

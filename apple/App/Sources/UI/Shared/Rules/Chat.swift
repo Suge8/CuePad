@@ -5,8 +5,6 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
     enum Role: Equatable, Sendable {
         case user, answer, pi, notice(ChatNotice), machine, preview
         case outgoing(DeliveryRequest)
-        /// 这一轮里先前的回复与子代理交回收成的一条（`Chat.traced`）
-        case trace([ChatEntry])
         /// 照他点的名叫来的一位（`cuepad call`），排在点名的那句话下面
         case call(HelperCall)
 
@@ -16,7 +14,7 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
             switch self {
             case .user, .answer, .outgoing: .you
             case .pi: .reply
-            case .notice, .machine, .preview, .trace, .call: nil
+            case .notice, .machine, .preview, .call: nil
             }
         }
     }
@@ -24,9 +22,14 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
     let id: UUID
     let role: Role
     let text: String
+    var at: Date?
     /// 回复：从你上一句话到它，过了多久
     var took: TimeInterval?
     var tools: ChatMessage.StoredTools?
+    /// 回复：这一轮里排在它前面、收进它的过程的，早的在前（`Chat.folded`）
+    var past: [ChatEntry] = []
+    /// 回复：它中途说的话还照在跑时那样摆在外面（`ChatDerived`）
+    var spoken = false
     var previews: [PreviewItem] = []
     var question: String?
     var fromCue = false
@@ -34,6 +37,9 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
     var caller: ChatCaller?
     /// 你说的这句在途时已经作为请求（`outgoing`）摆在对话里：落库后换成的这一条接在同一处，不再淡入一遍；还在飞的话按请求的编号接着认领（`SendFlight`）。
     var replaces: UUID?
+
+    /// 就是这一条，或收在它的过程里
+    func holds(_ id: UUID) -> Bool { self.id == id || past.contains { $0.id == id } }
 
     /// 你自己说的：Cue 代发的、叫它来的会话说的不算
     var isMine: Bool { role.speaker == .you && !fromCue && caller == nil }
@@ -131,8 +137,9 @@ nonisolated enum Chat {
             if role == .user { asked = message.at }
             let origin = message.origin(origins)
             entries.append(ChatEntry(
-                id: message.id, role: role, text: message.text, took: role == .pi ? asked.map(message.at.timeIntervalSince) : nil, tools: message.storedTools,
-                fromCue: origin == .cue, caller: ChatCaller(origin, names: callers), replaces: message.deliveryID.flatMap { requested.contains($0) ? $0 : nil }))
+                id: message.id, role: role, text: message.text, at: message.at, took: role == .pi ? asked.map(message.at.timeIntervalSince) : nil,
+                tools: message.storedTools, fromCue: origin == .cue, caller: ChatCaller(origin, names: callers),
+                replaces: message.deliveryID.flatMap { requested.contains($0) ? $0 : nil }))
             if let ticket = message.deliveryID { entries += (helpers[ticket] ?? []).map { ChatEntry(id: $0.id, role: .call($0), text: $0.asked) } }
         }
         place(before: nil)
@@ -140,60 +147,31 @@ nonisolated enum Chat {
         return entries
     }
 
-    struct Process: Equatable {
-        struct Count: Equatable {
-            let kind: ChatMessage.Tools.Kind
-            let count: Int
-            let spoken: String
-        }
+    /// 过程的一拍：说一句，接着做几步。开头没说就做的那几步没有话；说完没做事的 `steps` 是空的。
+    struct Beat: Hashable, Identifiable {
+        let said: Int?
+        let steps: Range<Int>
 
-        var counts: [Count] = []
-        var steps: String?
-        var recached: String?
-
-        var spoken: Dotted { Dotted(counts.map(\.spoken) + [steps]) }
+        var id: Int { said ?? steps.lowerBound }
     }
 
-    static func process(_ tools: ChatMessage.Tools?) -> Process? {
-        guard let tools else { return nil }
-        let recached = tools.cache?.recached.map { String(localized: "缓存失效，重读 \(CueContext.tokens($0))") }
-        guard tools.steps > 0 else { return recached.map { Process(recached: $0) } }
-        let edits = tools.items.count { $0.kind == .edit && !$0.failed }
-        var counts = [Process.Count(kind: .edit, count: edits, spoken: String(localized: "改了 \(edits) 个文件"))]
-        let complete = tools.steps == tools.items.count { $0.kind != .said }
-        if complete { counts += looks(tools.items) }
-        counts.removeAll { $0.count == 0 }
-        return Process(counts: counts, steps: complete && !counts.isEmpty ? nil : String(localized: "共 \(tools.steps) 步"), recached: recached)
+    static func beats(_ items: [ChatMessage.Tools.Item]) -> [Beat] {
+        let said = items.indices.filter { items[$0].kind == .said }, opening = 0..<(said.first ?? items.count)
+        return (opening.isEmpty ? [] : [Beat(said: nil, steps: opening)]) + zip(said, said.dropFirst() + [items.count]).map { Beat(said: $0, steps: ($0 + 1)..<$1) }
     }
 
-    enum ProcessPart: Hashable, Identifiable {
-        case steps(Range<Int>)
-        case said(Int)
-
-        var id: Int {
-            switch self {
-            case .steps(let range): range.lowerBound
-            case .said(let index): index
-            }
-        }
+    struct Count: Equatable {
+        let kind: ChatMessage.Tools.Kind
+        let count: Int
+        let spoken: String
     }
 
-    static func parts(_ items: [ChatMessage.Tools.Item]) -> [ProcessPart] {
-        var parts: [ProcessPart] = [], start = 0
-        for (index, item) in items.enumerated() where item.kind == .said {
-            if index > start { parts.append(.steps(start..<index)) }
-            parts.append(.said(index))
-            start = index + 1
-        }
-        if items.count > start { parts.append(.steps(start..<items.count)) }
-        return parts
-    }
-
-    static func looks(_ items: some Collection<ChatMessage.Tools.Item>) -> [Process.Count] {
-        func count(_ kind: ChatMessage.Tools.Kind) -> Int { items.count { $0.kind == kind } }
-        let commands = count(.command), reads = count(.read), searches = count(.search), others = count(.other)
+    static func counts(_ steps: some Collection<ChatMessage.Tools.Item>) -> [Count] {
+        func count(_ kind: ChatMessage.Tools.Kind) -> Int { steps.count { $0.kind == kind } }
+        let edits = count(.edit), commands = count(.command), reads = count(.read), searches = count(.search), others = count(.other)
         return [
-            Process.Count(kind: .command, count: commands, spoken: String(localized: "跑了 \(commands) 条命令")),
+            Count(kind: .edit, count: edits, spoken: String(localized: "改了 \(edits) 个文件")),
+            .init(kind: .command, count: commands, spoken: String(localized: "跑了 \(commands) 条命令")),
             .init(kind: .read, count: reads, spoken: String(localized: "读了 \(reads) 个文件")),
             .init(kind: .search, count: searches, spoken: String(localized: "搜了 \(searches) 次")),
             .init(kind: .other, count: others, spoken: String(localized: "\(others) 次工具")),
@@ -233,28 +211,6 @@ nonisolated enum Chat {
     static func landed(_ pending: ChatMessage.Tools, in reply: ChatMessage?) -> Bool {
         guard let reply else { return false }
         return !keys(pending).isDisjoint(with: keys(reply.tools).union([reply.id.uuidString]))
-    }
-
-    enum ProcessRow: Hashable {
-        case step(Int)
-        case looks(Range<Int>)
-    }
-
-    static let foldedLooks = 3
-
-    static func rows(_ items: ArraySlice<ChatMessage.Tools.Item>, settled: Bool) -> [ProcessRow] {
-        guard settled else { return items.indices.map(ProcessRow.step) }
-        var rows: [ProcessRow] = [], start = items.startIndex
-        func close(at end: Int) {
-            rows += end - start >= foldedLooks ? [.looks(start..<end)] : (start..<end).map(ProcessRow.step)
-            start = end + 1
-        }
-        for index in items.indices where items[index].kind.acts {
-            close(at: index)
-            rows.append(.step(index))
-        }
-        close(at: items.endIndex)
-        return rows == [.looks(items.indices)] ? items.indices.map(ProcessRow.step) : rows
     }
 
     static func diffLabel(added: Int?, removed: Int?) -> String {

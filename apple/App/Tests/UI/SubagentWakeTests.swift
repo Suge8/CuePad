@@ -15,7 +15,8 @@ struct SubagentWakeTests {
         let store = rig.store
         let workspace = Workspace(services: rig.services)
         try await say("请建个任务并开工", in: workspace, rig)
-        try await eventually("开工这一轮做完") { try await store.cueState()?.state == .known(.settled) && rig.model.answered("开新会话") }
+        try await eventually("请了 Mac 开新会话") { rig.model.answered("开新会话") }
+        try await rig.roundDone()
         try await eventually("执行器开出会话") { !rig.app.host.extensions.isEmpty }
         let session = try #require(rig.app.host.extensions.values.first)
         let task = try #require(try await store.cueBoard().tasks.first?.task)
@@ -48,7 +49,7 @@ struct SubagentWakeTests {
         try await eventually("歇下写进库") { try await store.sessions(matching: session.sessionID).first?.state == .known(.settled) }
         try file.reply("子代理做完：测试全过")
         try await rig.message(.cue, containing: "登录页那边歇下了")
-        try await eventually("这一轮做完") { try await store.cueState()?.state == .known(.settled) }
+        try await rig.roundDone()
         let woke = rig.rounds.filter { $0.wake.isSessionActivity }
         #expect(woke.count == 1)
         #expect(woke.first?.sent.first?.contains("（最新的回答）：\n      子代理做完：测试全过") == true, "\(woke.map(\.sent))")
@@ -82,7 +83,7 @@ struct SubagentWakeTests {
         rig.jump(to: due)
 
         try await rig.message(.cue, containing: "子代理那边停住了")
-        try await eventually("这一轮做完") { try await store.cueState()?.state == .known(.settled) && rig.rounds.contains { $0.wake.isSessionActivity } }
+        try await rig.roundDone()
         let woke = rig.rounds.filter { $0.wake.isSessionActivity }
         #expect(woke.count == 1)
         let stalled = try #require(woke.first)

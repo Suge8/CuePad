@@ -47,6 +47,26 @@ extension EnvironmentValues {
     #endif
 }
 
+/// 会盖住整页的几种，各开着没有：浮出、浮着的输入、搜索、点开盖上来的那一页、抽屉、手机的侧栏。哪一样变了，底下就可能刚露出来，不管那一层是点掉的、按 Esc 收的还是自己没了。
+/// 不并成一个"盖没盖着"：宽窄互换时抽屉的开关留在那儿，并起来就一直是真，别的一层撤走时看不出来。
+/// 系统的菜单与 sheet 不在内，它们没有一处"开着"可问。换页、回到前台看 `PageActive`。
+@propertyWrapper struct PageCovers: DynamicProperty {
+    @Environment(Workspace.self) private var workspace
+    @Environment(PanelHost.self) private var panels: PanelHost?
+    #if os(iOS)
+    @Environment(ModalHost.self) private var modals: ModalHost?
+    #endif
+
+    var wrappedValue: [Bool] {
+        #if os(macOS)
+        let floating = [panels?.shown.contains(where: \.open) == true]
+        #else
+        let floating = [panels?.shown != nil, modals?.modal != nil, workspace.newSession != nil, workspace.newTask != nil, workspace.outbox != nil]
+        #endif
+        return floating + [workspace.searching, workspace.overlay != nil, workspace.railDrawer, workspace.cueDrawer, workspace.sidebarOpen]
+    }
+}
+
 enum PanelStyle: Equatable {
     case sheet
     case bare(from: CGRect?)

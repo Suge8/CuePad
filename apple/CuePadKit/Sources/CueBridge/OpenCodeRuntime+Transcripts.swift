@@ -6,14 +6,10 @@ import OSLog
 extension OpenCodeRuntime {
     static func path(_ sessionID: String) -> String { "opencode:\(sessionID)" }
 
-    public func transcript(of session: IndexedSession, files: AttachmentFiles) async throws -> SessionTranscript {
-        let hosted = try await store.hostedSessionIDs(of: .opencode, host: hostID)
-        guard sessions[session.id] != nil || hosted.contains(session.id) else {
-            throw BridgeError.unknownSession(session.id)
-        }
-        let connection = try await ensureService()
-        let info = try await connection.client.get(OpenCodeData<OpenCodeSessionInfo>.self, "/api/session/\(session.id)").data
-        return try await OpenCodeHistory.read(connection.client, info, from: nil, files: files).transcript
+    public func restoreTranscript(of session: IndexedSession) async throws {
+        if try await store.hostedSessionIDs(of: .opencode, host: hostID).contains(session.id) { _ = try await ensureService() }
+        guard sessions[session.id] != nil else { throw BridgeError.unknownSession(session.id) }
+        enqueueIngest(session.id, urgent: true)
     }
 
     public func stepDetail(_ calls: [String], of session: IndexedSession) async throws -> ToolCallDetail {
@@ -36,18 +32,20 @@ extension OpenCodeRuntime {
         do {
             let stored = Dictionary(
                 try await store.indexedSessions().filter { $0.agent == .opencode }.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let broken = try await store.brokenTranscripts(of: .opencode)
             guard self.connection === connection else { return }
             var summaries: [SessionUpsert] = []
-            let recent = Date().addingTimeInterval(-transcriptWindow)
+            let window = Date().addingTimeInterval(-transcriptWindow)
             for info in infos {
-                if let indexed = stored[info.id], abs(indexed.lastActivityAt.timeIntervalSince(info.updatedAt)) < 0.001 { continue }
-                if info.updatedAt > recent {
+                let recent = info.updatedAt > window
+                if let indexed = stored[info.id], abs(indexed.lastActivityAt.timeIntervalSince(info.updatedAt)) < 0.001, !(recent && broken.contains(info.id)) { continue }
+                if recent {
                     enqueueIngest(info.id, urgent: false)
                 } else {
                     summaries.append(SessionUpsert(session: indexed(info, firstMessage: nil), checkpoint: nil, transcript: nil))
                 }
             }
-            if !summaries.isEmpty { try await store.upsertSessions(summaries, host: hostID) }
+            if !summaries.isEmpty { _ = try await store.upsertSessions(summaries, host: hostID) }
             guard self.connection === connection else { return }
             await dropIndex(gone)
         } catch {
@@ -97,15 +95,18 @@ extension OpenCodeRuntime {
         guard let connection else { return }
         do {
             let info = try await connection.client.get(OpenCodeData<OpenCodeSessionInfo>.self, "/api/session/\(sessionID)").data
-            let (next, transcript) = try await OpenCodeHistory.read(connection.client, info, from: try await checkpoint(of: sessionID), files: store.files)
+            let from = try await store.isTranscribed(sessionID) ? checkpoint(of: sessionID) : nil
+            let (next, transcript) = try await OpenCodeHistory.read(connection.client, info, from: from, files: store.files)
             guard self.connection === connection, sessions[sessionID] != nil else { return }
-            checkpoints[sessionID] = next
-            try await store.upsertSessions(
+            let broken = try await store.upsertSessions(
                 [SessionUpsert(
                     session: indexed(info, firstMessage: next.history.firstMessage), checkpoint: try JSONEncoder().encode(next),
-                    transcript: transcript)],
+                    transcript: transcript, whole: from == nil)],
                 host: hostID)
-            if self.connection === connection, sessions[sessionID]?.firstMessage == nil, let first = next.history.firstMessage {
+            guard broken.isEmpty else { return enqueueIngest(sessionID, urgent: true) }
+            guard self.connection === connection else { return }
+            checkpoints[sessionID] = next
+            if sessions[sessionID]?.firstMessage == nil, let first = next.history.firstMessage {
                 sessions[sessionID]?.firstMessage = first
                 publish(sessionID)
             }

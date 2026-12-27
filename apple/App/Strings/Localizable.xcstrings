@@ -256,22 +256,6 @@
         }
       }
     },
-    "%@ 之后不再记得它，找不回来" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ will forget this. This can’t be undone."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 之后不再记得它，找不回来"
-          }
-        }
-      }
-    },
     "%@ 停下不值班了：对它说的话、定时都没人接" : {
       "localizations" : {
         "en" : {
@@ -820,22 +804,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 等你回答"
-          }
-        }
-      }
-    },
-    "%@ 自己记下的事和你说过的话。重点每次都会看，其余的越早越概括，用到时再翻。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What %@ noted and what you told it. Pinned ones are read every time; older ones are summarized and looked up when needed."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 自己记下的事和你说过的话。重点每次都会看，其余的越早越概括，用到时再翻。"
           }
         }
       }
@@ -2107,34 +2075,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 条记录没能同步"
-          }
-        }
-      }
-    },
-    "%lld 次交回" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld subagent result"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld subagent results"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 次交回"
           }
         }
       }
@@ -4678,6 +4618,12 @@
       "shouldTranslate" : false
     },
     "·" : {
+      "localizations" : {
+
+      },
+      "shouldTranslate" : false
+    },
+    "​%@⁠ " : {
       "localizations" : {
 
       },
@@ -7743,34 +7689,6 @@
         }
       }
     },
-    "先前 %lld 段回复" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld earlier reply"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld earlier replies"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "先前 %lld 段回复"
-          }
-        }
-      }
-    },
     "先在 Mac 上打开 CuePad" : {
       "localizations" : {
         "en" : {
@@ -8175,6 +8093,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "其他"
+          }
+        }
+      }
+    },
+    "其余" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything else"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其余"
           }
         }
       }
@@ -13275,6 +13209,22 @@
         }
       }
     },
+    "已忘掉" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forgotten"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已忘掉"
+          }
+        }
+      }
+    },
     "已忙 %@" : {
       "localizations" : {
         "en" : {
@@ -14315,18 +14265,18 @@
         }
       }
     },
-    "忘掉这一条？" : {
+    "忘掉记忆" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Forget this?"
+            "value" : "Forget memory"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "忘掉这一条？"
+            "value" : "忘掉记忆"
           }
         }
       }
@@ -15895,22 +15845,6 @@
         }
       }
     },
-    "撤销完成" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Undo complete"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "撤销完成"
-          }
-        }
-      }
-    },
     "操作失败，请检查 Mac 上的资料库" : {
       "localizations" : {
         "en" : {
@@ -16259,6 +16193,38 @@
         }
       }
     },
+    "改好了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改好了"
+          }
+        }
+      }
+    },
+    "改好了（↩）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save (↩)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改好了（↩）"
+          }
+        }
+      }
+    },
     "改定时" : {
       "localizations" : {
         "en" : {
@@ -16275,6 +16241,22 @@
         }
       }
     },
+    "改记忆" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit memory"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改记忆"
+          }
+        }
+      }
+    },
     "改过" : {
       "localizations" : {
         "en" : {
@@ -16287,6 +16269,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "改过"
+          }
+        }
+      }
+    },
+    "改这一条" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit this memory"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改这一条"
+          }
+        }
+      }
+    },
+    "放下" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put away"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放下"
+          }
+        }
+      }
+    },
+    "放下（Esc）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put away (Esc)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放下（Esc）"
           }
         }
       }
@@ -20419,6 +20449,22 @@
         }
       }
     },
+    "清空就是忘掉" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear it to forget"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清空就是忘掉"
+          }
+        }
+      }
+    },
     "清空这台" : {
       "localizations" : {
         "en" : {
@@ -23199,22 +23245,6 @@
         }
       }
     },
-    "记一条" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add memory"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "记一条"
-          }
-        }
-      }
-    },
     "记下" : {
       "localizations" : {
         "en" : {
@@ -23243,6 +23273,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "记下灵感"
+          }
+        }
+      }
+    },
+    "记下的" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记下的"
           }
         }
       }
@@ -23291,6 +23337,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "记到 %@"
+          }
+        }
+      }
+    },
+    "记得 %lld 件事" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Remembers %lld thing"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Remembers %lld things"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "记得 %lld 件事"
           }
         }
       }
@@ -27091,6 +27165,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重点"
+          }
+        }
+      }
+    },
+    "重点每次都带给 Cue，用了上限的 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cue sees pinned memories every time. %@ of the limit used."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重点每次都带给 Cue，用了上限的 %@"
           }
         }
       }

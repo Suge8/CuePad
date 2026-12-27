@@ -10,7 +10,7 @@ import OSLog
 ///
 /// 会话不落进可读的文件，历史由这里经 ACP 记进库（与 OpenCode 一样，`AgentFacts.sessionFiles` 为 nil，接入时才起）：
 /// - 接入时与重新检查时（`recheck()`，上一遍还在跑就不再起）起一个 `agy acp` 列出全部会话（`session/list`，1.5.22 实测这一步要联网，所以不在每次回到前台时列）：列表报的最后活动时刻与库里的不同的才重读，近期的经 `session/load` 读回放成对话，
-///   更早的只记名字与时刻，点开时再读（`transcript(of:)`）；列表里没有了的从库里删掉；什么都没变的一趟不写库。在 CuePad 里开着的会话不重读（同一会话两个进程同开会出事）。
+///   更早的只记名字与时刻，点开时再读（`restoreTranscript(of:)`）；列表里没有了的从库里删掉；什么都没变的一趟不写库。在 CuePad 里开着的会话不重读（同一会话两个进程同开会出事）。
 /// - 托管着的会话，它的进程报什么记什么（`AgyHistory`）：接着时的回放加之后的实况。
 @MainActor
 public final class AgyRuntime: AgentRuntime {
@@ -103,9 +103,13 @@ public final class AgyRuntime: AgentRuntime {
         }
     }
 
-    public func transcript(of session: IndexedSession, files: AttachmentFiles) async throws -> SessionTranscript {
-        let read = try await reread(session, files: files)
-        return SessionTranscript(sessionID: session.id, messages: read.transcript.messages, recap: read.checkpoint.projectedRecap)
+    /// 托管着的，手上就是整段：同一会话不另起进程读。另起进程读的工夫里在 CuePad 接着用了，读出来的已经旧了，也写手上这份
+    public func restoreTranscript(of session: IndexedSession) async throws {
+        if live[session.id] == nil {
+            let read = try await reread(session, files: store.files)
+            if live[session.id] == nil { return try await store.restoreTranscript(read.whole) }
+        }
+        await save(session.id)
     }
 
     public func stepDetail(_ calls: [String], of session: IndexedSession) async throws -> ToolCallDetail {
@@ -130,7 +134,6 @@ public final class AgyRuntime: AgentRuntime {
         } catch {
             Self.log.error("记 Antigravity 会话 \(sessionID, privacy: .public) 的对话失败：\(String(describing: error), privacy: .public)")
         }
-        guard replaying[sessionID] == nil else { return }
         switch record {
         case .said, .ended: Task { await save(sessionID) }
         case .update(let update) where update["sessionUpdate"]?.string == "session_info_update": Task { await save(sessionID) }
@@ -144,24 +147,19 @@ public final class AgyRuntime: AgentRuntime {
     }
 
     private func save(_ sessionID: String) async {
-        guard let history = live[sessionID], history.round > 0 else { return }
-        live[sessionID]?.transcript.messages = []
+        guard replaying[sessionID] == nil, let history = live[sessionID], history.round > 0 else { return }
         do {
-            try await store.upsertSessions([upsert(history, at: history.checkpoint.lastActivity ?? .now, transcript: true)], host: hostID)
+            _ = try await store.upsertSessions([upsert(history, at: history.checkpoint.lastActivity ?? .now)], host: hostID)
         } catch {
-            let later = live[sessionID]?.transcript.messages ?? []
-            live[sessionID]?.transcript.messages = history.transcript.messages + later
             Self.log.error("写 Antigravity 会话 \(sessionID, privacy: .public) 的对话失败：\(String(describing: error), privacy: .public)")
         }
     }
 
-    private func upsert(_ history: AgyHistory, at: Date, transcript: Bool) -> SessionUpsert {
+    private func upsert(_ history: AgyHistory, at: Date) -> SessionUpsert {
         let info = history.history
         let indexed = IndexedSession(
             id: info.sessionID ?? "", path: Self.path(info.sessionID ?? ""), cwd: info.cwd ?? "", title: info.displayName, lastActivityAt: at, agent: .agy)
-        return SessionUpsert(
-            session: indexed, checkpoint: nil,
-            transcript: transcript ? SessionTranscript(sessionID: indexed.id, messages: history.transcript.messages, recap: history.checkpoint.projectedRecap) : nil)
+        return SessionUpsert(session: indexed, checkpoint: nil, transcript: history.whole, whole: true)
     }
 
     private func index() async {
@@ -174,15 +172,18 @@ public final class AgyRuntime: AgentRuntime {
                 var wrote = false
                 for (session, title) in listed {
                     try Task.checkCancellation()
-                    if let known = stored[session.id], abs(known.timeIntervalSince(session.lastActivityAt)) < 0.001 { continue }
+                    let known = stored[session.id]
+                    if let known, abs(known.timeIntervalSince(session.lastActivityAt)) < 0.001 { continue }
                     guard bridge.session(sessionID: session.id) == nil else { continue }
                     wrote = true
                     let upsert = if session.lastActivityAt > recent {
-                        upsert(try await replay(session, title: title, files: store.files, on: connection), at: session.lastActivityAt, transcript: true)
+                        upsert(try await replay(session, title: title, files: store.files, on: connection), at: session.lastActivityAt)
                     } else {
                         SessionUpsert(session: session, checkpoint: nil, transcript: nil)
                     }
-                    try await store.upsertSessions([upsert], host: hostID)
+                    // 列出之后在 CuePad 里又用过：那边写的（`save`）更新
+                    guard try await store.indexedSession(session.id)?.lastActivityAt == known else { continue }
+                    _ = try await store.upsertSessions([upsert], host: hostID)
                 }
                 // 托管着的也留：列的工夫里新开的，列表里还没有它
                 let kept = Set(listed.map(\.session.id)).union(live.keys)

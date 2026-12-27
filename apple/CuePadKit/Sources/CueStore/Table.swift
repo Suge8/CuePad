@@ -1,7 +1,7 @@
 public enum Table: String, Codable, Sendable, CaseIterable {
   case projects, cards, sendRecords, attachments, piSessions, projectDirectories
   case piSessionStates, agentCatalogs, deliveryRequests, directoryBindings, piMessages, previews, accountQuotas
-  case cueMessages, cueLines, cueProfile, cueState, marks, cueSummaries, macPresence, macAgents, sessionViewers, agentLibraries, agentLibraryFiles
+  case cueMessages, cueLines, cueProfile, cueState, marks, macPresence, macAgents, sessionViewers, agentLibraries, agentLibraryFiles
   case activityDestinations
   case writeCounter
   case syncRecords
@@ -63,7 +63,7 @@ extension Table {
     case .agentLibraryFiles: LibraryFileText.self
     case .sessionViewers: Viewer.self
     case .activityDestinations: ActivityDestination.self
-    case .marks, .projectDirectories, .cueSummaries, .writeCounter, .syncRecords: nil
+    case .marks, .projectDirectories, .writeCounter, .syncRecords: nil
     }
   }
 

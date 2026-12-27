@@ -41,6 +41,8 @@ private struct SessionPageBody: View {
     @State private var led: UUID?
     /// 他离开这一页了，离开时对话停在最新处：摆着的可以收进经过（`ChatDerived`）。往上翻着看到一半离开的不收，回来还在原处
     @State private var away = false
+    /// 他点了回复框上的批注要回去的那条回复（`ChatDerived`）
+    @State private var sought: UUID?
 
     init(_ route: SessionRoute, column: Workspace.Column) {
         id = route.id
@@ -55,7 +57,7 @@ private struct SessionPageBody: View {
         let digest = shown
         let session = digest?.session ?? lastSeen
         let chat = derived.refresh(
-            stored == nil ? nil : digest, at: services.speech, noted: Set(services.settings.replyNotes(for: id).map(\.entry)), away: away)
+            stored == nil ? nil : digest, at: services.speech, noted: Set(services.settings.replyNotes(for: id).map(\.entry)), sought: sought, away: away)
         let name = digest?.name(at: services.speech) ?? TaskName(title: nil, session: session?.title).or(place: session?.folder)
         Group {
             if workspace.layout == .wide {
@@ -68,7 +70,7 @@ private struct SessionPageBody: View {
                                     crumb: .init(digest?.project, in: workspace), title: name.title, step: name.step,
                                     handle: pane, close: workspace.isSplit ? { workspace.closeColumn(column) } : nil,
                                     menu: { if secondary { menu(session, digest) } },
-                                    marks: { SessionPaneMarks(session: session, ended: session.staysEnded(by: digest?.delivery, at: services.speech), tier: digest?.tier.map { CueTierButton(sessionID: session.sessionID, tier: $0) }) },
+                                    marks: { SessionPaneMarks(session: session, ended: session.staysEnded(by: digest?.delivery, at: services.speech), done: finished(session, digest), tier: digest?.tier.map { CueTierButton(sessionID: session.sessionID, tier: $0) }) },
                                     tools: { if let route = workspace.session(in: column) { LivePreviewTool(session: route) } })
                             }
                             .contextMenu { if secondary { menu(session, digest) } }
@@ -82,7 +84,7 @@ private struct SessionPageBody: View {
                     .modifier(SessionHeader(
                         follow: $follow, title: name.title,
                         menu: session.map { menu($0, digest, tier: digest?.tier) },
-                        detail: session.map { SessionSubtitle(session: $0, step: name.step, delivery: digest?.delivery, tier: digest?.tier, ending: ending(digest)) },
+                        detail: session.map { SessionSubtitle(session: $0, step: name.step, delivery: digest?.delivery, tier: digest?.tier, ending: ending(digest), done: finished($0, digest)) },
                         trailing: LivePhoneTool(session: id, zoom: zoom)))
                     .livePhoneCover(id, zoom: zoom)
                 #endif
@@ -188,6 +190,12 @@ private struct SessionPageBody: View {
         #endif
     }
 
+    /// 它那件事做完了，也没在接着做：是哪件。
+    private func finished(_ session: SessionState, _ digest: SessionDigest?) -> UUID? {
+        guard let task = digest?.task, task.isDone, !session.runtimeState.isWorking else { return nil }
+        return task.id
+    }
+
     private func ending(_ digest: SessionDigest?) -> Bool {
         MacDelivery.endProgress(digest?.deliveries ?? [], at: services.speech)?.inTransit == true
     }
@@ -200,7 +208,7 @@ private struct SessionPageBody: View {
 
     private func reply(_ session: SessionState?, _ digest: SessionDigest?, _ chat: ChatDerived.Facts) -> some View {
         FloatingReply {
-            self.chat(session, digest, chat)
+            self.chat(session, digest, chat).changeSwell(digest?.task?.id)
         } reply: {
             if let session {
                 Group {
@@ -231,7 +239,10 @@ private struct SessionPageBody: View {
     }
 
     private func dock(_ session: SessionState, _ digest: SessionDigest?, _ chat: ChatDerived.Facts) -> SessionDock {
-        SessionDock(session: session, digest: digest, chat: chat, revealNote: { follow.seek($0.entry) }, go: { workspace.openSession($0.id, sessionID: $0.sessionID, in: column) }) { follow.sent() }
+        SessionDock(session: session, digest: digest, chat: chat, finished: finished(session, digest) != nil, revealNote: { note in
+            sought = note.entry
+            follow.seek(note.entry)
+        }, go: { workspace.openSession($0.id, sessionID: $0.sessionID, in: column) }) { follow.sent() }
     }
 
     /// 读到库再整段出现：对话从空变满不算"新内容"，不逐条淡入。读到前也排一个真的视图：这一页的 `.task` 与读库的 `.observing` 要等视图出现才启动。
@@ -307,6 +318,8 @@ private struct DigestKey: Equatable {
 private struct SessionPaneMarks: View {
     let session: SessionState
     let ended: Bool
+    /// 它那件事做完了：写「已完成」，不写随之而来的休眠
+    let done: UUID?
     let tier: CueTierButton?
     @Environment(\.palette) private var palette
     #if os(macOS)
@@ -318,7 +331,12 @@ private struct SessionPaneMarks: View {
             #if os(macOS)
             if let head = GitHeads.shared.known[session.sessionID] { branch(head).transition(.opacity) }
             #endif
-            if ended {
+            if let done {
+                // 右边那颗先让开，字再显出来，不叠在它上面
+                DoneNote(work: done).font(Typography.caption).lineLimit(1).fixedSize()
+                    .padding(.trailing, PaneCell.pad)
+                    .transition(.asymmetric(insertion: .opacity.animation(Motion.fade.delay(Motion.Fade.duration)), removal: .opacity))
+            } else if ended {
                 EndedNote().font(Typography.caption).lineLimit(1).fixedSize()
                 .padding(.trailing, PaneCell.pad)
                 .transition(.opacity)
@@ -326,6 +344,7 @@ private struct SessionPaneMarks: View {
             if let tier { tier.frame(minWidth: PaneCell.side, minHeight: PaneCell.side) }
         }
         .animation(Motion.fade, value: ended)
+        .animation(Motion.glide ?? Motion.fade, value: done)
         #if os(macOS)
         // 分支换了（终端里切走、Agent 开了 worktree）跟着会话的状态变化重读。看着的时候换了，整颗胶囊一起动（显式的动画事务：
         // 只让这几样记号自己动的话，胶囊的框与它右边的钮是跳过去的）；头一次读到时这一块还在淡入，直接到位，不让右边的小人从还在显影的分支名上滑过去

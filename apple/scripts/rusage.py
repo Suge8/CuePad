@@ -40,7 +40,7 @@ NS = timebase.numer / timebase.denom
 # 就绪后还有收尾：SwiftUI 在优先级低的后台线程给新出现的视图类型
 # 算比较用的布局（AttributeGraph 的 TypeDescriptorCache）。模拟器里这一段有几十亿条指令，机器忙时被拖到半分钟以后，
 # 固定静置几秒就开窗，量到的是这段收尾而不是静置。收尾一阵一阵地来，阵与阵之间实测空过 9 秒。
-QUIET_RATE = 30e6  # 每秒指令低于它算安静：静置的 iOS 模拟器每秒几百万，收尾时每秒几亿起
+QUIET_RATE = 100e6  # 每秒指令低于它算安静：静置的 iOS 模拟器每秒几百万，Mac 每 2 秒扫一遍本机的网页服务（Workspace.liveScan）、那一秒四五千万（随本机进程数涨），收尾时每秒几亿起
 QUIET_SPAN = 15
 QUIET_LIMIT = 120  # 等到这么久还不安静就失败（CUEPAD_IDLE_ALLOW_NOISY=1 放行时照量、结果标 quiet=false）
 ALLOW_NOISY = os.environ.get("CUEPAD_IDLE_ALLOW_NOISY") == "1"

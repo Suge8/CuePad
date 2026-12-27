@@ -46,7 +46,7 @@ extension DebugScene {
             _ = try await store.addCueMessage(
                 .cue, text: String(localized: "好。拆成四步：复现、改成按首次加入时间排序、补 3 个重连用例、部署到预发。第一步已经复现了，现在在改排序。", table: "Demo"), task: order?.id)
             func stirred(_ kind: CueChange.Kind, _ session: String) -> CueWake { .sessionActivity([CueStir(kind: kind, session: session)]) }
-            let meeting = try await store.cueMemory().lines.first { $0.text.hasPrefix(String(localized: "周会是每周一上午十点", table: "Demo")) }
+            let meeting = try await store.cueMemory(pinned: false).first { $0.text.hasPrefix(String(localized: "周会是每周一上午十点", table: "Demo")) }
             for (wake, tools) in [
                 (stirred(.settled, "atlas"), process(
                     step(.read, String(localized: "看「发言轮次乱序」的近况", table: "Demo"), order), step(.talk, String(localized: "对 atlas 说：复现了，接着改", table: "Demo"), session: "atlas"))),

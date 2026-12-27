@@ -34,7 +34,7 @@ extension CueStore {
     guard !patterns.isEmpty else { return CueRecall() }
     let text = Self.recallText
     var found = CueRecall()
-    let line = try recallQuery(from: "cueLines", where: "1", hit: text, patterns, length: "length(text)", then: "createdAt DESC, id DESC")
+    let line = try recallQuery(from: "cueLines", where: "deletedAt IS NULL", hit: text, patterns, length: "length(text)", then: "createdAt DESC, id DESC")
     found.lines = try select(CueMemoryLine.self, where: line.condition, line.arguments, orderBy: line.orderBy, limit: limit)
     found.unlisted.lines = try unlisted("cueLines", line, limit)
     let message = try recallQuery(from: CueMessage.table.rawValue, where: "1", hit: text, patterns, length: "length(text)", then: "createdAt DESC, rowid DESC")

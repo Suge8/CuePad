@@ -92,17 +92,25 @@ extension Workspace {
 
 struct BoardColumnHeader: View {
     let column: TaskBoard.Column
-    let count: Int
-    var archives = false
+    let board: TaskBoard
     /// 名字前那个记号画不画：挨着项目范围那颗钮时不画（`BoardColumns.scoped`），两个三道杠并排认不出谁是谁。
     var marked = true
     @State private var wins = 0
     @State private var drawn: CGFloat = 1
     @Environment(\.palette) private var palette
     @Environment(Workspace.self) private var workspace
+    @Environment(AppServices.self) private var services
+
+    private var count: Int { board.count(column) }
+
+    /// 这一列里刚做完、光还亮着的最后一件：对勾跟着它重写一遍
+    private var finished: Int? {
+        guard column == .done else { return nil }
+        return services.stage.lights.filter { $0.value.kind == .done && board.column(of: .task($0.key)) == .done }.map(\.value.id).max()
+    }
 
     var body: some View {
-        let add = archives ? .archive(in: workspace) : LaneAdd.of(column, in: workspace)
+        let add = board.archives(column) ? .archive(in: workspace) : LaneAdd.of(column, in: workspace)
         let side = TaskMetrics.cardPadding, button = add == nil ? side : Self.edge + Self.add
         return ViewThatFits(in: .horizontal) {
             row.padding(.horizontal, button)
@@ -122,7 +130,7 @@ struct BoardColumnHeader: View {
         #endif
         .frame(height: Self.height)
         .glass(in: .capsule)
-        .onChange(of: count) { old, new in if column == .done, new == old + 1, !Motion.reduced { wins += 1 } }
+        .onChange(of: finished) { if finished != nil, !Motion.reduced { wins += 1 } }
         .task(id: wins) {
             guard wins > 0 else { return }
             drawn = 0

@@ -146,7 +146,7 @@ private struct ChatSegment: View, Equatable {
         self.session = session
         self.swapsInPlace = swapsInPlace
         self.newest = newest.flatMap { id in items.contains { $0.id == id } ? id : nil }
-        self.notes = notes.filter { note in items.contains { $0.id == note.entry } }
+        self.notes = notes.filter { note in items.contains { $0.holds(note.entry) } }
         bars = Dictionary(uniqueKeysWithValues: items.compactMap { item in bar(item.id).map { (item.id, $0) } })
         _opened = opened
     }
@@ -167,16 +167,7 @@ private struct ChatSegment: View, Equatable {
     }
 
     @ViewBuilder private func row(_ entry: ChatEntry, last: Bool) -> some View {
-        if case .trace(let earlier) = entry.role {
-            TraceLine(id: entry.id, earlier: earlier) { block($0, last: false) }
-        } else {
-            block(entry, last: last)
-        }
-    }
-
-    @ViewBuilder private func block(_ entry: ChatEntry, last: Bool) -> some View {
         switch entry.role {
-        case .trace: EmptyView()
         case .user:
             UserBubble(
                 id: entry.id, stored: entry.text, look: .session, fromCue: entry.fromCue, caller: entry.caller, fadesIn: entry.arrivesLate,
@@ -191,8 +182,9 @@ private struct ChatSegment: View, Equatable {
                 actions: MessageActions(text: entry.text, kind: .mine, session: MessageSession(session)))
         case .pi:
             ReplyBlock(
-                id: entry.id, text: entry.text, took: entry.took.map(SessionClock.took), tools: entry.tools?.value, session: session, notes: notes.filter { $0.entry == entry.id },
-                newest: entry.id == newest, bar: bars[entry.id], fadesIn: !swapsInPlace)
+                entry: entry, tools: entry.tools?.value, session: session, notes: notes.filter { entry.holds($0.entry) }, newest: entry.id == newest, bar: bars[entry.id],
+                fadesIn: !swapsInPlace
+            ) { if !entry.previews.isEmpty { sent(entry).padding(.bottom, Spacing.item) } }
         case .call(let call): HelperCard(call: call)
         case .notice(let notice) where notice.changesContext:
             ContextBoundary(id: entry.id, title: notice.label)
@@ -200,10 +192,13 @@ private struct ChatSegment: View, Equatable {
             RoundEndNote(notice: notice)
         case .machine:
             MachineCards(text: entry.text)
-        case .preview:
-            PreviewBatch(previews: entry.previews, group: entry.id.uuidString, reply: { workspace.quote($0, in: entry.id, of: session) }) {
-                opened = PreviewOpening(preview: $0, batch: entry.previews, group: entry.id.uuidString)
-            }
+        case .preview: sent(entry)
+        }
+    }
+
+    private func sent(_ entry: ChatEntry) -> some View {
+        PreviewBatch(previews: entry.previews, group: entry.id.uuidString, reply: { workspace.quote($0, in: entry.id, of: session) }) {
+            opened = PreviewOpening(preview: $0, batch: entry.previews, group: entry.id.uuidString)
         }
     }
 }
@@ -220,11 +215,22 @@ extension ChatSegment {
     }
 }
 
+extension ChatNotice {
+    var icon: Icon {
+        switch self {
+        case .compacted: .renew
+        case .declined: .declined
+        case .unreadable: .unknown
+        case .stopped, .truncated: .endSession
+        }
+    }
+}
+
 private struct RoundEndNote: View {
     let notice: ChatNotice
 
     var body: some View {
-        NoteLine(icon: notice == .declined ? .declined : notice == .unreadable ? .unknown : .endSession) { Text(verbatim: notice.label) }
+        NoteLine(icon: notice.icon) { Text(verbatim: notice.label) }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             .transition(.arrival)
@@ -243,7 +249,7 @@ extension Conversation {
 
 /// 手机会话页头的第二行只写这一页归谁、是不是最新：哪个 Agent 在做、交给 Cue 到哪一档、睡了还是正在睡、还在不在同步。
 /// Agent 此刻在做什么不写在这（发送中、运行工具、用了多久、几句没送到）：对话末尾的小人（`LiveRound`）、回复框、每句话旁的送达记号已经各说了一遍，
-/// 页头又只在滚到最新时才出现（`ChatFollow.showsHeader`），正是那几处都看得见的时候。一轮收尾的那一下震动仍从这里发。
+/// 页头又只在滚到最新时才出现（`ChatFollow.showsHeader`），正是那几处都看得见的时候。
 /// 叫来帮忙的会话，步骤那一格写的是哪一家（`TaskName`），Agent 记号已经写了，不写两遍。
 struct SessionSubtitle: View {
     let session: SessionState
@@ -251,18 +257,20 @@ struct SessionSubtitle: View {
     let delivery: DeliveryRequest?
     var tier: CueTier?
     var ending = false
+    /// 它那件事做完了
+    var done: UUID?
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
 
-    private enum Fact: Hashable { case step(String), agent, handed(CueTier), ending, ended, syncing }
+    private enum Fact: Hashable { case step(String), agent, handed(CueTier), ending, ended, done(UUID), syncing }
 
     private var facts: [Fact] {
         var facts: [Fact] = []
         if session.calledBy == nil, let step { facts.append(.step(step)) }
         if session.agentMark != nil { facts.append(.agent) }
         if let tier, tier != .yours { facts.append(.handed(tier)) }
-        if ending { facts.append(.ending) } else if session.staysEnded(by: delivery, at: services.speech) { facts.append(.ended) }
+        if let done { facts.append(.done(done)) } else if ending { facts.append(.ending) } else if session.staysEnded(by: delivery, at: services.speech) { facts.append(.ended) }
         if services.syncing.showsCatchingUp(on: session.hostID) { facts.append(.syncing) }
         return facts
     }
@@ -278,13 +286,13 @@ struct SessionSubtitle: View {
                 case .handed(let tier): Text("\(Image(Icon.cue)) \(Text(verbatim: String(localized: tier.title(workspace.cue.name))))").foregroundStyle(palette.signature)
                 case .ending: Text("正在休眠…").foregroundStyle(palette.ink3)
                 case .ended: EndedNote()
+                case .done(let work): DoneNote(work: work)
                 case .syncing: SyncingLabel()
                 }
             }
         }
         .font(Self.font).lineLimit(1)
         .relaySpot(session: session.sessionID)
-        .feelsTurnEnd(workspace.shownOnPage(session, delivery: delivery).status)
         .animation(Motion.fade, value: facts)
     }
 
@@ -315,22 +323,6 @@ struct SessionShownLabel: View {
             Text(shown.label).emphasis(shown.needsYou ? .bold : nil).foregroundStyle(shown.labelTint(palette))
                 .contentTransition(.opacity)
                 .animation(Motion.fade, value: shown)
-        }
-        .feelsTurnEnd(shown.status)
-    }
-}
-
-extension View {
-    /// 一轮收尾的那一下震动：停下等你、出错、做完各一种。
-    func feelsTurnEnd(_ status: SessionShown.Status) -> some View {
-        sensoryFeedback(trigger: status) { old, new in
-            guard case .working = old else { return nil }
-            return switch new {
-            case .asking, .cueAsking, .awaitsReply: .warning
-            case .failed, .delivery(.failed): .error
-            case .idle, .unread, .resting, .ended: .impact(flexibility: .soft, intensity: 0.6)
-            default: nil
-            }
         }
     }
 }

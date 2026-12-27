@@ -19,8 +19,8 @@ BOOT_TIMEOUT = 180
 # 一张的看守上限要装得下一次 simctl 自愈（超时 + shutdown + boot + 重做），不然第二次尝试被闹钟截断
 SHOT_HOLD = HOLD + 2 * SIMCTL_TIMEOUT + 2 * BOOT_TIMEOUT
 SETTINGS = "com.apple.Preferences"
-# 岛收起来、展开的转场是系统的，没有可等的信号
-ISLAND_SETTLE = 3
+# 岛收起来、展开，熄屏、亮屏的转场是系统的，没有可等的信号
+SYSTEM_SETTLE = 3
 
 
 class Sim:
@@ -77,11 +77,12 @@ class Sim:
         env = dict(os.environ, SIMCTL_CHILD_CUEPAD_LIBRARY_DIR=os.path.realpath(library), SIMCTL_CHILD_CUEPAD_SHOT_READY=ready)
         return int(self.run("launch", "--terminate-running-process", f"--stdout={self.log}", f"--stderr={self.log}", self.device, BUNDLE_ID, *args, env=env).rsplit(":", 1)[1])
 
-    def island(self, out):
-        """拍系统的灵动岛：把设置切到前台，App 退到后台岛才出来；先拍收起的（<图>-compact.png），在岛上长按，再拍展开的（<图>）。
-        调试预览（`-CuePadScene activity`）不受系统的约束——展开态封顶 160pt、内容裁在离岛边十几点以内——超出的在这里才看得到被截断。
-        用 axe 截：simctl io screenshot 拍不到岛那一层。"""
-        compact = re.sub(r"(\.png)?$", "-compact.png", out, count=1)
+    def live_activity(self, out):
+        """拍系统画的实时活动，三张：把设置切到前台，App 退到后台岛才出来，拍收起的（<图>-compact.png）；在岛上长按，拍展开的（<图>）；
+        按两下锁屏键（头一下熄屏，再一下亮在锁屏上），拍锁屏那张卡（<图>-lock.png），上划解锁。
+        调试预览（`-CuePadScene activity`）不受系统的约束——展开态封顶 160pt、内容裁在离岛边十几点以内、锁屏给底染色——在这里才看得到。
+        岛用 axe 截：simctl io screenshot 拍不到那一层。锁屏用 simctl 截：axe 把颜色按广色域多换算一遍，偏艳。"""
+        compact, locked = (re.sub(r"(\.png)?$", f"-{name}.png", out, count=1) for name in ("compact", "lock"))
 
         def axe(*args):
             try:
@@ -90,16 +91,22 @@ class Sim:
                 die(f"axe {args[0]} 失败：{(e.stderr or e.stdout).strip()}")
 
         self.run("launch", self.device, SETTINGS)
-        time.sleep(ISLAND_SETTLE)
+        time.sleep(SYSTEM_SETTLE)
         axe("screenshot", "--output", compact)
         with open(compact, "rb") as f:
-            width = struct.unpack(">I", f.read(20)[16:])[0]
-        # 岛在屏幕顶上正中（手机都是 3 倍屏）
-        axe("touch", "-x", str(width // 6), "-y", "28", "--down", "--up", "--delay", "1.2")
+            # 手机都是 3 倍屏
+            width, height = (side // 3 for side in struct.unpack(">II", f.read(24)[16:]))
+        middle = str(width // 2)
+        axe("touch", "-x", middle, "-y", "28", "--down", "--up", "--delay", "1.2")
         time.sleep(1)
         axe("screenshot", "--output", out)
+        for _ in range(2):
+            axe("button", "lock")
+            time.sleep(SYSTEM_SETTLE)
+        self.run("io", self.device, "screenshot", locked)
+        axe("swipe", "--start-x", middle, "--start-y", str(height - 10), "--end-x", middle, "--end-y", str(height // 4))
         subprocess.run(["xcrun", "simctl", "terminate", self.device, SETTINGS], capture_output=True, timeout=SIMCTL_TIMEOUT)
-        print(compact, flush=True)
+        print(compact, locked, sep="\n", flush=True)
 
     def terminate(self):
         """收尾，尽力而为：没在跑会报错，卡住了下一次 launch 也带 --terminate-running-process；横着的转回竖屏（下一次 launch 照样会摆）。"""
@@ -170,7 +177,7 @@ def sim(cmd, platform, device, app, shots):
                     rec = recorder(device, shot.out)
                     stop_recording(rec)
                 elif flag(shot.args, "-CuePadLiveActivity") == "YES":
-                    s.island(shot.out)
+                    s.live_activity(shot.out)
                 else:
                     s.run("io", device, "screenshot", shot.out)
         finally:

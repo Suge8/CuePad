@@ -27,15 +27,15 @@ extension CueKeeper {
             guard let runtime = settings.runtime.known, let launch = try await setup.launch(runtime) else {
                 return await broke(ShownText("这台 Mac 上没有找到 \(settings.runtime.rawValue)"))
             }
-            let memory = CueMemoryView(try await store.cueMemory())
+            let pinned = try await store.cueMemory(pinned: true)
             let brain = try await startBrain(
                 runtime, launch, model: settings.model, effort: settings.effort, fast: settings.fast,
-                systemPrompt: CuePrompt.system(name: profile.name, memory: memory, agents: launch.agents, runtime: runtime, interface: .current),
+                systemPrompt: CuePrompt.system(name: profile.name, pinned: pinned, agents: launch.agents, runtime: runtime, interface: .current),
                 tools: ["--wait", "\(setup.timing.sayWait)"])
             shifts += 1
             let id = shifts, input = input
             phase = .running(Shift(
-                id: id, brain: brain, pinned: memory.pinned.map(\.id), startedAt: now, failures: failures))
+                id: id, brain: brain, pinned: pinned.map(\.id), startedAt: now, failures: failures))
             Task { for await event in brain.events { input.yield(.brain(id, event)) } }
             Self.log.notice("Cue 第 \(id) 个班次开始（\(runtime.rawValue, privacy: .public)）")
         } catch HostedSessionError.modelUnusable(let why) {
@@ -76,7 +76,7 @@ extension CueKeeper {
                 round.failure = round.failure ?? reason.text
                 close(round)
                 retrying = round.failure
-                if let woke = turn.selfStarted, !Setback.supersedable(woke) { await setBack(reason.text, retrying: woke) }
+                if let woke = turn.selfStarted, !Setback.supersedable(woke) { setBack(reason.text, told: turn.told, retrying: woke) }
             }
             await retire(shift)
             speech.offer(nil)
@@ -114,7 +114,7 @@ extension CueKeeper {
             if turn == nil {
                 let round = beginRound(.message, sent: [], at: now)
                 updateShift {
-                    $0.turn = Turn(answersYou: true, round: round, delivered: $0.taken)
+                    $0.turn = Turn(answersYou: true, round: round, delivered: $0.taken, told: marks)
                     $0.taken = []
                 }
             }
@@ -188,14 +188,14 @@ extension CueKeeper {
                 if finished.replay {
                     await replay(finished, failure: failure)
                 } else if later {
-                    if let woke = finished.selfStarted { await setBack(failure, retrying: woke, stops: finished.stops) }
-                    if !finished.delivered.isEmpty { await setBack(failure, retrying: .message, holding: finished.delivered) }
+                    if let woke = finished.selfStarted { setBack(failure, told: finished.told, retrying: woke, stops: finished.stops) }
+                    if !finished.delivered.isEmpty { setBack(failure, told: finished.told, retrying: .message, holding: finished.delivered) }
                     await giveBack(finished.delivered)
                 }
             } else {
                 setbacks = setbacks.filter { $0.wake != finished.round.wake && ($0.stuck || !$0.supersedable) }.map { held in
                     var held = held
-                    held.due(now)
+                    held.hurry(now, with: brainSettings)
                     return held
                 }
                 if case .schedule(let fires) = finished.selfStarted {
@@ -213,7 +213,8 @@ extension CueKeeper {
                     progress.worked = worked
                 }
                 await markTold(finished.round)
-                await advanceBaseline(from: finished.mark, seen: finished.round.startedAt)
+                progress.marks = finished.told
+                save()
             }
         case .exited(let reason):
             await broke(reason.map { ShownText("大脑退出了（\($0.embedded)）") } ?? ShownText("大脑退出了"))
@@ -298,27 +299,11 @@ extension CueKeeper {
     }
 
     func changes(at now: Date) async throws -> [CueChange] {
-        try await store.cueChanges(after: progress.marks ?? CueMarks(0), at: now)
+        try await store.cueChanges(after: marks, at: now).changes
     }
 
-    func advanceBaseline(from mark: Int?, seen: Date) async {
-        do {
-            let latest = try await store.lastWrite()
-            progress.marks = CueMarks(deliveries: mark ?? latest, tasks: latest, stalls: seen)
-        } catch {
-            Self.log.error("Cue 读变化失败：\(error.localizedDescription, privacy: .public)")
-        }
-        save()
-    }
-
-    private func setBack(_ failure: String, retrying wake: CueWake, now: Bool = false, holding: [UUID] = [], stops: [CueStop] = []) async {
+    private func setBack(_ failure: String, told: CueMarks, retrying wake: CueWake, now: Bool = false, holding: [UUID] = [], stops: [CueStop] = []) {
         let at = self.now
-        var latest: Int?
-        do {
-            latest = try await changes(at: at).filter { $0.kind != .stalled }.map(\.seq).max() ?? 0
-        } catch {
-            Self.log.error("Cue 读变化失败，这件重来只按时刻认新变化：\(error.localizedDescription, privacy: .public)")
-        }
         let stalls = setbacks.first { $0.wake == wake }?.stalls ?? 0
         let stage: Setback.Stage =
             if stuck || Self.blocking(ErrorSummary(failure)) {
@@ -329,18 +314,18 @@ extension CueKeeper {
                 .again(at: at + setup.timing.retryWake.seconds)
             } else if !Setback.supersedable(wake) {
                 .slow(at: at + setup.timing.slowDelay(after: stalls + 1).seconds, stalls: stalls + 1, stuck: false)
-            } else if latest == nil {
-                .again(at: at + setup.timing.retryWake.seconds)
             } else {
                 .awaitingChange
             }
-        let held = Setback(stage: stage, wake: wake, latest: latest, since: at, failure: failure, held: Set(holding), stops: stops)
-        if let existing = setbacks.firstIndex(where: { $0.wake == wake }) { setbacks[existing] = held } else { setbacks.append(held) }
+        var held = Setback(stage: stage, wake: wake, told: told, failure: failure, held: Set(holding), stops: stops)
+        guard let existing = setbacks.firstIndex(where: { $0.wake == wake }) else { return setbacks.append(held) }
+        held.hurried = setbacks[existing].hurried
+        setbacks[existing] = held
     }
 
     private func replay(_ turn: Turn, failure: String) async {
         retrying = failure
-        if let woke = turn.selfStarted { await setBack(failure, retrying: woke, now: true) }
+        if let woke = turn.selfStarted { setBack(failure, told: turn.told, retrying: woke, now: true) }
         await giveBack(turn.delivered + (shift?.unanswered ?? []))
     }
 }

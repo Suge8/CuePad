@@ -14,9 +14,11 @@ extension View {
     func underGlass() -> some View { scrollEdgeEffectHidden(true, for: .top) }
 
     /// 列表滚到没有栏挡着的那一沿，淡出一截（`Chrome.fade` 长），不一刀切：会话条下沿底下是工具那一排、不是玻璃；手机的侧栏上沿是状态栏，也没有栏。
-    func fades(_ edges: VerticalEdge.Set) -> some View {
+    /// `head` 是压在上沿的一条抬头有多高：从它底下才淡出来。
+    func fades(_ edges: VerticalEdge.Set, under head: CGFloat = 0) -> some View {
         mask {
             VStack(spacing: 0) {
+                Color.clear.frame(height: head)
                 if edges.contains(.top) { LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: Chrome.fade) }
                 Color.black
                 if edges.contains(.bottom) { LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: Chrome.fade) }

@@ -10,7 +10,6 @@ struct TaskLine: View {
     var step = false
     var inBubble = false
     var leads = false
-    @State private var check = TaskCheck()
     @Environment(Workspace.self) private var workspace
     private var agents: AgentLinks { workspace.agentLinks }
     @Environment(\.palette) private var palette
@@ -21,16 +20,16 @@ struct TaskLine: View {
 
     var body: some View {
         let next = workspace.next(for: task, in: agents, steps: subtasks)
-        let done = check.done(task)
+        let done = task.status == .done
         framed(line(next: next, done: done))
-            .taskSpoken(task, title: title, subtasks: subtasks, next: next, aside: task.isPinned ? String(localized: "已置顶") : nil, check: $check, open: open) { start(next) }
+            .taskSpoken(task, title: title, subtasks: subtasks, next: next, aside: task.isPinned ? String(localized: "已置顶") : nil, open: open) { start(next) }
     }
 
     private var title: String { task.name(session: agents.items[task.id]?.sessionTitle(at: workspace.services.speech)).title }
 
     private func line(next: TaskNext?, done: Bool) -> some View {
         let name = Text(title.textGlyphs)
-        let title = (task.isPinned ? Text("\(Text(Image(.pin)).foregroundStyle(palette.ink3)) \(name)") : name).strikethrough(check.phase != .idle, color: palette.ink3).foregroundStyle(titleInk)
+        let title = (task.isPinned ? Text("\(Text(Image(.pin)).foregroundStyle(palette.ink3)) \(name)") : name).foregroundStyle(titleInk)
             .font(step ? TaskMetrics.stepFont : TaskMetrics.lineFont)
             .lineLimit(titleLines)
         let outcome = done ? nil : self.outcome
@@ -69,16 +68,13 @@ struct TaskLine: View {
         let size = step ? TaskMetrics.stepRing : TaskMetrics.ring
         let target = CGSize(width: TaskMetrics.ringColumn, height: Self.ringTarget)
         #if os(macOS)
-        return TaskCheckButton(task: task, subtasks: subtasks, next: next, size: size, target: target, check: $check, rowTap: open)
+        return TaskCheckButton(task: task, subtasks: subtasks, next: next, size: size, target: target, rowTap: open)
         #else
-        return TaskCheckButton(task: task, subtasks: subtasks, next: next, size: size, target: target, check: $check)
+        return TaskCheckButton(task: task, subtasks: subtasks, next: next, size: size, target: target)
         #endif
     }
 
-    private var titleInk: Color {
-        if check.phase != .idle { return palette.ink3 }
-        return task.status == .done ? palette.ink2 : palette.ink
-    }
+    private var titleInk: Color { task.status == .done ? palette.ink2 : palette.ink }
 
     @ViewBuilder private func notes(next: TaskNext?, done: Bool, retry: Bool) -> some View {
         let pulse = workspace.pulse(of: agents.items[task.id])

@@ -80,11 +80,11 @@ extension CueStore {
       let left = try find(Card.self, id).map { CardLinks.Link(parent: $0.parentID, project: $0.projectID, isTask: $0.isTask) }
       try restoreRow(id)
       try adopt(lifted, by: id, from: left)
-      try restoreCueSchedules(schedules)
+      try revive(schedules)
     case .archive(let id, let time, let schedules):
       guard try find(Card.self, id)?.archivedAt == time else { return }
       try unarchiveRow(id, archivedAt: time)
-      try restoreCueSchedules(schedules)
+      try revive(schedules)
     case .move(let id, let slot, let after):
       let survivor = try after.flatMap { try find(Card.self, $0)?.id }
       try relocate(id, to: slot, after: survivor)

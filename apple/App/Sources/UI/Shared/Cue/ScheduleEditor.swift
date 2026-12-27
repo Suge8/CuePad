@@ -215,7 +215,7 @@ private struct StopScheduleDialog: ViewModifier {
 
     func body(content: Content) -> some View {
         content.dialog("不再定时？", item: $line, message: "到点不再叫醒 \(workspace.cue.name)，找不回来") { line in
-            [DialogButton(title: "不再定时", role: .destructive) { workspace.forgetCueLine(line.id) }]
+            [DialogButton(title: "不再定时", role: .destructive) { workspace.stopSchedule(line.id) }]
         }
     }
 }

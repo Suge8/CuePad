@@ -7,7 +7,7 @@ extension DebugSceneEntry {
         await DebugScene.seedDemo(workspace.services)
         if DebugScene.args.noAsks { await DebugScene.settleAsks(workspace.services.store) }
         workspace.show(.cue)
-        if scene == "cuememory" { workspace.cue.showsMemory = true }
+        if scene == "cuememory" { workspace.cue.raise() }
         if scene == "cueschedules" { workspace.cue.showsSchedules = true }
         #else
         if DebugScene.args.cueOpts.presence == "away" {
@@ -17,7 +17,7 @@ extension DebugSceneEntry {
         if DebugScene.args.demo { await DebugScene.seedCue(workspace.services) }
         if let draft = DebugScene.args.cueOpts.draft { workspace.cue.draft.text = draft }
         workspace.show(.cue)
-        if scene == "cuememory" { workspace.cue.showsMemory = true } else { workspace.cue.showsSchedules = scene == "cueschedules" }
+        if scene == "cuememory" { workspace.cue.raise() } else { workspace.cue.showsSchedules = scene == "cueschedules" }
         if DebugScene.args.layoutOpts.panelCycle { Task { await DebugScene.cyclePanel() } }
         #endif
     }

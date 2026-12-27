@@ -21,10 +21,9 @@ struct PullPast {
     }
 
     let edge: VerticalEdge
+    /// 从一面到另一面，手指走这么远
+    var reach: CGFloat = 260
     let pulled: (Stroke) -> Void
-
-    /// 从一面到另一面，手指走这么远。
-    fileprivate static let reach: CGFloat = 260
 
     /// 在头上停没停过。两次之间没歇够的算同一把：甩到头之后多甩的几下、滚轮到头之后还在来的那些，都跟着这一把的第一下。
     fileprivate struct Rest {
@@ -78,11 +77,11 @@ extension PullPast: UIViewRepresentable {
             switch pan.state {
             case .began, .changed:
                 if pan.state == .began { rest.began(CACurrentMediaTime()) }
-                guard rest.pulls, let past, past > 0 else { return release(at: 0) }
-                let start = start ?? finger
-                self.start = start
+                // 起头才问到没到头：拉着时对话又长出一条，这一头挪远了，手还在往外拉
+                if start == nil, rest.pulls, let past, past > 0 { start = finger }
+                guard let start, finger >= start else { return release(at: 0) }
                 travel = max(0, finger - start)
-                pull.pulled(.moved(travel / PullPast.reach))
+                pull.pulled(.moved(travel / pull.reach))
             case .ended: release(at: travel, speed: pan.velocity(in: nil).y * outward)
             default: release(at: travel)
             }
@@ -91,7 +90,7 @@ extension PullPast: UIViewRepresentable {
         private func release(at end: CGFloat, speed: CGFloat = 0) {
             guard start != nil else { return }
             (start, travel) = (nil, 0)
-            pull?.pulled(.released(end / PullPast.reach, speed: speed / PullPast.reach))
+            if let pull { pull.pulled(.released(end / pull.reach, speed: speed / pull.reach)) }
         }
 
         /// 越过这一头多少；还没到头是负的
@@ -110,7 +109,7 @@ extension PullPast: NSViewRepresentable {
     final class Anchor: NSView {
         fileprivate var pull: PullPast?
         private var monitor: Any?
-        /// 这一次滑动（滚轮是这一格）落在这块滚动区上
+        /// 这一次滑动（滚轮是起头那一格）落在这块滚动区上
         private var owns = false
         private var rest = Rest()
         /// 拉着松的手：剩下的惯性不给新露出来的那面，它会平白滚走一截
@@ -150,11 +149,10 @@ extension PullPast: NSViewRepresentable {
                 if event.momentumPhase.isEmpty { rest.acted(event.timestamp) }
             }
             if lands { release(at: travel) }
+            // 拉起来之后就一直归它：记忆那张纸往下走，几格之后指针已经在纸外面了
             if lands || (wheel && travel == 0) {
                 rest.began(event.timestamp)
                 (landed, drift) = (false, .zero)
-            }
-            if lands || wheel {
                 let hit = window?.contentView?.hitTest(event.locationInWindow), under = (hit as? ColumnHostingView)?.scroll(under: event) ?? hit
                 owns = under?.isDescendant(of: scroll) == true
             }
@@ -174,7 +172,7 @@ extension PullPast: NSViewRepresentable {
             drift.height += abs(out)
             if travel == 0 { guard room < 0.5, out > 0, drift.height > drift.width else { return false } }
 
-            let stepped = wheel && !event.hasPreciseScrollingDeltas, step = stepped ? (out > 0 ? 1 : -1) * Self.notch * PullPast.reach : out
+            let stepped = wheel && !event.hasPreciseScrollingDeltas, step = stepped ? (out > 0 ? 1 : -1) * Self.notch * pull.reach : out
             if event.timestamp > last { speed = speed * 0.6 + step / (event.timestamp - last) * 0.4 }
             guard travel + step > 0 else {
                 if travel > 0 { release(at: 0) }
@@ -182,10 +180,10 @@ extension PullPast: NSViewRepresentable {
             }
             travel += step
             if stepped {
-                withAnimation(Motion.nudge ?? Motion.fade) { pull.pulled(.moved(travel / PullPast.reach)) }
-                if travel > PullPast.reach / 2 { release(at: travel) }
+                withAnimation(Motion.nudge ?? Motion.fade) { pull.pulled(.moved(travel / pull.reach)) }
+                if travel > pull.reach / 2 { release(at: travel) }
             } else {
-                pull.pulled(.moved(travel / PullPast.reach))
+                pull.pulled(.moved(travel / pull.reach))
             }
             if wheel, travel > 0 { settle() }
             return true
@@ -204,7 +202,7 @@ extension PullPast: NSViewRepresentable {
             settling?.cancel()
             guard travel > 0 else { return }
             (travel, self.speed) = (0, 0)
-            pull?.pulled(.released(end / PullPast.reach, speed: speed / PullPast.reach))
+            if let pull { pull.pulled(.released(end / pull.reach, speed: speed / pull.reach)) }
         }
 
         /// 往这一头还滚得动多少；弹过了头是负的

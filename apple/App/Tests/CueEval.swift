@@ -85,9 +85,10 @@ final class CueEval {
     }
 
     private func idle(since from: Date) async throws -> Bool {
+        try await rig.reconciled()
         let rounds = rig.rounds
         guard rounds.contains(where: { $0.startedAt >= from && $0.finishedAt != nil }), rounds.allSatisfy({ $0.finishedAt != nil }) else { return false }
-        guard try await rig.store.cueState()?.state == .known(.settled) else { return false }
+        guard rig.services.cue.keeper?.work.state == .settled else { return false }
         return try await rig.store.cueMessagesToDeliver().isEmpty
     }
 
@@ -97,8 +98,6 @@ final class CueEval {
     }
 
     var round: CueRound? { rig.rounds.first { $0.startedAt >= start } }
-
-    static func opensSession(_ round: CueRound) -> Bool { round.sent.contains { $0.contains("<view>") || $0.contains("<memory>") } }
 
     var rounds: [CueRound] { rig.rounds }
 
@@ -208,7 +207,7 @@ final class CueEval {
         lines.append("| 合计 | | | | \(total.cells) |")
         let dreams = rig.brainDirectory.map(BrainUsage.dreams(in:)) ?? []
         if !dreams.isEmpty {
-            lines += ["", "后台合并（做梦，每个一次性进程一行；不在上表里）：", "", "| 次 | 起 | 用时 | \(BrainUsage.header) |", "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+            lines += ["", "做梦（翻他在各会话里说过的话，每个一次性进程一行；不在上表里）：", "", "| 次 | 起 | 用时 | \(BrainUsage.header) |", "| --- | --- | --- | --- | --- | --- | --- | --- |"]
             for (index, dream) in dreams.enumerated() {
                 lines.append("| \(index + 1) | \(dream.started.formatted(date: .omitted, time: .standard)) | \(seconds(dream.finished.timeIntervalSince(dream.started))) | \(dream.usage.cells) |")
             }
@@ -234,7 +233,7 @@ final class CueEval {
         do {
             try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
             try lines.joined(separator: "\n").appending("\n").write(to: output.appending(path: "\(name).md"), atomically: true, encoding: .utf8)
-            let prompt = CuePrompt.system(name: CueProfile.defaultName, memory: CueMemoryView(try await rig.store.cueMemory()), agents: [], runtime: EvalBrain.current.runtime, interface: .current)
+            let prompt = CuePrompt.system(name: CueProfile.defaultName, pinned: try await rig.store.cueMemory(pinned: true), agents: [], runtime: EvalBrain.current.runtime, interface: .current)
             try prompt.write(to: output.appending(path: "system-prompt.md"), atomically: true, encoding: .utf8)
             try await writeScore(name, suite: suite, checks: checks, failure: failure, prompt: prompt, to: output)
             let library = output.appending(path: "\(name).library", directoryHint: .isDirectory)

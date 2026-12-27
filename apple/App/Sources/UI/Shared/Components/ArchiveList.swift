@@ -108,7 +108,7 @@ struct CardKindMark: View {
 
     var body: some View {
         if card.isTask {
-            TaskRingView(status: card.status, done: card.status == .done, size: 17).accessibilityLabel("任务")
+            TaskRingView(status: card.status, size: 17).accessibilityLabel("任务")
         } else {
             Image(.idea).foregroundStyle(palette.ink3).accessibilityLabel("灵感")
         }

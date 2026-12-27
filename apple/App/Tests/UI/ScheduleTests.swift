@@ -28,7 +28,7 @@ struct ScheduleTests {
         #expect(next > .now && next <= .now.addingTimeInterval(7 * 86_400))
         #expect(changed?.text == "清理过期分支")
 
-        workspace.forgetCueLine(line.id)
+        workspace.stopSchedule(line.id)
         _ = try await eventually(store, { try $0.cueSchedules(task: task.id) }) { $0.isEmpty }
     }
 
@@ -93,6 +93,7 @@ struct ScheduleTests {
             _ = try await rig.store.noteCueLine("汇总昨天各项目的进展", source: .you, remindAt: missed, repeats: daily)
         })
         try await rig.message(.cue, containing: "定时到点：")
+        try await rig.roundDone()
         let fired = try await rig.store.cueMessages().filter { if case .schedule? = $0.wake { true } else { false } }
         #expect(fired.count == 1)
         let scheduled = try #require(try await eventually(rig.store, { try $0.cueSchedules().first }) { $0?.line.remindAt.map { $0 > .now } == true })

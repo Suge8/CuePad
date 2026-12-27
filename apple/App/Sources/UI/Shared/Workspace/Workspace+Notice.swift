@@ -11,10 +11,10 @@ extension Workspace {
     var noticeOnHead: Bool { notice != nil && !noticeInRail }
 
     func say(
-        _ text: Dotted, tone: Notice.Tone = .done, status: SessionShown.Status? = nil, link: Route? = nil, action: NoticeAction? = nil, sound: Sound? = nil
+        _ text: Dotted, tone: Notice.Tone = .done, status: SessionShown.Status? = nil, link: Route? = nil, action: NoticeAction? = nil, sound: Sound? = nil, quiet: Bool = false
     ) {
-        let sound = sound ?? (tone == .failure ? .fail : action?.undoes != nil ? .act : nil)
-        let notice = Notice(text: text, tone: tone, status: status, link: link, action: action, sound: sound)
+        let sound = sound ?? (tone == .failure ? .fail : action?.undoes != nil && !quiet ? .act : nil)
+        let notice = Notice(text: text, tone: tone, status: status, link: link, action: action, sound: sound, quiet: quiet)
         self.notice = notice
         noticeDue = .now + (action != nil || notice.isError ? Self.lastingNotice : Self.briefNotice)
         if let action, let what = action.undoes { remember(action.token, what) { try await action.run($0) } }
@@ -23,9 +23,9 @@ extension Workspace {
 
     func say(
         _ text: LocalizedStringResource, tone: Notice.Tone = .done, status: SessionShown.Status? = nil, link: Route? = nil, action: NoticeAction? = nil,
-        sound: Sound? = nil
+        sound: Sound? = nil, quiet: Bool = false
     ) {
-        say(Dotted(String(localized: text)), tone: tone, status: status, link: link, action: action, sound: sound)
+        say(Dotted(String(localized: text)), tone: tone, status: status, link: link, action: action, sound: sound, quiet: quiet)
     }
 
     func fail(_ error: any Error) {
