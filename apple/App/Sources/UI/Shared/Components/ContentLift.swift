@@ -1,8 +1,5 @@
 import QuartzCore
 import SwiftUI
-#if os(iOS)
-import UIKit.UIGestureRecognizerSubclass
-#endif
 
 /// 对话怎么挪：滚动位置当场就到，画面从此刻看到的地方追上去，由渲染端走。贴没贴着最新、↑ 的上一条是哪条都按滚动位置认，它从不停在半路：
 /// 连着点、途中又长出内容都从终点接着算，不会弹回上一次要去的地方。两种追法：末尾长出来的（`slide`），去某一处的（`travel`）；曲线与时长都是 `Motion.Glide`。
@@ -204,36 +201,6 @@ import UIKit.UIGestureRecognizerSubclass
     /// 手指一落下就停，同系统的滚动：SwiftUI 的滚动状态要等拖起来才报，之前那一下画面还从手底下滑过去。
     /// 只管去某一处的那种。末尾长出来的（`slide`）等他拖起来才停：出字时它几乎一直在走，按一下就停的话点什么都点不着，不知不觉也不再跟着最新。
     private lazy var finger = Finger(on: self)
-
-    /// 接住滑着的画面的那一下只算停住，不算点了底下那一样（按看得见的点，点到的却是排在那里的另一样）；拖照样拖得起来，拖起来就归系统的滚动。没在滑就不碍事。
-    private final class Finger: UIGestureRecognizer {
-        private weak var lift: ContentLift?
-        private var holds = false
-
-        init(on lift: ContentLift) {
-            self.lift = lift
-            super.init(target: nil, action: nil)
-        }
-
-        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
-            if holds { return touches.forEach { ignore($0, for: event) } }
-            guard let lift, lift.travels else { return state = .failed }
-            holds = true
-            state = .began
-            lift.grabbed(true)
-            lift.halt()
-        }
-
-        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { state = .ended }
-        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { state = .cancelled }
-        override func canPrevent(_ other: UIGestureRecognizer) -> Bool { !(other is UIPanGestureRecognizer) }
-
-        override func reset() {
-            guard holds else { return }
-            holds = false
-            if let lift, !lift.scrolled { lift.grabbed(false) }
-        }
-    }
 
     /// 露着的那一片在内容里的位置，连同页头、回复框底下的
     private var shown: CGRect? { scrollView?.bounds }
