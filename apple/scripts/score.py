@@ -38,10 +38,6 @@ METRICS = [
     ("输出 token", lambda m: m["usage"]["output"]),
     ("费用 $（含做梦）", lambda m: m["usage"]["cost"] + m["dream"]["usage"]["cost"]),
     ("每轮用时中位 s", lambda m: statistics.median(m["roundSeconds"]) if m["roundSeconds"] else 0),
-]
-
-# 做梦的几行：只在有一遍记了它时列（旧的 score.json 没有这几项）
-DREAM_METRICS = [
     ("做梦次数", lambda m: m["dream"]["count"]),
     ("　用时 s", lambda m: m["dream"]["seconds"]),
     ("　输入 token", lambda m: m["dream"]["usage"]["input"]),
@@ -66,8 +62,7 @@ def total(scores: list) -> dict:
     out = {"wakes": 0, "calls": 0, "overlong": 0, "renewals": 0, "roundSeconds": [],
            "failed": dict.fromkeys(REASONS, 0), "interrupts": dict.fromkeys(["tell", "urgent", "leave", "other", "total"], 0),
            "usage": dict.fromkeys(["input", "cacheRead", "cacheWrite", "output", "cost"], 0),
-           "dream": {"count": 0, "seconds": 0, "usage": dict.fromkeys(["input", "cacheRead", "cacheWrite", "output", "cost"], 0)},
-           "dreamed": False}
+           "dream": {"count": 0, "seconds": 0, "usage": dict.fromkeys(["input", "cacheRead", "cacheWrite", "output", "cost"], 0)}}
     for s in scores:
         m = s["metrics"]
         for key in ["wakes", "calls", "overlong", "renewals"]:
@@ -76,12 +71,10 @@ def total(scores: list) -> dict:
         for group in ["failed", "interrupts", "usage"]:
             for key, value in m[group].items():
                 out[group][key] = out[group].get(key, 0) + value
-        if "dream" in m:
-            out["dreamed"] = True
-            out["dream"]["count"] += m["dream"]["count"]
-            out["dream"]["seconds"] += m["dream"]["seconds"]
-            for key, value in m["dream"]["usage"].items():
-                out["dream"]["usage"][key] += value
+        out["dream"]["count"] += m["dream"]["count"]
+        out["dream"]["seconds"] += m["dream"]["seconds"]
+        for key, value in m["dream"]["usage"].items():
+            out["dream"]["usage"][key] += value
     return out
 
 
@@ -125,8 +118,8 @@ def suite_report(suite: str, groups: list, runs: dict) -> list:
 
     def row(values: dict, show, digits=2) -> str:
         cells = [show(n) for n in present]
-        means = [float(mean([values[n] for n in g if values[n] is not None])) for g in groups]
-        spreads = [float(spread([values[n] for n in g if values[n] is not None])) for g in groups]
+        means = [float(mean([values[n] for n in g])) for g in groups]
+        spreads = [float(spread([values[n] for n in g])) for g in groups]
         cells.append(fmt(means[0], digits))
         if two:
             delta = means[1] - means[0]
@@ -144,12 +137,10 @@ def suite_report(suite: str, groups: list, runs: dict) -> list:
 
     lines += ["", "### 指标（一遍的合计）", "", "| 指标 | " + " | ".join(head) + " |", "| --- |" + " --- |" * len(head)]
     totals = {n: total(runs[n][suite]) for n in present}
-    dreamed = any("dream" in s["metrics"] for n in present for s in runs[n][suite])
-    for name, get in METRICS + (DREAM_METRICS if dreamed else []):
-        # 没记做梦的旧 score.json：这几行记"—"，不当 0 算进均值
-        values = {n: get(totals[n]) if (name, get) in METRICS or totals[n]["dreamed"] else None for n in present}
+    for name, get in METRICS:
+        values = {n: get(totals[n]) for n in present}
         digits = 4 if "费用" in name else 2
-        lines.append(f"| {name} | " + row(values, lambda n: "—" if values[n] is None else fmt(values[n], digits), digits) + " |")
+        lines.append(f"| {name} | " + row(values, lambda n: fmt(values[n], digits), digits) + " |")
 
     keys = sorted({k for n in present for k in per[n]})
 

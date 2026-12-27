@@ -166,7 +166,7 @@ extension CueKeeper {
 
     private func outworn(_ shift: Shift) async throws -> Bool {
         if shift.retiring { return true }
-        return try await CueMemoryView(store.cueMemory()).pinned.map(\.id) != shift.pinned
+        return try await store.cueMemory(pinned: true).map(\.id) != shift.pinned
     }
 
     /// 把你的话插给以为在跑的那一轮（唯一的插话路径）。那一轮可能正好收尾、由下一轮接走：

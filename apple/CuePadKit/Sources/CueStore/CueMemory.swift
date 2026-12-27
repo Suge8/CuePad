@@ -48,11 +48,6 @@ extension CueMemoryLine: Record {
   }
 }
 
-public struct CueMemoryRecent: Equatable, Sendable {
-  public var lines: [CueMemoryLine]
-  public var count: Int
-}
-
 public struct CueScheduled: Identifiable, Equatable, Sendable {
   public var line: CueMemoryLine
   public var last: Last?

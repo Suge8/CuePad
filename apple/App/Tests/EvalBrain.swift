@@ -15,7 +15,7 @@ import Testing
 /// - Pi 的配置目录 `PI_CODING_AGENT_DIR` 在临时目录，只拷进 ~/.pi/agent/models.json：提供方的地址与密钥写在里面（如 `magpie/claude/claude-sonnet-5-5`），不碰登录；
 ///   anthropic/ 开头的模型用评测环境里的 `ANTHROPIC_API_KEY`（同样带 TEST_RUNNER_ 前缀传），不借任何订阅登录。
 /// 开销从评测这边取：外壳把大脑的 stdout 另存一份到 `usage` 目录（每个大脑进程一个文件，`BrainUsage` 读），
-/// 用 bash 的进程替换接 tee 再 exec，大脑仍是外壳这个进程，退出码与流都不变。后台整理记忆的一次性大脑（做梦）同走这个外壳，
+/// 用 bash 的进程替换接 tee 再 exec，大脑仍是外壳这个进程，退出码与流都不变。后台做梦的一次性大脑同走这个外壳，
 /// 认法是它的工具服务带 `--dream`（Pi 在环境变量 CUEPAD_CUE_MCP 里，Claude Code 在 --mcp-config 的参数里），输出另存到 `usage/dream`。
 struct EvalBrain {
     let runtime: AgentKind

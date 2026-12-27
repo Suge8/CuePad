@@ -31,7 +31,7 @@ extension CueKeeper {
                     $0.lastRequest = nil
                 }
             }
-            let views = [CueMemoryView(try await store.cueMemory()).viewText, CueView.render(try await store.cueMessages(limit: CueView.fetched))]
+            let views = [CueMemoryView.render(try await store.cueMemory(pinned: false)), CueView.render(try await store.cueMessages(limit: CueView.fetched))]
             parts.insert(contentsOf: views.compactMap { $0 }, at: 0)
         }
         if let said { parts.append(said) }

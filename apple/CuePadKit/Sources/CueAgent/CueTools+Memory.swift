@@ -33,10 +33,7 @@ extension CueTools {
     switch try args.required("action") {
     case "note":
       let source: CueLineSource = args.bool("his") == true ? .you : .cue
-      let replaced = try await lines(args, "replaces", allowEmpty: true)
-      if let schedule = replaced.first(where: { $0.remindAt != nil }) {
-        throw Failure("\(schedule.id.uuidString.lowercased()) 是定时，不能替换：改定时先 forget 它再 remind")
-      }
+      let replaced = try await replaced(args)
       let pin = args.bool("pin") ?? replaced.contains { $0.pinned }
       let line = try await store.noteCueLine(
         try args.required("text"), source: source, pinned: pin, replacing: replaced.map(\.id))
@@ -46,7 +43,7 @@ extension CueTools {
       let query = try args.required("query")
       let found = try await store.recallCue(query)
       let words = CueStore.recallWords(query)
-      var lines = found.lines.map { $0.shown() + ($0.deletedAt == nil ? "" : "（已忘掉）") }
+      var lines = found.lines.map { $0.shown() }
       lines += found.messages.map { "对话 \(iso($0.createdAt)) \($0.author.rawValue)：\(Self.excerpt(CueFormat.plainText($0.text), around: words))" }
       for card in found.cards { lines.append("\(card.isTask ? "任务" : "灵感")\(try await quoted(card))（\(card.id.shortID)）") }
       lines += found.replies.map { replyLine($0, around: words) }
@@ -110,7 +107,12 @@ extension CueTools {
     guard !rule.isEmpty, rule.count <= Self.ruleLimit, !rule.contains(where: \.isNewline) else {
       throw Failure("rule 写那条做法本身，一行、≤\(Self.ruleLimit) 字，照他的话")
     }
-    try await store.keepHabit(rule, telling: try args.required("text"))
+    let text = try args.required("text"), old = try await replaced(args)
+    guard old.allSatisfy(\.pinned) else { throw Failure("replaces 只写 <pinned> 里的 UUID") }
+    guard old.allSatisfy({ text.contains($0.text) }) else {
+      throw Failure("text 里要照原文引出换掉的：" + old.map { "「\($0.text)」" }.joined(separator: "、"))
+    }
+    try await store.keepHabit(rule, replacing: old.map(\.id), telling: text)
     return .ok("已记成重点并告诉他。")
   }
 
@@ -121,21 +123,19 @@ extension CueTools {
   }
 
   private func line(_ raw: String) async throws -> CueMemoryLine {
-    guard let uuid = UUID(uuidString: raw) else { throw Failure("记忆用完整 UUID，不接受编号；用 recall 找到它") }
+    guard let uuid = UUID(uuidString: raw) else { throw Failure("记忆用完整 UUID：用 recall 找到它") }
     guard let line = try await store.cueLine(uuid) else { throw Failure("没有记忆 \(raw)：用 recall 找到它") }
     return line
   }
 
-  private func lines(_ args: Args, _ key: String, allowEmpty: Bool = false) async throws -> [CueMemoryLine] {
-    guard args.raw[key] != nil else {
-      if allowEmpty { return [] }
-      throw Failure("要给 \(key)：UUID 字符串数组")
-    }
-    guard let refs = args.strings(key) else { throw Failure("\(key) 要给 UUID 字符串数组") }
+  private func replaced(_ args: Args) async throws -> [CueMemoryLine] {
+    guard args.raw["replaces"] != nil else { return [] }
+    guard let refs = args.strings("replaces") else { throw Failure("replaces 要给 UUID 字符串数组") }
     var found: [CueMemoryLine] = []
     for ref in refs {
       let hit = try await line(ref)
       guard hit.deletedAt == nil else { throw Failure("\(hit.id.uuidString.lowercased()) 已经忘掉了") }
+      guard hit.remindAt == nil else { throw Failure("\(hit.id.uuidString.lowercased()) 是定时，不能替换：改定时先 forget 它再 remind") }
       if !found.contains(where: { $0.id == hit.id }) { found.append(hit) }
     }
     return found

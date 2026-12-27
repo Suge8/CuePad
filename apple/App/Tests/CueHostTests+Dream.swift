@@ -10,7 +10,7 @@ import Testing
 @testable import CuePad
 
 extension CueHostTests {
-    @Test func 整理记忆那一次赶上额度用完_攒的话下次照样听() async throws {
+    @Test func 做梦那一次赶上额度用完_攒的话下次照样听() async throws {
         let rig = try await Rig()
         let tries = Mutex(0)
         rig.model.server.on({ $0.prompt.contains("<said>") }) { request in
@@ -19,7 +19,7 @@ extension CueHostTests {
                 ? .fail("You have hit your usage limit.") : .call("keep", ["text": "你说过别加测试，已记成重点", "rule": "别加没人要的测试"])
         }
         try await Self.hear(0..<40, on: rig)
-        try await eventually("整理的那一次额度用完") { tries.withLock { $0 } == 1 }
+        try await eventually("做梦的那一次额度用完") { tries.withLock { $0 } == 1 }
         try await eventually("那一次停下") { rig.brainPIDs.count == 1 }
         try await Self.hear(40..<80, on: rig)
         try await rig.message(.cue, containing: "已记成重点")
@@ -27,7 +27,7 @@ extension CueHostTests {
         await rig.stop()
     }
 
-    @Test func 整理记忆有一批回回出错_后面说的照样听到() async throws {
+    @Test func 做梦有一批回回出错_后面说的照样听到() async throws {
         let rig = try await Rig()
         let tries = Mutex(0)
         rig.model.server.on({ $0.prompt.contains("<said>") }) { request in
@@ -40,6 +40,20 @@ extension CueHostTests {
         try await eventually("那一次停下") { rig.brainPIDs.count == 1 }
         try await Self.hear(40..<280, on: rig)
         try await rig.message(.cue, containing: "已记成重点")
+        await rig.stop()
+    }
+
+    @Test func 做梦记下新说法就换掉说同一件事的旧重点_没把原文告诉他的不让换_别的重点不动() async throws {
+        let rig = try await Rig()
+        for rule in ["改完跑一遍全量测试", "回复先说结论"] { try await rig.store.noteCueLine(rule, source: .you, pinned: true) }
+        rig.model.server.on({ $0.prompt.contains("<said>") }) { request in
+            guard request.step < 2, let old = request.prompt.firstMatch(of: /([0-9a-f-]{36}) \S+ \[他\] 改完跑一遍全量测试/)?.1 else { return .say("") }
+            let quoted = request.results.last?.contains("照原文引出换掉的：「改完跑一遍全量测试」") == true ? "，换掉了「改完跑一遍全量测试」" : ""
+            return .call("keep", ["rule": "只跑最窄的检查", "text": "你在三个会话里说过「只跑最窄的检查」，已记成重点\(quoted)。", "replaces": [String(old)]])
+        }
+        try await Self.hear(0..<40, on: rig)
+        try await rig.message(.cue, containing: "已记成重点，换掉了「改完跑一遍全量测试」")
+        #expect(try await rig.store.cueMemory(pinned: true).map(\.text) == ["回复先说结论", "只跑最窄的检查"])
         await rig.stop()
     }
 

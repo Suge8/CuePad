@@ -12,10 +12,28 @@ extension CueHostTests {
         try await rig.message(.cue, containing: "收到：你好")
         let line = try await rig.store.noteCueLine("推送前先问我", source: .you)
         Workspace(services: rig.services).pinCueLine(line.id, true)
-        try await eventually("钉上了") { try await rig.store.cueMemory().contains { $0.id == line.id && $0.pinned } }
+        try await eventually("钉上了") { try await rig.store.cueMemory(pinned: true).contains { $0.id == line.id } }
         try await rig.say("重点有哪些")
         let answer = try await rig.message(.cue, containing: "重点：")
         #expect(answer.text.contains("推送前先问我"))
+        await rig.stop()
+    }
+
+    @Test func 一轮在跑时忘掉一条重点又撤销_不白换一次大脑() async throws {
+        let rig = try await Rig(prepare: { try await $0.store.noteCueLine("先给结论", source: .you, pinned: true) })
+        let keeper = try #require(rig.services.cue.keeper), workspace = Workspace(services: rig.services)
+        let line = try #require(try await rig.store.cueMemory(pinned: true).first)
+        try await rig.say("请等我放行")
+        try await eventually("这一轮停在模型那里") { rig.model.holding }
+        let shift = keeper.shifts
+        workspace.forgetMemory(line.id)
+        try await eventually("忘掉了，能撤销") { workspace.notice?.action != nil }
+        try await #require(workspace.notice?.action).run(workspace)
+        try await eventually("找回来了") { try await rig.store.cueMemory(pinned: true).map(\.id) == [line.id] }
+        rig.model.release()
+        try await rig.roundDone()
+        try await rig.reconciled()
+        #expect(keeper.shifts == shift)
         await rig.stop()
     }
 

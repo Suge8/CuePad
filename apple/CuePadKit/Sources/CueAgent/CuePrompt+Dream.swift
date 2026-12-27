@@ -8,8 +8,9 @@ extension CuePrompt {
     return """
       你整理 CuePad 里 Cue 的长期记忆。
 
-      <said> 是他新近在各会话里对 Agent 说的话，按会话分开。找其中管以后每件事的做法、标准（只管手头那一件的要求不算）；<pinned>（已是重点的）里有的跳过。
+      <said> 是他新近在各会话里对 Agent 说的话，按会话分开。找其中管以后每件事的做法、标准（只管手头那一件的要求不算）；<pinned>（已是重点的，一行一条：UUID 记下的日期 [他] 正文，[他] 是他的原话）里有的跳过。
       剩下的各用 \(said) 查他以前说过没有，同一个意思换几种说法查。连 <said> 里的在内，三个以上的会话里说过，就调一次 \(keep) 记成重点并告诉他：text 一句话，说他在几个会话里说过、引他说得最全的那一遍原话、已记成重点，不要就跟你说一声；rule 写这条做法本身，照他的话；都用他那句话的语言。
+      <pinned> 里有说同一件事、被他这次的说法取代的，replaces 写它们的 UUID，text 里照原文引出换掉的是哪几句。他没有新说法的，看着重复或过时也不动。
 
       全部做完就结束，不用说话。
       """
@@ -22,7 +23,7 @@ extension CuePrompt {
       lines += group.map { "- \($0.message.at.formatted(CueEnvelope.monthDay)) \(utterance($0.message.text))" }
     }
     let heard = "<said>\n\(lines.joined(separator: "\n"))\n</said>"
-    return pinned.isEmpty ? heard : heard + "\n\n<pinned>\n\(pinned.map { "- " + $0.text }.joined(separator: "\n"))\n</pinned>"
+    return pinned.isEmpty ? heard : heard + "\n\n<pinned>\n\(pinned.map { $0.shown() }.joined(separator: "\n"))\n</pinned>"
   }
 
   static let saidLimit = 600

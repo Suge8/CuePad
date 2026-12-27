@@ -39,7 +39,7 @@ extension CueKeeper {
             else { return tried }
             tried = fresh.through
             let said = try await store.said(after: heard, through: fresh.through, last: Self.heardLimit)
-            let input = CuePrompt.dreamInput(said: said, pinned: CueMemoryView(try await store.cueMemory()).pinned)
+            let input = CuePrompt.dreamInput(said: said, pinned: try await store.cueMemory(pinned: true))
             let started = try await startBrain(
                 runtime, launch, model: settings.model, effort: .low, systemPrompt: CuePrompt.dream(runtime: runtime), tools: ["--dream"])
             brain = started
@@ -50,7 +50,7 @@ extension CueKeeper {
             }
         } catch is CancellationError {
         } catch {
-            Self.log.error("Cue 整理记忆没起来：\(error.localizedDescription, privacy: .public)")
+            Self.log.error("Cue 做梦没起来：\(error.localizedDescription, privacy: .public)")
         }
         await brain?.stop()()
         return tried
@@ -65,7 +65,7 @@ extension CueKeeper {
                     switch event {
                     case .failed(let reason):
                         failed = true
-                        Self.log.error("Cue 整理记忆出错：\(reason, privacy: .public)")
+                        Self.log.error("Cue 做梦出错：\(reason, privacy: .public)")
                     case .turnFinished: return !failed
                     case .exited: return false
                     default: break
@@ -77,7 +77,7 @@ extension CueKeeper {
                 while case let left = deadline - awake(), left > .zero {
                     do { try await timing.sleepUntil(timing.now() + left.seconds) } catch { return false }
                 }
-                Self.log.error("Cue 整理记忆 \(Int(silence.seconds / 60)) 分钟没做完，大脑像是卡住了：停掉，等下一次再看")
+                Self.log.error("Cue 做梦 \(Int(silence.seconds / 60)) 分钟没做完，大脑像是卡住了：停掉，等下一次再看")
                 return false
             }
             let done = await group.next() ?? false

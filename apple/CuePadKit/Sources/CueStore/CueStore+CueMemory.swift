@@ -4,7 +4,7 @@ import Foundation
 extension CueStore {
   static let lineOrder = "createdAt, id"
   static let scheduled = "remindAt IS NOT NULL AND deletedAt IS NULL"
-  private static let kept = "remindAt IS NULL AND deletedAt IS NULL"
+  static let kept = "remindAt IS NULL AND deletedAt IS NULL"
 
   @discardableResult
   public func noteCueLine(
@@ -15,13 +15,8 @@ extension CueStore {
     guard !text.isEmpty else { throw CueStoreError.blankTaskContent }
     guard CueMemoryLine.fits(text) else { throw CueStoreError.memoryLineTooLong(CueMemoryLine.maxBytes) }
     return try write {
-      let now = stamp
-      for id in replacing {
-        guard let old = try find(CueMemoryLine.self, id), old.deletedAt == nil, old.remindAt == nil else { throw CueStoreError.notFound }
-        try db.run("UPDATE cueLines SET deletedAt = ?1, modifiedAt = ?1 WHERE id = ?2", [now, id])
-      }
-      let line = try insertLine(text, source: source, pinned: pinned, remindAt: remindAt, repeats: repeats, task: task)
-      return line
+      try supersede(replacing)
+      return try insertLine(text, source: source, pinned: pinned, remindAt: remindAt, repeats: repeats, task: task)
     }
   }
 
@@ -47,15 +42,14 @@ extension CueStore {
     try write {
       guard let line = try find(CueMemoryLine.self, id) else { throw CueStoreError.notFound }
       guard line.deletedAt == nil else { return }
-      let now = stamp
-      try db.run("UPDATE cueLines SET deletedAt = ?1, modifiedAt = ?1 WHERE id = ?2", [now, id])
+      try forget([id])
     }
   }
 
   /// 撤销忘掉：把这几条找回来。撤销换掉（改字也是换一条）时连顶替它们的那条一起忘掉。
   public func restoreCueLines(_ ids: [UUID], forgetting newer: UUID? = nil) throws {
     try write {
-      if let newer { try db.run("UPDATE cueLines SET deletedAt = ?1, modifiedAt = ?1 WHERE id = ?2", [stamp, newer]) }
+      if let newer { try forget([newer]) }
       try revive(ids)
     }
   }
@@ -83,7 +77,7 @@ extension CueStore {
         if let repeats = line.repeats {
           try db.run("UPDATE cueLines SET remindAt = ?, modifiedAt = ? WHERE id = ?", [repeats.next(after: now), stamp, line.id])
         } else {
-          try db.run("UPDATE cueLines SET deletedAt = ?1, modifiedAt = ?1 WHERE id = ?2", [stamp, line.id])
+          try forget([line.id])
         }
       }
     }
@@ -131,20 +125,35 @@ extension CueStore {
     return ended
   }
 
+  func supersede(_ lines: [UUID]) throws {
+    for id in lines {
+      guard let old = try find(CueMemoryLine.self, id), old.deletedAt == nil, old.remindAt == nil else { throw CueStoreError.notFound }
+    }
+    try forget(lines)
+  }
+
+  func forget(_ lines: [UUID]) throws {
+    guard !lines.isEmpty else { return }
+    try db.run("UPDATE cueLines SET deletedAt = ?1, modifiedAt = ?1 WHERE id IN (SELECT value FROM json_each(?2))", [stamp, Self.idList(lines)])
+  }
+
   func revive(_ lines: [UUID]) throws {
     guard !lines.isEmpty else { return }
     try db.run("UPDATE cueLines SET deletedAt = NULL, modifiedAt = ? WHERE id IN (SELECT value FROM json_each(?))", [stamp, Self.idList(lines)])
   }
 
-  /// 没忘掉的全部，连定时的一起，从早到晚。
-  public func cueMemory() throws -> [CueMemoryLine] {
-    try select(CueMemoryLine.self, where: "deletedAt IS NULL", orderBy: Self.lineOrder)
+  /// 交给 Cue 的，从早到晚：重点，或其余（定时的到点前也在里面，旧版标成重点的也算其余）。
+  public func cueMemory(pinned: Bool) throws -> [CueMemoryLine] {
+    try select(CueMemoryLine.self, where: "(pinned AND remindAt IS NULL) = ? AND deletedAt IS NULL", [pinned], orderBy: Self.lineOrder)
   }
 
-  public func recentCueMemory(limit: Int = -1) throws -> CueMemoryRecent {
-    let lines = try select(CueMemoryLine.self, where: Self.kept, orderBy: "createdAt DESC, id DESC", limit: limit)
-    let count = try db.first("SELECT count(*) FROM cueLines WHERE \(Self.kept)") { Int($0.int(0)) } ?? 0
-    return CueMemoryRecent(lines: lines, count: count)
+  /// 给人看的，新的在前；定时的另有一页。
+  public func recentCueMemory(limit: Int = -1) throws -> [CueMemoryLine] {
+    try select(CueMemoryLine.self, where: Self.kept, orderBy: "createdAt DESC, id DESC", limit: limit)
+  }
+
+  public func cueMemoryCount() throws -> Int {
+    try db.first("SELECT count(*) FROM cueLines WHERE \(Self.kept)") { Int($0.int(0)) } ?? 0
   }
 
   public func cueMemoryVersion() throws -> CueMemoryVersion {

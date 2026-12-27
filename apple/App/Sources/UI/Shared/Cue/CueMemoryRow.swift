@@ -44,81 +44,9 @@ struct MemoryButton: View {
     }
 }
 
-/// 一条：字，末行右端是哪天记的，每条都到同一条线止。整条是一颗钮，点了原地改；取消重点与忘掉在 Mac 上指针停着时占日期那一格，另在右键、长按与左右滑里。
-struct MemoryRow: View {
-    let line: CueMemoryLine
-    let fresh: Bool
-    let edit: () -> Void
-    let pin: () -> Void
-    let forget: () -> Void
-    #if os(iOS)
-    @ScaledMetric(relativeTo: .body) private var spacing = Typography.readingLineSpacing
-    @State private var width: CGFloat = 0
-    #else
-    private let spacing = MemoryMetrics.spacing
-    #endif
-    @Environment(Workspace.self) private var workspace
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        let date = DateLabel.short(line.createdAt)
-        Button(action: edit) {
-            words(date)
-                #if os(macOS)
-                .hoverReveal(.bottomTrailing) { MemoryHoverActions(actions: actions) }
-                #endif
-        }
-        .buttonStyle(.row)
-        .padding(.horizontal, MemoryMetrics.bleed)
-        .rowContainer(.rect(cornerRadius: MemoryMetrics.corner), padding: MemoryMetrics.bleed + Spacing.tight)
-        .padding(.horizontal, -MemoryMetrics.bleed)
-        .accessibilityLabel(Text(verbatim: line.text))
-        .accessibilityValue(date)
-        .background(alignment: .leading) {
-            if fresh {
-                GlowLayer(look: .lit, color: palette.signatureFill, plays: false, radius: 0)
-                    .frame(width: MemoryMetrics.margin).offset(x: -MemoryMetrics.margin).transition(.opacity)
-            }
-        }
-        #if os(macOS)
-        .contextMenu { menu(date) }
-        #else
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        // 长按抬起来的也是一张纸：行自己没有底，不另给的话是几行透明的字压在变暗的纸上
-        .contextMenu { menu(date) } lifting: {
-            words(date).frame(width: width).padding(.horizontal, MemoryMetrics.bleed).background(palette.paper)
-        }
-        .rowSwipes(RowSwipes(leading: [actions[0]], trailing: [actions[1]]), clipped: false)
-        #endif
-        .accessibilityHint("改这一条")
-        .accessibilityActions { RowActionButtons(actions: [.copy(line.text, workspace)] + actions, place: .spoken) }
-    }
-
-    private func words(_ date: String) -> some View {
-        Text("\(Text(unwidowed: line.text))\(room(date))")
-            .font(Typography.reading).lineSpacing(spacing).foregroundStyle(palette.ink)
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: Alignment(horizontal: .trailing, vertical: .lastTextBaseline)) {
-                Text(verbatim: date).font(Typography.meta).foregroundStyle(fresh ? palette.signature : palette.ink3).fixedSize().yieldsToReveal()
-            }
-            .padding(.vertical, MemoryMetrics.rise)
-    }
-
-    private func menu(_ date: String) -> some View {
-        Section(date) { RowActionButtons(actions: [.copy(line.text, workspace)] + actions, place: .menu) }.menuIcons()
-    }
-
-    /// 末行右端空给日期的那一截，放不下就自己折到下一行：字永远不被日期压住，Mac 上也不被换上来的两颗钮压住。
-    private func room(_ date: String) -> Text {
-        #if os(macOS)
-        Text("\u{200B}\(Text(Image(size: CGSize(width: MemoryHoverActions.room, height: 1)) { _ in }))\u{2060}\u{00A0}")
-        #else
-        Text(verbatim: "  " + date.map(String.init).joined(separator: "\u{2060}")).font(Typography.meta).foregroundStyle(.clear)
-        #endif
-    }
-
-    private var actions: [RowAction] {
+extension RowAction {
+    /// 一条记忆上的两件事：行上（指针停着、右键、长按、左右滑）与抬起来的纸上是同一份。
+    static func memory(_ line: CueMemoryLine, pin: @escaping () -> Void, forget: @escaping () -> Void) -> [RowAction] {
         [
             line.pinned
                 ? RowAction("取消重点", menu: LocalizedStringResource("取消重点", table: "Menu"), icon: .unpin, run: pin)
@@ -128,21 +56,116 @@ struct MemoryRow: View {
     }
 }
 
-#if os(macOS)
-/// 指针停着时占着日期那一格的两颗钮：只有一行字时，离灰底的上、下、右边一样远。
-private struct MemoryHoverActions: View {
+private struct MemoryButtons: View {
     let actions: [RowAction]
-
-    /// 离灰底的边多远：一行字的灰底高减去钮，上下各一半
-    private static let nest = (Typography.readingSize * 1.2 + 2 * MemoryMetrics.rise - ControlSize.compact.height) / 2
-    /// 从字的右边往里占多宽，连同与字之间的一道空
-    static let room = 2 * ControlSize.compact.height + MemoryButton.gap + nest - MemoryMetrics.bleed + Spacing.item
 
     var body: some View {
         HStack(spacing: MemoryButton.gap) {
             ForEach(actions.keyed, id: \.key) { MemoryButton($0.action.title, icon: $0.action.icon, run: $0.action.run).help($0.action.title) }
         }
-        .padding(.bottom, Self.nest).padding(.trailing, Self.nest - MemoryMetrics.bleed)
+    }
+}
+
+/// 一条记忆或定时：整条是一颗钮，点了原地改；别的动作在 Mac 上指针停着时占末行右端，另在右键、长按与左右滑里，最后那个往左滑。
+struct MemoryRow<Words: View>: View {
+    let line: CueMemoryLine
+    /// 哪天记的，或几点、怎么重复：菜单的抬头，读屏在字后面念
+    let about: Dotted
+    let hint: LocalizedStringKey
+    var fresh = false
+    let edit: () -> Void
+    let actions: [RowAction]
+    @ViewBuilder let words: Words
+    #if os(iOS)
+    @State private var width: CGFloat = 0
+    #endif
+    @Environment(Workspace.self) private var workspace
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Button(action: edit) {
+            words
+                .padding(.vertical, MemoryMetrics.rise)
+                #if os(macOS)
+                .hoverReveal(.bottomTrailing) { MemoryHoverActions(actions: actions) }
+                #endif
+        }
+        .buttonStyle(.row)
+        .padding(.horizontal, MemoryMetrics.bleed)
+        .rowContainer(.rect(cornerRadius: MemoryMetrics.corner), padding: MemoryMetrics.bleed + Spacing.tight)
+        .padding(.horizontal, -MemoryMetrics.bleed)
+        .accessibilityLabel(Text(verbatim: line.text))
+        .accessibilityValue(about.spoken)
+        .background(alignment: .leading) {
+            if fresh {
+                GlowLayer(look: .lit, color: palette.signatureFill, plays: false, radius: 0)
+                    .frame(width: MemoryMetrics.margin).offset(x: -MemoryMetrics.margin).transition(.opacity)
+            }
+        }
+        #if os(macOS)
+        .contextMenu { menu }
+        #else
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        // 长按抬起来的也是一张纸：行自己没有底，不另给的话是几行透明的字压在变暗的纸上
+        .contextMenu { menu } lifting: {
+            words.padding(.vertical, MemoryMetrics.rise).frame(width: width).padding(.horizontal, MemoryMetrics.bleed).background(palette.paper)
+        }
+        .rowSwipes(RowSwipes(leading: actions.dropLast(), trailing: actions.suffix(1)), clipped: false)
+        #endif
+        .accessibilityHint(hint)
+        .accessibilityActions { RowActionButtons(actions: [.copy(line.text, workspace)] + actions, place: .spoken) }
+    }
+
+    private var menu: some View {
+        Section(about.visible) { RowActionButtons(actions: [.copy(line.text, workspace)] + actions, place: .menu) }.menuIcons()
+    }
+}
+
+/// 记忆的字，末行右端是哪天记的，每条都到同一条线止。
+struct MemoryWords: View {
+    let line: CueMemoryLine
+    let date: String
+    let fresh: Bool
+    #if os(iOS)
+    @ScaledMetric(relativeTo: .body) private var spacing = Typography.readingLineSpacing
+    #else
+    private let spacing = MemoryMetrics.spacing
+    #endif
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Text("\(Text(unwidowed: line.text))\(room)")
+            .font(Typography.reading).lineSpacing(spacing).foregroundStyle(palette.ink)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: Alignment(horizontal: .trailing, vertical: .lastTextBaseline)) {
+                Text(verbatim: date).font(Typography.meta).foregroundStyle(fresh ? palette.signature : palette.ink3).fixedSize().yieldsToReveal()
+            }
+    }
+
+    /// 末行右端空给日期的那一截，放不下就自己折到下一行：字永远不被日期压住，Mac 上也不被换上来的两颗钮压住。
+    private var room: Text {
+        #if os(macOS)
+        Text("\u{200B}\(Text(Image(size: CGSize(width: MemoryHoverActions.room, height: 1)) { _ in }))\u{2060}\u{00A0}")
+        #else
+        Text(verbatim: "  " + date.map(String.init).joined(separator: "\u{2060}")).font(Typography.meta).foregroundStyle(.clear)
+        #endif
+    }
+}
+
+#if os(macOS)
+/// 指针停着时占着末行右端的圆钮：只有一行字时，离灰底的上、下、右边一样远。
+struct MemoryHoverActions: View {
+    let actions: [RowAction]
+
+    /// 离灰底的边多远：一行字的灰底高减去钮，上下各一半
+    private static let nest = (Typography.readingSize * 1.2 + 2 * MemoryMetrics.rise - ControlSize.compact.height) / 2
+
+    /// 从字的右边往里占多宽，连同与字之间的一道空
+    static let room = 2 * ControlSize.compact.height + MemoryButton.gap + nest - MemoryMetrics.bleed + Spacing.item
+
+    var body: some View {
+        MemoryButtons(actions: actions).padding(.bottom, Self.nest).padding(.trailing, Self.nest - MemoryMetrics.bleed)
     }
 }
 #endif
@@ -155,8 +178,7 @@ struct MemorySlip: View {
     let raised: () -> Void
     let save: () -> Void
     let cancel: () -> Void
-    let pin: () -> Void
-    let forget: () -> Void
+    let actions: [RowAction]
     @State private var lifted = false
     @FocusState private var focused: Bool
     @Environment(Workspace.self) private var workspace
@@ -175,8 +197,7 @@ struct MemorySlip: View {
                 .focused($focused)
                 .padding(.top, MemoryMetrics.rise).padding(.horizontal, MemoryMetrics.bleed)
             HStack(spacing: MemoryButton.gap) {
-                MemoryButton(line.pinned ? "取消重点" : "标为重点", icon: line.pinned ? .unpin : .pin, run: pin).help(line.pinned ? "取消重点" : "标为重点")
-                MemoryButton("忘掉", icon: .trash, run: forget).help("忘掉")
+                MemoryButtons(actions: actions)
                 Spacer(minLength: Spacing.item)
                 Group {
                     if over {
