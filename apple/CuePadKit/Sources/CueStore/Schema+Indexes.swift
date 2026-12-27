@@ -50,6 +50,13 @@ extension Schema {
       BEGIN UPDATE piSessionStates SET openedSteps = NULL WHERE rowid = new.rowid; END;
     """
 
+  /// 库里的对话少了一句，就不再是整段：接着往后写会缺一截（`CueStore.upsertSessions`）。清理、别的 Mac 清理后同步来的删除（一段会分几批到）、
+  /// 清空这台设备，都经过这里。
+  static let transcriptBroken = """
+    CREATE TRIGGER piSessions_transcribed_broken AFTER DELETE ON piMessages
+      BEGIN UPDATE piSessions SET transcribed = NULL WHERE id = old.sessionID AND transcribed IS NOT NULL; END;
+    """
+
   private static let cueMessageWrites = """
     \(stamped("cueMessages", when: ["answeredRequests"]))
     CREATE INDEX cueMessages_writeSeq ON cueMessages(writeSeq);

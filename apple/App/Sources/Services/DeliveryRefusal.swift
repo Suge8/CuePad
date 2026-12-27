@@ -10,6 +10,10 @@ nonisolated enum DeliveryRefusal {
         }
     }
 
+    static func outcome(_ mode: Open<DeliveryMode>, _ error: any Error) -> DeliveryOutcome {
+        definitelyNotHanded(mode, error) ? .failed(ShownText(error)) : .unconfirmed(ShownText(error))
+    }
+
     static func definitelyNotHanded(_ mode: Open<DeliveryMode>, _ error: any Error) -> Bool {
         switch error {
         case is SendError: true
