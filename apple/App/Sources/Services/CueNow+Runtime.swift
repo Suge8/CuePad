@@ -23,7 +23,7 @@ nonisolated struct RuntimeTimeline {
             if delegating > 0 { return .delegating }
             return unknown > 0 ? .unconfirmed : .resting
         }
-        var moving: Int { !held && (kind == .running || kind == .delegating) ? 1 : 0 }
+        var moving: Int { !held && kind.isMoving ? 1 : 0 }
         var delegated: Int { !held && kind == .delegating ? 1 : 0 }
 
         var item: CueNow.Item {
@@ -99,7 +99,7 @@ nonisolated struct RuntimeTimeline {
             let name = CueNow.title(work.name)
             let since = states.map(\.stateSince).max() ?? work.leaves.map(\.since).min() ?? work.task.modifiedAt
             let handoffs = work.leaves.flatMap(\.handoffs)
-            var entry = Work(id: "task/\(work.id.uuidString)", name: name, since: since, held: held.contains(work.id))
+            var entry = Work(id: CueNow.Item.id(task: work.id), name: name, since: since, held: held.contains(work.id))
             for request in handoffs {
                 guard let activity = Speech.activity(request, at: moment) else { continue }
                 if case .unconfirmed = activity { entry.unknown += 1; continue }

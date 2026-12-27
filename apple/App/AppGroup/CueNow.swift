@@ -58,6 +58,9 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
             case resting
             case unconfirmed
             case done
+
+            /// 算在"几件工作中"里（`Tally.moving`）
+            var isMoving: Bool { self == .running || self == .delegating }
         }
 
         var id: String
@@ -91,6 +94,11 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
             default: stop == Self.silent ? String(localized: "已停止") : kind == .unconfirmed ? nil : kind.label
             }
         }
+
+        /// 进行中的一行说的是哪件任务；等你的、做完的另有自己的叫法，不是
+        var task: UUID? { id.hasPrefix(Self.working) ? UUID(uuidString: String(id.dropFirst(Self.working.count))) : nil }
+        static func id(task: UUID) -> String { working + task.uuidString }
+        private static let working = "task/"
 
         var expiry: Date? { kind == .done ? since.addingTimeInterval(CueNow.doneWindow) : nil }
 

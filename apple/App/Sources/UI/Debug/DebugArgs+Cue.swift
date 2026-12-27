@@ -15,7 +15,7 @@ nonisolated struct CueArgs: Decodable, DebugArgGroup {
     let now: String?
     /// `-CuePadCueOverdue YES`（配演示库）：演示的定时里周会那条摆成到点还没做完（过点未做）
     let overdue: Bool
-    /// `-CuePadCuePresence <名>`：Cue 页摆成哪种在场状态，取值见 `seedPresence` 与 `seedCue`；unchosen 是还没选过在哪台 Mac 上运行（演示的几台 Mac 都在，手机 Cue 面板就地选）；clear 是没有等你的事
+    /// `-CuePadCuePresence <名>`：Cue 页摆成哪种在场状态，取值见 `seedPresence` 与 `seedCue`；unchosen 是还没选过在哪台 Mac 上运行（演示的几台 Mac 都在，手机 Cue 面板就地选）；clear 是没有等你的事，clearing 是就绪 4 秒后才都没了
     let presence: String?
     /// `-CuePadCueSky dawn|day|dusk|night`（配 cue 画面）：Cue 页的天空钉成这个时段，不按钟点与外观换
     let sky: String?

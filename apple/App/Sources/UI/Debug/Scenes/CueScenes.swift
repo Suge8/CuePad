@@ -3,6 +3,7 @@ extension DebugSceneEntry {
     /// cuememory 再打开"Cue 记得什么"，cueschedules 再打开定时。`-CuePadCuePresence away`：一夜里 Cue 陆续说了几句，回到 Cue 页从新消息读起。
     static let cue = DebugSceneEntry("cue", "cuememory", "cueschedules") { workspace, _ in
         let scene = DebugScene.scene
+        if let draft = DebugScene.args.cueOpts.draft { workspace.cue.draft.text = draft }
         #if os(macOS)
         await DebugScene.seedDemo(workspace.services)
         if DebugScene.args.noAsks { await DebugScene.settleAsks(workspace.services.store) }
@@ -15,7 +16,6 @@ extension DebugSceneEntry {
             await NextFrame.wait()
         }
         if DebugScene.args.demo { await DebugScene.seedCue(workspace.services) }
-        if let draft = DebugScene.args.cueOpts.draft { workspace.cue.draft.text = draft }
         workspace.show(.cue)
         if scene == "cuememory" { workspace.cue.raise() } else { workspace.cue.showsSchedules = scene == "cueschedules" }
         if DebugScene.args.layoutOpts.panelCycle { Task { await DebugScene.cyclePanel() } }
