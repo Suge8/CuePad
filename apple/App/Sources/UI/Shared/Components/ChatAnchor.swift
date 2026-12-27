@@ -38,6 +38,7 @@ nonisolated final class ChatAnchor: Sendable {
     }
 
     private struct State {
+        var asked: CGFloat?
         var runs: [Span] = []
         var real: Set<UUID> = []
         var segments: [UUID: Segment] = [:]
@@ -74,8 +75,8 @@ nonisolated final class ChatAnchor: Sendable {
         }
     }
 
-    func laid(rows: [Span], of ids: [UUID], width: CGFloat) {
-        guard width > 0, let run = ids.first else { return }
+    func laid(rows: [Span], of ids: [UUID], in run: UUID, width: CGFloat) {
+        guard width > 0 else { return }
         state.withLock { state in
             guard state.segments[run]?.ids != ids || state.segments[run]?.rows != rows else { return }
             for (index, row) in rows.enumerated() { state.extents[row.id] = index + 1 < rows.count ? rows[index + 1].top - row.top : row.height }
@@ -87,12 +88,34 @@ nonisolated final class ChatAnchor: Sendable {
 
     var laidRuns: Set<UUID> { state.withLock { Set($0.runs.lazy.map(\.id)) } }
 
+    /// 等他定的那一句在内容里的哪（`AskMark`）
+    func asks(at y: CGFloat?) { state.withLock { $0.asked = y } }
+
+    /// 要去的那一处在内容里的位置；还没真排出来的没有。
+    func spot(of target: ChatFollow.Target) -> (top: CGFloat, height: CGFloat)? {
+        state.withLock { state in
+            if target.landing == .ask { return state.asked.map { ($0, 0) } }
+            for run in state.runs where state.real.contains(run.id) {
+                if let row = state.segments[run.id]?.rows.first(where: { $0.id == target.id }) { return (run.top + row.top, row.height) }
+            }
+            return nil
+        }
+    }
+
+    /// 从 `y` 往下（或往上）连着多长都是真排着的，到离屏的空白为止。
+    func real(from y: CGFloat, down: Bool) -> CGFloat {
+        state.withLock { state in
+            if down { return state.runs.first { !state.real.contains($0.id) && $0.top + $0.height > y }.map { max(0, $0.top - y) } ?? .infinity }
+            return state.runs.last { !state.real.contains($0.id) && $0.top < y }.map { max(0, y - $0.top - $0.height) } ?? .infinity
+        }
+    }
+
     /// 各段换成空白时的高：这一段量过就是实测；没量过的按段里各条量过的高加起来，没量过的条按这几段里量过的条的平均补。
     /// 一条都没量过时没得估（`nil`），只能真排。
-    func blanks(_ runs: [[UUID]]) -> [CGFloat?] {
+    func blanks(_ runs: [(id: UUID, rows: [UUID])]) -> [CGFloat?] {
         state.withLock { state in
             var known: CGFloat = 0, count = 0
-            let sums = runs.map { ids in
+            let sums = runs.map { _, ids in
                 ids.reduce(into: (height: CGFloat(0), unknown: 0)) { sum, id in
                     if let extent = state.extents[id] {
                         sum.height += extent
@@ -104,8 +127,8 @@ nonisolated final class ChatAnchor: Sendable {
                 }
             }
             let average = count > 0 ? known / CGFloat(count) : nil
-            return zip(runs, sums).map { ids, sum in
-                if let first = ids.first, let segment = state.segments[first], segment.ids == ids, let height = segment.height { return height }
+            return zip(runs, sums).map { run, sum in
+                if let segment = state.segments[run.id], segment.ids == run.rows, let height = segment.height { return height }
                 return sum.unknown == 0 ? sum.height : average.map { sum.height + $0 * CGFloat(sum.unknown) }
             }
         }
@@ -199,10 +222,12 @@ struct ChatRows<Content: View>: View {
     let spacing: CGFloat
     @ViewBuilder let content: Content
     @Environment(\.chatAnchor) private var anchor
+    @Environment(\.chatRun) private var run
 
     var body: some View {
-        RecordingStack(spacing: spacing, laid: { [ids, anchor] placed, width in
-            anchor?.laid(rows: zip(ids, placed).map { ChatAnchor.Span(id: $0, top: $1.top, height: $1.height) }, of: ids, width: width)
+        RecordingStack(spacing: spacing, laid: { [ids, anchor, run] placed, width in
+            guard let run else { return }
+            anchor?.laid(rows: zip(ids, placed).map { ChatAnchor.Span(id: $0, top: $1.top, height: $1.height) }, of: ids, in: run, width: width)
         }) {
             content
         }
@@ -254,5 +279,7 @@ nonisolated struct ChatRun: LayoutValueKey, Equatable {
 
 extension EnvironmentValues {
     @Entry var chatAnchor: ChatAnchor?
+    /// 排着的这几条是哪一段（`ChatSegments`）
+    @Entry var chatRun: UUID?
     @Entry var chatOnScreen: Set<UUID> = []
 }

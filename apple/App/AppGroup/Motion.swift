@@ -20,8 +20,8 @@ nonisolated enum Motion {
     @MainActor static func travel(velocity: Double) -> Animation? { spatial(.interpolatingSpring(Spring.travel, initialVelocity: velocity)) }
     /// 定长的挪动：滚到某处、渲染端的平移与缩放（`ContentLift`、飞行 `Flight`：Mac 预览的飞出飞回、宽屏灵感卡长成编辑器，Mac 预览的缩放）。弹簧最后一两像素的尾巴要再画两百多毫秒，
     /// 正压在接着来的那几次更新上；预览飞完要接着落内容、新说的一句要等对话让开再淡入，都按它的终点排。曲线是标准的缓入缓出（Material 2 standard）：
-    /// 起步不急（旧的 (0.2, 0, 0, 1) 前 50ms 走掉一半，远一点就是一跳），收尾柔。
-    @MainActor static var glide: Animation? { spatial(.timingCurve(Glide.curve.0, Glide.curve.1, Glide.curve.2, Glide.curve.3, duration: Glide.duration)) }
+    /// 起步不急（旧的 (0.2, 0, 0, 1) 前 50ms 走掉一半，远一点就是一跳），收尾柔。对话里跳到某处按路远近走久一点（`Glide.duration(screens:)`）。
+    @MainActor static var glide: Animation? { spatial(Glide.animation(over: Glide.duration)) }
     static let fade = Animation.easeOut(duration: Fade.duration)
     static let yield = Animation.easeOut(duration: Fade.yield)
     static let press = Animation.spring(duration: 0.12)
@@ -75,6 +75,19 @@ extension Motion {
         static var timing: CAMediaTimingFunction {
             CAMediaTimingFunction(controlPoints: Float(curve.0), Float(curve.1), Float(curve.2), Float(curve.3))
         }
+        static func animation(over duration: TimeInterval) -> Animation { .timingCurve(curve.0, curve.1, curve.2, curve.3, duration: duration) }
+
+        /// 对话里一趟最多画出这么几屏的路，再远的中间一段在走得最快时略过（`ContentLift.travel`）：几十屏在半秒里滑完只剩一片糊，还要把一路上没排过的都排出来。
+        static let reach: CGFloat = 1.6
+        /// 同一条曲线，几行的路走 `duration`，越远越久，满 `reach` 屏到半秒。
+        static func duration(screens: CGFloat) -> TimeInterval { duration + 0.22 * min(1, screens / reach) }
+        /// 高刷屏上整屏的字在跑，60 帧看得出一格一格。iPhone 还要 Info.plist 里的 `CADisableMinimumFrameDurationOnPhone`，没有它系统封在 60；Mac 不看这个，一直按屏幕的走。
+        static let frames = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+        /// 同一条曲线：几成时间走完几成路，与反过来
+        static let path = UnitCurve.bezier(startControlPoint: UnitPoint(x: curve.0, y: curve.1), endControlPoint: UnitPoint(x: curve.2, y: curve.3))
+        static func time(passing part: Double) -> Double { path.inverse.value(at: part) }
+        /// 走得最快的那一刻走完了几成
+        static let fastest = path.value(at: stride(from: 0, through: 1, by: 0.01).max { path.velocity(at: $0) < path.velocity(at: $1) } ?? 0)
     }
 
     /// 进展页第一张卡来时，空库那片云海整片沉下去（`BoardBlank`）：一辈子一次的一幕，比挪一张卡慢，看得清它往哪去。
@@ -98,11 +111,11 @@ extension Motion {
         static let step = 0.1
     }
 
-    /// 发出的那句从输入框飞进对话（`SendFlight`）：竖着走得比横着快，走出一道先升后靠右的弧；气泡的底在路上长出来。
+    /// 发出的那句从输入框飞进对话（`SendFlight`）：与对话让开的那一下同一条曲线；竖着走得比横着快，走出一道先升后靠右的弧；气泡的底在路上长出来。
     /// 气泡 `wait` 内没排出来（没写进库、不在这一页）就原地淡掉。
     nonisolated enum Send {
-        static let lift = Animation.spring(duration: 0.32)
-        static let drift = Animation.spring(duration: 0.45)
+        static let lift = Glide.animation(over: 0.32)
+        static let drift = Glide.animation(over: 0.45)
         static let develop = Animation.linear(duration: Reveal.develop)
         static let takeoff: CGFloat = 16
         static let wait: Duration = .seconds(1)

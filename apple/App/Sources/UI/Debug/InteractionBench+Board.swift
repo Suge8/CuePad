@@ -25,11 +25,7 @@ extension InteractionBench {
             await DebugScene.running("摆出等他的几件") { try await DebugScene.seedFinish(workspace.services) }
             func finish(_ session: String) {
                 guard let ask = workspace.services.sessionFeed.board.held.flatMap(\.asks).first(where: { $0.id == session }) else { return }
-                DebugScene.note("press \(session)")
                 workspace.attempt { try await workspace.finish(ask.agent) }
-                Task {
-                    for wait in [150, 350, 2500] { await Task.wait(for: .milliseconds(wait)); DebugScene.note("memory +\(wait)") }
-                }
             }
             let names = DebugScene.finishNames
             workspace.selectPane(.progress)

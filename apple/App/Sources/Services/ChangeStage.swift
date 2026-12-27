@@ -36,14 +36,15 @@ final class ChangeStage {
     /// 几件一起变时最多几张走光、前后差多少；其余直接到位
     private static let most = 3
     private static let gap: TimeInterval = 0.09
-    private static let together: TimeInterval = 0.4
+    /// 隔不到这么久的几个变化算一起到的
+    static let together: TimeInterval = 0.4
     /// 隔这么近又按一件算连着点：光减半
     private static let streak: TimeInterval = 1.2
 
     init(settings: AppSettings) { self.settings = settings }
 
     func play(_ changes: [StateChange]) {
-        // 一批变化常分几次提交连着到：隔不到一口气的算一起
+        // 一批变化常分几次提交连着到
         let now = CACurrentMediaTime(), playing = lights.values.count { $0.start > now - Self.together }
         let fresh = changes.filter { lights[$0.work]?.kind != $0.kind && $0.kind.mark.light != nil }
         for (index, change) in fresh.prefix(max(0, Self.most - playing)).enumerated() {

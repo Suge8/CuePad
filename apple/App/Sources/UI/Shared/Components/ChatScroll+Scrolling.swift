@@ -37,31 +37,35 @@ extension ChatScroll {
     }
 
     final class ScrollOffset {
+        /// 停在最新处时滚动视图该在哪（`ContentLift.follow`）
+        private(set) var newest: CGFloat = 0
         private(set) var read: CGFloat = 0
         private(set) var end: CGFloat = 0
+        /// 够不够近，算贴着最新：只在这里判
+        private(set) var near = true
         private(set) var container: CGFloat = 0
-        /// 正自己滑着（带动画的 `scrollTo`）：这时离最新处远是还在路上，不是被挪走了
-        var gliding = false
         private var wrap = Wrap()
         /// 不用 action 给的旧值：那是上一次求值，中间几次变化（打开时排开更早的一段）可能求了值却没调 action，拿它比内容变没变高会漏掉。
-        private var delivered: (reading: Reading, container: CGFloat, wrap: Wrap, read: CGFloat)?
+        private var delivered: (reading: Reading, container: CGFloat, wrap: Wrap, read: CGFloat, end: CGFloat)?
 
         struct Delivered {
             let reading: Reading?
             let viewShrank: Bool
             let rewrapped: Bool
             let moved: Bool
+            /// 上一次就满一屏了
+            let filled: Bool
         }
 
-        func set(read: CGFloat, end: CGFloat, container: CGFloat, wrap: Wrap) {
-            (self.read, self.end, self.container, self.wrap) = (read, end, container, wrap)
+        func set(newest: CGFloat, read: CGFloat, end: CGFloat, near: Bool, container: CGFloat, wrap: Wrap) {
+            (self.newest, self.read, self.end, self.near, self.container, self.wrap) = (newest, read, end, near, container, wrap)
         }
 
         func deliver(_ reading: Reading) -> Delivered {
-            defer { delivered = (reading, container, wrap, read) }
+            defer { delivered = (reading, container, wrap, read, end) }
             return Delivered(
                 reading: delivered?.reading, viewShrank: delivered.map { container < $0.container } ?? false,
-                rewrapped: delivered.map { wrap != $0.wrap } ?? true, moved: delivered.map { $0.read != read } ?? true)
+                rewrapped: delivered.map { wrap != $0.wrap } ?? true, moved: delivered.map { $0.read != read } ?? true, filled: delivered.map { $0.end > 0 } ?? false)
         }
     }
 
@@ -78,43 +82,58 @@ extension ChatScroll {
         var sideways: CGFloat
     }
 
-    /// 用定长的 `Motion.glide`，不用弹簧：弹簧最后那段一两像素的尾巴
-    /// 要再画两百多毫秒，正好压在发出的话送达、状态变了的那几次更新上，那几帧本来不用画，一画就掉帧。
-    /// 等这一帧提交了再滑：动画从这一帧起算的话，第一帧画出来时已经走了一大截，看着是一跳；与贴底状态、回复框收放挤在同一次更新里滚，
-    /// 滚动区有时整下不动，停在半路、状态却说在最新处。
-    func slide(_ reader: ScrollViewProxy) {
-        sliding?.cancel()
-        sliding = Task {
+    /// 要去的地方等这一帧提交了才知道在哪：贴底状态、回复框收放、键盘让出的边、要去的那一段换成真的，都在这一次更新里变。
+    /// 甩着翻时点了 ↑ ↓，等惯性走完再走：它报的阶段断断续续，按这一帧里还挪没挪认。他又动手滚了就不去了（`ChatFollow.steer`）。
+    func settled() async {
+        lift.stopCoasting()
+        var coasting = follow.wrappedValue.scrolling
+        await NextFrame.wait()
+        while coasting, !Task.isCancelled {
+            let read = offset.read
             await NextFrame.wait()
-            guard !Task.isCancelled else { return }
-            sliding = nil
-            guard follow.wrappedValue.atNewest, !follow.wrappedValue.scrolling else { return }
-            withAnimation(Motion.glide) { toEnd(reader) }
+            coasting = follow.wrappedValue.scrolling || offset.read != read
         }
     }
 
+    /// 滑到最新处。
+    func slide() {
+        sliding?.cancel()
+        sliding = Task {
+            await settled()
+            guard !Task.isCancelled else { return }
+            sliding = nil
+            follow.wrappedValue.departed()
+            guard follow.wrappedValue.following else { return }
+            lift.travel(to: .infinity, over: anchor)
+        }
+    }
+
+    /// 他滚着、按着，或正和 iCloud 对的时候，底下长出来的没有跟。都过去了还算跟着最新、画面却不在那里，就滑过去。
+    func catchUp() { if pinned, !offset.near { slide() } }
+
+    /// 去某一条。
+    func go(to target: ChatFollow.Target) {
+        guard let spot = anchor.spot(of: target) else { return }
+        lift.travel(to: spot.top + target.share * (spot.height - offset.container), over: anchor, glides: target.flashes)
+    }
+
     /// 补滚到了没有：读数报的最新处比滚动区真用上的内容高早一步（回复框一帧里接连长高两次，第二次补滚按旧的内容高被截在半路），
-    /// 下一帧还没到最新处就再补一次。只补一次，不轮询。带上滑同一条曲线：正赶上整段在往上滑时（这时也还没到最新处）是顺着它
-    /// 改个终点，不把滑到一半的截成一跳（滚动位置的动画没有可靠的"滑完了"回调，分不出这两种）。
+    /// 下一帧还没到最新处就再滑过去。只补一次，不轮询。
     /// 在上面排开一段后停回最新处（`prepending`）也会被截在半路（打开时排开的那一段与上一次上滑挤在相邻两帧），那时不带动画：正在读的就是最新处，不该看到一段滑动。
     func settle(_ reader: ScrollViewProxy, animated: Bool = true) {
         Task {
             await NextFrame.wait()
-            guard follow.wrappedValue.atNewest, !follow.wrappedValue.scrolling, sliding == nil, offset.read < offset.end else { return }
-            withAnimation(animated ? Motion.glide : nil) { toEnd(reader) }
+            guard follow.wrappedValue.following, sliding == nil, offset.read < offset.end else { return }
+            if animated { lift.travel(to: .infinity, over: anchor) } else { toEnd(reader) }
         }
     }
 
     func toNewest(_ cause: ChatFollow.ToNewest.Cause, _ reader: ScrollViewProxy) {
         held = cause == .sent ? bottomPadding : nil
-        guard cause == .reopened else { return slide(reader) }
+        guard cause == .reopened else { return slide() }
+        follow.wrappedValue.departed()
         toEnd(reader)
         settle(reader, animated: false)
-    }
-
-    func rise(by height: CGFloat) {
-        guard !Motion.reduced else { return }
-        lift.slide(by: height)
     }
 
     static var end: String { "chat.end" }

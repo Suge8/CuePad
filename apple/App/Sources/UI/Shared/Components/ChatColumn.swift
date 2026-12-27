@@ -58,7 +58,7 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
             }
             .onChange(of: follow.seeking) { if let target = follow.seeking { seek(target, size: size) } }
         }
-        .environment(\.chatHighlight, highlight.id)
+        .environment(\.chatHighlight, highlight.lights)
         .environment(\.chatTarget, follow.target?.id)
         .environment(\.chatJump, ChatJump(column: column) { follow.seek($0) })
         .environment(\.chatStay, ChatStay(column: column, stay: { follow.stay($0, $1) }, grow: { follow.grow($0, $1) }, leave: { follow.leave($0) }))

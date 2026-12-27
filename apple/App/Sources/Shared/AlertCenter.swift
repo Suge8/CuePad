@@ -1,6 +1,7 @@
 import CueStore
 import CueSync
 import Observation
+import QuartzCore
 import UserNotifications
 #if os(iOS)
 import UIKit
@@ -20,6 +21,9 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
     @ObservationIgnored weak var workspace: Workspace?
     #endif
     @ObservationIgnored private var badge = 0
+    #if os(macOS)
+    @ObservationIgnored private var rang = -CFTimeInterval.infinity
+    #endif
 
     var isAuthorized: Bool { authorization == .authorized || authorization == .provisional }
 
@@ -94,7 +98,7 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
     /// 声音由系统带；手机的推送由通知扩展换上同一声。
     /// Mac 第一次真要发时征求权限；手机在你启用 Cue 那一下（`AppServices.enableCue`）、或第一次从手机上发话之后（`askForReply`：Cue 多半是在 Mac 上启用的）征求，不在你没在做什么的时候突然弹。给了 `date` 是定时的：到点由系统弹，App 不必在跑；
     /// 同一 `id` 的待发通知原地换掉，已送达的还在通知中心里时系统只换内容、不再响（所以即时的每条标识都不同）。
-    func post(_ alert: AlertMessage, id: String = UUID().uuidString, at date: Date? = nil) async {
+    func post(_ alert: AlertMessage, id: String = UUID().uuidString, at date: Date? = nil, rings: Bool = true) async {
         #if os(macOS)
         guard let reach = await reach(alert.route) else { return }
         #endif
@@ -102,7 +106,7 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
             return AppServices.log.notice("通知（不碰真实世界，不发）：\(alert.title, privacy: .public)：\(alert.body, privacy: .private)")
         }
         #if os(macOS)
-        if date == nil { services?.settings.play(Sound(alert.route.tone)) }
+        if date == nil, rings { ring(alert.route.tone) }
         guard reach == .banner else { return }
         if authorization == .notDetermined { await requestAuthorization() }
         #endif
@@ -126,6 +130,16 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
             AppServices.log.error("通知没能发出：\(String(describing: error), privacy: .public)")
         }
     }
+
+    #if os(macOS)
+    /// 几条一起到只响头一条的：先发的是等你的（`startAlerts`）
+    private func ring(_ tone: AlertTone) {
+        let now = CACurrentMediaTime()
+        guard now - rang > ChangeStage.together else { return }
+        rang = now
+        services?.settings.play(Sound(tone))
+    }
+    #endif
 
     func dismissSeen() async {
         guard delivers, let services else { return }
