@@ -179,7 +179,7 @@ import SwiftUI
         #else
         guard let scroll = probe?.enclosingScrollView, let document = scroll.documentView else { return }
         place(at: y)
-        owe(NSPoint(x: shown.minX, y: y), in: scroll, document: document)
+        owe(NSPoint(x: shown.minX, y: pixel(y)), in: scroll, document: document)
         #endif
     }
 
@@ -275,10 +275,17 @@ import SwiftUI
 
     private func place(at offset: CGFloat) {
         guard let scroll = probe?.enclosingScrollView else { return }
+        let y = pixel(offset)
         owed = nil
-        told += offset - scroll.contentView.bounds.minY
-        scroll.contentView.scroll(to: NSPoint(x: scroll.contentView.bounds.minX, y: offset))
+        told += y - scroll.contentView.bounds.minY
+        scroll.contentView.scroll(to: NSPoint(x: scroll.contentView.bounds.minX, y: y))
         scroll.reflectScrolledClipView(scroll.contentView)
+    }
+
+    /// 对齐到像素（iOS 的滚动视图自己会）：停在两个像素中间时，内容每变高一次系统就把位置带偏半个点，对方一句句说，正在读的一路漂走。
+    private func pixel(_ y: CGFloat) -> CGFloat {
+        let scale = probe?.window?.backingScaleFactor ?? 1
+        return (y * scale).rounded() / scale
     }
 
     var scrolled: Bool { probe?.scrolled ?? false }
