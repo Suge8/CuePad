@@ -6,6 +6,7 @@ import Foundation
 /// 系统提示经 `baseInstructions` 整份替换内置提示（与配置里的 `model_instructions_file` 同一处，参数优先）。
 /// 沙箱只读、从不请求批准：Codex 读文件靠 shell，写入被沙箱拒绝。
 /// MCP：先读出用户配置里的 MCP 服务（`config/read`），在这个线程上逐个停用，只开 CuePad 的 `cuepad`，它的工具一律放行（`default_tools_approval_mode`）：新版 Codex 的 MCP 工具默认要批准，在“从不请求批准”下就是直接拒掉。
+/// `cuepad` 必须连上才算起好（`required`）：不写的话 Codex 开工后只等它一秒左右，机器忙、没赶上的那一轮一个工具都没有，也不报（0.172.0 实测）；到时限还连不上，`thread/start` 报错。
 /// 模型看到的输入只有系统提示与环境（工作目录、日期）。Codex 自己的权限说明（`include_permissions_instructions`：“只读沙箱、从不请求批准、不许提权”）关掉：它说的是大脑自己的沙箱，Cue 回答会话的权限确认时会当成会话的规矩、照它拒掉会话写工作区。
 /// 用户的 skill 清单（`skills.include_instructions`）、工作目录里的 AGENTS.md（`project_doc_max_bytes` 为 0）、子代理的角色说明与工具（`agents.enabled`；只停用 `multi_agent` 功能不够，模型表声明了 v2 的模型照样开着）、协作模式说明（`include_collaboration_mode_instructions`）也都关掉，见 `overrides`。
 /// `<CODEX_HOME>/AGENTS.md` 没有开关（只换配置目录才挡得住，换了会丢登录），用户写了就会进来。
@@ -44,6 +45,7 @@ final class CodexBrain: HostedSession {
             overrides["mcp_servers.\(CueMCPServer.name)"] = [
                 "command": .string(config.mcp[0]), "args": .array(config.mcp.dropFirst().map(JSONValue.string)),
                 "env": .object(config.environment.mapValues(JSONValue.string)), "default_tools_approval_mode": "approve",
+                "required": true, "startup_timeout_sec": .number(AgentTimeouts.launch.seconds),
             ]
             var params: [String: JSONValue] = [
                 "cwd": .string(config.workingDirectory.path), "approvalPolicy": "never", "sandbox": "read-only", "ephemeral": true,
