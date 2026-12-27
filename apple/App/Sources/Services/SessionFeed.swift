@@ -130,7 +130,7 @@ final class SessionFeed {
         let before = self.page, since = max(launchedAt, arrived)
         let here = { (at: Date, host: String?) in at >= since && !services.syncing.fromCatchUp(commit, on: host) }
         if services.watched {
-            services.stage.play(StateChange.between(before.board, page.board).filter { here($0.at, $0.host) })
+            services.stage.play(StateChange.between(before, page).filter { here($0.at, $0.host) })
         }
         apply(page, at: services.speechClock.moment)
         cueFeed.receive(page.cueRead, commit: commit, version: version)

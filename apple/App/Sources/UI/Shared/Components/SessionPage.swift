@@ -327,9 +327,10 @@ private struct SessionPaneMarks: View {
             if let head = GitHeads.shared.known[session.sessionID] { branch(head).transition(.opacity) }
             #endif
             if let done {
+                // 右边那颗先让开，字再显出来，不叠在它上面
                 DoneNote(work: done).font(Typography.caption).lineLimit(1).fixedSize()
                     .padding(.trailing, PaneCell.pad)
-                    .transition(.opacity)
+                    .transition(.asymmetric(insertion: .opacity.animation(Motion.fade.delay(Motion.Fade.duration)), removal: .opacity))
             } else if ended {
                 EndedNote().font(Typography.caption).lineLimit(1).fixedSize()
                 .padding(.trailing, PaneCell.pad)

@@ -12,7 +12,9 @@ nonisolated struct StateChange: Equatable, Sendable {
     /// 这个变化算哪台的（`SyncDriver.fromCatchUp`）；点完成在哪台都行，不算某一台的
     let host: String?
 
-    static func between(_ before: TaskBoard, _ after: TaskBoard) -> [StateChange] {
+    static func between(_ old: SessionFeed.Page, _ new: SessionFeed.Page) -> [StateChange] {
+        let before = old.board, after = new.board
+        let handed = Set(new.cue?.left ?? []).subtracting(old.cue?.left ?? [])
         let moved = after.moved(from: before), entered = after.entered(from: before)
         let held = Dictionary(after.held.map { ($0.id, $0) }) { first, _ in first }
         let changes = Array(moved.keys) + entered.filter { after.column(of: $0) == .advancing || after.column(of: $0) == .waiting }
@@ -21,8 +23,8 @@ nonisolated struct StateChange: Equatable, Sendable {
             let session = held[flight]?.session ?? item.agent?.state, was = moved[flight]
             let kind: Kind? = switch column {
             case .done: .done
-            // 从做完的回来只有重开、撤销：它本来就停在那里，不是又问了、又答了一次
-            case .waiting where was == .done: .reopened
+            // 还是做完前的那一停，也不是 Cue 刚交来的：撤销、重开，不是又问了、又答了一次
+            case .waiting where was == .done && session?.stateSince == before.item(work)?.agent?.state.stateSince && !handed.contains(where: { $0.sessionID == session?.sessionID }): .reopened
             case .waiting:
                 switch session?.state {
                 case .known(.waitingForUser): .asks

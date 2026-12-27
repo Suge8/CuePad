@@ -102,7 +102,6 @@ private struct RailTripFrame: View, Animatable {
     let trip: RailTrips.Trip
     let trips: RailTrips
     var along: CGFloat
-    @Environment(\.palette) private var palette
 
     var animatableData: CGFloat {
         get { along }
@@ -117,7 +116,8 @@ private struct RailTripFrame: View, Animatable {
         let title = CGPoint(x: mix(RailWaitCard.titleSpot.x, SessionRailCell.titleSpot), y: mix(RailWaitCard.titleSpot.y, SessionRailCell.height / 2))
         let shape = Closing(size: CGSize(width: mix(from.width, to.width), height: mix(from.height, to.height)), radius: mix(Radius.card, Radius.row))
         ZStack(alignment: .topLeading) {
-            shape.fill(palette.tripPaper).opacity(1 - part(0.8, 1))
+            // 盖得住越过的几行字，又透着底下的颜色：会话条在 Mac 上压着天，在手机上压着一层灰
+            shape.fill(.regularMaterial).opacity(1 - part(0.8, 1))
             RailWaitCard.Face(items: trip.card.items, selected: false)
                 .frame(width: from.width, height: from.height, alignment: .topLeading)
                 .offset(x: title.x - RailWaitCard.titleSpot.x, y: title.y - RailWaitCard.titleSpot.y)
