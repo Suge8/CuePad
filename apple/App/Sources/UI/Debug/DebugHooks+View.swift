@@ -4,7 +4,7 @@ import SwiftUI
 extension View {
     /// 单次交互（`-CuePadBench interact`，仅 Mac）时记下这一行在窗口里的位置（左上为原点，`.global` 在 Mac 上就是窗口），只记看得见的那一页上的（`pageActive`；
     /// 藏起的页与预热的页还在视图树里、照样排版），离屏、页藏起时撤掉（`InteractionBench.rows`）：
-    /// 前台量的"任务气泡开"用真实点击点任务行；宽屏跨阈值认中段读的那一条（看板的一行、对话里的一条，`WidePage`）。平时什么都不挂。
+    /// 前台量的"任务气泡开"用真实点击点任务行；宽屏跨阈值认中段读的那一条（看板卡、对话里的一条，`WidePage`）。平时什么都不挂。
     @ViewBuilder func benchSpot(_ id: some Hashable) -> some View {
         #if os(macOS) && DEBUG
         if InteractionBench.locatesRows { modifier(BenchSpot(id: id)) } else { self }

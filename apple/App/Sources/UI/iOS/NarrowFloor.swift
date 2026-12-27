@@ -12,7 +12,7 @@ struct NarrowFloor: View {
     let color: Color
 
     var body: some View {
-        LinearGradient(stops: .fade(color, steep: 8), startPoint: .top, endPoint: .bottom)
+        LinearGradient(stops: Self.fade(in: color), startPoint: .top, endPoint: .bottom)
             .ignoresSafeArea(edges: [.bottom, .horizontal])
             .frame(height: Self.start)
             .allowsHitTesting(false)
@@ -24,10 +24,26 @@ struct NarrowFloor: View {
     static let start = NarrowTabBar.clearance + above
     /// 其中底栏以上的那一段：滚到底要露全的页，页底留这么多
     static let above = Spacing.replyBottom + Spacing.part
+
+    /// 从上到下淡掉的那一截，两头都是平的（看不出从哪一行开始淡）：`color` 从没有渐渐盖满（盖在内容上的页底色），`out` 时反过来、从盖满到没有（遮罩）。
+    /// `steep` 越大上半截淡掉得越多。页底用 8：到底栏的上沿剩一成多、图形的上沿不到一成、中线几乎没有。页顶那一截短，用 4（`PageEndsFade`）。
+    static func fade(in color: Color, steep: Double = 8, out: Bool = false) -> [Gradient.Stop] {
+        stride(from: 0.0, through: 1, by: 0.0625).map { (t: Double) in
+            let left: Double = pow(1 - t, steep) * (1 + steep * t)
+            return Gradient.Stop(color: color.opacity(out ? left : 1 - left), location: t)
+        }
+    }
+}
+
+/// 这一页自己把画铺到了屏幕底边（空看板的云海，`boardBlank`）：底栏直接压在画上，不垫页底那层淡出（垫了是悬在半截的一道白雾），
+/// 图形的墨按画的明暗取（`NarrowTabBar.overPicture`）。
+struct NarrowFloorCovered: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
 extension View {
-    /// 对话与看板滚出页的那两头淡掉，不被一条直线切断：
+    /// 对话滚出页的那两头淡掉，不被一条直线切断：
     /// 手机的那几格里，滚到底栏那一截淡掉（见 `NarrowFloor`）；往上滚的从页头的玻璃底下照常过去、只在状态栏那一条里淡掉；
     /// iPad 右栏的 Cue 直接待在天上（`SkyGround.window`）：顶上同手机，没有底栏、底下到屏幕边。
     /// 在纸上的（宽屏主区的几块、拉出来的 Cue）到纸边为止，什么都不做。
@@ -47,11 +63,11 @@ private struct PageEndsFade: ViewModifier {
                 VStack(spacing: 0) {
                     // 对话从页头底下照常过去，只在状态栏那一条里淡：那一条没有玻璃挡着，不淡的话字叠在时间、电量上。
                     // 这是他定的，不是漏了，别改回“到页头下沿之前淡完”（理由在界面口味那一条）
-                    LinearGradient(stops: .fade(steep: 4, out: true), startPoint: .bottom, endPoint: .top)
+                    LinearGradient(stops: NarrowFloor.fade(in: .black, steep: 4, out: true), startPoint: .bottom, endPoint: .top)
                         .frame(height: statusBar)
                     Color.black
                     // 这里已经按底栏让过底边（`RouteView`）
-                    LinearGradient(stops: .fade(steep: 8, out: true), startPoint: .top, endPoint: .bottom)
+                    LinearGradient(stops: NarrowFloor.fade(in: .black, out: true), startPoint: .top, endPoint: .bottom)
                         .frame(height: clearance > 0 ? NarrowFloor.start - clearance + bottom : 0)
                 }
                 .ignoresSafeArea()

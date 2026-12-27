@@ -26,15 +26,6 @@ nonisolated enum SessionProgress {
         }
     }
 
-    /// 看板上在跑的一行写它此刻在做什么：手上的那一步，没有就是状态那几个字。
-    static func doing(_ session: SessionState, shown: SessionShown) -> String {
-        switch state(of: session) {
-        case .thinking, .tool: session.detail.flatMap(action) ?? shown.label
-        case .delegating: SubagentLine.of(session.runtimeSubagents) ?? shown.label
-        default: shown.label
-        }
-    }
-
     static func said(of session: SessionState) -> String? {
         switch state(of: session) {
         case .thinking, .tool, .compacting, .reviewing: firstLine(session.pendingPrompt)

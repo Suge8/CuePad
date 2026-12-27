@@ -66,7 +66,6 @@ extension CueStore {
     guard !sessions.isEmpty else { return [] }
     let presences = try runtimePresences(), now = timing.now(), remoteOff = try remoteOffHosts()
     let opened = try deliveryOrigins(among: sessions.compactMap { $0.calledBy == nil ? nil : $0.turnOpener?.delivery })
-    let heard = try lastHeard(sessions)
     var names: [String: String]?
     return try sessions.map { session in
       var session = session
@@ -80,32 +79,8 @@ extension CueStore {
         if names == nil { names = try macNames() }
         session.offlineMac = MacAgents.shownName(names?[session.hostID])
       }
-      session.quietSince = quietSince(session, heard: heard[session.id], at: now)
       return session
     }
-  }
-
-  /// 自己在跑的几条（等子代理的看子代理，`stallsAt`）最近一次有动静的时刻：这一轮的最后一步（`Tools.heardAt`），一步都还没有时是这一行最近一次写下。
-  /// 不登记读过这两列：它们每一步都变，登记了列表与看板每一步都醒。不会因此看漏：有了动静，状态与在做什么也跟着变，那时重读；一直没有，到点重读（`quietSince`）。
-  private func lastHeard(_ sessions: [SessionState]) throws -> [UUID: Date] {
-    let running = sessions.filter { [.known(.thinking), .known(.tool), .known(.compacting)].contains($0.state) }
-    guard !running.isEmpty else { return [:] }
-    return Dictionary(uniqueKeysWithValues: try db.untracked(.piSessionStates) {
-      try db.query(
-        "SELECT id, COALESCE(json_extract(pendingTools, '$.heardAt') * 1000, modifiedAt) FROM piSessionStates WHERE id IN (SELECT value FROM json_each(?))",
-        [Self.idList(running.map(\.id))]) { ($0.uuid(0), $0.date(1)) }
-    })
-  }
-
-  /// 从它在干活的那一刻（`stateSince`）往后数：停着等他的时候没有动静，那一段不算。
-  private func quietSince(_ session: SessionState, heard: Date?, at now: Date) -> Date? {
-    let inside = session.subagents.filter(\.isRunning).compactMap(\.progressAt).max() ?? .distantPast
-    guard session.runtimeUntil != nil, let stalls = heard.map({ max($0, inside, session.stateSince) + SessionState.stallAfter }) ?? session.stallsAt else { return nil }
-    guard stalls <= now else {
-      expire(at: stalls)
-      return nil
-    }
-    return stalls - SessionState.stallAfter
   }
 
   private func macNames() throws -> [String: String] {

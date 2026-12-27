@@ -5,6 +5,7 @@ struct DitherImage: View {
     let asset: String
     let placement: CGRect
     let size: CGSize
+    var fade: CGFloat = 0
     /// 糊开的那一份：不抖成网点，画那片网点糊开以后的颜色
     var hazy = false
     /// 云面离上沿多远：网点贴着它最实，越往高处越匀（着色器里的 `calm`）。没给的整片都实
@@ -46,7 +47,7 @@ struct DitherImage: View {
         return DitherGPU.Job(
             asset: asset, width: cells(size.width), height: cells(size.height),
             origin: SIMD2(px(placement.minX), px(placement.minY)), extent: SIMD2(px(placement.width), px(placement.height)),
-            cell: Float(cellPx), calm: clouds.map { SIMD2(px($0 - Self.high), px($0 - Self.low)) } ?? DitherGPU.Job.crisp, hazy: hazy)
+            cell: Float(cellPx), fade: px(fade), calm: clouds.map { SIMD2(px($0 - Self.high), px($0 - Self.low)) } ?? DitherGPU.Job.crisp, hazy: hazy)
     }
 
     /// 云面以上多高起网点开始匀开、到多高匀到头
@@ -72,6 +73,7 @@ final class DitherGPU {
         let origin: SIMD2<Float>
         let extent: SIMD2<Float>
         let cell: Float
+        let fade: Float
         /// 网点从哪儿起变实、到哪儿全实（设备像素，从上沿数）
         var calm = crisp
         var hazy = false
@@ -82,7 +84,7 @@ final class DitherGPU {
     private struct Uniforms {
         var origin, extent, texel, calm: SIMD2<Float>
         var width, height: UInt32
-        var cell: Float
+        var cell, fade: Float
         var hazy: UInt32
     }
 
@@ -117,7 +119,7 @@ final class DitherGPU {
         let out = device.makeBuffer(length: width * height * 4, options: .storageModeShared)!
         var uniforms = Uniforms(
             origin: job.origin, extent: job.extent, texel: SIMD2(1 / Float(texture.width), 1 / Float(texture.height)), calm: job.calm,
-            width: job.width, height: job.height, cell: job.cell, hazy: job.hazy ? 1 : 0)
+            width: job.width, height: job.height, cell: job.cell, fade: job.fade, hazy: job.hazy ? 1 : 0)
         let commands = queue.makeCommandBuffer()!, encoder = commands.makeComputeCommandEncoder()!
         encoder.setComputePipelineState(pipeline)
         encoder.setTexture(texture, index: 0)
@@ -153,7 +155,7 @@ struct Job {
     float2 texel;    // 原图一个像素在 uv 里的大小
     float2 calm;     // 网点从哪儿起变实、到哪儿全实（设备像素）
     uint width, height;  // 出图多少格（一格一像素）
-    float cell;          // 一格（设备像素）
+    float cell, fade;    // 一格、上沿散开那一截（设备像素）
     uint hazy;           // 出糊开的那一份
 };
 
@@ -173,6 +175,14 @@ kernel void dither(texture2d<float> src [[texture(0)]], constant Job &j [[buffer
     float t = halftone[(gid.y & 7) * 8 + (gid.x & 7)];
     uint index = gid.y * j.width + gid.x;
     float2 at = (float2(gid) + 0.5) * j.cell;
+    // 上沿散开：不按抖动表取舍（同一行的阈值等距，最先冒出来的是一行等距的点，远看一条横线），按每格的随机数；
+    // 起点随横向一条缓的起伏上下错开（上沿不成一整行），疏密按平方长（稀的那截拉长），远看是云雾升起
+    if (at.y < j.fade) {
+        float fx = float(gid.x) / 23.0, i = floor(fx), f = fract(fx);
+        float wave = mix(fract(sin(i * 91.7) * 43758.5), fract(sin((i + 1.0) * 91.7) * 43758.5), f * f * (3.0 - 2.0 * f));
+        float r = saturate((at.y / j.fade - 0.35 * wave) / 0.65);
+        if (fract(sin(dot(float2(gid), float2(12.9898, 78.233))) * 43758.5453) >= r * r) { out[index] = uchar4(0); return; }
+    }
     float2 uv = (at - j.origin) / j.extent;
     if (j.hazy) {
         // 高斯，σ 约 14 格：每 8 格取一处，那一处先由 mip 平均过

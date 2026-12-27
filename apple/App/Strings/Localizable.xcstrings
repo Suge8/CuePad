@@ -1109,22 +1109,6 @@
         }
       }
     },
-    "%@没动静" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quiet for %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@没动静"
-          }
-        }
-      }
-    },
     "%@没能存进这台设备，下次同步会再试" : {
       "localizations" : {
         "en" : {
@@ -6297,6 +6281,22 @@
         }
       }
     },
+    "今天还没做完的" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing done today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天还没做完的"
+          }
+        }
+      }
+    },
     "仍然再开" : {
       "localizations" : {
         "en" : {
@@ -6414,7 +6414,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "waiting"
+            "value" : "waiting on you"
           }
         },
         "zh-Hans" : {
@@ -15393,22 +15393,6 @@
         }
       }
     },
-    "拖到这里就是做完了" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Drop here to mark it done"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拖到这里就是做完了"
-          }
-        }
-      }
-    },
     "拿 %@ 那份当全局规则，各家都链到它" : {
       "localizations" : {
         "en" : {
@@ -16421,22 +16405,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "放回右半"
-          }
-        }
-      }
-    },
-    "放回待办" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Put it back in To do"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "放回待办"
           }
         }
       }
@@ -19337,22 +19305,6 @@
         }
       }
     },
-    "此刻" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Now"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "此刻"
-          }
-        }
-      }
-    },
     "此授权不提供额度或余额查询" : {
       "localizations" : {
         "en" : {
@@ -19813,6 +19765,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有在同步"
+          }
+        }
+      }
+    },
+    "没有待办" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing to do"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有待办"
           }
         }
       }
@@ -27937,6 +27905,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "项目范围"
+          }
+        }
+      }
+    },
+    "项目范围：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project scope: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "项目范围：%@"
+          }
+        }
+      }
+    },
+    "项目范围：全部项目" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Project scope: all projects"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "项目范围：全部项目"
           }
         }
       }

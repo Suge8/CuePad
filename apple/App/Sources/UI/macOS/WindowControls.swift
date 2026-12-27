@@ -9,6 +9,10 @@ extension View {
 }
 
 struct SyncAlertSlot: View {
+    static func needed(_ services: AppServices) -> Bool {
+        services.sync != nil && SyncSummary(services.syncing.state.status).tone != .calm
+    }
+
     @Environment(AppServices.self) private var services
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette

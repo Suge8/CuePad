@@ -105,7 +105,7 @@ extension Workspace {
         }
     }
 
-    func pressed(at point: CGPoint, count: Int) { press.record(point, count: count) }
+    func pressed(at point: CGPoint) { press.record(point) }
 
     /// 点一件任务进它的现场：有会话进会话，还没有会话打开任务卡（在那里开工）。看板、列表、Cue 页的时间线都走这里。
     func enter(_ task: Card, session: SessionState?, in column: Column = .main) {

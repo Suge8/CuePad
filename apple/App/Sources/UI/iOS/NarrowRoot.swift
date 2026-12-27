@@ -15,6 +15,8 @@ struct NarrowRoot: View {
     @State private var slide = NarrowSlide()
     @State private var keyboardUp = false
     @State private var visited: Set<NarrowTab> = []
+    /// 哪几格的根页此刻把画铺到了底栏后面（`NarrowFloorCovered`）：几格都挂着，各报各的，底栏按眼前那一格取。
+    @State private var pictured: Set<NarrowTab> = []
 
     var body: some View {
         let open = workspace.sidebarOpen, progress = slide.progress
@@ -67,6 +69,9 @@ struct NarrowRoot: View {
                         .animation(nil) { $0.opacity(tab == current ? 1 : 0) }
                         .allowsHitTesting(tab == current)
                         .readerHidden(tab != current)
+                        .onPreferenceChange(NarrowFloorCovered.self) { covered in
+                            if covered { pictured.insert(tab) } else { pictured.remove(tab) }
+                        }
                 }
             }
         }
@@ -79,7 +84,7 @@ struct NarrowRoot: View {
         .environment(\.pagePrefetch, true)
         .environment(\.narrowBarClearance, keyboardUp ? 0 : NarrowTabBar.clearance)
         .overlay(alignment: .bottom) {
-            NarrowTabBar()
+            NarrowTabBar(overPicture: pictured.contains(current) && workspace.mainRoute == current.root)
                 .opacity(keyboardUp ? 0 : 1)
                 .animation(Motion.fade, value: keyboardUp)
                 // 键盘起来时留在原处被它盖住，不跟着顶到键盘上方
@@ -107,47 +112,45 @@ private struct PageHaze: ViewModifier, Animatable {
 }
 
 extension EnvironmentValues {
-    /// 侧栏底下的天色盖没盖住状态栏：状态栏的字按它压着的那一层给（`StatusBarInk`）。
+    /// 侧栏底下的天色盖没盖住状态栏：状态栏的字按它压着的那一层给（`NarrowStack`）。
     @Entry fileprivate var sidebarVeils = false
 }
 
-/// 状态栏的字压在什么上就按什么给：Cue 页与空着的看板顶上是天，按那一截天的明暗；看板顶上的雾与盖过来的侧栏是糊开提亮的天色，别的页是页底，都按界面的深浅。
-/// 按天色盖到哪翻（滑过一半），不按侧栏开没开：点右边收回时"开没开"当场就变了，天色还要滑一阵才让开，白字先压在浅色上。
-/// 不留给系统取：它只按这一页顶上取一次（Cue 页白天取白字），盖上来的侧栏不看，侧栏开着时白字压在浅色上（真机截图里的时间）；
-/// 给过值再交还（nil）也回不到按内容取，落成按界面深浅（实测），所以一直明着给。
-/// 几格给的是同一个值（按眼前那一页，不按自己这一格）：几摞导航栈各给各的时，系统留着最后改过的那个，换回 Cue 那格还是上一格的黑字（实测）。
-private struct StatusBarInk: ViewModifier {
-    @Environment(Workspace.self) private var workspace
-    @Environment(AppServices.self) private var services
-    @Environment(\.palette) private var palette
-    @Environment(\.sidebarVeils) private var veiled
-
+private extension View {
     /// `.statusBar` 这个位置 27 起才有。26 上给导航栏的（栏藏着，只剩状态栏跟着它）：拉开、收回侧栏时跟着翻（26.5 模拟器实测）；
     /// 27 上也能用，但启动时侧栏就开着（调试场景 sidebar）那一下它不起作用、留着白字，所以 27 仍给 `.statusBar`。
-    func body(content: Content) -> some View {
-        let scheme: ColorScheme = (clear && !veiled ? CueSky.period(dark: palette.dark).dimAtTop : palette.dark) ? .dark : .light
-        if #available(iOS 27, *) { content.toolbarColorScheme(scheme, for: .statusBar) } else { content.toolbarColorScheme(scheme, for: .navigationBar) }
+    @ViewBuilder func statusBarInk(dark: Bool) -> some View {
+        if #available(iOS 27, *) { toolbarColorScheme(dark ? .dark : .light, for: .statusBar) } else { toolbarColorScheme(dark ? .dark : .light, for: .navigationBar) }
     }
-
-    private var clear: Bool { workspace.mainRoute == .cue || workspace.mainRoute == .progress && services.sessionFeed.board.isBlank }
 }
 
 private struct NarrowStack: View {
     let tab: NarrowTab
     @Environment(Workspace.self) private var workspace
+    @Environment(\.palette) private var palette
+    @Environment(\.sidebarVeils) private var veiled
 
     var body: some View {
         let shown = workspace.narrowTab == tab
         NavigationStack(path: Binding(get: { workspace.narrowStack(tab) }, set: { workspace.setNarrowPath($0, on: tab) })) {
             root
                 // 要写在导航栈里面：写在栈外不起作用（iOS 27 实测）
-                .modifier(StatusBarInk())
+                .statusBarInk(dark: statusBarDark)
                 .pageActive(workspace.narrowStack(tab).isEmpty)
                 .navigationDestination(for: Route.self) { RouteView(route: $0) }
         }
         .pageActive(shown)
         // 换到这一格的同一下它那一摞也换了（从看板点开会话）：摞直接到位，看得见的只有换格那一下，不再叠一段推入
         .transaction(value: shown) { $0.disablesAnimations = true }
+    }
+
+    /// 状态栏的字压在什么上就按什么给：Cue 页顶上是天，按那一截天的明暗；侧栏的天色盖过来时是糊开提亮的天色，别的页是页底，都按界面的深浅。
+    /// 按天色盖到哪翻（滑过一半），不按侧栏开没开：点右边收回时"开没开"当场就变了，天色还要滑一阵才让开，白字先压在浅色上。
+    /// 不留给系统取：它只按这一页顶上取一次（Cue 页白天取白字），盖上来的侧栏不看，侧栏开着时白字压在浅色上（真机截图里的时间）；
+    /// 给过值再交还（nil）也回不到按内容取，落成按界面深浅（实测），所以一直明着给。
+    /// 几格给的是同一个值（按眼前那一页，不按自己这一格）：几摞导航栈各给各的时，系统留着最后改过的那个，换回 Cue 那格还是上一格的黑字（实测）。
+    private var statusBarDark: Bool {
+        workspace.mainRoute == .cue && !veiled ? CueSky.period(dark: palette.dark).dimAtTop : palette.dark
     }
 
     @ViewBuilder private var root: some View {

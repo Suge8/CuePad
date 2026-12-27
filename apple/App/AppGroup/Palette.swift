@@ -47,8 +47,6 @@ struct Palette {
     var veilGlass: Color { desk.opacity(dark ? 0.72 : 0.6) }
     /// 蒙在糊开的天上的薄雾（`SkyHaze`）：比手机侧栏那层（`veilGlass`）薄，窗口里要认得出还是那片天。
     var skyVeil: Color { desk.opacity(highContrast ? 0.75 : dark ? 0.4 : 0.52) }
-    /// 看板写字的那一列在那层雾上再提亮一截（`BoardVeil`）：满页都是要读的字，浅色下只蒙一层是一片灰蓝。
-    var boardVeil: Color { dark ? .clear : paper.opacity(0.4) }
 
 
     /// 天上只有一档墨，实色：淡墨是透的，底下的蓝与描的那圈边一起透上来，细笔画没有一处是纯白，读成紫的。深浅由字号与粗细分
@@ -186,24 +184,6 @@ struct Palette {
         }
     }
 
-    /// 看板上压在天上的航迹（`BoardTrail`）：走过的与做完的，各从尾到头；`edge` 是沿它描的那圈边。
-    /// 尾巴是这段天自己的颜色提亮一档，头亮到天上最亮；清晨的天是亮的，反过来压深。
-    struct Trail {
-        let walked: (tail: Color, head: Color)
-        let made: (tail: Color, head: Color)
-        let edge: Color
-    }
-
-    func trail(_ period: SkyPeriod) -> Trail {
-        let edge = skyInk(period).edge.opacity(0.55)
-        return switch period {
-        case .night: Trail(walked: (Color(hex: 0x5B74DC), Color(hex: 0xFFFFFF)), made: (Color(hex: 0x2A8C60), Color(hex: 0x9CF0C6)), edge: edge)
-        case .day: Trail(walked: (Color(hex: 0xA9C6FF), Color(hex: 0xFFFFFF)), made: (Color(hex: 0x7BE0B0), Color(hex: 0xC9FFE4)), edge: edge)
-        case .dusk: Trail(walked: (Color(hex: 0xE3B8FF), Color(hex: 0xFFFFFF)), made: (Color(hex: 0x8FE8BE), Color(hex: 0xD2FFE9)), edge: edge)
-        case .dawn: Trail(walked: (Color(hex: 0x3346B4), Color(hex: 0x141C5E)), made: (Color(hex: 0x1C7F55), Color(hex: 0x075234)), edge: edge)
-        }
-    }
-
     var failure: Color { dark ? Color(hex: 0xF0789E) : Color(hex: 0xAD2B5C) }
     var failureFill: Color { dark ? Color(hex: 0xB8325F) : Color(hex: 0xAD2B5C) }
     var replied: Color {
@@ -260,12 +240,6 @@ struct Palette {
 private extension Color {
     nonisolated init(hex: UInt32) {
         self.init(red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
-    }
-}
-
-extension Color.Resolved {
-    nonisolated func mixed(with other: Color.Resolved, by part: Float) -> Color.Resolved {
-        Color.Resolved(red: red + (other.red - red) * part, green: green + (other.green - green) * part, blue: blue + (other.blue - blue) * part, opacity: opacity + (other.opacity - opacity) * part)
     }
 }
 

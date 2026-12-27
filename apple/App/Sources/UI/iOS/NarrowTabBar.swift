@@ -6,6 +6,8 @@ import SwiftUI
 /// 选中的那格垫一块玻璃（`lens`），换格时它滑过去；按住横着拖，它跟着手指走，松手落在最近的一格。
 /// Cue 那一格是它的头像（接力的光点落在这里），右上角是等你的会话数；进展那一格右上角是工作中的数，同 Mac 会话条顶上那两格。
 struct NarrowTabBar: View {
+    /// 眼前这一页把自己的画铺到了底栏后面（空看板的云海，`NarrowFloorCovered`）。
+    let overPicture: Bool
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     /// 手指按着时玻璃的中心在哪（这一排自己的坐标）；没按着时为 nil，玻璃停在选中的那格。
@@ -82,12 +84,14 @@ struct NarrowTabBar: View {
         }
     }
 
-    /// 图形的墨色跟着它压着的底：Cue 的根页与看板是天空，按压着的那一截的明暗取、不再降一档（上面有网点，淡了读不清）；别的页是页底，用界面的。
+    /// 图形的墨色跟着它压着的底：Cue 的根页是天空、空看板是云海，按压着的那一截的明暗取、不再降一档（上面有网点，淡了读不清）；别的页是页底，用界面的。
     private var sky: Palette? {
-        workspace.mainRoute.onSky ? Palette(dark: CueSky.period(dark: palette.dark).dim, highContrast: palette.highContrast) : nil
+        let period = CueSky.period(dark: palette.dark)
+        let dim: Bool? = workspace.mainRoute == .cue ? period.dim : overPicture ? period.cloudsDim : nil
+        return dim.map { Palette(dark: $0, highContrast: palette.highContrast) }
     }
 
-    /// 一格的墨按它压着的那一层取：选中的那格压在玻璃上，玻璃是界面的；没选中的裸放在页上，在天上的那两页是天。
+    /// 一格的墨按它压着的那一层取：选中的那格压在玻璃上，玻璃是界面的；没选中的裸放在页上，Cue 的根页是天。
     /// 角标在页底上带它那一栏的颜色；在天上用图形的墨：带色的小字压在天上读不出（白天的天是亮蓝，"工作中"的蓝角标几乎看不见）。
     private func cell(_ tab: NarrowTab, title: Text, count: Int, column: TaskBoard.Column?, value: Text?, @ViewBuilder face: () -> some View) -> some View {
         let on = tab == workspace.narrowTab
@@ -107,6 +111,8 @@ struct NarrowTabBar: View {
             .frame(width: Self.lens.width, height: Self.lens.height)
             .contentShape(.rect)
             .animation(Motion.fade, value: on)
+            // 第一张卡来时换回页底的墨：底栏后面的云是被页底那层淡出盖掉的（`RouteView` 里同一个 `Motion.fade`），墨跟它一起换
+            .animation(Motion.fade, value: overPicture)
             .animation(Motion.fade, value: count > 0)
             .accessibilityElement()
             .accessibilityLabel(title)

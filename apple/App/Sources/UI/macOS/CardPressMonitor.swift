@@ -43,7 +43,7 @@ struct CardPressMonitor: NSViewRepresentable {
                 let handled = MainActor.assumeIsolated {
                     guard let self, event.window === self.window else { return false }
                     if event.type == .keyDown { return self.deleteHovered(event) }
-                    if event.type == .leftMouseDown { self.workspace.pressed(at: self.flipped(event.locationInWindow), count: event.clickCount) }
+                    if event.type == .leftMouseDown { self.workspace.pressed(at: self.flipped(event.locationInWindow)) }
                     if !event.modifierFlags.contains(.control) { self.workspace.presses.mouse(down: event.type == .leftMouseDown) }
                     return false
                 }

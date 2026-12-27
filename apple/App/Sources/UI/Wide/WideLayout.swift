@@ -63,8 +63,6 @@ struct WideMetrics {
     let order: [Piece]
     let widths: [CGFloat]
     let fill: Bool
-    /// 这一排是看板：它没有自己的纸，直接待在天上，上下铺到窗口边（`BoardPage`、`WideSky`）。它自己一排，不同别的并排（`Pane.standsAlone`）。
-    let onSky: Bool
     let cueFits: Bool
     let room: Int
 
@@ -73,9 +71,6 @@ struct WideMetrics {
     static let inputTop: CGFloat = 0.22
     /// 露在纸与纸、纸与窗边之间的那一道天
     static let gap = Spacing.item
-
-    /// 会话条收起、又没有纸盖住它
-    var railAway: Bool { onSky && rail == 0 }
 
     var kinds: [Kind] { order.map(\.kind) }
     var split: Bool { order.count > 1 }
@@ -95,7 +90,7 @@ struct WideMetrics {
 
     /// 第 `index` 块左右两边的角圆不圆：挨着天的那边圆，贴着窗边的那边由窗口自己裁。
     func rounds(_ index: Int) -> (leading: Bool, trailing: Bool) {
-        guard !fill, !onSky else { return (false, false) }
+        guard !fill else { return (false, false) }
         return (margin > 0 || index > 0, margin > 0 || index < widths.count - 1 || cue > 0)
     }
 
@@ -129,9 +124,7 @@ struct WideMetrics {
 
     init(width: CGFloat, workspace: Workspace, navigation: WideNavigation? = nil) {
         window = width
-        let panes = navigation?.panes ?? workspace.panes
-        onSky = panes == [.page(.progress)]
-        let wanted = panes.map(Piece.init)
+        let wanted = (navigation?.panes ?? workspace.panes).map(Piece.init)
         var shown = max(1, wanted.count)
         while shown > 1, wanted.prefix(shown).map(\.kind.narrowest).reduce(0, +) + Self.gap * CGFloat(shown - 1) > width { shown -= 1 }
         order = wanted.isEmpty ? [.page] : Array(wanted.prefix(shown))

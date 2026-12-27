@@ -116,7 +116,7 @@ private struct TileSurface: ViewModifier {
 struct RailSessions: View, Equatable {
     let data: SessionRailData
     let marked: Set<String>
-    /// 窗口里看得见的那一页（`WideRail.page`）：它那一行垫底；是看板时等你的就在眼前（`BoardWaiting`），这里不再列一遍。手机的侧栏盖着页，不给（在哪一格看底栏）。
+    /// 窗口里看得见的那一页（`WideRail.page`）：它那一行垫底。手机的侧栏盖着页，不给（在哪一格看底栏）。
     let page: Route?
     /// 等你的卡最多露几张，再多的收成一行、点开全露（点开过就一直全露，到点收起为止）；只多一张不收，一行换一张卡不值。
     /// nil 是全露。手机的侧栏给了：六张卡占掉半屏，项目被挤出第一屏。
@@ -154,10 +154,10 @@ struct RailSessions: View, Equatable {
         let byProject = rows.byProject
         let cards = rows.waitCards
         let cap = waitingCap.flatMap { cards.count > $0 + 1 ? $0 : nil }
-        let motion = Motion.nudge, lists = page != .progress
+        let motion = Motion.nudge
         ScrollView {
             VStack(spacing: Chrome.groupGap) {
-                if lists, !rows.waiting.isEmpty {
+                if !rows.waiting.isEmpty {
                     // 浮着的那一条里卡没有投影，挨得近了连成一片
                     VStack(spacing: afloat ? Spacing.item : Spacing.tight) {
                         SectionHeader(Dotted(TaskBoard.Column.waiting.title), level: .rail, count: data.waitingCount, countInk: TaskBoard.Column.waiting.countInk(palette))
@@ -169,7 +169,7 @@ struct RailSessions: View, Equatable {
                             }
                         }
                     }
-                    .transition(Motion.spatial(.modifier(active: RollUp(open: 0), identity: RollUp(open: 1))))
+                    .transition(Motion.appear)
                 }
                 VStack(spacing: Spacing.hair) {
                     projectsHeader
@@ -185,7 +185,6 @@ struct RailSessions: View, Equatable {
             .safeAreaPadding(.bottom, Chrome.fade)
             .animation(motion, value: expanded)
             .animation(motion, value: rows.waiting.map(\.id))
-            .animation(motion, value: lists)
         }
         .scrollIndicators(.hidden)
         .fades(.bottom)
@@ -260,25 +259,6 @@ struct RailSessions: View, Equatable {
             relist()
             workspace.openNewSession(in: project.id)
         }
-    }
-}
-
-/// 等你那一组收起：下沿往上收，底下的项目以同一条弹簧跟着升上来，正好贴着它，不从淡着的卡上穿过去；放回来是反着走。
-private struct RollUp: ViewModifier {
-    let open: CGFloat
-
-    func body(content: Content) -> some View { content.clipShape(Rolled(open: open)).opacity(open) }
-
-    /// 只收下沿：卡的底两边各伸出去一截（`RailWaitCard.outset`），不裁
-    nonisolated private struct Rolled: Shape {
-        var open: CGFloat
-
-        var animatableData: CGFloat {
-            get { open }
-            set { open = newValue }
-        }
-
-        func path(in rect: CGRect) -> Path { Path(CGRect(x: rect.minX - RowMetrics.bleed, y: rect.minY, width: rect.width + 2 * RowMetrics.bleed, height: rect.height * open)) }
     }
 }
 
