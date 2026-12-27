@@ -27,9 +27,8 @@ CuePad 的构建、测试、截图、测量、发布只走这里（Agent 绕开�
                                                   发到 CuePad 的当前会话（shot-ab.py 头注释）。改了界面要给人看时用它，不各拍各发
   xc.sh rec  <mac|ios|ipad> [片.mov] [-- 启动参数…] [, …]  同上，每张录 CUEPAD_REC_SECONDS 秒（默认 12）；CUEPAD_REC_LAUNCH=1 从启动前开录（Mac 等窗口出现就录）
     Mac 首帧入片后写 <片.mov>.ready；交互先清旧回执、等新回执再操作，应用就绪不等于已开录。
-    ios 的 shot 带 -CuePadLiveActivity YES 时拍的是系统的灵动岛：收起的（<图>-compact.png）与长按展开的（<图>），如
-      xc.sh shot ios -- -CuePadDemo YES -CuePadLiveActivity YES -CuePadCueNow asks（app_sim.py 的 island）。改了岛的界面在这里验：调试预览看不出被系统截断。
-      锁屏那张卡在模拟器上拍不到（按锁屏键不进锁屏），看调试预览与真机
+    ios 的 shot 带 -CuePadLiveActivity YES 时拍的是系统画的实时活动：收起的岛（<图>-compact.png）、长按展开的（<图>）、锁屏那张卡（<图>-lock.png），如
+      xc.sh shot ios -- -CuePadDemo YES -CuePadLiveActivity YES -CuePadCueNow asks（app_sim.py 的 live_activity）。改了岛与锁屏卡在这里验：调试预览看不出被系统截断、染色
   xc.sh sheet <出.png> [-cols 列数] [-crop 宽x高[+左+上]] [-fit 长边] [-from 秒 -to 秒 -fps 帧率] <图或片…>
                                                   把几张图拼成一张对照图，一次读完：每张先裁（像素，从左上角算）、按列数排开、下面写文件名；片子逐帧排开看动效（sheet.swift）
     ios、ipad 的 shot、rec、run 认 -CuePadLandscape YES：起实例前把模拟器横过来（设备的物理朝向，devicectl），这一张拍完转回竖屏（app_sim.py 的 orient）
