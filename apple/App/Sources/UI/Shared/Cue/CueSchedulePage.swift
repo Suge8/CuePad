@@ -197,17 +197,13 @@ private struct ScheduleWords: View {
             .font(ScheduleMetrics.time)
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 Text(verbatim: line.text).font(Typography.body).foregroundStyle(palette.ink)
-                Group {
-                    #if os(macOS)
-                    Text("\(Text(unwidowed: note))\(MemoryHoverActions.room)")
-                    #else
-                    Text(unwidowed: note)
-                    #endif
-                }
-                .font(Typography.meta).foregroundStyle(palette.ink3)
+                Text(unwidowed: note).font(Typography.meta).foregroundStyle(palette.ink3)
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
+            #if os(macOS)
+            .padding(.trailing, MemoryHoverActions.room)
+            #endif
         }
     }
 }
