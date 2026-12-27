@@ -32,9 +32,8 @@ struct LivePreviewFlowTests {
     func session(_ sessionID: String, _ state: WorkState, in directory: URL) async throws -> SessionState {
         let recorder = try await rig.runtimeRecorder(on: services.hostID)
         try await recorder.update(sessionID: sessionID, state: state, title: sessionID)
-        try await store.upsertSessions(
-            [SessionUpsert(session: IndexedSession(id: sessionID, path: directory.appending(path: "s.jsonl").path, cwd: directory.path, lastActivityAt: .now), checkpoint: nil, transcript: nil)],
-            host: services.hostID)
+        try await store.upsertSession(
+            IndexedSession(id: sessionID, path: directory.appending(path: "s.jsonl").path, cwd: directory.path, lastActivityAt: .now), host: services.hostID)
         return try #require(try await store.sessionState(sessionID))
     }
 

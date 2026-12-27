@@ -58,6 +58,8 @@ enum Schema {
     taskReadings,
     // 114：他在会话睡着时选的模型、思考强度与加速，醒来换上（`CueStore.configureAsleep`），只在本机
     "ALTER TABLE piSessionStates ADD COLUMN wakeConfig TEXT;",
+    // 115：库里这个会话的对话是不是整段（`transcribed`），删过一句就不是了（`transcriptBroken`），只在本机。升级前写的是不是整段没人记过，当不是：再读到它时从头读一遍
+    "ALTER TABLE piSessions ADD COLUMN transcribed INTEGER;\n" + transcriptBroken,
   ]
 
   static let syncRecordsTable = """

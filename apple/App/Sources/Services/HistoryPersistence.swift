@@ -9,7 +9,8 @@ actor HistoryPersistence {
     private let storage: CueStore
     private let host: String
     private var starts: [String: IndexedSessionStart]?
-    private var blocked: Set<String> = []
+    /// 有内容没写进库的会话文件（写库失败、读不出库里到哪了）：再接着往后写会缺一截，等从头读出的整段
+    private var missed: Set<String> = []
     private var outdated = 0
     private var backfillStarted: ContinuousClock.Instant?
 
@@ -27,7 +28,7 @@ actor HistoryPersistence {
         do {
             known = try await loadedStarts()[file.path]
         } catch {
-            blocked.insert(file.path)
+            missed.insert(file.path)
             throw error
         }
         guard let known else { return nil }
@@ -35,34 +36,27 @@ actor HistoryPersistence {
         if let data = known.checkpoint {
             do { checkpoint = try JSONDecoder().decode(HistoryCheckpoint.self, from: data) } catch { outdated += 1 }
         }
-        return HistoryStart(checkpoint: checkpoint, hasTranscript: known.hasMessages)
+        return HistoryStart(checkpoint: checkpoint, hasTranscript: known.transcribed)
     }
 
-    func persist(_ updates: [HistoryUpdate]) async -> [(file: URL, error: any Error)] {
-        let updates = updates.filter { !blocked.contains($0.file.path) }
-        guard !updates.isEmpty else { return [] }
+    /// `failed` 是这次没写成的，同一个文件补上之前只报一次；`broken` 是接不上库里那段、没写的，要从头读出整段再写
+    func persist(_ updates: [HistoryUpdate]) async -> (failed: [(file: URL, error: any Error)], broken: [HistoryUpdate]) {
+        guard !updates.isEmpty else { return ([], []) }
         do {
-            try await write(updates)
-            return []
+            return ([], try await write(updates))
         } catch {
-            guard updates.count > 1 else {
-                blocked.insert(updates[0].file.path)
-                return [(updates[0].file, error)]
+            guard updates.count > 1 else { return (missed.insert(updates[0].file.path).inserted ? [(updates[0].file, error)] : [], []) }
+            var failed: [(file: URL, error: any Error)] = [], broken: [HistoryUpdate] = []
+            for update in updates {
+                let one = await persist([update])
+                failed += one.failed
+                broken += one.broken
             }
-            var failures: [(file: URL, error: any Error)] = []
-            for update in updates where !blocked.contains(update.file.path) {
-                do {
-                    try await write([update])
-                } catch {
-                    blocked.insert(update.file.path)
-                    failures.append((update.file, error))
-                }
-            }
-            return failures
+            return (failed, broken)
         }
     }
 
-    private func write(_ updates: [HistoryUpdate]) async throws {
+    private func write(_ updates: [HistoryUpdate]) async throws -> [HistoryUpdate] {
         let batch = try updates.map { update in
             let history = update.history
             let session = IndexedSession(
@@ -72,14 +66,18 @@ actor HistoryPersistence {
                 title: history.displayName,
                 lastActivityAt: history.lastActivity ?? update.checkpoint.modified ?? .distantPast,
                 agent: update.agent, model: history.model, thinking: history.thinking)
-            return SessionUpsert(session: session, checkpoint: try JSONEncoder().encode(update.checkpoint), transcript: update.transcript)
+            return SessionUpsert(
+                session: session, checkpoint: try JSONEncoder().encode(update.checkpoint), transcript: update.transcript, whole: update.whole,
+                missed: missed.contains(update.file.path))
         }
-        try await storage.upsertSessions(batch, host: host)
-        for (item, update) in zip(batch, updates) {
+        let broken = try await storage.upsertSessions(batch, host: host)
+        for item in batch where !broken.contains(item.session.id) {
+            if item.whole { missed.remove(item.session.path) }
             let previous = starts?[item.session.path].flatMap { $0.id == item.session.id ? $0 : nil }
             starts?[item.session.path] = IndexedSessionStart(
-                id: item.session.id, checkpoint: item.checkpoint, hasMessages: previous?.hasMessages == true || update.includesTranscript)
+                id: item.session.id, checkpoint: item.checkpoint, transcribed: item.whole || previous?.transcribed == true)
         }
+        return broken.compactMap { id in updates.last { $0.sessionID == id } }
     }
 
     func keepPruned(timing: Timing) async {

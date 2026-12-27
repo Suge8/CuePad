@@ -27,6 +27,8 @@ struct AgyHistory {
         SessionHistory(sessionID: checkpoint.sessionID, cwd: checkpoint.cwd, name: checkpoint.name, firstMessage: checkpoint.firstMessage, lastActivity: checkpoint.lastActivity)
     }
 
+    var whole: SessionTranscript { SessionTranscript(sessionID: checkpoint.sessionID ?? "", messages: transcript.messages, recap: checkpoint.projectedRecap) }
+
     mutating func ingest(_ record: ACPRecord, at: Date) throws {
         checkpoint.lastActivity = at
         switch record {

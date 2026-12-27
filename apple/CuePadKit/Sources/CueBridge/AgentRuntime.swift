@@ -127,7 +127,7 @@ enum SharedSkills: Sendable {
 }
 
 @MainActor
-public protocol AgentRuntime: AnyObject {
+public protocol AgentRuntime: AnyObject, Sendable {
     func start() throws
     func stop() -> @concurrent @Sendable () async -> Void
     var hostedSessionsOutliveApp: Bool { get }
@@ -139,7 +139,8 @@ public protocol AgentRuntime: AnyObject {
     func prepareForBrain() async throws
     /// 这个会话在 CuePad 起的进程都退了才回：结束、让出时先下桥，进程还要收一会儿（`HostedProcesses`）。交给终端接着之前等它，两个进程不同时写一个会话
     func released(_ sessionID: String) async
-    func transcript(of session: IndexedSession, files: AttachmentFiles) async throws -> SessionTranscript
+    /// 他点开的会话库里没有整段对话：从头读一遍写进库，写没写成看库里（`CueStore.isTranscribed`）。会话落文件的几家由索引读（`HistoryIndexer.restore`），不经这里
+    func restoreTranscript(of session: IndexedSession) async throws
     func stepDetail(_ calls: [String], of session: IndexedSession) async throws -> ToolCallDetail
     /// 这台 Mac 重新检查各家时（唤醒、接入面板打开或回到前台、装好或登录后）与侧栏里点项目、从项目开新会话时调：会话既不落文件、也没有事件可跟的家趁这时重列
     func recheck()
@@ -154,6 +155,7 @@ extension AgentRuntime {
     public var hostedSessionsOutliveApp: Bool { false }
     public func prepareForBrain() async throws {}
     public func released(_ sessionID: String) async {}
+    public func restoreTranscript(of session: IndexedSession) async throws {}
     public func recheck() {}
     public func refreshQuota() async throws {}
     public var quotaSources: [String] { [] }
@@ -170,10 +172,6 @@ extension AgentRuntime {
             throw error
         }
         return id
-    }
-
-    public func transcript(of session: IndexedSession, files: AttachmentFiles) async throws -> SessionTranscript {
-        try History.index(file: URL(filePath: session.path), agent: session.agent, from: nil, files: files).transcript
     }
 
     public func stepDetail(_ calls: [String], of session: IndexedSession) async throws -> ToolCallDetail {

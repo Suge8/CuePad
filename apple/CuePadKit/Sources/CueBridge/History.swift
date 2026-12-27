@@ -34,7 +34,8 @@ public struct HistoryUpdate: Sendable {
     public var checkpoint: HistoryCheckpoint
     public var history: SessionHistory
     public var messages: [ChatMessage]
-    public var includesTranscript: Bool
+    /// `messages` 是从头读出的整段；不是的只有从检查点接着读出的几句
+    public var whole: Bool
     public var renamed: Bool
     public var sessionID: String { history.sessionID ?? agent.facts.sessionFiles?.sessionID(of: file) ?? file.deletingPathExtension().lastPathComponent }
     public var recap: Recap { checkpoint.projectedRecap }
@@ -99,7 +100,7 @@ public enum History {
             sessionID: state.sessionID, cwd: state.cwd, name: state.name, firstMessage: state.firstMessage, lastActivity: state.lastActivity,
             model: state.model, thinking: state.thinking)
         return HistoryUpdate(
-            file: file, agent: agent, checkpoint: state, history: history, messages: transcript.messages, includesTranscript: wanted,
+            file: file, agent: agent, checkpoint: state, history: history, messages: transcript.messages, whole: wanted && resumed == nil,
             renamed: state.name != resumed?.name, bytesRead: Int(consumed - start))
     }
 

@@ -7,6 +7,7 @@ final class MacExecutor {
     let store: CueStore
     let bridge: Bridge
     private let runtimes: [AgentKind: any AgentRuntime]
+    private let indexers: [AgentKind: HistoryIndexer]
     let hostID: String
     private let workspaces: Workspaces
     let recorder: StateRecorder
@@ -18,14 +19,15 @@ final class MacExecutor {
     private var running: DeliveryExecutor?
 
     init(
-        store: CueStore, bridge: Bridge, runtimes: [AgentKind: any AgentRuntime], hostID: String, workspaces: Workspaces, recorder: StateRecorder,
-        library: AgentLibraryFiles, brief: SessionBrief, fetchFile: @escaping FileFetching,
+        store: CueStore, bridge: Bridge, runtimes: [AgentKind: any AgentRuntime], indexers: [AgentKind: HistoryIndexer], hostID: String,
+        workspaces: Workspaces, recorder: StateRecorder, library: AgentLibraryFiles, brief: SessionBrief, fetchFile: @escaping FileFetching,
         refreshQuota: @escaping AccountQuotas.Query,
         reportIssue: @escaping @MainActor (AppServices.StartupIssue) -> Void
     ) {
         self.store = store
         self.bridge = bridge
         self.runtimes = runtimes
+        self.indexers = indexers
         self.hostID = hostID
         self.workspaces = workspaces
         self.recorder = recorder
@@ -67,7 +69,7 @@ final class MacExecutor {
             return try await perform(request, access: access)
         } catch {
             AppServices.log.error("投送请求 \(request.id, privacy: .public) \(request.mode.rawValue, privacy: .public) 没成：\(String(describing: error), privacy: .public)")
-            return DeliveryRefusal.definitelyNotHanded(request.mode, error) ? .failed(ShownText(error)) : .unconfirmed(ShownText(error))
+            return DeliveryRefusal.outcome(request.mode, error)
         }
     }
 
@@ -76,7 +78,7 @@ final class MacExecutor {
         switch mode {
         case .withdraw: preconditionFailure("撤回由 DeliveryExecutor 在库里办，不交给这里")
         case .start: return try await startSession(request)
-        case .transcript: try await writeTranscript(of: request.content)
+        case .transcript: return try await restoreTranscript(of: request.content)
         case .step, .liveStep:
             return try await AppServices.fillStep(request, in: store) { [store, runtimes] calls, session in
                 try await AppServices.stepDetail(calls, of: session, in: store, runtimes: runtimes)
@@ -236,9 +238,31 @@ final class MacExecutor {
         return .succeeded
     }
 
-    private func writeTranscript(of sessionID: String) async throws {
-        guard let indexed = try await store.indexedSession(sessionID) else { throw SendError.sessionFileMissing }
-        try await store.writeTranscript(try await runtime(indexed.agent).transcript(of: indexed, files: store.files))
+    /// 他点开的会话没有对话：抹掉库里的「整段」，叫读它的那一处从头读，它再记上就是办成了。会话可能很大，等的工夫不挡后面的请求
+    private func restoreTranscript(of sessionID: String) async throws -> DeliveryOutcome {
+        guard let session = try await store.indexedSession(sessionID) else { throw SendError.sessionFileMissing }
+        let indexer = indexers[session.agent], runtime = try runtime(session.agent)
+        guard indexer == nil || FileManager.default.isReadableFile(atPath: session.path) else { throw SendError.sessionFileMissing }
+        try await store.markTranscriptBroken(of: sessionID)
+        return .confirming { [store] request in
+            do {
+                return try await withThrowingTaskGroup(of: DeliveryOutcome.self) { group in
+                    group.addTask {
+                        if let indexer { indexer.restore(sessionID, in: URL(filePath: session.path)) } else { try await runtime.restoreTranscript(of: session) }
+                        for try await whole in store.observe({ try $0.isTranscribed(sessionID) }) where whole { return .succeeded }
+                        throw CancellationError()
+                    }
+                    group.addTask {
+                        try await store.timing.sleepUntil(request.deadlineAt ?? store.timing.now())
+                        return .unconfirmed(Speech.unconfirmedReason)
+                    }
+                    defer { group.cancelAll() }
+                    return try await group.next()!
+                }
+            } catch {
+                return DeliveryRefusal.outcome(request.mode, error)
+            }
+        }
     }
 
     private func bindFolder(_ request: DeliveryRequest) async throws {

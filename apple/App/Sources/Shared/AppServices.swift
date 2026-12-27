@@ -117,6 +117,11 @@ final class AppServices {
     @ObservationIgnored let runtimes: [AgentKind: any AgentRuntime]
     @ObservationIgnored let pasteboard: NSPasteboard
     @ObservationIgnored let historyStore: HistoryPersistence
+    @ObservationIgnored lazy var indexers: [AgentKind: HistoryIndexer] = Dictionary(uniqueKeysWithValues: AgentKind.allCases.compactMap { agent in
+        HistoryIndexer(agent: agent, paths: paths, transcriptWindow: Chat.transcriptWindow, files: store.files) { [weak self] file in
+            await self?.loadHistoryStart(for: file)
+        }.map { (agent, $0) }
+    })
     @ObservationIgnored let hotkeyBackend: any HotkeyBackend
     @ObservationIgnored var hotkeys: [GlobalHotkey] = []
     @ObservationIgnored let hostID: String
@@ -128,7 +133,7 @@ final class AppServices {
     @ObservationIgnored let macAgents: MacAgentsRecorder
     @ObservationIgnored let library: AgentLibraryFiles
     @ObservationIgnored lazy var executor = MacExecutor(
-        store: store, bridge: bridge, runtimes: runtimes, hostID: hostID, workspaces: workspaces, recorder: stateRecorder, library: library,
+        store: store, bridge: bridge, runtimes: runtimes, indexers: indexers, hostID: hostID, workspaces: workspaces, recorder: stateRecorder, library: library,
         brief: SessionBrief(cuepad: commandLineTool.helper), fetchFile: { [sync] key in try await sync.fetchFile(key) },
         refreshQuota: { [weak self] in await self?.refreshQuota(.manual) },
         reportIssue: { [weak self] in self?.reportIssue($0) })

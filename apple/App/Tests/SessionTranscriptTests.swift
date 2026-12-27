@@ -1,6 +1,7 @@
 #if os(macOS)
-import CueStore
+@testable import CueStore
 @testable import CueBridge
+import CueTestSupport
 import Foundation
 import Synchronization
 import Testing
@@ -12,17 +13,17 @@ struct SessionTranscriptTests {
     var services: AppServices { rig.services }
     var store: CueStore { services.store }
 
-    private static let iso = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+    static let iso = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
 
-    private func line(_ id: String, _ parent: String?, at: Date, user text: String) -> String {
+    func line(_ id: String, _ parent: String?, at: Date, user text: String) -> String {
         #"{"type":"message","id":"\#(id)","parentId":\#(parent.map { "\"\($0)\"" } ?? "null"),"timestamp":"\#(at.formatted(Self.iso))","message":{"role":"user","content":"\#(text)","timestamp":1}}"#
     }
 
-    private func line(_ id: String, _ parent: String, at: Date, reply text: String) -> String {
+    func line(_ id: String, _ parent: String, at: Date, reply text: String) -> String {
         #"{"type":"message","id":"\#(id)","parentId":"\#(parent)","timestamp":"\#(at.formatted(Self.iso))","message":{"role":"assistant","stopReason":"stop","content":[{"type":"text","text":"\#(text)"}],"timestamp":2}}"#
     }
 
-    private func sessionFile(_ sessionID: String, at: Date) throws -> URL {
+    func sessionFile(_ sessionID: String, at: Date) throws -> URL {
         let directory = rig.piPaths.sessionsDirectory.appending(path: "--work-x--")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let url = directory.appending(path: "\(sessionID).jsonl")
@@ -38,11 +39,8 @@ struct SessionTranscriptTests {
         return url
     }
 
-    private func backfill() async {
-        let indexer = HistoryIndexer(
-            agent: .pi, paths: AgentPaths(pi: rig.piPaths), transcriptWindow: Chat.transcriptWindow, files: store.files
-        ) { [services] in await services.loadHistoryStart(for: $0) }!
-        let source = indexer.events(following: AsyncStream { $0.finish() }, scope: .all)
+    func backfill(scope: HistoryScope = .all) async {
+        let source = services.indexers[.pi]!.events(following: AsyncStream { $0.finish() }, scope: scope)
         let events = AsyncStream<HistoryEvent> { continuation in
             let task = Task {
                 for await event in source {
@@ -56,6 +54,29 @@ struct SessionTranscriptTests {
         await services.consumeHistory(events, agent: .pi)
     }
 
+    /// App 开着时那样：先回填，再盯着 `files` 里的
+    func indexing(following files: AsyncStream<Set<URL>>) -> Task<Void, Never> {
+        Task { [services] in await services.consumeHistory(services.indexers[.pi]!.events(following: files, scope: .all), agent: .pi) }
+    }
+
+    func append(_ lines: String..., to file: URL) throws {
+        let handle = try FileHandle(forWritingTo: file)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data((lines.joined(separator: "\n") + "\n").utf8))
+        try handle.close()
+    }
+
+    /// 库里这个会话的对话到了这几句才往下走
+    func shows(_ texts: String..., in sessionID: String) async throws {
+        #expect(try await eventually(store, { try $0.chatMessages(of: sessionID).map(\.text) }, until: { $0 == texts }) == texts)
+    }
+
+    /// 手机上打开它：等请求办完
+    func openOnPhone(_ sessionID: String) async throws -> DeliveryRequest? {
+        let request = try await store.requestTranscript(of: try await record(sessionID))
+        return try await eventually(store, { try $0.deliveryRequest(request.id) }, until: { $0?.isOpen == false }) ?? nil
+    }
+
     private func live(_ sessionID: String, file: URL) async throws -> CueBridge.Session {
         let session = CueBridge.Session(
             id: "\(sessionID).100", sessionID: sessionID, agent: .pi, sessionFile: file, pid: 100, cwd: URL(filePath: "/work/x", directoryHint: .isDirectory),
@@ -67,7 +88,7 @@ struct SessionTranscriptTests {
         return session
     }
 
-    private func record(_ sessionID: String) async throws -> SessionState {
+    func record(_ sessionID: String) async throws -> SessionState {
         try #require(try await store.allSessionStates().first { $0.sessionID == sessionID })
     }
 
@@ -88,16 +109,21 @@ struct SessionTranscriptTests {
     }
 
     @Test func 七天外的会话按需补写_手机打开时发的请求由这台Mac从会话文件写出对话() async throws {
-        _ = try sessionFile("old", at: .now.addingTimeInterval(-10 * 86_400))
+        let file = try sessionFile("old", at: .now.addingTimeInterval(-10 * 86_400)).realPath
         await backfill()
         try await services.executor.start()
+        let (live, files) = AsyncStream<Set<URL>>.makeStream()
+        let indexing = indexing(following: live)
+        defer { await indexing.stop() }
 
-        let request = try await store.requestTranscript(of: try await record("old"))
-        let finished = try await eventually(store, { try $0.deliveryRequest(request.id) }, until: { $0?.isOpen == false })
-        #expect(finished?.status == .known(.succeeded))
-
+        #expect(try await openOnPhone("old")?.status == .known(.succeeded))
         #expect(try await store.chatMessages(of: "old").map(\.text) == ["第一问", "第一答", "第二问", "第二答"])
         #expect(try RawDB(services.location.databaseURL).count("sendRecords") == 0)
+
+        try append(line("u3", "a2", at: .now, user: "第三问"), line("a3", "u3", at: .now, reply: "第三答"), to: file)
+        files.yield([file])
+        try await shows("第一问", "第一答", "第二问", "第二答", "第三问", "第三答", in: "old")
+        #expect(try await record("old").lastReply == "第三答")
     }
 
     @Test func 补写请求还没被领取时再打开会话_不写第二条() async throws {
@@ -132,11 +158,12 @@ struct SessionTranscriptTests {
         let stale = ChatMessage(
             sessionID: "old", entryID: "a1", seq: 2, role: .pi, text: "没通过", at: at.addingTimeInterval(3),
             tools: .init(items: [.init(kind: .command, target: "false", failed: true)]), roundStartedAt: at)
-        try await store.writeTranscript(SessionTranscript(sessionID: "old", messages: [stale], recap: Recap()))
         let real = realpath(file.path, nil)!
         defer { free(real) }
-        try await store.upsertSession(
-            IndexedSession(id: "old", path: String(cString: real), cwd: "/work/x", lastActivityAt: at, agent: .pi), checkpoint: Data("旧格式".utf8),
+        _ = try await store.upsertSessions(
+            [SessionUpsert(
+                session: IndexedSession(id: "old", path: String(cString: real), cwd: "/work/x", lastActivityAt: at, agent: .pi), checkpoint: Data("旧格式".utf8),
+                transcript: SessionTranscript(sessionID: "old", messages: [stale], recap: Recap()), whole: true)],
             host: TestApp.hostID)
 
         await backfill()
@@ -248,15 +275,9 @@ struct SessionTranscriptTests {
         try await store.writeTranscript(try History.index(file: old, agent: .pi, from: nil, files: store.files).transcript)
         #expect(try await store.chatMessages(of: "old").count == 4)
 
-        let days = Mutex(0)
-        let timing = Timing(now: { Date.now.addingTimeInterval(Double(days.withLock { $0 }) * 86_400) }) { _ in
-            days.withLock { $0 += 8 }
-            if days.withLock({ $0 }) > 8 { try await Task.sleep(for: .seconds(3_600)) }
-        }
-        let pruning = Task { await services.historyStore.keepPruned(timing: timing) }
-        defer { await pruning.stop() }
+        await keepPrunedFor8Days()
 
-        _ = try await eventually(store, { try $0.chatMessages(of: "old").count }, until: { $0 == 0 })
+        #expect(try await store.chatMessages(of: "old").isEmpty)
     }
 }
 #endif
