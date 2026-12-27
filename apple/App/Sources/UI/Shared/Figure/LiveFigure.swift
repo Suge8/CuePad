@@ -104,7 +104,7 @@ struct LiveFigure: View {
     /// 发出的那句还在飞（`SendFlight`）时先不来，落下了才占位、聚成形：字是从它那儿起飞的，先到的话字压着它过。占位排在那句的气泡之后：
     /// 先占的话 Cue 页最新那批动静收成一行让出的高晚一拍才到，整段白往上窜一截、底下再空出一截。
     /// 不按"有了落点"放行：落点是气泡排出来的那一遍排版里报的，这一块的高跟着在同一帧里再变一次，滚动区那一帧的第三次读数被系统丢掉
-    /// （`ChatScroll.Reading`），这一截高没记上，整段窜上去、底下的留白不收，停到下一条来（Mac 上三五次里一次）。
+    /// （`ChatOffset.Reading`），这一截高没记上，整段窜上去、底下的留白不收，停到下一条来（Mac 上三五次里一次）。
     var body: some View {
         let handed = stage.shown != nil && handoff != arrivedWith
         let holds = switch stage {
