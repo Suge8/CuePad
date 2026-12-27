@@ -192,6 +192,7 @@ private struct ChatSegment: View, Equatable {
         case .pi:
             ReplyBlock(
                 id: entry.id, text: entry.text, took: entry.took.map(SessionClock.took), tools: entry.tools?.value, versions: entry.versions,
+                earlier: entry.versions.compactMap { version in version.tools?.value.map { RoundProcess.Stretch(id: version.id, tools: $0) } },
                 session: session, notes: notes.filter { $0.entry == entry.id }, newest: entry.id == newest, bar: bars[entry.id], fadesIn: !swapsInPlace)
         case .call(let call): HelperCard(call: call)
         case .notice(let notice) where notice.changesContext:

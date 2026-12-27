@@ -8,7 +8,8 @@ import SwiftUI
 /// 隔开的总是最新那段，它落进过程、落成回答时间距不变，读着的那段不跳。
 /// 开没开记在对话那一层（`RoundFolds`），按这一轮各项的身份认（`Chat.keys`）：在跑那块与回答那块有共同的项就是同一轮，
 /// 收尾时升成回答的那句话从过程里拿走也认得出，在跑时点开的，回答落下后照样开着
-/// 一份回答写过几稿的，写前几稿的那几段（`earlier`）也是这份过程的：收着时只算进顶上那一行，点开从头排起
+/// 一份回答写过几稿的，写前几稿的那几段（`earlier`）也是这份过程的：收着时只算进顶上那一行，点开从头排起。
+/// 一步都没有的没有那一行可点，就不收：那几段中途说的话照平常摆着
 struct RoundProcess: View {
     let tools: ChatMessage.Tools?
     var earlier: [Stretch] = []
@@ -24,10 +25,10 @@ struct RoundProcess: View {
     /// 写出一稿的那一段：步骤记在那一稿自己的那条回复上，点开一步按它取详情
     struct Stretch: Identifiable {
         let id: UUID
-        let tools: ChatMessage.Tools?
+        let tools: ChatMessage.Tools
     }
 
-    private var stretches: [ChatMessage.Tools] { (earlier.map(\.tools) + [tools]).compactMap(\.self) }
+    private var stretches: [ChatMessage.Tools] { earlier.map(\.tools) + [tools].compactMap(\.self) }
 
     private var fold: Binding<Bool> {
         let preset = DebugHooks.toolsOpen, round = Set(stretches.flatMap(Chat.keys))
@@ -36,16 +37,16 @@ struct RoundProcess: View {
     }
 
     var body: some View {
-        let open = fold.wrappedValue
-        let items = tools?.items ?? [], process = Chat.process(stretches)
+        let items = tools?.items ?? [], past = earlier.filter { !$0.tools.items.isEmpty }, process = Chat.process(stretches)
+        let foldable = stretches.contains { $0.items.contains { $0.kind != .said } }, open = !foldable || fold.wrappedValue
         let said = items.indices.filter { items[$0].kind == .said }
         let newest = message == nil && draft == nil && said.count > 1 ? said.last : nil
-        if process != nil || !said.isEmpty || draft != nil {
+        if process != nil || !past.isEmpty || !said.isEmpty || draft != nil {
             VStack(alignment: .leading, spacing: Spacing.item) {
-                if let process { summary(process, open: open) }
-                if open, !earlier.isEmpty {
+                if let process { summary(process, open: foldable ? open : nil) }
+                if open, !past.isEmpty {
                     VStack(alignment: .leading, spacing: Spacing.item) {
-                        ForEach(earlier) { passage($0.tools?.items ?? [], of: $0.id, open: true) }
+                        ForEach(past) { passage($0.tools.items, of: $0.id, open: true) }
                     }
                     .transition(.opacity)
                 }
@@ -74,12 +75,12 @@ struct RoundProcess: View {
         }
     }
 
-    @ViewBuilder private func summary(_ process: Chat.Process, open: Bool) -> some View {
+    /// `open` 为空：没有步骤可点开
+    @ViewBuilder private func summary(_ process: Chat.Process, open: Bool?) -> some View {
         if !process.spoken.isEmpty {
-            let listed = stretches.contains { $0.items.contains { $0.kind != .said } }
-            let images = (open ? ChatMessage.Tools(items: stretches.flatMap(\.items)) : tools)?.images ?? []
-            Fold(open: fold, toggles: listed) {
-                header(process, open: listed ? open : nil)
+            let images = (open == true ? ChatMessage.Tools(items: stretches.flatMap(\.items)) : tools)?.images ?? []
+            Fold(open: fold, toggles: open != nil) {
+                header(process, open: open)
                     .accessibilityElement(children: .ignore).accessibilityLabel(process.spoken.spoken)
                     #if os(macOS)
                     .help(process.spoken.visible)
@@ -87,7 +88,7 @@ struct RoundProcess: View {
             } content: {
                 if !images.isEmpty {
                     NoteThread {
-                        ChatImages(hashes: images, edge: .leading, side: Self.imageSide, columns: Self.imageColumns, collapsed: !open)
+                        ChatImages(hashes: images, edge: .leading, side: Self.imageSide, columns: Self.imageColumns, collapsed: open != true)
                             .padding(.vertical, Spacing.hair)
                     }
                 }
