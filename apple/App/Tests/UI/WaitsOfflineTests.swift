@@ -69,7 +69,7 @@ struct WaitsOfflineTests {
         #expect(box.wrappedValue.answer.picked == picked)
 
         settings.flush()
-        #expect(AppSettings(defaults: app.preferences).draftAnswer(for: session.id).picked == picked)
+        #expect(AppSettings(defaults: app.preferences, soundsByDefault: false).draftAnswer(for: session.id).picked == picked)
 
         try await store.recordMacPresence(host: "mac-a", bootID: TestBoot.id) { true }
         await send()
