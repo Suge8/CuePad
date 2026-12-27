@@ -190,11 +190,15 @@ nonisolated final class ChatAnchor: Sendable {
 
     func track(read: CGFloat, height: CGFloat, newest: CGFloat, keeping: Bool) -> Tracked {
         state.withLock { state in
-            if keeping != state.keeping { (state.pending, state.risen) = (0, 0) }
-            if keeping != state.keeping || read != state.lastRead { state.inFlight = 0 }
+            if keeping != state.keeping { (state.pending, state.risen, state.inFlight) = (0, 0, 0) }
             state.keeping = keeping
-            state.lastRead = read
             Self.settle(&state)
+            if read != state.lastRead {
+                // 内容变矮，他原来在的地方越过了新的底、跟上挪的那截又够得着，读数却停在新的底：平台抢先裁到底的（有辅助功能客户端连着时），不是他滚的
+                let was = state.lastRead + state.inFlight, reaches = was + state.risen + state.pending <= newest + 1
+                state.inFlight = was > newest && reaches && abs(read - newest) <= 1 ? was - read : 0
+                state.lastRead = read
+            }
             let highest = min(read, 0, newest), ahead = state.inFlight + state.risen
             let top = keeping ? max(read + ahead + state.pending, highest) : read
             let shift = keeping ? max(ahead + Self.whole(state.pending), highest - read) : 0

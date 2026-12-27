@@ -162,11 +162,11 @@ import SwiftUI
     /// 否决的方案：SwiftUI 的滚动位置（`ScrollPosition.scrollTo(y:)`）晚一次更新才用上，Mac 上正滚着时常被滚动盖掉：正在读的被推下去一整段，
     /// 离最早那头仍不到一屏、不再排开更早的，停在"更早的 N 条"上；按底边锚定（`defaultScrollAnchor(_:for: .sizeChanges)`）正滚着时系统不管。
     /// 往上只到头。平台把偏移对齐到像素，没挪到的零头留到下一次一起挪：折叠一帧帧开合时每帧丢一点的话，走完就差出大半点，刚离开最新处的又算贴着了。
-    /// 内容变矮时平台可能抢先按新的高把偏移裁到底（开着旁白时的 iPhone）：裁掉的那一截不是他滚的，从裁之前（`read`，内容里的）算。
+    /// 内容变矮时平台可能抢先按新的高把偏移裁到底（有辅助功能客户端连着时）：裁掉的那一截不是他滚的，从裁之前（`read`，内容里的）算。
     func scroll(by height: CGFloat, from read: CGFloat) {
         guard let shown else { return }
-        let from = abs(shown.minY - bounded(.infinity)) <= 1 ? max(shown.minY, read - top) : shown.minY
-        let y = max(from + height + owing, min(shown.minY, -top))
+        let cut = read - top > shown.minY && abs(shown.minY - bounded(.infinity)) <= 1
+        let y = max((cut ? read - top : shown.minY + owing) + height, min(shown.minY, -top))
         stand(at: y)
         let left = y - (self.shown?.minY ?? y)
         owing = abs(left) < 1 ? left : 0
