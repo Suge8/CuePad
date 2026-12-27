@@ -226,8 +226,8 @@ private struct CueMemoryFace: View {
     }
 }
 
-/// 举着记忆时让开。对话与举着的那几件各自会让（`CueSide`），还没有对话时它带你的那几句靠这里。
-private struct Behind: ViewModifier {
+/// 举着记忆时让开。对话与举着的那几件各自会让（`CueSide`），还没有对话时它带你的那几句、绕着 Cue 的那一圈（`CueSky`）靠这里。
+struct Behind: ViewModifier {
     let cue: CueWatch
 
     func body(content: Content) -> some View { content.turnFade(1 - cue.shown(.memory)).turning(with: cue) }

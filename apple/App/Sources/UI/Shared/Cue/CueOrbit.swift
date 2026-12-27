@@ -43,20 +43,21 @@ import SwiftUI
 
     /// 只管转：停着时不走，再走时接着停下的那一刻。来去、让位、大一圈照真的时刻（`CACurrentMediaTime`），停着也走完
     struct Clock: Equatable {
-        fileprivate(set) var frozen: Double?
-        fileprivate(set) var lost = 0.0
+        var frozen: Double?
+        var lost = 0.0
 
         func turned(at time: Double) -> Double { frozen ?? time - lost }
     }
 
     private(set) var moons: [Moon] = []
-    /// 指针停着的那颗
-    var pointed: Moon? { moons.first { $0.id == held } }
-    private var held: UUID?
-    private var running = Clock()
+    /// 指针停着哪颗、圈停在哪一刻
+    private var stop: (moon: UUID, at: Double)?
+    /// 一共停掉了多久
+    private var lost = 0.0
 
+    var pointed: Moon? { moons.first { $0.id == stop?.moon } }
     /// 减弱动态效果、省电时停在一个样子上
-    var clock: Clock { Motion.loops ? running : Clock(frozen: 1) }
+    var clock: Clock { Motion.loops ? Clock(frozen: stop?.at, lost: lost) : Clock(frozen: 1) }
 
     struct Work: Equatable {
         let id: UUID
@@ -82,21 +83,16 @@ import SwiftUI
             moon.here.go(to: 0, at: now, moves: true)
             return moon
         }
-        if held != nil, pointed?.leaving != false { point(at: nil) }
+        if let stop, wanted[stop.moon] == nil { point(at: nil) }
     }
 
     /// 指针挪到这一颗上、离开了
     func point(at moon: Moon?) {
-        guard moon?.id != held else { return }
+        guard moon?.id != stop?.moon else { return }
         let now = CACurrentMediaTime()
-        if moon == nil {
-            running.lost = now - (running.frozen ?? 0)
-            running.frozen = nil
-        } else if running.frozen == nil {
-            running.frozen = running.turned(at: now)
-        }
-        held = moon?.id
-        for index in moons.indices { moons[index].raised.go(to: moons[index].id == held ? 1 : 0, at: now, moves: Motion.loops) }
+        if let stop, moon == nil { lost = now - stop.at }
+        stop = moon.map { ($0.id, stop?.at ?? now - lost) }
+        for index in moons.indices { moons[index].raised.go(to: moons[index].id == moon?.id ? 1 : 0, at: now, moves: Motion.loops) }
     }
 
     /// 这一点上是哪颗。转到 Cue 身后、被它挡着的不算。
@@ -110,6 +106,11 @@ import SwiftUI
     static let side: CGFloat = 38
     /// 点得中的半径
     private static let reach: CGFloat = 26
+
+    /// 圈连同最外那颗比 Cue 那一格每边宽出多少
+    static func overhang(_ side: CGFloat) -> CGFloat { (Track.reach.width - 0.5) * side + reach }
+    /// 这么宽的一栏里 Cue 那一格最多多大，圈的两头才不出栏
+    static func widest(in width: CGFloat) -> CGFloat { (width - 2 * reach) / (2 * Track.reach.width) }
 
     struct Spot {
         let point: CGPoint

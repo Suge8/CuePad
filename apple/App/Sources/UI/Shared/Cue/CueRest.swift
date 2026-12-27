@@ -12,7 +12,7 @@ struct CueRest: View {
 
     var body: some View {
         GeometryReader { room in
-            let side = max(0, min(CueSky.side, room.size.height - line - Self.gap, room.size.width * Self.share))
+            let side = max(0, min(CueSky.side, room.size.height - line - Self.gap, CueOrbit.widest(in: room.size.width)))
             VStack(spacing: Self.gap) {
                 Color.clear.frame(width: side, height: side)
                     .anchorPreference(key: CueStandKey.self, value: .bounds) { CueStand(place: $0, room: room.size, orbit: orbit) }
@@ -29,8 +29,6 @@ struct CueRest: View {
     private static let rise: CGFloat = 0.03
     /// 它脚下的云、绕着它的圈都在这一截里
     private static let gap: CGFloat = 44
-    /// Cue 占这一栏几成宽：再宽，圈的两头就出了栏
-    private static let share: CGFloat = 0.53
 
     /// 名牌上"几件工作中"数的那几件
     private var works: [CueOrbit.Work] {
@@ -70,16 +68,12 @@ private struct CueOrbitReach: View {
     let side: CGFloat
     let open: (CueOrbit.Moon) -> Void
 
-    /// 圈比 Cue 那一格宽出多少
-    private var margin: CGFloat { side * 0.46 }
+    private var margin: CGFloat { CueOrbit.overhang(side) }
     private var size: CGSize { CGSize(width: side, height: side) }
 
     var body: some View {
         Color.clear.contentShape(.rect)
             .onContinuousHover { if case .active(let point) = $0 { pointer(at: point) } else { pointer(at: nil) } }
-            #if os(macOS)
-            .presetPointer(pointer)
-            #endif
             .gesture(SpatialTapGesture().onEnded { tap in moon(at: tap.location).map(open) })
             .padding(-margin)
             .accessibilityRepresentation {

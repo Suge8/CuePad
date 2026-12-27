@@ -39,10 +39,10 @@ extension AppServices {
         return CueNow.newest(digest, at: moment)
     }
 
-    static func cueNow(_ digest: CueDigest, at moment: Speech.Moment, local: CueNow.Local) -> CueNow {
+    static func cueNow(_ digest: CueDigest, at moment: Speech.Moment, local: CueNow.Local, rows: Int = CueNow.itemLimit) -> CueNow {
         var moment = moment
         moment.now = .now
-        return DebugHooks.cueNow ?? CueNow(digest, at: moment, local: local)
+        return DebugHooks.cueNow ?? CueNow(digest, at: moment, local: local, rows: rows)
     }
 
     var cueLocal: CueNow.Local {

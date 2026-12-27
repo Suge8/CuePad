@@ -32,16 +32,6 @@ extension View {
         self
         #endif
     }
-
-    /// 同一个预设给要知道指针在哪一点的（`onContinuousHover`）：停在那儿时一直报这一点（自己的坐标），移开时报 nil。
-    @ViewBuilder func presetPointer(_ moved: @escaping (CGPoint?) -> Void) -> some View {
-        #if DEBUG
-        let drive = DebugHooks.args.driveOpts
-        if drive.hoverPoints.isEmpty { self } else { modifier(PresetPointer(points: drive.hoverPoints, seconds: drive.hoverSeconds, moved: moved)) }
-        #else
-        self
-        #endif
-    }
     #endif
 
     /// 验收时整个窗口按"减弱动态效果"、"降低透明度"、最大字号、增强对比度画（`-CuePadReduceMotion` 这几个）：不碰系统设置，Mac 上那是用户这台机器的全局设置。
@@ -255,27 +245,6 @@ private struct BenchSpot<ID: Hashable>: ViewModifier {
             }
             .onChange(of: active, initial: true) { InteractionBench.rows[id] = active ? last.frame : nil }
             .onDisappear { InteractionBench.rows[id] = nil }
-    }
-}
-#endif
-
-#if os(macOS) && DEBUG
-private struct PresetPointer: ViewModifier {
-    let points: [CGPoint]
-    let seconds: Double?
-    let moved: (CGPoint?) -> Void
-    @State private var frame = CGRect.null
-
-    func body(content: Content) -> some View {
-        content.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
-            .task {
-                let end = seconds.map { Date.now.addingTimeInterval($0) } ?? .distantFuture
-                while Date.now < end {
-                    if let point = points.first(where: frame.contains) { moved(CGPoint(x: point.x - frame.minX, y: point.y - frame.minY)) }
-                    guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
-                }
-                moved(nil)
-            }
     }
 }
 #endif

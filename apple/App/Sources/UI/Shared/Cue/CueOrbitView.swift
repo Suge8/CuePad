@@ -51,7 +51,7 @@ private struct CueOrbitLayer: Equatable {
 
         private let track = CAShapeLayer()
         private var shown: CueOrbitLayer?
-        private var drawn: [UUID: (layer: CALayer, project: Project?, moon: CueOrbit.Moon?)] = [:]
+        private var drawn: [UUID: (layer: CALayer, project: Project?)] = [:]
         /// 转一圈烘一份，几颗共用，各从自己那一处起放
         private var laps: [CAKeyframeAnimation] = []
         private var laid = CGSize.zero
@@ -68,7 +68,6 @@ private struct CueOrbitLayer: Equatable {
 
         func show(_ view: CueOrbitLayer, track color: CGColor) {
             guard shown != view else { return }
-            if shown?.dark != view.dark || shown?.scale != view.scale || shown?.clock != view.clock { drawn.keys.forEach { drawn[$0]?.moon = nil } }
             if shown?.dark != view.dark || shown?.scale != view.scale { clear() }
             shown = view
             track.strokeColor = color
@@ -82,7 +81,8 @@ private struct CueOrbitLayer: Equatable {
             CATransaction.setDisableActions(true)
             if laid != bounds.size { bake(shown.front) }
             for id in drawn.keys where !shown.moons.contains(where: { $0.id == id }) { drawn.removeValue(forKey: id)?.layer.removeFromSuperlayer() }
-            for moon in shown.moons where drawn[moon.id]?.moon != moon { draw(moon, shown) }
+            // 在哪只看时刻，重挂一遍接得上：不记哪颗变了
+            for moon in shown.moons { draw(moon, shown) }
             let opacity: Float = shown.moons.allSatisfy(\.leaving) ? 0 : shown.front ? 0.9 : 0.4
             if !first, track.opacity != opacity {
                 let fade = CABasicAnimation(keyPath: "opacity")
@@ -96,7 +96,7 @@ private struct CueOrbitLayer: Equatable {
         }
 
         private func clear() {
-            for (layer, _, _) in drawn.values { layer.removeFromSuperlayer() }
+            for (layer, _) in drawn.values { layer.removeFromSuperlayer() }
             drawn = [:]
         }
 
@@ -120,7 +120,7 @@ private struct CueOrbitLayer: Equatable {
                 root.addSublayer(layer)
             }
             if layer.contents == nil || drawn[moon.id]?.project != moon.project { layer.contents = view.image(moon.project) }
-            drawn[moon.id] = (layer, moon.project, moon)
+            drawn[moon.id] = (layer, moon.project)
             layer.zPosition = moon.raised.to
             layer.removeAllAnimations()
             // 走完来去之后停在哪；没停着的转圈盖在上面
