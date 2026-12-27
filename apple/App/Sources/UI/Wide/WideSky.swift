@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// 整个宽屏窗口底下的一片天：各块是浮在它上面的纸，会话条、看板与 Cue 直接待在天上，没有自己的板。
-/// 会话条与看板写字的那两列，天是糊开、蒙一层薄雾的（`SkyHaze`，同手机的侧栏）：一行行小字压在清晰的网点上读不出来（做成画面比过）。
-/// 会话条的雾往右淡进清的天，淡的那一截平时在纸底下，看板那一页上就在航迹左边，收得短；iPad 顶上状态栏那一条也蒙着，状态栏的字不分左右都读得出。
+/// 整个宽屏窗口底下的一片天：各块是浮在它上面的纸，会话条与 Cue 直接待在天上，没有自己的板。
+/// 会话条那一列的天是糊开、蒙一层薄雾的（`SkyHaze`，同手机的侧栏）：一行行小字压在清晰的网点上读不出来（做成画面比过）。
+/// 雾往右淡进清的天，淡的那一截在纸底下；iPad 顶上状态栏那一条也蒙着，状态栏的字不分左右都读得出。
 struct WideSky: View {
     let sizes: WideMetrics
     /// 状态栏占的那一截，纸从它下面起
@@ -11,7 +11,6 @@ struct WideSky: View {
     @Environment(\.palette) private var palette
 
     private static let fade: CGFloat = 160
-    private static let shortFade: CGFloat = 40
     private static let headFade: CGFloat = 40
 
     var body: some View {
@@ -19,18 +18,13 @@ struct WideSky: View {
             let window = room.size
             ZStack(alignment: .topLeading) {
                 WindowSky(window: window) { CueOpening.shared.drewSky() }
-                Group {
-                    SkyHaze(window: window).mask(alignment: .topLeading) { veiled }
-                    palette.boardVeil.mask(alignment: .topLeading) { board }
-                }
-                // 看板那一块滑动时雾跟着走（同一条弹簧，`WideSlide`）；换页时淡
-                .animation(Motion.nudge, value: sizes.shape).animation(Motion.fade, value: sizes.onSky)
+                SkyHaze(window: window).mask(alignment: .topLeading) { veiled }
                 #if os(iOS)
                 // 状态栏的字一半压在会话条的雾上、一半压在清的天上，系统只给一种颜色：这一条再蒙一层，两头都够浅（深色外观都够深）
                 LinearGradient(colors: [palette.skyVeil, .clear], startPoint: .init(x: 0.5, y: head / (head + Self.headFade)), endPoint: .bottom).frame(height: head + Self.headFade)
                 #endif
                 if workspace.cue.asleep { palette.backdrop }
-                ForEach(sizes.onSky ? 0..<0 : sizes.widths.indices, id: \.self) { index in
+                ForEach(sizes.widths.indices, id: \.self) { index in
                     SheetShade()
                         .frame(width: sizes.width(index), height: max(0, window.height - head - 2 * sizes.margin))
                         .offset(x: sizes.origin(index), y: head + sizes.margin)
@@ -43,16 +37,10 @@ struct WideSky: View {
         .readerHidden(true)
     }
 
-    private var board: some View {
-        BoardVeil(metrics: BoardMetrics(width: sizes.width(0))).liftsWhenBlank().padding(.leading, sizes.origin(0)).opacity(sizes.onSky ? 1 : 0)
-    }
-
     private var veiled: some View {
         ZStack(alignment: .topLeading) {
-            let fade = sizes.onSky ? Self.shortFade : Self.fade
-            LinearGradient(stops: [.init(color: .black, location: Chrome.rail / (Chrome.rail + fade)), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing)
-                .frame(width: Chrome.rail + fade).offset(x: sizes.railAway ? -Chrome.rail - fade : 0)
-            board
+            LinearGradient(stops: [.init(color: .black, location: Chrome.rail / (Chrome.rail + Self.fade)), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing)
+                .frame(width: Chrome.rail + Self.fade)
             #if os(iOS)
             LinearGradient(stops: [.init(color: .black, location: head / (head + Self.headFade)), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
                 .frame(height: head + Self.headFade)

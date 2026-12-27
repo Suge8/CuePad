@@ -14,7 +14,7 @@ struct Fold<Label: View, Content: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             FoldToggle(open: open, toggles: toggles, press: press) {
                 stay?.stay(key, !open)
-                withAnimation(Motion.nudge) { open.toggle() }
+                withAnimation(Motion.glide) { open.toggle() }
             } label: {
                 label
             }
@@ -42,10 +42,7 @@ struct RisingFold<Label: View, Content: View>: View {
             Unfolding(phase: open ? 1 : 0, folded: content(false), unfolded: content(true)).clipsFold()
             FoldToggle(open: open, toggles: toggles, press: press) {
                 stay?.grow(key, true)
-                // 等弹簧的尾巴也走完（`.removed`）：按"看着到了"算的话最后那几点高滚动区已经不管，钮跟着挪开
-                withAnimation(Motion.nudge, completionCriteria: .removed) { open.toggle() } completion: {
-                    stay?.grow(key, false)
-                }
+                withAnimation(Motion.glide) { open.toggle() } completion: { stay?.grow(key, false) }
             } label: {
                 label
             }

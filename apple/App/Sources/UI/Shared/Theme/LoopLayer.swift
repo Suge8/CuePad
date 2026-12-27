@@ -11,8 +11,7 @@ struct LoopLayer {
         case flight
         case sheen
         case pulse
-        /// 沿航迹往右走的一道光，`from` 是尾巴的左头
-        case stream(from: CGFloat)
+        case aura(radius: CGFloat)
     }
 
     /// 常驻循环最高几帧：慢的呼吸、眨眼、转圈到 30 帧看不出差别，渲染服务少画一半
@@ -28,8 +27,6 @@ struct LoopLayer {
         func show(_ kind: Kind, color: CGColor?) {
             guard kind != self.kind || color != self.color else { return }
             if case .voice = kind, case .voice = self.kind {
-                self.kind = kind
-            } else if case .stream = kind, case .stream = self.kind {
                 self.kind = kind
             } else if kind != self.kind {
                 self.kind = kind
@@ -72,8 +69,8 @@ struct LoopLayer {
             case .pulse:
                 loop.frame = bounds
                 loop.backgroundColor = color
-            case .stream(let start):
-                Self.layoutStream(loop, in: bounds, from: start, color: color, scale: displayScale)
+            case .aura(let radius):
+                Self.layoutAura(loop, in: bounds, radius: radius, color: color)
             case .sheen:
                 let band = bounds.width * 0.5
                 loop.bounds = CGRect(x: 0, y: 0, width: band, height: bounds.height)
@@ -110,8 +107,8 @@ struct LoopLayer {
                 let layer = CALayer()
                 loop("opacity", every: 1.4, on: layer) { 0.55 * breath($0) }
                 return layer
-            case .stream:
-                return makeStream()
+            case .aura:
+                return makeAura()
             case .sheen:
                 let layer = CAGradientLayer()
                 layer.startPoint = CGPoint(x: 0, y: 0.5)

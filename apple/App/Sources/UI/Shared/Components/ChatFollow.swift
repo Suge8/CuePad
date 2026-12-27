@@ -4,23 +4,13 @@ nonisolated struct ChatFollow: Equatable {
     private(set) var atNewest = true
     private(set) var nearOldest = false
     private(set) var prepending = false
+    /// 要回最新处、还没动身（`ChatScroll.slide`）：这时他还在原处，底下长出来的不跟
     private(set) var toNewest: ToNewest?
     private(set) var jump: Jump?
     private(set) var seeking: Target?
     private(set) var arrival = Arrival.landed
-    var scrolling = false {
-        didSet {
-            if scrolling {
-                jump = nil
-                opened = []
-                arrival = .steered
-            }
-            if scrolling, !withinSlack {
-                atNewest = false
-                revealed = false
-            }
-        }
-    }
+    /// 在滚：手还在滚、按着半路停住的画面，或惯性没走完
+    var scrolling = false
     private var opened: Set<UUID> = []
     private var growingUp: [UUID: Int] = [:]
     private var withinSlack = true
@@ -62,17 +52,19 @@ nonisolated struct ChatFollow: Equatable {
         var landing = Landing.flash
         let request = UUID()
 
-        var anchor: UnitPoint {
+        /// 那一条的几成处对着可见区的几成处
+        var share: CGFloat {
             switch landing {
-            case .flash: .center
-            case .read, .step: .top
-            case .ask: UnitPoint(x: 0.5, y: 0.3)
+            case .flash: 0.5
+            case .read, .step: 0
+            case .ask: 0.3
             }
         }
+        /// 他点了要去的：滑过去、到了亮一下。自己停过去的（刚来看时没看过的那条、等他定的那一句）当场就在那里，同 `reopen`
         var flashes: Bool { landing == .flash || landing == .step }
     }
 
-    /// `ask`：停在那条回答里等他定的那一句（`AskSpot`）；它本来就在末尾一屏里时滚不动，仍停在最新处
+    /// `ask`：停在那条回答里等他定的那一句（`AskMark`）；它本来就在末尾一屏里时滚不动，仍停在最新处
     enum Landing { case flash, read, step, ask }
 
     struct ToNewest: Equatable {
@@ -87,7 +79,7 @@ nonisolated struct ChatFollow: Equatable {
         withinSlack = near
         if near, !flying, opened.isEmpty {
             settle()
-        } else if byUser {
+        } else if byUser, toNewest == nil {
             atNewest = false
             revealed = false
         }
@@ -119,7 +111,22 @@ nonisolated struct ChatFollow: Equatable {
         opened.insert(key)
     }
 
-    func pinned(holding: Bool) -> Bool { atNewest && !scrolling && (!holding || unheld) && !deferred }
+    /// 他动手滚起来了：正要去哪都不去了
+    mutating func steer() {
+        scrolling = true
+        jump = nil
+        toNewest = nil
+        opened = []
+        arrival = .steered
+        guard !withinSlack else { return }
+        atNewest = false
+        revealed = false
+    }
+
+    /// 停在最新处跟着走
+    var following: Bool { atNewest && !scrolling && toNewest == nil }
+
+    func pinned(holding: Bool) -> Bool { following && (!holding || unheld) && !deferred }
 
     mutating func deferGrowth(holding: Bool) -> Bool {
         guard holding, !unheld else { return false }
@@ -129,7 +136,10 @@ nonisolated struct ChatFollow: Equatable {
 
     mutating func holdingChanged(_ holding: Bool, sliding: Bool) -> Bool {
         unheld = false
-        if holding, sliding { deferred = true }
+        if holding, sliding {
+            deferred = true
+            toNewest = nil
+        }
         guard !holding, deferred else { return false }
         deferred = false
         return true
@@ -161,6 +171,9 @@ nonisolated struct ChatFollow: Equatable {
         toNewest = ToNewest(cause: .reopened)
     }
 
+    /// 动身了：滚动位置这就到最新处
+    mutating func departed() { toNewest = nil }
+
     mutating func willPrepend() { prepending = true }
 
     mutating func prepended(nearOldest: Bool) {
@@ -184,6 +197,7 @@ nonisolated struct ChatFollow: Equatable {
     mutating func jump(to target: Target) {
         atNewest = false
         revealed = false
+        toNewest = nil
         jump = .flying(target)
     }
 
@@ -232,7 +246,7 @@ nonisolated enum ChatLayout {
 }
 
 extension EnvironmentValues {
-    @Entry var chatHighlight: UUID?
+    @Entry var chatHighlight: [UUID: Bool] = [:]
     /// 最新那条回答里等他定的那一句
     @Entry var chatAsk: String?
     /// 正在跳去它那里，或跳到了、还没滚开

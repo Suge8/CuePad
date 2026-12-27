@@ -173,20 +173,16 @@ final class PreviewZoom: NSScrollView, PreviewShowing {
     }
 
     nonisolated private static func surface(of image: CGImage) -> IOSurface? {
-        let width = image.width, height = image.height, rowBytes = IOSurfaceAlignProperty(kIOSurfaceBytesPerRow, width * 4)
-        guard let surface = IOSurface(properties: [
-            .width: width, .height: height, .bytesPerElement: 4, .bytesPerRow: rowBytes, .pixelFormat: kCVPixelFormatType_32BGRA,
-        ]) else { return nil }
+        let width = image.width, height = image.height
         let space = image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)!
+        guard let surface = IOSurface.canvas(width: width, height: height, space: space) else { return nil }
         surface.lock(options: [], seed: nil)
         defer { surface.unlock(options: [], seed: nil) }
         guard let context = CGContext(
-            data: surface.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: rowBytes, space: space,
+            data: surface.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: surface.bytesPerRow, space: space,
             bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
         else { return nil }
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        // 渲染端按这块的色彩空间显示（不写就当 sRGB，广色域的图会发灰）
-        if let space = space.copyPropertyList() { IOSurfaceSetValue(surface, kIOSurfaceColorSpace, space) }
         return surface
     }
 

@@ -154,6 +154,26 @@ struct StrayAnswerTests {
         }
     }
 
+    @Test func 盖着的一层撤走时不认点按() async throws {
+        try await asking(Question(promptID: "p1", kind: .select, text: "删除目录吗？", options: ["允许删除", "拒绝"])) { _, session, workspace, shown in
+            workspace.sidebarOpen = true
+            try await eventually("侧栏盖住") { shown.button("允许删除") == nil }
+            await quietPeriod(.seconds(1))
+
+            let uncovered = ContinuousClock.now
+            workspace.sidebarOpen = false
+            try await press("允许删除", shown)
+            await app.services.sendOrder.enqueue(SendingTarget(session)) {}.value
+            let early = try await answers()
+            guard uncovered.duration(to: .now) < .milliseconds(500) else { try Test.cancel("机器太忙，点下去时已过了不认点按的那一会儿") }
+            #expect(early.isEmpty)
+
+            await quietPeriod(.seconds(2))
+            try await press("允许删除", shown)
+            try await eventually("停稳了照常能答") { try await answers().map(\.value) == [.option("允许删除")] }
+        }
+    }
+
     @Test func 题没了_选好的那项不会不声不响地没了() async throws {
         try await asking(branch) { recorder, session, _, shown in
             settings.pick(DraftAnswer.Picked(prompt: "p1", picks: ["beta"], said: "beta"), for: session.id)

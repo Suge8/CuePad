@@ -102,8 +102,6 @@ nonisolated struct DebugArgs: Decodable {
     /// switch 换网（路径变了、一直有网）、sleep 与 wake 给 App 发系统的将睡眠、醒来通知（仅 Mac）。
     /// 门铃不经它：配 `-CuePadRelayPort` 指到自己起的、能掐断的中转
     let networkFile: URL?
-    /// `-CuePadNightBoard YES`：不配 `-CuePadDemo`，库里只写一晚上十一件在跑、四件等你的看板（`DebugScene+NightBoard.swift`）
-    let nightBoard: Bool
     /// `-CuePadNoAsks YES`（配 `-CuePadDemo YES`）：演示库里等你回答的会话都改成歇着、Cue 还没结束的提问都由它撤回（同 Cue 的 withdraw）
     let noAsks: Bool
     /// `-CuePadNoIdeas YES`：`-CuePadProject` 那个项目的灵感都移到回收站，看项目页没有灵感时的空态（改的是库本身，之后的画面也没有这些灵感：配一个新的 `CUEPAD_SHOT_LIBRARY`）

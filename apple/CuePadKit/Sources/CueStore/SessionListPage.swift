@@ -59,21 +59,18 @@ public struct SessionListItem: Identifiable, Sendable, Equatable {
   public var state: SessionState
   public var project: Project?
   public var delivery: DeliveryRequest?
-  /// 它此刻问的那一问，答它的那条（`answering`）：不是最近一次投送，答完又说了一句的，那一句才是最近的
-  public var answer: DeliveryRequest?
   public var rename: DeliveryRequest?
   public var unsettled: [DeliveryRequest]
   public var task: SessionTask?
   public var id: UUID { state.id }
 
   public init(
-    state: SessionState, project: Project? = nil, delivery: DeliveryRequest? = nil, answer: DeliveryRequest? = nil, rename: DeliveryRequest? = nil,
+    state: SessionState, project: Project? = nil, delivery: DeliveryRequest? = nil, rename: DeliveryRequest? = nil,
     unsettled: [DeliveryRequest] = [], task: SessionTask? = nil
   ) {
     self.state = state
     self.project = project
     self.delivery = delivery
-    self.answer = answer
     self.rename = rename
     self.unsettled = unsettled
     self.task = task

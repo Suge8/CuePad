@@ -1,19 +1,20 @@
 import CueStore
 import SwiftUI
 
-/// 页那一块的栏头：胶囊（`PaneTitle`）在左上角，这一页直接可点的钮挨着它。看板的另排（`BoardHead`）。
+/// 页那一块的栏头：胶囊（`PaneTitle`）在左上角，这一页直接可点的钮挨着它。进展没有胶囊，栏头是看板自己的列头。
 struct WideColumnHead: View {
     let column: Workspace.Column
     @Environment(Workspace.self) private var workspace
+    @Environment(AppServices.self) private var services
 
     var body: some View {
         let page = workspace.pageRoute
         HStack(spacing: Spacing.item) {
-            if let page { title(page) }
+            if page == .progress { ProjectScopeSlot() } else if let page { title(page) }
             PageTopButton()
             Spacer(minLength: Spacing.item)
             #if os(macOS)
-            SyncAlertSlot()
+            if page != .progress || SyncAlertSlot.needed(services) { SyncAlertSlot() }
             #endif
         }
     }
@@ -24,6 +25,8 @@ struct WideColumnHead: View {
 
     @ViewBuilder private func title(_ page: Route) -> some View {
         switch page {
+        case .lane(let lane):
+            PaneTitle(crumb: .init(title: String(localized: "进展")) { workspace.select(.progress) }, title: lane.title, handle: .page(page), close: close, tools: { LaneTools(column: lane) })
         case .project(let id):
             if let project = workspace.catalog?.project(id) {
                 PaneTitle(crumb: shelf, title: project.shownName, handle: .page(page), close: close, menu: {

@@ -33,7 +33,7 @@ struct ChatSteps<Key: Equatable>: View {
                 .transition(Motion.pop)
             }
         }
-        .animation(Motion.nudge, value: Shown(up: previous != nil, down: down))
+        .animation(Motion.glide, value: Shown(up: previous != nil, down: down))
         .animation(Motion.fade, value: unseen)
         .onChange(of: follow.atNewest) { _, atNewest in leftAt = atNewest ? nil : followKey }
         .onChatStep(at: place, take)
@@ -42,7 +42,8 @@ struct ChatSteps<Key: Equatable>: View {
     private func take(_ step: ChatStep) {
         switch step {
         case .previous: if let previous { follow.seek(previous, landing: .step) }
-        case .latest: if follow.away { follow.jumpToNewest() } else { below?() }
+        // 刚点了 ↑、还没动身就改主意的也算
+        case .latest: if follow.away || follow.flying { follow.jumpToNewest() } else { below?() }
         }
     }
 

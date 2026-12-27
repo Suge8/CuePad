@@ -8,7 +8,7 @@
   给了 CUEPAD_SHOT_LIBRARY 就各拷一份它，原件不动，拍完删掉。要演示数据就带 -CuePadDemo YES。
   对照图在本检出的 apple/.derived/shot-ab/<画面名>.png：手机左改前、右改后，Mac 与 iPad 上改前、下改后（并排太宽，手机上看不清）。
   发送经 PATH 里的 cuepad（cuepad show，发到哪个会话由它按环境认）；没有 cuepad 的机器只出对照图、说明没发。
-  改后那边每张挑一遍刺（critic.py），印在最后。
+  每个画面的改前改后一起交给没看过过程的模型，只挑这次改动的刺（critic.py），印在最后。
   哪一边拍不出的画面（旧检出还没有这个画面、构建失败）列出来、以 1 退出，其余照发；各自的完整输出在 apple/.derived/shot-ab/<改前|改后>.log。
 """
 import os
@@ -59,17 +59,17 @@ def main(argv):
         placed = [token for name, shot in zip(names, shots) for token in (",", f"{OUT}/{side}/{name}.png", "--", *shot.args)][1:]
         print(f"{side}：{checkout}", file=sys.stderr, flush=True)
         library = f"{OUT}/library-{side}"
-        env = os.environ | {"CUEPAD_CRITIC": "off"}
-        if given:
-            env["CUEPAD_SHOT_LIBRARY"] = shutil.copytree(given, library)
+        env = os.environ | ({"CUEPAD_SHOT_LIBRARY": shutil.copytree(given, library)} if given else {})
         with open(f"{OUT}/{side}.log", "w") as log:
             subprocess.run([f"{checkout}/apple/scripts/xc.sh", "shot", platform, *placed], stdout=log, stderr=subprocess.STDOUT, env=env)
         # App 退出后，它起的 Agent 命令还会活片刻、接着往库里写：这次删不净的由下一次开头清
         shutil.rmtree(library, ignore_errors=True)
-    sheets, missing = [], []
+    sheets, missing, taken = [], [], {}
     for name in names:
         pair = {side: f"{OUT}/{side}/{name}.png" for side in ("改前", "改后")}
         absent = [side for side, shot in pair.items() if not os.path.exists(shot)]
+        if "改后" not in absent:
+            taken[name] = [shot for side, shot in pair.items() if side not in absent]
         if absent:
             missing.append(f"{name}（{'、'.join(absent)}没拍出，见 {OUT}/{absent[0]}.log）")
             continue
@@ -84,9 +84,9 @@ def main(argv):
             print(f"已发到 CuePad：{len(sheets)} 张对照图", file=sys.stderr)
         else:
             print("没发到 CuePad：PATH 里没有 cuepad。对照图在上面列的路径", file=sys.stderr)
-    after = [shot for name in names if os.path.exists(shot := f"{OUT}/改后/{name}.png")]
-    with ThreadPoolExecutor() as eyes:
-        critic.report(list(zip(after, eyes.map(critic.critique, after))))
+    if taken:
+        with ThreadPoolExecutor() as eyes:
+            critic.report(zip(taken, eyes.map(lambda pair: critic.critique(*pair), taken.values())))
     if missing:
         die(f"{len(missing)}/{len(names)} 个画面没有对照：" + "；".join(missing))
 

@@ -177,7 +177,7 @@ struct CardRow: View {
         return HStack(alignment: .top, spacing: Spacing.group) {
           HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
             Group {
-                if card.isTask { TaskRingView(status: card.status, done: false, size: Self.ring) } else { Image(.idea).font(Glyph.small).foregroundStyle(palette.ink3) }
+                if card.isTask { TaskRingView(status: card.status, size: Self.ring) } else { Image(.idea).font(Glyph.small).foregroundStyle(palette.ink3) }
             }
             .frame(width: Self.ring).readerHidden(true)
             VStack(alignment: .leading, spacing: Spacing.tight) {

@@ -98,7 +98,7 @@ struct MemoryRow<Words: View>: View {
         .accessibilityValue(about.spoken)
         .background(alignment: .leading) {
             if fresh {
-                GlowLayer(look: .lit, color: palette.signatureFill, plays: false, form: .edge(radius: 0))
+                GlowLayer(look: .lit, color: palette.signatureFill, plays: false, radius: 0)
                     .frame(width: MemoryMetrics.margin).offset(x: -MemoryMetrics.margin).transition(.opacity)
             }
         }

@@ -45,7 +45,7 @@ struct ChatSegments<Item: Identifiable, Segment: View>: View where Item.ID == UU
         }.map(\.index)
         if from > 0 { EarlierRow(count: window.earlier, action: window.showEarlier) }
         let laid = anchor?.laidRuns ?? [], firstLaid = runs.firstIndex { laid.contains($0.id) } ?? runs.count
-        let blanks = anchor?.blanks(runs.map { items[$0.range].map(\.id) }) ?? []
+        let blanks = anchor?.blanks(runs.map { ($0.id, items[$0.range].map(\.id)) }) ?? []
         ForEach(runs) { run in
             let arrives = run.index > firstLaid && !laid.contains(run.id) && items[run.range].contains(where: arrivesLate)
             let real = shown.contains { abs($0 - run.index) <= spare }
@@ -54,13 +54,16 @@ struct ChatSegments<Item: Identifiable, Segment: View>: View where Item.ID == UU
         }
     }
 
+    /// 窗口从一段中间排起时，那一段照样按它真正的头认、按它切：再往上排开只是它变长。按窗口里的头一条认的话，每排开一次它就换成新的一段，
+    /// 段里各条重建重排、展开着的收起，旧的那份还要等下一次更新才撤走：连着点 ↑ 时两份叠着画。
     private static func runs(_ items: [Item], size: Int, from: Int) -> [Run] {
-        var runs: [Run] = [], start = from
-        for index in from..<items.count where index > start && (index - start >= 2 * size || UInt(bitPattern: items[index].id.hashValue) % UInt(size) == 0) {
-            runs.append(Run(id: items[start].id, range: start..<index, index: runs.count))
+        func begins(_ item: Item) -> Bool { UInt(bitPattern: item.id.hashValue) % UInt(size) == 0 }
+        var runs: [Run] = [], start = items[..<min(from + 1, items.count)].lastIndex(where: begins) ?? 0
+        for index in start..<items.count where index > start && (index - start >= 2 * size || begins(items[index])) {
+            if index > from { runs.append(Run(id: items[start].id, range: max(start, from)..<index, index: runs.count)) }
             start = index
         }
-        if start < items.count { runs.append(Run(id: items[start].id, range: start..<items.count, index: runs.count)) }
+        if start < items.count { runs.append(Run(id: items[start].id, range: max(start, from)..<items.count, index: runs.count)) }
         return runs
     }
 
@@ -68,7 +71,7 @@ struct ChatSegments<Item: Identifiable, Segment: View>: View where Item.ID == UU
         if let height {
             Color.clear.frame(height: height).layoutValue(key: ChatRun.self, value: ChatRun(id: run.id, real: false))
         } else {
-            segment(items[run.range]).layoutValue(key: ChatRun.self, value: ChatRun(id: run.id, real: true))
+            segment(items[run.range]).environment(\.chatRun, run.id).layoutValue(key: ChatRun.self, value: ChatRun(id: run.id, real: true))
         }
     }
 }

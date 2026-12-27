@@ -117,7 +117,7 @@ struct TokenSheet: View {
         [
             ("sidebar", palette.sidebar), ("desk", palette.desk), ("paper", palette.paper), ("paperLit", palette.paperLit),
             ("sheen", palette.sheen), ("frost", palette.frost), ("bubble", palette.bubble), ("bubbleEdge", palette.bubbleEdge ?? .clear),
-            ("glassThin", palette.glassLining(.thin)), ("glassThick", palette.glassLining(.thick)), ("veilGlass", palette.veilGlass), ("skyVeil", palette.skyVeil), ("boardVeil", palette.boardVeil),
+            ("glassThin", palette.glassLining(.thin)), ("glassThick", palette.glassLining(.thick)), ("veilGlass", palette.veilGlass), ("skyVeil", palette.skyVeil),
             ("ink", palette.ink), ("ink2", palette.ink2), ("ink3", palette.ink3), ("hair", palette.hair), ("fill", palette.fill),
             ("track", palette.track), ("backdrop", palette.backdrop), ("stale", palette.stale), ("shadow", palette.shadow), ("panelShadow", palette.panelShadow),
             ("onMedia", palette.onMedia), ("mediaScrim", palette.mediaScrim), ("mediaGround", palette.mediaGround),
@@ -157,7 +157,7 @@ struct TokenSheet: View {
 
     private static let motions = ([
         ("nudge", Motion.nudge), ("travel", Motion.travel), ("glide", Motion.glide), ("fade", Motion.fade),
-        ("yield", Motion.yield), ("press", Motion.press), ("release", Motion.release),
+        ("yield", Motion.yield), ("press", Motion.press), ("release", Motion.release), ("curtain", Motion.curtain),
     ] as [(String, Animation?)]).map(\.0)
 }
 #endif

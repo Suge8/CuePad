@@ -30,11 +30,6 @@ nonisolated extension SessionShown.Status {
     }
 }
 
-nonisolated extension SessionShown {
-    /// 在干活、却没了动静的停住不动：动着的小样说的是"在走"。
-    var look: DotLook { quietSince == nil ? status.look : .still }
-}
-
 nonisolated extension DotLook {
     /// 一圈走多久、分几帧、不动时停在哪一帧
     var cycle: (period: Double, frames: Int, rest: Int) {
@@ -70,30 +65,29 @@ nonisolated enum DotField {
     /// 连续的亮度（0 到 1）量化成三档里的哪一档
     static func level(_ light: Double, _ x: Int, _ y: Int) -> Int { min(Int(light * 2 + Halftone.bayer(x, y)), 2) }
 
-    /// 一种颜色、几档浓淡：`level` 说这一格是哪一档，nil 不画。
+    /// 一格 `pixels` 个像素里点占哪几个：四分之三，留缝才读得出是一颗颗的点。
+    static func dot(_ pixels: Int) -> Range<Int> {
+        let gap = max(1, (pixels + 2) / 4), inset = gap / 2
+        return inset..<inset + max(1, pixels - gap)
+    }
+
+    /// 按格画点：`level` 说这一格是哪一档，nil 不画。`pixels` 是一格几个像素。
     static func paint(columns: Int, rows: Int, pixels: Int, color: Color.Resolved, levels: [Float], level: (Int, Int) -> Int?) -> CGImage {
-        paint(columns: columns, rows: rows, pixels: pixels, inks: levels.map { ink(color, $0) }, ink: level)
-    }
-
-    static func ink(_ color: Color.Resolved, _ level: Float = 1) -> UInt32 {
-        let alpha = color.opacity * level
-        return [alpha, color.red * alpha, color.green * alpha, color.blue * alpha].reduce(UInt32(0)) { $0 << 8 | UInt32(max(0, min($1, 1)) * 255 + 0.5) }
-    }
-
-    /// 按格画点：`ink` 说这一格用哪一种墨（`DotField.ink`），nil 不画。`pixels` 是一格几个像素：点占四分之三，留缝才读得出是一颗颗的点。
-    static func paint(columns: Int, rows: Int, pixels: Int, inks: [UInt32], ink: (Int, Int) -> Int?) -> CGImage {
         let stride = columns * pixels
-        let gap = max(1, (pixels + 2) / 4), dot = max(1, pixels - gap), inset = gap / 2
+        let dot = dot(pixels)
         let context = CGContext(
             data: nil, width: stride, height: rows * pixels, bitsPerComponent: 8, bytesPerRow: stride * 4,
             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
-        var inks = inks
+        var inks = levels.map { level in
+            let alpha = color.opacity * level
+            return [alpha, color.red * alpha, color.green * alpha, color.blue * alpha].reduce(UInt32(0)) { $0 << 8 | UInt32(max(0, min($1, 1)) * 255 + 0.5) }
+        }
         let bytes = context.data!
         for y in 0..<rows {
             for x in 0..<columns {
-                guard let ink = ink(x, y) else { continue }
-                let corner = (y * pixels + inset) * stride + x * pixels + inset
-                for row in 0..<dot { memset_pattern4(bytes + (corner + row * stride) * 4, &inks[ink], dot * 4) }
+                guard let level = level(x, y) else { continue }
+                let corner = (y * pixels + dot.lowerBound) * stride + x * pixels + dot.lowerBound
+                for row in 0..<dot.count { memset_pattern4(bytes + (corner + row * stride) * 4, &inks[level], dot.count * 4) }
             }
         }
         return context.makeImage()!

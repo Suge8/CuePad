@@ -4,17 +4,16 @@ import SwiftUI
 
 extension EnvironmentValues {
     @Entry var boardMoves: BoardMoves?
+    @Entry var boardLane: TaskBoard.Column?
 }
 
 /// 撤掉的那张用的是它上一次排版时的样子（转场在它身上），那时还不知道看板要变，所以这一份不走环境的值，
 /// 是读看板那一处在换上新看板之前写好（`read`）、两头在转场开始时来读的同一份（`BoardDepartures`）：新看板一步换上，不先排一次标出谁要走（多等一帧）。
-/// 原处 = 那一行在滚动区里的框（`frames`）+ 滚动区在看板坐标系里的框（`page`），都是排版、滚动后记下、不触发重绘。
-/// 分两段记：直接记看板坐标系里的框的话，一让位每一行每帧都要换算一遍跨过滚动区的坐标，大库里一次换列主线程多出近一半的指令。
+/// 原处 = 卡在所在列滚动区里的框（`frames`）+ 那个滚动区在看板坐标系里的框（`lanes`），都是排版、滚动后记下、不触发重绘。
+/// 分两段记：卡直接记看板坐标系里的框的话，列里一让位每张卡每帧都要换算一遍跨过滚动区的坐标，大库里一次换列主线程多出近一半的指令。
 /// 不用 `matchedGeometryEffect` 对两头：它取的是撤掉那张此刻的框，懒加载栈里撤掉的那张从第二帧起排在栈顶，飞的第一帧从列顶起跳。
 @MainActor @Observable final class BoardMoves {
     nonisolated static let space = "boardStage"
-    /// 滚动区里面、跟着滚的那一整列
-    nonisolated static let rows = "boardRows"
 
     nonisolated struct Departure: Sendable {
         let frame: CGRect
@@ -22,22 +21,16 @@ extension EnvironmentValues {
     }
 
     let departures = BoardDepartures()
-    /// 最近一次换段的是哪几件，那是第几次
     @ObservationIgnored private var landing: Set<TaskBoard.Flight> = []
-    @ObservationIgnored private var round = 0.0
-    @ObservationIgnored var frames: [TaskBoard.Flight: (column: TaskBoard.Column, frame: CGRect)] = [:] { didSet { land() } }
+    @ObservationIgnored var frames: [TaskBoard.Flight: (lane: TaskBoard.Column, frame: CGRect)] = [:] { didSet { land() } }
     /// 此刻排出来的卡（值是那一份视图自己的记号）。懒加载撤掉的卡留着撤掉前的框：一下跳过几屏（拖滚动条）时那个框还在可视区里，
     /// 按住会拎起早已不在那儿的卡、排序会把它算进去，所以取框只认排出来的（`laid`）。
     @ObservationIgnored var shown: [TaskBoard.Flight: UUID] = [:]
-    @ObservationIgnored var page = CGRect.zero
-    /// 滚动区顶上让给页头的那一截
-    @ObservationIgnored var head: CGFloat = 0
-    /// 接卡的那几段（`boardArea`）
+    /// 各列的滚动区（`boardLane`）、接卡的那一处（`boardArea`）
+    @ObservationIgnored var lanes = BoardSpots()
     @ObservationIgnored var areas = BoardSpots()
     @ObservationIgnored var origin = CGPoint.zero
     @ObservationIgnored var hand: CGRect?
-    /// 系统拖放抓的是行里哪一处（离行的中点多远）
-    @ObservationIgnored var grab = CGSize.zero
     @ObservationIgnored var shifted: ContinuousClock.Instant?
     @ObservationIgnored var aimed: (finger: CGPoint, board: TaskBoard)?
     @ObservationIgnored var asking = false {
@@ -50,17 +43,14 @@ extension EnvironmentValues {
     var over: TaskBoard.Column?
     var slot: Int?
     var placed: Placed?
-    /// 停在哪一沿、正往哪边滚（`BoardScroll`）
-    var pull: VerticalEdge?
-    /// 整页最近一次露出来（换到这一页、盖着的一层撤走），或不是他滚的却整个挪了：各行只量得到自己在页里挪没挪（`BoardAnswers`）
-    @ObservationIgnored var stirred = ContinuousClock.now
+    var pull: Pull?
 
     fileprivate func read(_ board: TaskBoard, from before: TaskBoard) {
         let moved = board.moved(from: before)
         let now = ContinuousClock.now
         if let hung = self.held, before.column(of: hung.id) != nil, board.column(of: hung.id) == nil { leave() }
         var from: [TaskBoard.Flight: Departure] = moved.reduce(into: [:]) { departures, move in
-            guard let frame = frame(of: move.key), sees(board.column(of: move.key)) else { return }
+            guard let frame = frame(of: move.key) else { return }
             departures[move.key] = Departure(frame: frame, at: now)
         }
         if let hand = takeoff(moved, lands: { board.column(of: $0) }), moved[hand.id] != nil { from[hand.id] = Departure(frame: hand.frame, at: now) }
@@ -74,15 +64,10 @@ extension EnvironmentValues {
         }
         if aimed != nil { aimed?.board = board }
         departures.add(from, dropping: board.entered(from: before), at: now)
-        if !moved.isEmpty { (landing, round) = (Set(moved.keys), round + 1) }
+        if !moved.isEmpty { landing = Set(moved.keys) }
     }
 
-    /// 叠在第几层：正飞的压在别的上面，后飞的压着先飞的。落定的行没人叫它重算，停在它那一次的层上，所以给的是第几次，不是"在飞是一、不在是零"：
-    /// 那样写时飞过的行一直在上层，下一件飞来从它底下穿过去。
-    func level(of flights: [TaskBoard.Flight]) -> Double { flights.contains(where: landing.contains) ? round : 0 }
-
-    /// 要去的那一段在不在眼前（空着的，它马上就冒出来）。滚在屏外的不飞过去，在原处淡掉：那边的行还没排出来，没有谁来接
-    private func sees(_ column: TaskBoard.Column?) -> Bool { column.flatMap { areas[$0] }.map { $0.isEmpty || page.intersects($0) } ?? true }
+    func lands(in flights: [TaskBoard.Flight]) -> Bool { !landing.isEmpty && flights.contains(where: landing.contains) }
 }
 
 /// iOS 上转场在渲染线程上求值，所以是加锁的一份，不是主线程上的状态。
@@ -104,14 +89,17 @@ nonisolated final class BoardDepartures: Sendable {
 }
 
 extension View {
-    /// 一件换段是这一段删一行、那一段添一行，两行同一个身份（`TaskBoard.Flight`，换段不换），在同一个动画事务里（`showingBoard`）：旧的当场撤掉，新的在原处接上、平移到新处，只留一行在飞，它的航迹跟着走。
-    /// 行没有自己的底，飞着时垫一张纸（同拎在手里的那张，`BoardFloat`）、压在别的行上面：不垫的话一路是字叠着字。落下了纸才化掉。
-    /// 它按这一段的终态排好，一路不重排、不缩放，只是渲染时的位移：插值整个框的话每帧按插值的宽高重排一遍字，字逐帧挪动，主线程也跟不上。
-    /// 不让旧的那行淡出、与新的交叉淡：懒加载栈里撤掉的那行从第二帧起排在栈顶，淡着的旧样子在段顶闪一下。
-    func boardFlight(_ id: TaskBoard.Flight, in column: TaskBoard.Column) -> some View { modifier(BoardFlight(id: id, column: column)) }
+    /// 卡换列是这一列删一张、那一列添一张，两张同一个身份（`TaskBoard.Flight`，换列不换），在同一个动画事务里（`showingBoard`）：旧的当场撤掉，新的在原处接上、平移到新处，只留一张在飞。
+    /// 它按这一列的终态排好，一路不重排、不缩放，只是渲染时的位移：插值整个框的话每帧按插值的宽高重排一遍字，字逐帧挪动，主线程也跟不上；从旧的大小缩放过来的话，两列宽高比不同，字被横着拉宽。
+    /// 不让旧的那张淡出、与新的交叉淡：懒加载栈里撤掉的那张从第二帧起排在栈顶，淡着的旧样子在列顶闪一下。
+    /// 飞行要越过所在列的边，所以列的滚动区不裁内容（`scrollClipDisabled`；超出窗口的照样被窗口裁掉）。
+    /// `flies` 为假时只记位置（拖得起来、落得回去），换列不飞：总览里在跑的是一行字、等你的是一块大卡，一行字的地方冒出一张大卡再飞上去，比原地淡入更乱。
+    func boardFlight(_ id: TaskBoard.Flight, flies: Bool = true) -> some View { modifier(BoardFlight(id: id, flies: flies)) }
+
+    func boardLane(_ column: TaskBoard.Column) -> some View { environment(\.boardLane, column).boardSpot(\.lanes, column) }
 }
 
-/// 各段此刻在看板坐标系里的框，跟着视图来去：撤掉的不在里面（空了的那段），不然手指底下认出的还是它。
+/// 各列的一处此刻在看板坐标系里的框，跟着视图来去：撤掉的不在里面（总览里空了的那段、横过来又竖回去的四列），不然手指底下认出的还是它。
 /// 换一份视图时新的先来、旧的后走，所以按对象认，旧的走时不把新的也摘了。
 @MainActor struct BoardSpots {
     final class Spot { var frame = CGRect.null }
@@ -127,7 +115,14 @@ extension View {
     fileprivate mutating func remove(_ spot: Spot, from column: TaskBoard.Column) { if placed[column] === spot { placed[column] = nil } }
 }
 
-struct BoardSpotMark: ViewModifier {
+extension View {
+    func boardSpot(_ spots: ReferenceWritableKeyPath<BoardMoves, BoardSpots>, _ column: TaskBoard.Column) -> some View {
+        modifier(BoardSpotMark(spots: spots, column: column))
+    }
+}
+
+private struct BoardSpotMark: ViewModifier {
+    let spots: ReferenceWritableKeyPath<BoardMoves, BoardSpots>
     let column: TaskBoard.Column
     @Environment(\.boardMoves) private var moves
     @State private var spot = BoardSpots.Spot()
@@ -135,34 +130,32 @@ struct BoardSpotMark: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(BoardMoves.space)) } action: { spot.frame = $0 }
-            .onAppear { moves?.areas.place(spot, at: column) }
-            .onDisappear { moves?.areas.remove(spot, from: column) }
+            .onAppear { moves?[keyPath: spots].place(spot, at: column) }
+            .onDisappear { moves?[keyPath: spots].remove(spot, from: column) }
     }
 }
 
 private struct BoardFlight: ViewModifier {
     let id: TaskBoard.Flight
-    let column: TaskBoard.Column
+    let flies: Bool
     @Environment(\.boardMoves) private var moves
-    @Environment(\.palette) private var palette
+    @Environment(\.boardLane) private var lane
     @State private var token = UUID()
 
     private var work: UUID? { if case .task(let id) = id { id } else { nil } }
 
     func body(content: Content) -> some View {
-        if let moves {
+        if let moves, let lane {
             let held = moves.held.map { $0.id == id && $0.phase != .landing } ?? false
             content
-                // 行没有自己的底：光铺到按下时那块底那么大
-                .background { Color.clear.changeLight(work, radius: Radius.row).padding(.horizontal, -RowMetrics.bleed) }
+                .changeLight(work, radius: Radius.card)
                 .opacity(held ? 0 : 1)
                 .background { if held { BoardWell() } }
-                .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView) } action: { moves.frames[id] = (column, $0) }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView) } action: { moves.frames[id] = (lane, $0) }
                 // 按记号认：卡换列时新的那份先出现、旧的那份后撤，旧的撤掉时不把新的也摘了
                 .onAppear { moves.shown[id] = token }
                 .onDisappear { if moves.shown[id] == token { moves.shown[id] = nil } }
-                .zIndex(moves.level(of: [id]))
-                .transition(.board(id, moves.departures, paper: Motion.reduced ? .clear : palette.paper))
+                .transition(flies ? AnyTransition(.board(id, moves.departures)) : .opacity)
         } else {
             content
         }
@@ -173,9 +166,8 @@ extension Transition where Self == BoardPresence {
     /// 三段的 `body` 都写明 `nonisolated`：协议把它标成主线程，SwiftUI 在 iOS 上却由渲染线程求值（`com.apple.SwiftUI.AsyncRenderer`）。
     /// 只在类型上写 `nonisolated` 不够，`body` 照样从协议继承主线程隔离，里面的闭包都带主线程检查，渲染线程一调就崩；
     /// 写在 `body` 上，里面用到的类型、环境键、常量都得不带隔离，编译器替它把关。
-    static func board(_ id: TaskBoard.Flight, _ departures: BoardDepartures, paper: Color) -> some Transition {
-        BoardSheet(id: id, departures: departures, paper: paper).animation(Motion.fade.delay(Motion.Spring.travel.duration))
-            .combined(with: BoardPresence(id: id, departures: departures))
+    static func board(_ id: TaskBoard.Flight, _ departures: BoardDepartures) -> some Transition {
+        BoardPresence(id: id, departures: departures)
             .combined(with: BoardFade(id: id, departures: departures).animation(Motion.fade))
             .combined(with: BoardDrop(id: id, departures: departures).animation(nil))
     }
@@ -194,19 +186,6 @@ nonisolated struct BoardPresence: Transition {
                 let start = start ?? own
                 return effect.offset(x: start.midX - own.midX, y: start.midY - own.midY)
             }
-    }
-}
-
-nonisolated private struct BoardSheet: Transition {
-    let id: TaskBoard.Flight
-    let departures: BoardDepartures
-    let paper: Color
-
-    nonisolated func body(content: Content, phase: TransitionPhase) -> some View {
-        content.background {
-            RoundedRectangle(cornerRadius: Radius.card, style: .continuous).fill(paper).padding(.horizontal, -RowMetrics.bleed)
-                .opacity(phase == .willAppear && departures(id) != nil ? 1 : 0)
-        }
     }
 }
 
@@ -239,14 +218,12 @@ private struct BoardShowing: ViewModifier {
     @Binding var shown: TaskBoard?
     @Environment(AppServices.self) private var services
     @PageActive private var active
-    @PageCovers private var covers
     @State private var moves = BoardMoves()
 
     func body(content: Content) -> some View {
         content
             .environment(\.boardMoves, moves)
             .onChange(of: active, initial: true) {
-                moves.stirred = .now
                 guard active || shown == nil else { return }
                 withTransaction(\.disablesAnimations, true) { shown = services.sessionFeed.board }
             }
@@ -255,6 +232,5 @@ private struct BoardShowing: ViewModifier {
                 moves.read(next, from: shown)
                 withAnimation(Motion.travel) { self.shown = next }
             }
-            .onChange(of: covers) { moves.stirred = .now }
     }
 }

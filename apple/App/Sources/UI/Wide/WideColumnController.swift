@@ -95,8 +95,6 @@ struct WideColumnHost<Content: View>: UIViewControllerRepresentable {
     var top: CGFloat = 0
     let shape: WideMetrics.Shape
     var hidden = false
-    /// 垫不垫纸：看板直接待在天上（`WideMetrics.onSky`）
-    var paper = true
     var rounds = (leading: false, trailing: false)
     var arrival: WideColumnSlide.Arrival?
     @ViewBuilder let content: Content
@@ -116,7 +114,7 @@ struct WideColumnHost<Content: View>: UIViewControllerRepresentable {
         if controller.pane { controller.slide.round(controller.view.layer, rounds) }
         controller.rootView = AnyView(content.modifier(WideEnvironment(workspace: workspace, values: environment)).environment(alerts).environment(\.wideWindowID, focus.windowID))
         controller.slide.park(hidden)
-        if controller.pane { controller.view.backgroundColor = paper ? UIColor(cgColor: environment.palette.desk.resolve(in: environment).cgColor) : .clear }
+        if controller.pane { controller.view.backgroundColor = UIColor(cgColor: environment.palette.desk.resolve(in: environment).cgColor) }
     }
 }
 

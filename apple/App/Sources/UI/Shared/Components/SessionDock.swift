@@ -26,13 +26,27 @@ struct SessionDock: View {
 
     private var resting: Bool { !session.runtimeState.isWorking && session.state != .known(.waitingForUser) }
 
-    private func asking(_ question: Question) -> Asking {
-        Asking(session: session, question: question, request: digest?.deliveries.answering(question), workspace: workspace)
+    private func ask(_ question: Question) -> AskState {
+        AskState(
+            question, request: digest?.deliveries.last { $0.answer?.promptID == question.promptID }, flying: workspace.launching.answer(to: question),
+            picked: services.settings.draftAnswer(for: session.id).picked, at: services.speech)
+    }
+
+    private func pick(_ question: Question, _ picks: [String]) {
+        let said = question.choices.filter { picks.contains($0.pick) }.map(\.label).formatted(.list(type: .and, width: .narrow))
+        services.settings.pick(DraftAnswer.Picked(prompt: question.promptID, picks: picks, said: said), for: session.id)
+    }
+
+    /// 点一下就答：先当选好的记下，发不出去（它的 Mac 刚睡着）时还留着。
+    private func tap(_ question: Question, _ value: AnswerValue) {
+        answered = question.promptID
+        pick(question, [value.pick])
+        workspace.answer(SessionAddress(session), Workspace.Answering(question: question, picks: [value.pick], tapped: true), from: services.settings.replyDraftBinding(for: session.id))
     }
 
     var body: some View {
         let deliveries = digest?.deliveries ?? [], messages = digest?.messages ?? [], speech = services.speech
-        let waits = session.state == .known(.waitingForUser), ask = session.answerableQuestion.map { asking($0).state }
+        let asking = session.state == .known(.waitingForUser), ask = session.answerableQuestion.map(ask)
         let endIssue = MacDelivery.endProgress(deliveries, at: speech), config = digest?.config(at: speech)
         VStack(spacing: 0) {
             FailureDock(session: session, delivery: digest?.delivery, catalog: digest?.catalog, config: config)
@@ -49,16 +63,11 @@ struct SessionDock: View {
                 }
             }
             VStack(spacing: 0) {
-                DockedCard(waits ? session : nil, gap: 0) { asked in
+                DockedCard(asking ? session : nil, gap: 0) { asked in
                     if let question = asked.answerableQuestion {
                         WaitAnswer(
-                            session: asked, question: question, ask: asking(question).state, follows: answered != nil && answered != question.promptID,
-                            pick: { asking(question).pick($0) },
-                            answer: {
-                                answered = question.promptID
-                                asking(question).tap($0)
-                            },
-                            submit: { submits += 1 }
+                            session: asked, question: question, ask: self.ask(question), follows: answered != nil && answered != question.promptID,
+                            pick: { pick(question, $0) }, answer: { tap(question, $0) }, submit: { submits += 1 }
                         ).id(question.promptID)
                     } else {
                         AskScroll { AskHeading(text: asked.question?.displayText ?? asked.detail ?? "") }
@@ -83,10 +92,10 @@ struct SessionDock: View {
                             sent()
                         })
                     .equatable()
-                    .padding(.horizontal, waits ? AskMetrics.text - Spacing.block : 0)
+                    .padding(.horizontal, asking ? AskMetrics.text - Spacing.block : 0)
                 }
             }
-            .modifier(AskPaper(asking: waits))
+            .modifier(AskPaper(asking: asking))
         }
         .onChange(of: answered) { if answered != nil { handled = true } }
         .onChange(of: finished) { closed = finished }

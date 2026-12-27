@@ -209,8 +209,6 @@ extension ChatMessage {
     public var steps: Int
     public var cache: Cache? = nil
     public var items: [Item]
-    /// 还在跑的这一轮最近一次有动静：一步开始、一步有了结果、说了一句。落成回答的没有
-    public var heardAt: Date? = nil
 
     public var images: [String] {
       var seen = Set<String>()

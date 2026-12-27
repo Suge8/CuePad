@@ -1,7 +1,7 @@
 import CueStore
 import SwiftUI
 
-/// 一问与它的选项：点按与数字键只答画出来的这一问（`question`），这一问刚出现、刚露出来的一小会儿不认点按（`Asking.settle`）。
+/// 一问与它的选项：点按与数字键只答画出来的这一问（`question`），这一问刚出现、刚从盖着的一层底下露出来的一小会儿不认点按（`settle`）。
 /// Mac 上数字键只在卡"接着键盘"时作答（`armed`，行首的数字亮成靛蓝）：凭空出现的一问自己接；用户正在打字、App 不在前台、或它顶替这里刚答掉的那一问
 /// （`follows`）时不接，要用户点一下卡（哪里都行）或按 Tab。打着字的人、连按的人、切回来的人，下一下数字都不该替他批准一条没看过的命令。
 /// 能选几项的（`Question.multiple`）点一下是选上、再点取消，由回复框的发送钮连同写的话一起发；Mac 上卡接着键盘时回车也是发。
@@ -27,6 +27,17 @@ struct WaitAnswer: View {
     @PanelCovered private var covered
     @State private var host = WindowHandle()
     #endif
+
+    /// 新的一问出现、从盖着的一层底下露出来之后，这么久内不认点按与数字键：Agent 并发调工具时答完一条下一条当场顶上来，钮的字一样，
+    /// 连点、连按的第二下会替没看过的命令点了批准。同 Chromium 敏感弹窗的输入保护，取系统的双击间隔
+    /// （Mac 跟系统设置走，默认 0.5 秒；手机没有这项，用同样的 0.5 秒）。
+    private static var settle: Duration {
+        #if os(macOS)
+        .seconds(NSEvent.doubleClickInterval)
+        #else
+        .milliseconds(500)
+        #endif
+    }
 
     /// 答了之后走到哪。选了的写在那一行上（转圈、打勾，读屏念这个词）；自己写的没有那一行，写在选项底下。
     private var progress: String? {
@@ -171,7 +182,7 @@ struct WaitAnswer: View {
     private func choose(_ value: AnswerValue) {
         guard !ask.answered else { return }
         guard multiple || off != nil else {
-            if let arrived, arrived.duration(to: .now) >= Asking.settle { answer(value) }
+            if let arrived, arrived.duration(to: .now) >= Self.settle { answer(value) }
             return
         }
         let kept = multiple ? ask.picks : []

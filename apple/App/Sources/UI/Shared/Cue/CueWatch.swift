@@ -165,8 +165,9 @@ final class CueWatch {
     /// 读出当场交来（`CueFeed.watch`），钟面与本机的情形变了再按手上这份读出重算。
     /// commit：比上一份读出多出的变化来自号不小于它的提交（`Observed.commit`）；跟上之前到的那几份没见过各自的号，按最早算，宁可当成追赶来的。
     func follow(_ services: AppServices) async {
-        let stops = services.sessionFeed.watchStops { [weak self] in if $0.callsYou { self?.stir.mark(.needed) } }
-        defer { services.sessionFeed.unwatchStops(stops) }
+        let stops = services.sessionFeed.stops()
+        let calls = Task { for await stop in stops where stop.callsYou { stir.mark(.needed) } }
+        defer { calls.cancel() }
         services.startSessionFeed()
         var commit = Int.min
         let feed = services.cueFeed
