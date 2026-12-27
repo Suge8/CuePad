@@ -95,12 +95,7 @@ private struct ListSwipes: ViewModifier {
     }
 }
 
-@Observable
-private final class OpenSwipe {
-    static let shared = OpenSwipe()
-    var row: UUID?
-}
-
+/// 滑开之后，手指落在这一行外面、或它被滚动带着走，就收回（同系统的列表）；一次也就只开得了一行。
 private struct SwipeRow: ViewModifier {
     let swipes: RowSwipes
     let clipped: Bool
@@ -108,7 +103,6 @@ private struct SwipeRow: ViewModifier {
     @State private var offset: CGFloat = 0
     @State private var rest: CGFloat = 0
     @State private var size = CGSize.zero
-    @State private var row = UUID()
 
     private static let slot: CGFloat = 74
     private static let pill = CGSize(width: 56, height: 38)
@@ -116,6 +110,7 @@ private struct SwipeRow: ViewModifier {
     private static let labelHeight: CGFloat = 72
     private static let flick: CGFloat = 600
 
+    private var open: Bool { rest != 0 }
     private var side: [RowAction] { offset > 0 ? swipes.leading : offset < 0 ? swipes.trailing : [] }
     private var tray: CGFloat { CGFloat(side.count) * Self.slot }
     private var fullSwipe: CGFloat { max(tray + Self.slot, size.width * 0.6) }
@@ -124,14 +119,16 @@ private struct SwipeRow: ViewModifier {
 
     func body(content: Content) -> some View {
         let moved = content
-            .overlay { if rest != 0 { Color.clear.contentShape(.rect).onTapGesture { settle(0) }.transition(.identity) } }
+            .overlay { if open { Color.clear.contentShape(.rect).onTapGesture { settle(0) }.transition(.identity) } }
             .offset(x: offset)
             .background(alignment: offset > 0 ? .leading : .trailing) { if !side.isEmpty { buttons } }
         return Group { if clipped { moved.clipped() } else { moved } }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+            .background { if open { TouchWatch { _, inside in if !inside { settle(0) } } } }
+            // 从这一行自己身上起手也能滚，光看手指落在哪不够；没滑开的行不读位置，滚动时不为它多算
+            .onGeometryChange(for: CGFloat?.self) { [open] in open ? $0.frame(in: .global).minY : nil } action: { if $0 != nil, $1 != nil { settle(0) } }
             .gesture(HorizontalPan(allows: claims, changed: drag, ended: end))
             .sensoryFeedback(.impact(weight: .medium), trigger: armed) { !$0 && $1 }
-            .onChange(of: OpenSwipe.shared.row) { _, open in if open != row, offset != 0 { settle(0) } }
             .accessibilityActions { RowActionButtons(actions: swipes.leading + swipes.trailing, place: .spoken) }
     }
 
@@ -173,11 +170,10 @@ private struct SwipeRow: ViewModifier {
     }
 
     private func claims(_ velocity: CGFloat) -> Bool {
-        rest != 0 || abs(velocity) < Self.flick && !(velocity > 0 ? swipes.leading : swipes.trailing).isEmpty
+        open || abs(velocity) < Self.flick && !(velocity > 0 ? swipes.leading : swipes.trailing).isEmpty
     }
 
     private func drag(_ translation: CGFloat) {
-        if OpenSwipe.shared.row != row { OpenSwipe.shared.row = row }
         let raw = rest + translation
         let actions = raw > 0 ? swipes.leading : swipes.trailing
         offset = actions.isEmpty ? min(abs(raw) * 0.15, Self.resistance) * (raw < 0 ? -1 : 1) : max(-size.width, min(raw, size.width))
@@ -199,7 +195,6 @@ private struct SwipeRow: ViewModifier {
     private func settle(_ target: CGFloat) {
         withAnimation(animation) { offset = target }
         rest = target
-        if target == 0, OpenSwipe.shared.row == row { OpenSwipe.shared.row = nil }
     }
 }
 
