@@ -16,7 +16,7 @@ struct MarkdownText: View, Equatable {
 
     let source: String
     var notes: [ReplyNote] = []
-    /// 等他定的那一句（`MarkdownBlock.ask`）：画上底色，跳过去停在它那里（`AskSpot`）。
+    /// 等他定的那一句（`MarkdownBlock.ask`）：画上底色，跳过去停在它那里（`AskMark`）。
     var ask: String?
     var style = Style.reply
     /// 看着时新来的字一个个显出来（`Reveal`）。
@@ -246,28 +246,28 @@ extension [MarkdownText.Run] {
     }
 }
 
-/// 跳到等他定的那一句时滚动区按它找（`ChatFollow.Landing.ask`）：正文是整段的 `Text`，里面的一句没有自己的视图，垫一块看不见的带着这个 id。一栏里只有最新那条回答有。
-enum AskSpot { static let id = "ask" }
-
 extension View {
     @ViewBuilder func askSpot(_ asked: AskedSpot?, in runs: [MarkdownText.Run], at index: Int) -> some View {
         if let asked, asked.run == index, case .prose(let text) = runs[index] { modifier(AskMark(text: text, start: asked.start)) } else { self }
     }
 }
 
-/// 照同样的排法排到那一句的头一个字、不画：末行就是它。只在往它那里跳的时候排。
+/// 等他定的那一句在对话里的哪：正文是整段的 `Text`，里面的一句没有自己的视图，照同样的排法排到它的头一个字、不画，末行就是它。
+/// 只在往它那里跳的时候排（`ChatFollow.Landing.ask`），一栏里只有最新那条回答有。
 /// 否决：照 `Text.LayoutKey` 报的位置摆。读它的那一层在，它就每帧报（滚动时位置每帧都变），那条回答在屏上就一直贵。
 private struct AskMark: ViewModifier {
     let text: AttributedString
     let start: AttributedString.Index
     @Environment(\.chatSeeksAsk) private var seeking
+    @Environment(\.chatAnchor) private var anchor
 
     func body(content: Content) -> some View {
         LaidAlike {
             content
             if seeking {
                 Paragraphs(AttributedString(text[...start]), lineSpacing: Typography.readingLineSpacing).hidden()
-                    .overlay(alignment: .bottom) { Color.clear.frame(height: 1).id(AskSpot.id) }
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(chatContentSpace)).maxY } action: { anchor?.asks(at: $0) }
+                    .onDisappear { anchor?.asks(at: nil) }
             }
         }
     }
