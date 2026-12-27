@@ -27,6 +27,9 @@ enum ChatScrollBench {
         var phase: Int64 = 0
         var momentum: Int64 = 0
         var lines = false
+
+        /// 直接挪滚动视图时挪多远
+        var travel: Double { dy * (lines ? 10 : 1) }
     }
 
     private struct Gesture {
@@ -72,7 +75,7 @@ enum ChatScrollBench {
             switch driver {
             case .direct:
                 var origin = clip.bounds.origin
-                origin.y -= event.dy * (event.lines ? 10 : 1)
+                origin.y -= event.travel
                 clip.scroll(to: clip.constrainBoundsRect(NSRect(origin: origin, size: clip.bounds.size)).origin)
                 scroll.reflectScrolledClipView(clip)
                 delivered += 1
@@ -152,8 +155,10 @@ enum ChatScrollBench {
                 moved += abs(scroll.contentView.bounds.origin.y - before)
             }
             let log = turns.finish()
-            guard moved > 0, delivered == attempted else {
-                print("CHATSCROLL-ERR \(gesture.name) 没滚够：挪了 \(Int(moved)) 点，应投 \(attempted) 个事件、投出 \(delivered) 个")
+            // 经 AppKit 的滚轮挪多远由它定，只看挪没挪
+            let planned = driver == .direct ? 4 * abs(Self.events(up: true, gesture).map(\.travel).reduce(0, +)) : 1
+            guard moved >= planned * 0.9, delivered == attempted else {
+                print("CHATSCROLL-ERR \(gesture.name) 没滚够：挪了 \(Int(moved)) 点、应挪 \(Int(planned)) 点，应投 \(attempted) 个事件、投出 \(delivered) 个")
                 finish(1)
             }
             var row = TurnLog.metrics(log, instructions: instructions, frames: driver == .direct ? FrameRecorder.Hitches() : recorder.stop())
@@ -184,6 +189,7 @@ enum ChatScrollBench {
     private static func chatScroll(in root: NSView) -> NSScrollView? {
         var best: NSScrollView?
         func visit(_ view: NSView) {
+            guard view.isShown else { return }
             if let scroll = view as? NSScrollView, scroll.frame.width > 300, let document = scroll.documentView,
                document.frame.height > 2 * scroll.contentView.bounds.height,
                best.map({ scroll.frame.width * scroll.frame.height > $0.frame.width * $0.frame.height }) ?? true { best = scroll }

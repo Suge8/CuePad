@@ -12,6 +12,11 @@ on:
     branches: [main]
   # 分支上要云端这一遍（如只在 runner 上出现的红）就手动触发
   workflow_dispatch:
+    inputs:
+      # 长跑和哪个提交比，空着就是上一遍全绿的。那一份比不得（它量错了东西，或它快的那一处刚撤掉）时主干会一直红、发不出去：
+      # 给一个比得的，gh workflow run swift.yml -f base=<提交>；绿了以后又从那一遍比起
+      base:
+        type: string
 
 # 主干不取消在跑的（接连合并时每次都被下一次取消，就一直没有跑完的结果），排着的只留最新一个；手动触发的同一分支新的顶掉旧的
 concurrency:
@@ -63,8 +68,9 @@ jobs:
       - id: scope
         env:
           GH_TOKEN: ${{ github.token }}
+          BASE: ${{ inputs.base }}
         run: |
-          base="$(gh run list --workflow swift.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha' || true)"
+          base="${BASE:-$(gh run list --workflow swift.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha' || true)}"
           echo "base=$base" >> "$GITHUB_OUTPUT"
           if [ -n "$base" ] && git cat-file -e "$base^{commit}" && git diff --quiet "$base" HEAD -- apple relay .github/workflows/swift.yml; then
             echo "light=1" >> "$GITHUB_OUTPUT"
