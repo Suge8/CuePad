@@ -78,9 +78,9 @@ extension PullPast: UIViewRepresentable {
             switch pan.state {
             case .began, .changed:
                 if pan.state == .began { rest.began(CACurrentMediaTime()) }
-                guard rest.pulls, let past, past > 0 else { return release(at: 0) }
-                let start = start ?? finger
-                self.start = start
+                // 起头才问到没到头：拉着时对话又长出一条，这一头挪远了，手还在往外拉
+                if start == nil, rest.pulls, let past, past > 0 { start = finger }
+                guard let start, finger >= start else { return release(at: 0) }
                 travel = max(0, finger - start)
                 pull.pulled(.moved(travel / PullPast.reach))
             case .ended: release(at: travel, speed: pan.velocity(in: nil).y * outward)
