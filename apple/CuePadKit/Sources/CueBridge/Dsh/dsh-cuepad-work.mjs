@@ -9,14 +9,16 @@
 //   `say(compose, by)`：他的一句话，`compose()` 写成 dsh 的消息（图先存好）
 //   `command(execute, by)`：一条命令；它没做成是那一段没做成
 //     两样都是接手：停下会话手上的与目标，子代理接着干；会话歇下了就开始新的一段，还没看到的（子代理交回的结果、上一句）和这句一起看。
-//     开始办了才回；没写成、排着时被停下的抛错，在办的那一段照旧。回了就一定进对话：它没读到就出错（上下文快满、没压成）、停下或退出的，
-//     歇下时由这里写进去，它下一轮看得到
+//     开始办了、落了盘才回；没写成、排着时被停下的抛错，在办的那一段照旧。回了它就一定会看：没看到就停下、退出、被杀掉的，和他下一句一起看；
+//     没看到就出错的（上下文快满、没压成），他再说话、再办命令时看
 //   `stop()`：连子代理一起停，还没看到的、还排着的都不办了；都停了才回
-// 只用 dsh 核心的接口（名册、收件箱、取消、歇下、每步之前的钩子）；子代理模块的接口跟着版本改名、删减，等子代理交回那一处认不出就不等，不报错。
+//   `leave()`：进程要退出了，排着的不办了，之后什么都不再办
+// 只用 dsh 核心的接口（名册、收件箱、会话记录、取消、歇下、每步之前的钩子）；子代理模块的接口跟着版本改名、删减，等子代理交回那一处认不出就不等，不报错。
+// 会话记录只读不写：往对话里插一条不是 dsh 写的，它会认定整份记录坏了，再也打不开这个会话（系统提示没写下时就插进一句，实测如此）。
 
 const cancelled = { stopReason: "cancelled" };
-/** 排着时他按了停止，没有办（`DshDialect.dropped`） */
-const dropped = -32002;
+/** 排着时他按了停止，没有办（`DshDialect.dropped`）；开始办了，会话记录却写不进去（`DshDialect.unsaved`） */
+const dropped = -32002, unsaved = -32003;
 
 export function inProgress(ctx, report) {
   let main;
@@ -40,48 +42,48 @@ export function inProgress(ctx, report) {
     return place;
   };
 
-  /** 他说的（命令替他说的也算），开始办了、还没写进对话的。`handing`：正在当场办他的那句话、那条命令，放进收件箱的就是他说的 */
-  const said = new Map();
-  let handing = false;
-  /** 歇下了，没有谁会再看：写进对话，同 dsh 每一步开头的写法 */
-  const record = () => {
-    for (const message of said.values()) {
-      main.inbox.remove(message.id);
-      main.session.append("user/message", message, { surfaceOp: "append" });
+  /** 收件箱里排着的；`taken`：取走了、还没写进对话的。停下、出错、退出时 dsh 可能把取走的丢了，记录里都有：照着一条条算，重开了也接得上 */
+  let queues;
+  const taken = new Map();
+  /** 要它自己接着看的（消息的 id）：它在跑时交到的，本来这一轮接着就会看；取走过的。歇着时放进来、随下一句捎上的（计划模式的说明）不算 */
+  const owing = new Set();
+  const waiting = () => new Map([...queues["next-step"], ...queues["next-turn"]].map((message) => [message.id, message]));
+  const follow = ({ type, data }) => {
+    switch (type) {
+      case "agent/inbox/spliced": {
+        const gone = queues[data.target].splice(data.start, data.removedCount ?? 0, ...data.inserted);
+        if (data.outcome !== "canceled") for (const message of gone) {
+          taken.set(message.id, message);
+          owing.add(message.id);
+        }
+        if (main.status === "running") for (const { id } of data.inserted) owing.add(id);
+        break;
+      }
+      case "user/message":
+        for (const kept of [taken, owing]) kept.delete(data.id);
+        break;
+      case "turn/end": {
+        last = data.reason;
+        if (["aborted", "error", "interrupted"].includes(last.kind)) break;
+        // 好好收了尾，该看的却没看、也不在收件箱里：别的插件拦下、收走了，或旧版停下时丢掉的，不再给它看
+        const kept = waiting();
+        for (const id of owing) if (!kept.has(id)) taken.delete(id);
+      }
     }
   };
-  /** 要它看、还没写进对话的（消息的 id）：他说的；它在跑时交到的，本来这一轮接着就会看；取走过的。歇着时放进来、随下一句捎上的（计划模式的说明）不算 */
-  const owing = new Set();
-  /** 这一步取走了、还没写进对话的 */
-  const taken = new Map();
-  /** 取走它们的那一步停下或出错了：歇下时放回去。dsh 0.3 起自己会放，0.2 丢掉 */
-  const lost = [];
-  const unread = () => [...main.inbox.nextStep, ...main.inbox.nextTurn];
-  /** 出错的那一轮不自己重来，还没请求模型就出错的会一直转圈：子代理、后台命令交来的留到他再说话、再办命令时看 */
-  const owed = () => last?.kind !== "error" && unread().some(({ id }) => owing.has(id));
-  const putBack = (messages) => {
-    const kept = new Set(unread().map(({ id }) => id));
-    for (const message of messages.toReversed()) if (!kept.has(message.id)) main.inbox.prepend("next-step", message);
+  ctx.on("session/event", (session, event) => { if (session === main?.session) follow(event); });
+  /** 出错的那一轮不自己重来：还没请求模型就出错的会一直转圈 */
+  const owed = () => last?.kind !== "error" && [...waiting().keys()].some((id) => owing.has(id));
+  /** 取走了没看成的放回去，排在最前 */
+  const putBack = () => {
+    const kept = waiting();
+    for (const message of [...taken.values()].reverse()) if (!kept.has(message.id)) main.inbox.prepend("next-step", message);
   };
-  ctx.on("agent/inbox/inserted", ({ agent, message }) => {
-    if (agent !== main) return;
-    const his = handing && message.source.kind === "user";
-    if (his) said.set(message.id, message);
-    if (his || main.status === "running") owing.add(message.id);
-  });
-  ctx.on("agent/inbox/claimed", ({ agent, message }) => {
-    if (agent !== main) return;
-    owing.add(message.id);
-    taken.set(message.id, message);
-  });
-  ctx.on("session/event", (session, event) => {
-    if (session !== main?.session) return;
-    if (event.type === "user/message") for (const kept of [said, owing, taken]) kept.delete(event.data.id);
-    if (event.type !== "turn/end") return;
-    last = event.data.reason;
-    if (last.kind === "aborted" || last.kind === "error") lost.push(...taken.values());
-    taken.clear();
-  });
+  /** 停下过、退出过：都不自己接着看了。他说过的留着，和下一句一起看；别的不要了 */
+  const keepHis = () => {
+    owing.clear();
+    for (const [id, { source }] of taken) if (source.kind !== "user") taken.delete(id);
+  };
   ctx.on("goal/changed", ({ agent, change }) => {
     if (agent === main) blocked = change.operation === "block" ? change.goal.blockedReason : undefined;
   });
@@ -89,13 +91,16 @@ export function inProgress(ctx, report) {
   // 不管被谁叫醒，不让迈步的都不迈。排在最前：别的钩子也不跑，上下文快满时有一个会先请求模型压缩
   ctx.on("agent/pre-step", async ({ agent, messages }, next) => {
     if ([...line].some(({ holds }) => holds(agent))) {
-      if (agent === main) putBack(messages);
+      // 当成又停了一次，取走的还留着；只拦不停，是不许它看，dsh 就丢掉了
+      agent.cancel({ kind: "user" }, { keepInbox: true });
       return { kind: "reject" };
     }
-    // 没有谁在办，自己醒来了；或在办的是条命令，模型这才开始干活：干的是它定下的目标，不然就不是它的活（它没做成照样报）
-    if (!run || (!run.asks && agent === main)) {
-      const { work, by } = run ?? {};
-      start(() => work, pursuing(ctx, main) ? by : undefined);
+    if (!run) start(() => {}); // 没有谁在办，自己醒来了
+    else if (!run.asks && agent === main) {
+      // 在办的是条命令，模型这才开始干活：干的是它定下的目标；目标还等着开始，就先干别人的，命令照旧在办；都不是，它已经办完了（没做成照样报）
+      const { work, by } = run;
+      if (messages.some(({ source }) => source.kind === "goal" && source.round > 0)) start(() => work, by);
+      else if (!pursuing(ctx, main)) start(() => work);
     }
     return next();
   }, { prepend: true });
@@ -104,9 +109,7 @@ export function inProgress(ctx, report) {
   const start = (work, by) => {
     const mine = run = { by };
     last = blocked = undefined;
-    handing = true;
     mine.work = (async () => work())();
-    handing = false;
     // 要模型接着做的命令，当场就把话交给它、叫醒了它
     mine.asks = !by || main.status === "running";
     report(main, { running: true, by, asks: mine.asks });
@@ -115,7 +118,6 @@ export function inProgress(ctx, report) {
   };
   const end = (mine, outcome) => {
     if (run !== mine) return;
-    record();
     run = undefined;
     report(main, { running: false, ...outcome });
   };
@@ -132,7 +134,7 @@ export function inProgress(ctx, report) {
       // dsh-acp 报的步骤经它自己的队列写出，晚几个微任务：等它写完，上一段的不会落进下一段
       await new Promise(setImmediate);
     } while (main.status === "running");
-    putBack(lost.splice(0));
+    putBack();
     return act?.();
   };
 
@@ -146,7 +148,7 @@ export function inProgress(ctx, report) {
       if (busy()) continue;
       if (owed()) {
         // 叫醒它看：最后一句重新交一次，它连别的一起取走
-        const message = unread().at(-1);
+        const message = [...waiting().values()].at(-1);
         main.inbox.remove(message.id);
         main.steer(message);
         continue;
@@ -175,50 +177,57 @@ export function inProgress(ctx, report) {
       // 排在前面的命令可能刚开了头：定下目标、开始压缩
       halt();
       await atRest(() => {
-        if (place.stopped) throw failure("stopped before it began", dropped);
+        if (place.stopped) throw new Error("stopped");
         // 攒着的并到一起：排到下一轮的，dsh 一轮只取一句
-        for (const message of main.inbox.nextTurn) {
+        for (const message of [...queues["next-turn"]]) {
           main.inbox.remove(message.id);
           main.inject(message);
         }
         place.leave();
         start(() => hand(ready), by);
       });
+    } catch (error) {
+      // 停下了、退出了：卡在哪一步都是没轮到
+      throw place.stopped ? failure("stopped before it began", dropped) : error;
     } finally { place.leave(); }
+    // dsh 攒一会儿才写盘：写好了再回，进程这时被杀掉也找得回来
+    await ctx.sessions.flush(main.session).catch((error) => { throw failure(error.message, unsaved); });
   };
 
   return {
     open(agent) {
-      for (const kept of [said, owing, taken]) kept.clear();
-      lost.length = 0;
       if (run) end(run, cancelled);
       main = agent;
-      // 上回进程是被杀掉的，没来得及写
-      for (const message of unread()) if (message.source.kind === "user") said.set(message.id, message);
-      record();
+      queues = { "next-step": [], "next-turn": [] };
+      for (const kept of [taken, owing]) kept.clear();
+      last = undefined;
+      for (const event of agent.session.snapshotEvents()) follow(event);
+      // 出错后歇下的，睡一觉再醒也一样
+      if (last?.kind !== "error") keepHis();
     },
     /** 插得进在跑的这一轮：没有谁排着要接手、要停下 */
     get steerable() { return main.status === "running" && line.size === 0; },
     say: (compose, by) => takeOver(compose, (message) => main.steer(message), by),
     command: (execute, by) => takeOver(async () => {}, execute, by),
     async stop() {
-      if (!main) return;
       const place = inLine(() => true), cancel = () => { for (const each of ctx.agents.list()) each.cancel({ kind: "user" }); };
       for (const each of line) each.stopped = true;
       try {
         ctx.get("goals")?.disarm(main);
         cancel();
         await place.turn;
-        await atRest(() => {
-          // 不等子代理停完：退出时等不了那么久
-          record();
-          // 停下的各给派它的留一句“被停下了”，停的这会儿做完的后台命令也交来结果：占住它，清到没有谁再交来，不叫醒谁、也不混进他的下一句
-          return main.runMaintenance(async () => {
-            do cancel(); while (await handedBack(ctx, main));
-          });
-        });
+        // 停下的各给派它的留一句“被停下了”，停的这会儿做完的后台命令也交来结果：占住它，清到没有谁再交来，不叫醒谁、也不混进他的下一句
+        await atRest(() => main.runMaintenance(async () => {
+          do cancel(); while (await handedBack(ctx, main));
+        }));
+        keepHis();
       } finally { place.leave(); }
       if (run) end(run, cancelled);
+    },
+    leave() {
+      for (const each of line) each.stopped = true;
+      // 占着不走：dsh 收场时谁醒来都不迈步，在办的这一段也不再往下看
+      inLine(() => true);
     },
   };
 }

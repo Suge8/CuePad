@@ -47,7 +47,7 @@ public final class DshRuntime: AgentRuntime {
 
 struct DshDialect: ACPTurnReporter {
     var patch: DshLaunch.Patch = .brain
-    static let idle = -32001, dropped = -32002
+    static let idle = -32001, dropped = -32002, unsaved = -32003
 
     var agent: AgentKind { .dsh }
     var arguments: [String] { DshLaunch.arguments(patch) }
@@ -96,6 +96,8 @@ struct DshDialect: ACPTurnReporter {
             try await connection.call("_cuepad/say", .object(params), answered: answered)
         } catch ACPError.server(Self.dropped, _) {
             throw BridgeError.rejected(.stopped)
+        } catch ACPError.server(Self.unsaved, let reason) {
+            throw BridgeError.operationStarted(.verbatim(reason))
         } catch ACPError.server(_, let reason) {
             throw BridgeError.refused(reason)
         }

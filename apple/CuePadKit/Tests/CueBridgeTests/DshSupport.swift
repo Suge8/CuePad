@@ -80,6 +80,30 @@ final class DshRig {
 
     func release(_ name: String) throws { try Data().write(to: work.appending(path: "\(name)-released")) }
 
+    /// 他自己装了个插件，每一步之前都要等：`release("step")` 才放行，`step-fails` 出现就出错，`step-vetoed` 出现就不许它看。
+    /// 上下文快满时先压缩也是这样等着：话收下了，它还没读到
+    func holdsEveryStep() throws {
+        let plugin = root.appending(path: "hold.mjs"), home = root.appending(path: "dsh")
+        try Data("""
+            import { existsSync } from "node:fs";
+            export const name = "hold";
+            export function apply(ctx) {
+              ctx.on("agent/pre-step", async ({ signal }, next) => {
+                while (!existsSync("step-released")) {
+                  if (existsSync("step-fails")) throw new Error("no luck today");
+                  if (existsSync("step-vetoed")) return { kind: "reject" };
+                  await new Promise((done) => setTimeout(done, 10));
+                  signal.throwIfAborted();
+                }
+                return next();
+              });
+            }
+
+            """.utf8).write(to: plugin)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        try Data("- insert: [{ id: hold, name: '\(plugin.path)' }]\n".utf8).write(to: home.appending(path: "cordis.patch.yml"))
+    }
+
     func has(_ file: String) -> Bool { FileManager.default.fileExists(atPath: work.appending(path: file).path) }
 
     /// 会话记录里已经有这些话，还没被它读到的（收件箱里的）也算

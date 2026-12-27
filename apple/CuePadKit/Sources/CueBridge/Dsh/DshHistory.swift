@@ -7,10 +7,12 @@ import Foundation
 /// 规则与 Pi 的对话、摘要一致（见 `History`）。
 ///
 /// - 第一行是会话头（`type: session`）：会话 id、工作目录；子代理自己的会话（`delegationDepth` 大于 0）不是会话列表里的会话。
-/// - 一行一个事件 `{type, seq, time, data}`：`turn/start` 开始一轮，`turn/end` 结束（`aborted` 是被停下；一步没迈，即没有 `step/start` 的，
-///   什么都没做，不算停下）；`user/message` 里来源是 `user` 的是你的话（含一轮在跑时插进去的；两轮之间的是它没来得及读、歇下时插件补记的，
-///   没有回答），子代理交回的结果（`subagent-settled`）、后台命令做完的通知（`tool-jobs`）是机器消息，运行时上下文等别的来源不算；
+/// - 一行一个事件 `{type, seq, time, data}`：`turn/start` 开始一轮，`turn/end` 结束（`aborted` 是被停下；没迈步，即没有 `step/start` 的，
+///   什么都没读、没做，不算停下）；`user/message` 里来源是 `user` 的是你的话（含一轮在跑时插进去的），子代理交回的结果（`subagent-settled`）、
+///   后台命令做完的通知（`tool-jobs`）是机器消息，运行时上下文等别的来源不算；
 ///   `assistant/message` 的文字块是说的一段，最后一段在这一轮结束时成为回答；`tool/call`、`tool/result` 记工具活动；
+/// - 你的话它从收件箱取走就算进对话，不等 `user/message`：中间它可能先压缩很久，没压成、被停下、进程退出了就一直没读到。
+///   收件箱（`agent/inbox/spliced`）是各队列一次次增删：从 `start` 起移出 `removedCount` 条、放进 `inserted`；移出时没写 `outcome: canceled` 的是它取走的。
 ///   `compaction/end` 没出错是压缩；`session/title` 是会话名：来源是 `user` 的（你或 CuePad 改的）是你起的，dsh 自己起的（首句占位或标题模型给的）在你没起过时算。
 /// - 你的话里的图片是 dsh 附件库里的引用（`<DSH_HOME>/attachments/v1/objects/<前两位>/<sha256>`），按会话文件的位置找到那个 DSH_HOME。
 ///   `tool/result` 的内容块与你的话同一种（图片是引用或内嵌的 base64），工具结果里的图缩小后记在那一步上（`ToolImage`）。
@@ -36,8 +38,12 @@ enum DshHistory {
         case "step/start":
             cp.round?.idle = nil
         case "turn/end":
-            if cp.round?.idle == true { return cp.round = nil }
-            if data?.reason?.kind == "aborted" { cp.interrupted(entry, into: &transcript) } else { cp.answered("", entry, into: &transcript) }
+            let idle = cp.round?.idle == true
+            if idle, cp.recap.pendingPrompt == nil { return cp.round = nil }
+            if !idle, data?.reason?.kind == "aborted" { cp.interrupted(entry, into: &transcript) } else { cp.answered("", entry, into: &transcript) }
+        case "agent/inbox/spliced":
+            guard let data else { return }
+            try spliced(data, at: at, into: &cp, transcript: &transcript)
         case "user/message":
             guard let data else { return }
             try said(data, entry, into: &cp, transcript: &transcript)
@@ -63,21 +69,45 @@ enum DshHistory {
         }
     }
 
+    private static func spliced(_ data: Line.Payload, at: Date, into cp: inout HistoryCheckpoint, transcript: inout History.Transcript) throws {
+        guard let target = data.target else { return }
+        var inbox = cp.inbox ?? .init(), queue = inbox.queues[target] ?? []
+        let start = min(data.start ?? 0, queue.count), removed = start..<min(start + (data.removedCount ?? 0), queue.count)
+        let taken = data.outcome == nil ? queue[removed].compactMap(\.self).filter { inbox.taken.insert($0.id).inserted } : []
+        queue.replaceSubrange(removed, with: try (data.inserted ?? []).map { message -> HistoryCheckpoint.Held? in
+            guard message.source?.kind == "user", let id = message.id else { return nil }
+            let said = try words(message, in: transcript)
+            return said.isNote ? nil : .init(text: said.text, stored: said.stored, id: id, seq: cp.seq, at: at, delivery: message.source?.cuepadDelivery)
+        })
+        inbox.queues[target] = queue
+        cp.inbox = inbox
+        for held in taken {
+            var said = transcript.said()
+            said.restore(text: held.text, stored: held.stored)
+            let delivery = held.delivery ?? cp.deliveries.removeValue(forKey: held.id)
+            cp.said(said, History.Entry(id: held.id, seq: cp.seq, at: at), deliveryID: delivery, into: &transcript)
+        }
+    }
+
+    private static func words(_ data: Line.Payload, in transcript: History.Transcript) throws -> History.Said {
+        var said = transcript.said()
+        for block in data.content ?? [] {
+            switch block.type {
+            case "text": said.text(block.text)
+            case "image": try said.image(image(block, near: transcript.file))
+            default: break
+            }
+        }
+        return said
+    }
+
     private static func said(_ data: Line.Payload, _ entry: History.Entry, into cp: inout HistoryCheckpoint, transcript: inout History.Transcript) throws {
         let text = (data.content ?? []).compactMap { $0.type == "text" ? $0.text : nil }.joined(separator: "\n")
         switch data.source?.kind {
         case "user":
-            let unread = cp.round == nil
-            var said = transcript.said()
-            for block in data.content ?? [] {
-                switch block.type {
-                case "text": said.text(block.text)
-                case "image": try said.image(image(block, near: transcript.file))
-                default: break
-                }
-            }
-            cp.said(said, entry, deliveryID: data.source?.cuepadDelivery ?? data.id.flatMap { cp.deliveries.removeValue(forKey: $0) }, into: &transcript)
-            if unread { cp.answered("", entry, into: &transcript) }
+            if let id = data.id, cp.inbox?.taken.remove(id) != nil { return }
+            let delivery = data.source?.cuepadDelivery ?? data.id.flatMap { cp.deliveries.removeValue(forKey: $0) }
+            cp.said(try words(data, in: transcript), entry, deliveryID: delivery, into: &transcript)
         case "subagent-settled", "tool-jobs":
             cp.machine(text, entry, into: &transcript)
         default:
@@ -117,9 +147,14 @@ enum DshHistory {
             var title: String?
             var delivery: String?
             var messageID: String?
+            var target: String?
+            var start: Int?
+            var removedCount: Int?
+            var inserted: [Payload]?
+            var outcome: String?
 
             enum CodingKeys: String, CodingKey {
-                case id, content, source, message, reason, callId, name, arguments, error, title, delivery
+                case id, content, source, message, reason, callId, name, arguments, error, title, delivery, target, start, removedCount, inserted, outcome
                 case messageID = "messageId"
             }
 
@@ -138,6 +173,11 @@ enum DshHistory {
                 delivery = try? c.decode(String.self, forKey: .delivery)
                 message = try? c.decode(Message.self, forKey: .message)
                 messageID = message == nil ? try? c.decode(String.self, forKey: .message) : nil
+                target = try? c.decode(String.self, forKey: .target)
+                start = try? c.decode(Int.self, forKey: .start)
+                removedCount = try? c.decode(Int.self, forKey: .removedCount)
+                inserted = try? c.decode([Payload].self, forKey: .inserted)
+                outcome = try? c.decode(String.self, forKey: .outcome)
             }
         }
 

@@ -27,6 +27,8 @@ public struct HistoryCheckpoint: Sendable, Codable, Equatable {
     var excluded = false
     /// 你说的一句、还在等它的投送请求 id：Grok 把发它的请求 id 写在它之后的那几行上（`GrokHistory`），等到下一行再照常 `said`
     var held: Held?
+    /// dsh 的收件箱（`DshHistory`）
+    var inbox: Inbox?
     var cache = CacheTrack()
     /// 读到现在有几行读不懂（`History.Transcript.unreadable`）：索引器据此在诊断里记一笔
     public internal(set) var unreadable = 0
@@ -73,12 +75,20 @@ public struct HistoryCheckpoint: Sendable, Codable, Equatable {
         var idle: Bool?
     }
 
+    struct Inbox: Sendable, Codable, Equatable {
+        /// 各队列里排着的，按位置：你的话；别的来源的只占个位子
+        var queues: [String: [Held?]] = [:]
+        /// 它取走时已经算进对话、还没等到那条 `user/message` 的（消息 id）
+        var taken: Set<String> = []
+    }
+
     struct Held: Sendable, Codable, Equatable {
         var text: String
         var stored: String
         var id: String
         var seq: Int64
         var at: Date
+        var delivery: String?
     }
 
     struct Reply: Sendable, Codable, Equatable {

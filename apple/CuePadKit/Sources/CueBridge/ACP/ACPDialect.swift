@@ -30,8 +30,8 @@ protocol ACPDialect: Sendable {
 /// 每一轮自己报的那家（dsh）：在跑的是哪一轮、谁开的都以它报的为准（`ACPSignal.began`、`.rested`），说的话由它当场接手，不用先停下。
 /// 别家是标准的：`session/prompt` 交出即开轮、回应时结束，换轮、停下由 `ACPSession` 与 `HostedTurns` 推着走。
 protocol ACPTurnReporter: ACPDialect {
-    /// 开始办了才回，那时它那一轮的开始已经报到，带着 `opener`。没收下抛 `BridgeError.refused`，还没轮到就被停下抛 `rejected(.stopped)`，
-    /// 在跑的都照旧。`answered`：同 `ACPConnection.call`
+    /// 开始办了、记下了才回，那时它那一轮的开始已经报到，带着 `opener`。没收下抛 `BridgeError.refused`，还没轮到就被停下抛 `rejected(.stopped)`，
+    /// 在跑的都照旧；开始办了却记不下来抛 `operationStarted`。`answered`：同 `ACPConnection.call`
     @MainActor func say(
         _ blocks: [JSONValue], deliveryID: String?, by opener: TurnOpener?, session: String, on connection: ACPConnection, answered: @escaping @MainActor () -> Void
     ) async throws

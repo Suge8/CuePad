@@ -151,27 +151,31 @@ extension RealDshTests {
         }
     }
 
-    /// Cue 派的子代理还在干时他定了目标：没轮到它开始就按了停止，模型没为它干过活，还算 Cue 那句开的（曾一定下就算目标开的）；子代理交回了，往下就是目标的
+    /// Cue 派的两个子代理还在干时他定了目标，目标等着它们。第一个交回了，看它的结果还是 Cue 那句的活，但目标等着，Cue 插不进来。这时按停止，
+    /// 目标没做过，还算 Cue 那句开的（曾一定下、曾看了一份结果就算目标开的）；都交回了，目标开始做，就算它开的
     @Test(arguments: [true, false]) func aGoalOpensTheTurnOnceItStarts(_ stops: Bool) async throws {
         try await withDshRig { rig in
-            let id = try await rig.open("token-goal-waits"), child = rig.fake.gate(), working = rig.fake.gate(), cue = UUID(), goal = TurnOpener(delivery: UUID(), cue: false)
-            defer { for gate in [child, working] { gate.openForever() } }
-            rig.fake.on("HAND-IT-OUT", .call("subagent", ["description": "Check", "prompt": "THE-CHILD"]), .say("waiting"))
-            rig.fake.on("THE-CHILD", .held(child, then: .say("CHILD-REPORT")))
-            rig.fake.on("CHILD-REPORT", .say("NOTED"))
+            let id = try await rig.open("token-goal-waits"), first = rig.fake.gate(), second = rig.fake.gate(), working = rig.fake.gate()
+            defer { for gate in [first, second, working] { gate.openForever() } }
+            let cue = UUID(), goal = TurnOpener(delivery: UUID(), cue: false)
+            @MainActor func replied(_ words: String) -> Bool { rig.bridge.session(id: id).map { rig.replies($0).last == words } == true }
+            rig.fake.on("HAND-IT-OUT", .calls(["CHILD-A", "CHILD-B"].map { .call("subagent", ["description": "Check", "prompt": $0]) }), .say("waiting"))
+            rig.fake.on("CHILD-A", .held(first, then: .say("REPORT-A")))
+            rig.fake.on("CHILD-B", .held(second, then: .say("REPORT-B")))
+            for report in ["A", "B"] { rig.fake.on("REPORT-\(report)", .say("NOTED-\(report)")) }
             rig.fake.on("<goal_round>", .held(working, then: .say("still going")))
             try await rig.bridge.send(SessionMessage(text: "HAND-IT-OUT", deliveryID: cue.uuidString, policy: .cue), to: id)
-            try await eventually("说完了，在等子代理") { child.waiting == 1 && rig.bridge.session(id: id).map { rig.replies($0).last == "waiting" } == true }
-            let asked = rig.asks.count
+            try await eventually("说完了，在等子代理") { first.waiting == 1 && second.waiting == 1 && replied("waiting") }
             try await rig.bridge.command("/goal KEEP-AT-IT", opener: goal, in: id)
-            await quietPeriod(.milliseconds(300))
-            #expect(rig.asks.count == asked && rig.bridge.session(id: id)?.state.isWorking == true)
+            first.openForever()
+            try await eventually("看过第一份结果了") { replied("NOTED-A") }
+            #expect(rig.bridge.session(id: id)?.turnOpener?.delivery == cue && rig.bridge.session(id: id)?.state.isWorking == true)
             await #expect(throws: BridgeError.rejected(.userTurn)) { try await rig.bridge.send(SessionMessage(text: "CUE-CUTS-IN", deliveryID: UUID().uuidString, policy: .cue), to: id) }
             if stops {
                 try await rig.bridge.abort(id)
-                #expect(rig.asks.count == asked && rig.bridge.session(id: id)?.turnOpener?.delivery == cue)
+                #expect(rig.bridge.session(id: id)?.turnOpener?.delivery == cue && !rig.asks.contains { $0.prompt.contains("<goal_round>") })
             } else {
-                child.openForever()
+                second.openForever()
                 try await working.reached()
                 try await eventually("算目标开的") { rig.bridge.session(id: id)?.turnOpener == goal }
             }
@@ -205,12 +209,12 @@ extension RealDshTests {
     /// 做完照常是新的一停（曾算成他接手了，Cue 不再往下带）。让模型干活的命令，没等它开口就出错也算他的
     @Test(arguments: ["/plan off", "/compact"], [true, false]) func aCommandThatAsksNothingDoesNotTakeOverTheWork(_ line: String, _ unread: Bool) async throws {
         try await withDshRig { rig in
-            let id = try await rig.open("token-aside"), pid = try #require(rig.bridge.session(id: id)).pid, child = rig.fake.gate()
-            defer { child.openForever(); _ = kill(pid, SIGCONT) }
+            let id = try await rig.open("token-aside"), pid = try #require(rig.bridge.session(id: id)).pid, child = rig.fake.gate(), reading = rig.fake.gate()
+            defer { for gate in [child, reading] { gate.openForever() }; _ = kill(pid, SIGCONT) }
             let cue = UUID(), asked = SessionMessage(text: "HAND-IT-OUT " + String(repeating: "填充 ", count: 800), deliveryID: cue.uuidString, policy: .cue)
             rig.fake.on("HAND-IT-OUT", .call("subagent", ["description": "Check", "prompt": "THE-CHILD"]), .say("waiting"))
             rig.fake.on("THE-CHILD", .held(child, then: .say("CHILD-REPORT")))
-            rig.fake.on("CHILD-REPORT", .say("NOTED"))
+            rig.fake.on("CHILD-REPORT", .held(reading, then: .say("NOTED")))
             rig.onCompaction(.say("SUMMARY"))
             let command = { try await rig.bridge.command(line, opener: TurnOpener(delivery: UUID(), cue: false), in: id) }
             if unread {
@@ -229,6 +233,9 @@ extension RealDshTests {
             }
             let before = try #require(rig.bridge.session(id: id)).stateSince
             child.openForever()
+            try await reading.reached()
+            try await eventually("命令早办完了，在办的是 Cue 的活") { rig.bridge.session(id: id)?.owner?.delivery == cue }
+            reading.openForever()
             try await rig.settled(id, replying: "NOTED")
             let session = try #require(rig.bridge.session(id: id))
             #expect(session.turnOpener?.delivery == cue && session.stateSince > before, "\(String(describing: session.turnOpener))")
