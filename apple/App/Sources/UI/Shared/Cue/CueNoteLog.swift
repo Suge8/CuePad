@@ -85,28 +85,36 @@ private struct CueNoteLine: View {
         link(places, row: CueNoteRow(time: round.date, tint: tint(places), rail: rail, cause: cause) { glyph(places) } title: { title(places) } detail: { detail })
     }
 
-    /// 第一行是找它的锚：哪个会话（几处时是最近那一处加"+几处"），Cue 自己醒的（没有会话）写为什么醒。后缀不截。
+    /// Cue 动的那一处，在这几处里的话。
+    private func touched(_ places: [CueWakeHeader.Place]) -> CueWakeHeader.Place? {
+        round.outcome.flatMap { outcome in places.first { $0.isTouched(by: outcome) } }
+    }
+
+    /// 第一行是找它的锚：哪个会话（几处时是 Cue 动的那一处，"+几处"跟在处置后面；动的不在里面是最近那一处加"+几处"），
+    /// Cue 自己醒的（没有会话）写为什么醒。后缀不截。
     @ViewBuilder private func title(_ places: [CueWakeHeader.Place]) -> some View {
-        switch places.count {
-        case 0: Text(round.header?.wake.reason ?? "")
-        case 1: NoteName(text: places[0].title)
-        default:
+        if let anchor = touched(places) ?? places.first {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
-                NoteName(text: places[0].title)
-                Text("+\(places.count - 1) 处").foregroundStyle(palette.ink2).fixedSize()
+                NoteName(text: anchor.title)
+                if places.count > 1, touched(places) == nil { Text(Self.more(places)).foregroundStyle(palette.ink2).fixedSize() }
             }
+        } else {
+            Text(round.header?.wake.reason ?? "")
         }
     }
+
+    private static func more(_ places: [CueWakeHeader.Place]) -> String { String(localized: "+\(places.count - 1) 处") }
 
     /// 名字后面的两句：发生了什么、Cue 怎么处置（加粗、带它那一种的色）。处置已经说明了起因的只写处置（`saysIt`），没处置的只有发生了什么；几次跟在后一句。
     /// 动的不是名字那一处时写明是 Cue 动了哪一处：两个名字挨着，像是前一个会话去动了后一个。
     private func words(_ places: [CueWakeHeader.Place]) -> (cause: Text?, detail: Text?) {
         let place = places.count == 1 ? places[0] : nil
-        let here = round.outcome.flatMap { place?.isTouched(by: $0) == true ? $0 : nil }
+        let here = touched(places) == nil ? nil : round.outcome
         let event = place?.missed.map(ScheduleText.missed) ?? place?.kind.flatMap { Self.saysIt(here, $0) ? nil : Self.event($0) }
         let did = round.outcome.map { outcome in
             let words = here.map(Self.outcome) ?? String(localized: "\(workspace.cue.name)：\(CueActivity.line(outcome))")
-            return Text(verbatim: fold.rounds.count > 1 ? "\(words) ×\(fold.rounds.count)" : words).emphasis(.bold).foregroundStyle(Self.ink(outcome.kind, palette))
+            let line = Text(verbatim: fold.rounds.count > 1 ? "\(words) ×\(fold.rounds.count)" : words).emphasis(.bold).foregroundStyle(Self.ink(outcome.kind, palette))
+            return here != nil && places.count > 1 ? Text("\(line)  \(Text(verbatim: Self.more(places)))") : line
         }
         guard let did else { return (nil, event.map { Text(verbatim: fold.rounds.count > 1 ? "\($0) ×\(fold.rounds.count)" : $0) }) }
         return (event.map { Text(verbatim: $0) }, did)
