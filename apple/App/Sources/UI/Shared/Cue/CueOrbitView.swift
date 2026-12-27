@@ -104,7 +104,7 @@ private struct CueOrbitLayer: Equatable {
             clear()
             laid = bounds.size
             let size = laid, half = CGMutablePath(), span = 60
-            half.addLines(between: (0...span).map { Track.spot(turn: (Double($0) / Double(span) + (front ? 0 : 1)) / 2, in: size).point })
+            half.addLines(between: (0...span).map { Track.spot(angle: (Double($0) / Double(span) + (front ? 0 : 1)) * .pi, in: size).point })
             track.path = half
             laps = [
                 LoopLayer.Host.lap("transform", every: Track.lap) { NSValue(caTransform3D: Self.transform(Track.spot(turn: $0, in: size))) },
@@ -115,16 +115,18 @@ private struct CueOrbitLayer: Equatable {
         private func draw(_ moon: CueOrbit.Moon, _ view: CueOrbitLayer) {
             let layer = drawn[moon.id]?.layer ?? CALayer(), clock = view.clock, size = laid, front = view.front, now = CACurrentMediaTime()
             func spot(at time: Double) -> CueOrbit.Spot { Track.spot(moon, clock, at: time, in: size) }
-            if layer.superlayer == nil {
-                layer.bounds = CGRect(x: 0, y: 0, width: CueOrbit.side, height: CueOrbit.side)
-                root.addSublayer(layer)
+            func box(at time: Double) -> CGRect {
+                let side = CueOrbit.side(among: view.moons, at: time, in: size)
+                return CGRect(x: 0, y: 0, width: side, height: side)
             }
+            if layer.superlayer == nil { root.addSublayer(layer) }
             if layer.contents == nil || drawn[moon.id]?.project != moon.project { layer.contents = view.image(moon.project) }
             drawn[moon.id] = (layer, moon.project)
             layer.zPosition = moon.raised.to
             layer.removeAllAnimations()
             // 走完来去之后停在哪；没停着的转圈盖在上面
-            let end = spot(at: now + CueOrbit.Slide.length)
+            let rest = now + CueOrbit.Slide.length, end = spot(at: rest)
+            layer.bounds = box(at: rest)
             layer.transform = Self.transform(end)
             layer.opacity = Self.opacity(end, front)
             if !moon.leaving, clock.frozen == nil {
@@ -134,15 +136,17 @@ private struct CueOrbitLayer: Equatable {
                     layer.add(lap, forKey: lap.keyPath)
                 }
             }
-            guard !moon.settled(at: now) else { return }
             // 来去、让位、大一圈的那一段盖在最上面，放完露出底下的
             let frames = Int(CueOrbit.Slide.length * 60)
-            func trip(_ keyPath: String, _ value: (CueOrbit.Spot) -> Any) {
-                let trip = CAKeyframeAnimation.steps(keyPath, (0..<frames).map { value(spot(at: now + Double($0) / 60)) }, over: CueOrbit.Slide.length)
+            func trip(_ keyPath: String, _ value: (Double) -> Any) {
+                let trip = CAKeyframeAnimation.steps(keyPath, (0..<frames).map { value(now + Double($0) / 60) }, over: CueOrbit.Slide.length)
                 layer.add(trip, forKey: "trip.\(keyPath)")
             }
-            trip("transform") { NSValue(caTransform3D: Self.transform($0)) }
-            trip("opacity") { Self.opacity($0, front) }
+            if !moon.settled(at: now) {
+                trip("transform") { NSValue(caTransform3D: Self.transform(spot(at: $0))) }
+                trip("opacity") { Self.opacity(spot(at: $0), front) }
+            }
+            if !view.moons.allSatisfy({ $0.here.settled(at: now) }) { trip("bounds") { box(at: $0) } }
         }
 
         private static func transform(_ spot: CueOrbit.Spot) -> CATransform3D {

@@ -104,6 +104,10 @@ import SwiftUI
     }
 
     static let side: CGFloat = 38
+    /// 一颗多大：挤不下就一起小一点，挨着不叠。正来的、正走的各算到了几成，别的跟着缓缓变
+    static func side(among moons: [Moon], at time: Double, in size: CGSize) -> CGFloat {
+        min(side, 0.72 * Track.paced.length * size.width / max(1, moons.reduce(0) { $0 + $1.here.at(time) }))
+    }
     /// 点得中的半径
     private static let reach: CGFloat = 26
 
@@ -138,11 +142,33 @@ import SwiftUI
         }
 
         static func spot(turn: Double, here: Double = 1, raised: Double = 0, in size: CGSize) -> Spot {
-            let angle = turn * 2 * .pi, out = 1 + far * (1 - here)
+            spot(angle: angle(turn), here: here, raised: raised, in: size)
+        }
+
+        static func spot(angle: Double, here: Double = 1, raised: Double = 0, in size: CGSize) -> Spot {
+            let out = 1 + far * (1 - here)
             let x = cos(angle) * reach.width * size.width * out, y = sin(angle) * reach.height * size.width * out
             return Spot(
                 point: CGPoint(x: size.width / 2 + x * cos(tilt) - y * sin(tilt), y: size.height * level + x * sin(tilt) + y * cos(tilt)),
                 near: sin(angle), scale: (0.91 + 0.17 * sin(angle)) * (1 + 0.25 * raised), opacity: min(max(here, 0), 1))
+        }
+
+        /// 转了几成圈时在哪个角
+        private static func angle(_ turn: Double) -> Double {
+            let at = (turn - turn.rounded(.down)) * Double(paced.angles.count - 1), mark = Int(at)
+            return paced.angles[mark] + (paced.angles[mark + 1] - paced.angles[mark]) * (at - Double(mark))
+        }
+
+        /// 一圈多长（Cue 那一格宽是 1），照路程匀分的每一处在哪个角：照角度分的话，斜着看两头那截短，几颗叠在一起
+        fileprivate static let paced: (length: Double, angles: [Double]) = {
+            let steps = 720
+            let length = (0..<steps).reduce(0) { $0 + pace(Double($1) / Double(steps) * 2 * .pi) } / Double(steps) * 2 * .pi
+            return (length, (0..<steps).reduce(into: [0]) { angles, step in angles.append(angles[step] + length / Double(steps) / pace(angles[step])) })
+        }()
+
+        /// 走到这个角时，每转一点算走了多远。经过 Cue 身后时少算些、过得快：名牌写几件，眼前就差不多有几颗
+        private static func pace(_ angle: Double) -> Double {
+            hypot(reach.width * sin(angle), reach.height * cos(angle)) * (1 - 0.7 * pow(max(0, -sin(angle)), 8))
         }
     }
 }
