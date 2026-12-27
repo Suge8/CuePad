@@ -13,8 +13,10 @@ protocol ACPDialect: Sendable {
     @MainActor func steer(_ text: String, images: [MessageImage], session: String, on connection: ACPConnection) async throws -> ACPSteer?
     @MainActor func rename(_ name: String, session: String, cwd: URL, on connection: ACPConnection) async throws -> Bool
     func promptMeta(deliveryID: String?) -> JSONValue?
-    /// 停下这一轮是因为他说了下一句（`session/cancel` 的 `_meta`）：停止要连子代理一起停的那家，这时让它们接着干
-    var supersededMeta: JSONValue? { get }
+    /// 在跑时交出的一句它当场接手：自己停下在跑的那一轮、报那一轮收尾，接着办这一句。别家要先停下、等收尾了再交出（`HostedTurns.send`）
+    var takesOver: Bool { get }
+    /// 停下在跑的这一轮，回来时都停了；标准的 `session/cancel` 没有回执，发出就回，收尾等那一轮的回应（`HostedTurns`）
+    @MainActor func stop(session: String, on connection: ACPConnection) async throws
     func signals(_ method: String, _ params: JSONValue) -> [ACPSignal]
     /// 这段 `agent_message_chunk` 是 Agent 自己印的（斜杠命令的结果），不是模型说的
     func prints(_ update: JSONValue) -> Bool
@@ -51,6 +53,8 @@ enum ACPRecord {
 enum ACPSignal {
     case turnStarted
     case turnFinished(failure: String?)
+    /// Agent 自己开的那一轮结束了（`cut` 是半路停下或被接手的）；它不这样报 CuePad 开的，那些以回应收尾
+    case ownTurnFinished(failure: String?, cut: Bool)
     case context(used: Int)
     /// 派出了子代理：主会话还没开口，活已经在干
     case dispatched
@@ -71,7 +75,11 @@ extension ACPDialect {
 
     func promptMeta(deliveryID: String?) -> JSONValue? { nil }
 
-    var supersededMeta: JSONValue? { nil }
+    var takesOver: Bool { false }
+
+    @MainActor func stop(session: String, on connection: ACPConnection) async throws {
+        connection.notify("session/cancel", ["sessionId": .string(session)])
+    }
 
     func signals(_ method: String, _ params: JSONValue) -> [ACPSignal] { [] }
 
@@ -95,6 +103,9 @@ enum ACPContent {
         let text: [JSONValue] = text.isEmpty ? [] : [["type": "text", "text": .string(text)]]
         return text + images.map { ["type": "image", "mimeType": .string($0.mimeType), "data": .string($0.data.base64EncodedString())] }
     }
+
+    /// 这一轮是半路停下的（`stopReason` 为 `cancelled`）：说到一半的不会再有下文
+    static func cut(_ result: JSONValue) -> Bool { result["stopReason"]?.string == "cancelled" }
 
     static func text(_ content: JSONValue?) -> String {
         if let text = content?["text"]?.string { return text }

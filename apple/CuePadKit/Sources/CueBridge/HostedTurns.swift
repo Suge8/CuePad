@@ -6,6 +6,7 @@ import Foundation
 /// 结束与出错只在这里改进 `facts`。
 /// - 在跑时说一句是换轮（`send`）：先停下这一轮（各家的 `stop` 只发出停止，收尾由这里等，至多 `AgentTimeouts.stop`），被停下的那一轮
 ///   收尾不报歇下，紧接着由这句开的一轮接上；停不下、被取消或交不出时才歇下。所以每句话只开一轮，两轮之间不会多一次"做完了"的提示。
+///   自己接手的那家（`stop` 为 nil）不用先停：话直接交出，它收了在跑的那一轮、接着开这一轮，中间没有谁都不管的一段。
 /// - 一句话的换轮到它交出为止；交出时上一轮已收尾、这句的开始还没到（OpenCode、Codex 的开始从事件流晚到），就到下一次开始为止。
 /// - 停下（`abort`）结束所有换轮、取消还在停上一轮的，自己那一段不可取消；被要求停下的这一轮收尾不算出错（`stopping`，到下一轮开始为止）。
 /// - 开轮者只在 CuePad 交的话说成、或他在 CuePad 之外说的一句被收下（`saidElsewhere`，OpenCode 的别的客户端，算他的、
@@ -111,19 +112,19 @@ final class HostedTurns {
     /// `opens`：交出就算说了一句。Agent 自己办的斜杠命令（/compact）、交出时不知道会不会让模型干活的给 false，模型干起活来报 `asked` 才算。
     /// 它那一轮报来开始才返回：开始从事件流晚到的（OpenCode；Codex 的压缩），先返回的话紧跟着的一句还当会话歇着，Cue 的会打断他刚交出的，
     /// 他的停不下它、被 Codex 拒收。等不到开始也算交出了。
-    func send(opener: TurnOpener?, opens: Bool, stop: @escaping @MainActor () async throws -> Void, deliver: () async throws -> Void) async throws {
+    func send(opener: TurnOpener?, opens: Bool, stop: (@MainActor () async throws -> Void)?, deliver: () async throws -> Void) async throws {
         try await send(opener: opener, opens: opens, stop: stop) { handed in
             let before = starts.count
             try await deliver()
             handed()
-            if phase != .running { try? await starts.wait(after: before) }
+            if phase != .running || stop == nil { try? await starts.wait(after: before) }
         }
     }
 
     /// 同上，交出之后还要等别的（Claude Code 等确认收下要等这一轮做完）：写出这句的那一刻调 `handed`。
     /// 停不下在跑的那一轮（停止被拒、等不到收尾）抛 `previousTurnRunning`：这句确定没交出。
     func send(
-        opener: TurnOpener?, opens: Bool, stop: @escaping @MainActor () async throws -> Void,
+        opener: TurnOpener?, opens: Bool, stop: (@MainActor () async throws -> Void)?,
         deliver: (_ handed: () -> Void) async throws -> Void
     ) async throws {
         let turn = runningTurn
@@ -133,12 +134,14 @@ final class HostedTurns {
             if handovers.contains(where: { $0.token == token && $0.step != .awaitingStart }) { handovers.removeAll { $0.token == token } }
             settleIfOrphaned()
         }
-        do {
-            try await stopPhase.run { [self] in try await halt(stop, of: turn) }
-        } catch let error as CancellationError {
-            throw error
-        } catch {
-            throw BridgeError.rejected(.previousTurnRunning)
+        if let stop {
+            do {
+                try await stopPhase.run { [self] in try await halt(stop, of: turn) }
+            } catch let error as CancellationError {
+                throw error
+            } catch {
+                throw BridgeError.rejected(.previousTurnRunning)
+            }
         }
         step(token, to: .delivering)
         orders += 1
@@ -148,11 +151,13 @@ final class HostedTurns {
             publishOpener()
         }
         var handedOut = false
+        let started = starts.count
         do {
             try await deliver { [self] in
                 handedOut = true
                 guard handovers.contains(where: { $0.token == token && $0.step == .delivering }) else { return }
-                if phase == .handedOver { step(token, to: .awaitingStart) } else { handovers.removeAll { $0.token == token } }
+                let takingOver = stop == nil && phase == .running && starts.count == started
+                if phase == .handedOver || takingOver { step(token, to: .awaitingStart) } else { handovers.removeAll { $0.token == token } }
                 settleIfOrphaned()
             }
             settle(order, said: true)
@@ -211,13 +216,14 @@ final class HostedTurns {
         return true
     }
 
-    func abort(stop: @escaping @MainActor () async throws -> Void) async throws {
+    /// `takingAll`：自己接手的那家。他说完下一句就按停止时，那句已经交出、随时接上：停止对准的是发出时在跑的，不是按下时的那一轮
+    func abort(takingAll: Bool = false, stop: @escaping @MainActor () async throws -> Void) async throws {
         let turn = runningTurn
         handovers = []
         starts.happened()
         stopPhase.cancelAll()
         settleIfOrphaned()
-        try await stopPhase.run(cancellable: false) { [self] in try await halt(stop, of: turn) }
+        try await stopPhase.run(cancellable: false) { [self] in try await halt(stop, of: takingAll ? runningTurn : turn) }
     }
 
     private var runningTurn: Int? { phase == .running ? ends.count : nil }

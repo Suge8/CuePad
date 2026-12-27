@@ -70,7 +70,8 @@ struct DshDialect: ACPDialect {
     func signals(_ method: String, _ params: JSONValue) -> [ACPSignal] {
         switch method {
         case "_cuepad/claimed": params["messageId"]?.string.map { [.claimed($0)] } ?? []
-        case "_cuepad/turn": [params["running"]?.bool == true ? .turnStarted : .turnFinished(failure: params["error"]?.string)]
+        case "_cuepad/turn":
+            [params["running"]?.bool == true ? .turnStarted : .ownTurnFinished(failure: params["error"]?.string, cut: ACPContent.cut(params))]
         default: []
         }
     }
@@ -82,6 +83,12 @@ struct DshDialect: ACPDialect {
 
     func promptMeta(deliveryID: String?) -> JSONValue? { deliveryID.map { ["cuepadDelivery": .string($0)] } }
 
-    var supersededMeta: JSONValue? { ["cuepadSuperseded": true] }
+    var takesOver: Bool { true }
+
+    @MainActor func stop(session: String, on connection: ACPConnection) async throws {
+        _ = try await withDeadline(AgentTimeouts.stop, orThrow: BridgeError.ackTimeout) {
+            try await connection.call("_cuepad/stop", ["sessionId": .string(session)])
+        }
+    }
 }
 #endif

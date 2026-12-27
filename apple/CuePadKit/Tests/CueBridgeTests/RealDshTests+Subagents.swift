@@ -46,8 +46,9 @@ extension RealDshTests {
         }
     }
 
-    /// 它手上的命令要收拾一会儿才停：他说了一句又改成停止，一个子代理恰好这时做完，都不让它接着干（曾又去请求模型，停止一直等着）；停完马上说的一句照常答
-    @Test func whileItIsWindingDownNothingWakesItAgain() async throws {
+    /// 他说了一句又改成停止，它手上的命令、子代理都要收拾一会儿才停，另一个子代理恰好这时做完：谁都不再请求模型（曾被它叫醒，停止一直等着），
+    /// 停止报成时子代理都退了；没停完时连说的两句，停完一句不少地交给它，停掉的那句不跟着
+    @Test func stoppingWhileItWindsDownStopsEveryone_WhatYouSayMeanwhileIsAnsweredAfterwards() async throws {
         try await withDshRig { rig in
             let id = try await rig.open("token-winding-down"), quick = rig.fake.gate()
             defer { quick.openForever() }
@@ -58,72 +59,77 @@ extension RealDshTests {
             try await rig.bridge.send(SessionMessage(text: "HAND-IT-OUT"), to: id)
             try await eventually("都在干") { quick.waiting == 1 && rig.has("main-began") && rig.has("child-began") }
 
-            let asked = rig.fake.requests.count, speaking = Task { try await rig.bridge.send(SessionMessage(text: "CHANGED-MY-MIND"), to: id) }
-            await quietPeriod(.milliseconds(60))
+            let asked = rig.fake.requests.count
+            try await rig.bridge.send(SessionMessage(text: "CHANGED-MY-MIND"), to: id)
             quick.openForever()
-            try await rig.bridge.abort(id)
-            _ = await speaking.result
-            #expect(rig.has("child-ended") && rig.fake.requests.count == asked && rig.bridge.session(id: id)?.state == .settled)
-            try await rig.bridge.send(SessionMessage(text: "AFTER-THAT"), to: id)
-            try await rig.settled(id, replying: "AFTER-THAT")
-        }
-    }
-
-    /// 他刚说了下一句又按停止：上一轮已经收尾，那句没交出去，子代理还在干。也一起停；停着时连说的两句，等停完一句不少地交给它
-    @Test func aStopRightAfterYouSpeakStopsItsAgentsToo() async throws {
-        try await withDshRig { rig in
-            let id = try await rig.open("token-stop-after-speaking")
-            rig.fake.on("HAND-IT-OUT", .call("subagent", ["description": "Check", "prompt": "THE-CHILD"]), rig.slow("main", 0.4))
-            rig.fake.on("THE-CHILD", rig.slow("child", 0.6))
-            try await rig.bridge.send(SessionMessage(text: "HAND-IT-OUT"), to: id)
-            try await eventually("都在干") { rig.has("main-began") && rig.has("child-began") }
-            let speaking = Task { try await rig.bridge.send(SessionMessage(text: "NEVER-SENT"), to: id) }
-            try await eventually("上一轮在收尾") { rig.has("main-ending") }
-            speaking.cancel()
-            try await eventually("上一轮收尾了") { rig.bridge.session(id: id)?.state == .settled }
-            #expect(!rig.has("child-ending"), "说下一句不停子代理")
-
-            try await rig.bridge.abort(id)
-            rig.fake.on("AND-THIS", .say("GOT-BOTH"))
+            let stopping = Task {
+                try await rig.bridge.abort(id)
+                #expect(rig.has("main-ended") && rig.has("child-ended"), "停止报成时都停了")
+            }
+            try await eventually("在停") { rig.has("child-ending") }
             for words in ["AFTER-THAT", "AND-THIS"] { try await rig.bridge.send(SessionMessage(text: words), to: id) }
-            try await rig.settled(id, replying: "GOT-BOTH")
-            #expect(rig.has("child-ended") && rig.fake.requests.contains { $0.prompt.contains(/AFTER-THAT[^A-Z]+AND-THIS/) })
-            #expect(!rig.fake.requests.contains { $0.prompt.contains("NEVER-SENT") || $0.prompt.contains("was stopped before it finished") })
+            try await stopping.value
+            try await rig.settled(id, replying: "AND-THIS")
+            let after = rig.fake.requests.dropFirst(asked).filter { !$0.isTitle }.map { String(decoding: $0.body, as: UTF8.self) }
+            #expect(after.allSatisfy { $0.contains("AFTER-THAT") } && after.last?.contains(/AFTER-THAT.*AND-THIS/) == true, "只有停完说的两句，一句不少")
+            #expect(!after.contains { $0.contains("CHANGED-MY-MIND") || $0.contains("quick done") || $0.contains("was stopped before it finished") })
         }
     }
 
-    enum HandedBack: CaseIterable { case beforeYouSpeak, whileItWindsDown, beforeYouCompact }
-
-    /// 它手上还有活时子代理交回了结果，他这时说了下一句（或按了压缩）。结果曾被清掉；曾抢在新话前面单独请求模型，那次出错，新话就留到再下一句才办；
-    /// 压缩曾被 dsh 以正忙拒掉
-    @Test(arguments: HandedBack.allCases) func whatItsAgentsHandedBackGoesWithYourNextWords(_ when: HandedBack) async throws {
+    /// 它手上还有活时四个子代理交回了结果，他这时说了下一句（或说完了、它在收尾时才交回）：结果和新话（带着图）在同一次请求里交给模型。曾被清掉；
+    /// 曾抢在新话前面单独请求模型，那次出错，新话就留到再下一句才办。按的是压缩：压完接着看结果。曾被 dsh 以正忙拒掉；曾留到下一句，闲置回收时就丢了
+    @Test(arguments: [true, false], [false, true]) func whatItsAgentsHandedBackIsReadWithYourNextWords(_ early: Bool, _ compacts: Bool) async throws {
         try await withDshRig { rig in
-            let id = try await rig.open("token-handed-back"), child = rig.fake.gate(), report = rig.fake.gate()
-            defer { child.openForever(); report.openForever() }
+            let id = try await rig.open("token-handed-back"), child = rig.fake.gate()
+            defer { child.openForever() }
             @MainActor func session() -> Session? { rig.bridge.session(id: id) }
             func carries(_ text: String, _ request: FakeRequest) -> Bool { !request.isTitle && String(decoding: request.body, as: UTF8.self).contains(text) }
-            rig.fake.on("HAND-IT-OUT", .call("subagent", ["description": "Check", "prompt": "THE-CHILD"]), rig.slow("main", 0.8))
-            rig.fake.on("THE-CHILD", .held(child, then: .say("CHILD-REPORT")))
-            rig.fake.on("CHILD-REPORT", .held(report, then: .fail("the report alone fails")))
-            rig.fake.on("NEXT-WORDS", .say("GOT-BOTH"))
-            try await rig.bridge.send(SessionMessage(text: "HAND-IT-OUT"), to: id)
-            try await eventually("命令在跑，子代理在干") { child.waiting == 1 && rig.has("main-began") }
-            if when == .beforeYouSpeak {
+            rig.fake.on("HAND-IT-OUT", .calls((1...4).map { .call("subagent", ["description": "Check", "prompt": "THE-CHILD-\($0)"]) }), rig.slow("main", 0.8))
+            for n in 1...4 { rig.fake.on("THE-CHILD-\(n)", .held(child, then: .say("CHILD-REPORT-\(n)"))) }
+            rig.fake.on("CHILD-REPORT", .say("NOTED"))
+            rig.fake.on("NEXT-WORDS", .say("GOT-IT"))
+            rig.fake.on("CHECKPOINT COMPACTION", .say("SUMMARY"))
+            try await rig.bridge.send(SessionMessage(text: "HAND-IT-OUT " + String(repeating: "填充 ", count: 800)), to: id)
+            try await eventually("命令在跑，子代理在干") { child.waiting == 4 && rig.has("main-began") }
+            if early {
                 child.openForever()
                 let file = try #require(session()?.sessionFile)
-                try await eventually("结果交回了，它还没看到") { try String(contentsOf: file, encoding: .utf8).contains("CHILD-REPORT") }
+                try await eventually("结果交回了，它还没看到") { try String(contentsOf: file, encoding: .utf8).ranges(of: "CHILD-REPORT").count == 4 }
             }
-            let speaking = Task { try await rig.say(when == .beforeYouCompact ? "/compact" : "NEXT-WORDS", to: id) }
+            let next = SessionMessage(text: "NEXT-WORDS", images: [MessageImage(mimeType: "image/png", data: redPNG)])
+            if compacts { try await rig.bridge.command("/compact", in: id) } else { try await rig.bridge.send(next, to: id) }
             try await eventually("手上的命令在收拾") { rig.has("main-ending") }
             child.openForever()
-            try await speaking.value
-            if when == .beforeYouCompact {
-                try await eventually("压完歇下") { session()?.state.isWorking == false }
-                #expect(session()?.errorMessage?.contains("active compaction") != true, "\(session()?.errorMessage ?? "")")
-                try await rig.bridge.send(SessionMessage(text: "NEXT-WORDS"), to: id)
+            try await rig.settled(id, replying: compacts ? "NOTED" : "GOT-IT")
+            #expect(session()?.errorMessage == nil)
+            if compacts {
+                try await rig.bridge.send(next, to: id)
+                try await rig.settled(id, replying: "GOT-IT")
             }
-            try await rig.settled(id, replying: "GOT-BOTH")
-            #expect(rig.fake.requests.first { carries("NEXT-WORDS", $0) }.map { carries("CHILD-REPORT", $0) } == true, "头一次把新话交给模型时，结果也在里面")
+            let first = try #require(rig.fake.requests.first { carries("CHILD-REPORT", $0) })
+            #expect((1...4).allSatisfy { first.prompt.contains("CHILD-REPORT-\($0)") }, "一起看：\(first.prompt)")
+            #expect(carries("NEXT-WORDS", first) != compacts && first.images.count == (compacts ? 0 : 1), "\(first.prompt)")
+        }
+    }
+
+    /// 连着交出的两样，它还没开始办第一样：第一样照样办到，图和投送 id 都在。跟着按的是压缩，压完照答（曾留在收件箱里，闲置回收时就丢了）；
+    /// 第一样是带着话的命令，两句一起看（曾整条丢掉）
+    @Test(arguments: [("LOOK-AT-THIS", "/compact"), ("/plan LOOK-AT-THIS", "AND-THIS")]) func theFirstOfTwoSentTogetherIsNotLost(_ first: String, _ second: String) async throws {
+        try await withDshRig { rig in
+            let id = try await rig.open("token-together"), delivery = UUID(), pictured = !first.hasPrefix("/")
+            let pid = try #require(rig.bridge.session(id: id)).pid
+            try #require(kill(pid, SIGSTOP) == 0)
+            defer { _ = kill(pid, SIGCONT) }
+            let images = pictured ? [MessageImage(mimeType: "image/png", data: redPNG)] : []
+            try await rig.bridge.send(SessionMessage(text: first, images: images, deliveryID: delivery.uuidString), to: id)
+            let next = Task { try await rig.say(second, to: id) }
+            await quietPeriod(.milliseconds(150))
+            try #require(kill(pid, SIGCONT) == 0)
+            try await next.value
+            try await rig.settled(id, replying: "LOOK-AT-THIS")
+            let session = try #require(rig.bridge.session(id: id)), asked = try #require(rig.fake.requests.first { $0.prompt.contains("LOOK-AT-THIS") })
+            #expect(asked.images.count == images.count && asked.prompt.contains("AND-THIS") != pictured && session.errorMessage == nil, "\(asked.prompt)")
+            #expect(try rig.messages(session).filter { $0.role == .known(.user) }.map(\.deliveryID).first == delivery)
         }
     }
 }

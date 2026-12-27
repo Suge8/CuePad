@@ -23,6 +23,12 @@ struct RealDshTests {
             #expect(request.images.count == 1, "\(request.images)")
             let mine = try rig.messages(try #require(rig.bridge.session(id: id))).filter { $0.role == .known(.user) }
             #expect(mine.map(\.deliveryID) == [delivery] && mine.first?.text.contains("![](cuepad://file/") == true, "对话里带着图，认得出是哪次投送的：\(mine)")
+
+            // 开场话以命令开头：照办，它替他说的那句也认得出
+            let opening = UUID()
+            try await rig.bridge.send(SessionMessage(text: "/plan Reply with exactly the word PLANNED.", deliveryID: opening.uuidString), to: id)
+            try await rig.settled(id, replying: "PLANNED")
+            #expect(try rig.messages(try #require(rig.bridge.session(id: id))).filter { $0.role == .known(.user) }.map(\.deliveryID) == [delivery, opening])
         }
     }
 
@@ -109,6 +115,8 @@ struct RealDshTests {
             resolve("NEEDS-A-KEY", as: ["action": "blocked", "blocked_reason": "no key for the registry"], closing: "BLOCKED")
             try await rig.bridge.command("/goal NEEDS-A-KEY", in: id)
             try await eventually("做不下去，报的是它说的原因") { rig.bridge.session(id: id)?.errorMessage?.contains("no key for the registry") == true }
+            try await rig.bridge.send(SessionMessage(text: "Reply with exactly the word SKIPPED."), to: id)
+            try await rig.settled(id, replying: "SKIPPED")
 
             try await rig.bridge.command("/goal clear", in: id)
             try await eventually("清掉了") { rig.bridge.session(id: id)?.state == .settled }

@@ -8,7 +8,7 @@ extension ACPSession: SessionLink {
         guard !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !message.images.isEmpty else {
             throw BridgeError.rejected(.empty)
         }
-        try await turns.send(opener: message.opener, opens: true, stop: { [self] in try cancel(superseded: true) }) {
+        try await turns.send(opener: message.opener, opens: true, stop: superseding) {
             try prompt(ACPContent.prompt(text: message.text, images: message.images), deliveryID: message.deliveryID)
         }
         if !message.text.isEmpty, let id {
@@ -21,13 +21,16 @@ extension ACPSession: SessionLink {
     }
 
     func command(_ line: String, opener: TurnOpener?, in _: Session.ID) async throws {
-        try await turns.send(opener: opener, opens: false, stop: { [self] in try cancel(superseded: true) }) {
+        try await turns.send(opener: opener, opens: false, stop: superseding) {
             try prompt(ACPContent.prompt(text: line, images: []))
         }
     }
 
+    /// 说下一句之前怎么停下在跑的那一轮；自己接手的那家不用
+    private var superseding: (@MainActor () async throws -> Void)? { dialect.takesOver ? nil : cancel }
+
     func abort(_: Session.ID) async throws {
-        try await turns.abort { [self] in try cancel() }
+        try await turns.abort(takingAll: dialect.takesOver, stop: cancel)
     }
 
     func answer(_ answer: AnswerValue, to promptID: String, in _: Session.ID) async throws {

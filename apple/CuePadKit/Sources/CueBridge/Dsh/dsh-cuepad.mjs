@@ -6,18 +6,18 @@
 //     随后那条整段的（与增量拼起来相同）不再发
 //   - 斜杠命令：会话开好（`session/new`、`session/load` 的回应）后发 `available_commands_update`；`/` 开头、命令名认得的 `session/prompt`
 //     是命令（`ctx.commands`）
-//   - 说话与停止（`session/prompt`、`session/cancel`）由这里办，不经 dsh-acp（`dsh-cuepad-work.mjs`）。它自己那一轮做完就回，自动一轮接一轮
-//     往下做的目标（/goal，长活里模型自己也会建）它不管；停只停那一轮，还清空收件箱，子代理刚交回的结果就丢了。
-//     这里到都歇下才回，没做成的回错误；停止连目标、派出的子代理一起停，带 `_meta.cuepadSuperseded` 的是他说了下一句：子代理接着干
+//   - 说话（`session/prompt`）由这里办，不经 dsh-acp（`dsh-cuepad-work.mjs`）。它自己那一轮做完就回，自动一轮接一轮往下做的目标
+//     （/goal，长活里模型自己也会建）它不管，在跑时不收下一句。这里到都歇下才回，没做成的回错误；在跑时来的一句当场接手，上一句回 `cancelled`
 //   - `session/load`：dsh-acp 只有 `session/resume`（不重放历史），改名转给它
 //   - 会话文件的位置：`session/new`、`session/load` 的回应里带 `_meta.cuepadFile`
 //   - 模型选项的值：dsh-acp 的是 `["提供方","模型"]` 的 JSON 原文，进出都换成 CuePad 的写法 `提供方/模型`
 // 标准没有的，CuePad 的扩展方法（`ACPDialect`）：
 //   `_cuepad/steer`  {sessionId, text, images?[{mimeType, data}]} → {messageId}：插进在跑的这一轮，下一步就读到；歇着时回错误码 -32001，该走 session/prompt。
 //     它被一轮收下（`agent/inbox/claimed`）时发通知 `_cuepad/claimed` {sessionId, messageId}：可能先于这个回应到
+//   `_cuepad/stop`   {sessionId}：停下会话、它的目标与派出的子代理，回应时都停了。标准的 `session/cancel` 没有回执，dsh-acp 的还只停它自己那一轮
 //   `_cuepad/rename` {sessionId, name}
 // 插件发给 CuePad 的通知：
-//   `_cuepad/turn` {sessionId, running, error?}：没有谁开口，它自己动起来（后台命令做完了，dsh 叫醒它）与都歇下
+//   `_cuepad/turn` {sessionId, running, stopReason?, error?}：没有谁开口，它自己动起来（后台命令做完了，dsh 叫醒它）与这一段的结束（同 `session/prompt` 的回应）
 // 插件发给 CuePad 的请求（CuePad 回了才接着做）：
 //   `_cuepad/ask_user_question` {sessionId, questions}：`ask_user_question` 工具要你回答（dsh 的 `AskUserQuestionItem`，托管会话才插这个工具）；
 //   回 {answers} 交给它，回 {cancelled: true}（这一轮停下、没答就作废）这次提问失败。dsh 自己收回（停下这一轮）时不再等回应
@@ -99,14 +99,24 @@ export async function apply(ctx, config = {}) {
     send({ jsonrpc: "2.0", method: `${prefix}claimed`, params: { sessionId: agent.session.id, messageId: message.id } });
   });
 
-  const work = inProgress(ctx, (agent, run) => {
+  const work = inProgress(ctx, (agent) => {
     const turn = (params) => send({ jsonrpc: "2.0", method: `${prefix}turn`, params: { sessionId: agent.session.id, ...params } });
     turn({ running: true });
-    run.then(() => turn({ running: false }), (error) => turn({ running: false, error: error.message }));
+    return ({ stopReason, error }) => turn({ running: false, ...(error ? { error: error.message } : { stopReason }) });
   });
-  const execute = async (agent, line, signal) => {
-    const { result } = await ctx.commands.execute(agent, line, [], signal);
-    if (result.kind === "error") throw failure(result.text, internal);
+  /** `delivery`：以命令开头的开场话也是投送的一句，记在命令替他说给模型的那句上 */
+  const execute = async (agent, line, delivery) => {
+    const unmark = ctx.on("agent/inbox/inserted", ({ agent: to, message }) => {
+      if (!delivery || to !== agent || message.source.kind !== "user") return;
+      const source = { ...message.source, cuepadDelivery: delivery };
+      delivery = undefined;
+      agent.inbox.replace(message.id, Object.freeze({ ...message, source }));
+    });
+    try {
+      // 命令要的取消信号用不上：停下会话（`agent.cancel`）时压缩也停，别的命令当场就办完
+      const { result } = await ctx.commands.execute(agent, line, [], new AbortController().signal);
+      if (result.kind === "error") throw failure(result.text, internal);
+    } finally { unmark(); }
   };
   const compose = ({ prompt, _meta }) => {
     const text = prompt.filter((block) => block.type === "text").map((block) => block.text).join("");
@@ -114,7 +124,7 @@ export async function apply(ctx, config = {}) {
   };
 
   const steered = new Set();
-  const methods = extensions(ctx, steered);
+  const methods = extensions(ctx, work, steered);
   const toAgent = (message) => {
     const { method, id, params = {} } = message;
     if (typeof method === "string" && method.startsWith(prefix)) return answer(message, call(methods[method.slice(prefix.length)], message), send);
@@ -148,11 +158,11 @@ export async function apply(ctx, config = {}) {
         const line = params.prompt?.length === 1 && params.prompt[0].type === "text" ? params.prompt[0].text : "";
         const name = line.startsWith("/") ? line.slice(1).split(/\s/, 1)[0] : undefined;
         const known = name && commands(ctx, agent).some((c) => c.name === name);
-        return answer(message, known ? work.command(agent, (signal) => execute(agent, line, signal)) : work.say(agent, () => compose(params)), send);
-      }
-      case "session/cancel":
-        if (agent) work.cancel(agent, params._meta?.cuepadSuperseded === true);
+        const ended = ({ error, ...result }) => send({ jsonrpc: "2.0", id, ...(error ? { error: refusal(error) } : { result }) });
+        if (known) work.command(() => execute(agent, line, params._meta?.cuepadDelivery), ended);
+        else work.say(() => compose(params), ended);
         return;
+      }
     }
     toAcp.enqueue(message);
   };
@@ -184,7 +194,7 @@ function commands(ctx, agent) {
   return ctx.commands.list(agent).map((c) => ({ name: c.name, description: c.description ?? "", ...(c.input?.hint ? { input: { hint: c.input.hint } } : {}) }));
 }
 
-function extensions(ctx, steered) {
+function extensions(ctx, work, steered) {
   const agent = (sessionId) => {
     const found = ctx.agents.get(sessionId);
     if (!found) throw failure(`unknown session ${sessionId}`);
@@ -198,6 +208,10 @@ function extensions(ctx, steered) {
       steered.add(message.id);
       target.steer(message);
       return { messageId: message.id };
+    },
+    async stop() {
+      await work.stop();
+      return {};
     },
     async rename({ sessionId, name }) {
       await ctx.get("sessionTitle").rename(agent(sessionId).session, name);
@@ -217,7 +231,12 @@ async function userMessage(ctx, text, images, delivery) {
 /** 插件自己答的请求（通知不回） */
 function answer(message, result, send) {
   const reply = (body) => { if ("id" in message) send({ jsonrpc: "2.0", id: message.id, ...body }); };
-  result.then((result) => reply({ result }), (error) => reply({ error: { code: error?.code ?? internal, message: String(error?.message ?? error) } }));
+  result.then((result) => reply({ result }), (error) => reply({ error: refusal(error) }));
+}
+
+/** 没做成的原因，照 JSON-RPC 的写法 */
+function refusal(error) {
+  return { code: error?.code ?? internal, message: String(error?.message ?? error) };
 }
 
 async function call(method, message) {
