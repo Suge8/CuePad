@@ -67,6 +67,7 @@ final class SessionFeed {
     struct Stops {
         /// 该告诉他的
         var alerts: [SessionAlert]
+        /// 刚出错的
         var failed: Set<UUID>
         /// 有会话转过来要他：问他、Cue 留给他。关着 App 时、不在眼前时转过来的不算
         var callsYou: Bool
@@ -135,14 +136,12 @@ final class SessionFeed {
     }
 
     private func tell(from before: Page, to page: Page, here: (Date, String?) -> Bool) {
-        var alerts = tracker.alerts(for: live, cue: cue, since: arrived)
-        for index in alerts.indices {
-            let alert = alerts[index]
+        let alerts = tracker.alerts(for: live, cue: cue, since: arrived) { state, handed in
             // Cue 现在交来的可能是早就停下的一条：交过来就是刚才，只看是不是追赶时从它那台带回来的
-            alerts[index].fresh = alert.handed ? here(.now, page.cueRead.digest.hostID) : here(alert.since, alert.host)
+            handed ? here(.now, page.cueRead.digest.hostID) : here(state.stateSince, state.hostID)
         }
-        let erred = { (items: [SessionListItem]) in Set(items.filter { $0.state.state == .known(.error) }.map(\.id)) }
-        let failed = erred(page.items).subtracting(erred(before.items))
+        let erred = { (items: [SessionListItem]) in items.map(\.state).filter { $0.state == .known(.error) } }
+        let failed = Set(erred(page.items).filter { here($0.stateSince, $0.hostID) }.map(\.id)).subtracting(erred(before.items).map(\.id))
         guard !alerts.isEmpty || !failed.isEmpty else { return }
         let asking = Set(page.cueRead.digest.tally.waiting.map(\.session.id))
         let calls = alerts.contains { $0.fresh && ($0.handed || $0.kind == .waitingForUser && asking.contains($0.session)) }

@@ -14,18 +14,15 @@ struct SessionAlert: Equatable, Identifiable {
     /// Cue 亲手留给他的
     let handed: Bool
     let change: StateChange.Kind
-    let since: Date
-    let host: String
     /// 刚发生的。断网后追上来的照样说一声，但不响、不震
-    var fresh = true
+    let fresh: Bool
 
-    init(_ item: SessionListItem, _ kind: AlertKind, cue: CueDuty?, left: CueLeft? = nil, handed: Bool = false) {
+    init(_ item: SessionListItem, _ kind: AlertKind, cue: CueDuty?, left: CueLeft? = nil, handed: Bool = false, fresh: Bool) {
         self.left = left
+        self.fresh = fresh
         self.handed = handed
         let state = item.state
-        since = state.stateSince
         change = StateChange.Kind(stopOf: state)
-        host = state.hostID
         session = state.id
         self.kind = kind
         name = item.name(at: .always())
@@ -61,9 +58,13 @@ struct SessionAlertTracker {
     private var stops: [UUID: Date] = [:]
     /// 上一次的值班；没值班是 nil
     private var duty: CueDuty?
-    private var unanswered: Set<UUID> = []
+    /// 停下了、答的那句还没到的：那一停算不算刚发生，到的时候照它说
+    private var unanswered: [UUID: Bool] = [:]
 
-    mutating func alerts(for live: [SessionListItem], cue: CueDuty?, since active: Date = .distantPast) -> [SessionAlert] {
+    /// `fresh`：这一停（或 Cue 这一交）是不是刚发生的
+    mutating func alerts(
+        for live: [SessionListItem], cue: CueDuty?, since active: Date = .distantPast, fresh: (SessionState, _ handed: Bool) -> Bool = { _, _ in true }
+    ) -> [SessionAlert] {
         let known = stops, justHanded = CueDuty.handed(from: duty, to: cue)
         defer {
             seen = Dictionary(live.map { ($0.id, $0.state) }, uniquingKeysWith: { _, last in last })
@@ -74,18 +75,19 @@ struct SessionAlertTracker {
             guard let previous = seen[item.id] else { return nil }
             let handed = justHanded.contains { $0.holds(for: item.state) }
             if let cue, cue.leftToYou(item.state), (known[item.id] != item.state.stateSince && item.state.stateSince >= active) || (cue.tier(of: item.state) != .yours && handed) {
-                return SessionAlert(item, item.state.leftAlert, cue: cue, left: CueLeft(stopOf: item.state), handed: handed)
+                return SessionAlert(item, item.state.leftAlert, cue: cue, left: CueLeft(stopOf: item.state), handed: handed, fresh: fresh(item.state, handed))
             }
             var kind = item.state.stateSince >= active ? item.state.alert(since: previous) : nil
+            var now = fresh(item.state, false)
             let settled = item.state.state == .known(.settled)
             if kind == .settled, !item.state.answered {
-                unanswered.insert(item.id)
+                unanswered[item.id] = now
                 kind = nil
-            } else if kind == nil, settled, item.state.answered, unanswered.contains(item.id) {
-                kind = .settled
+            } else if kind == nil, settled, item.state.answered, let then = unanswered[item.id] {
+                (kind, now) = (.settled, then)
             }
-            if kind != nil || !settled { unanswered.remove(item.id) }
-            return kind.map { SessionAlert(item, $0, cue: cue) }
+            if kind != nil || !settled { unanswered[item.id] = nil }
+            return kind.map { SessionAlert(item, $0, cue: cue, fresh: now) }
         }
     }
 }
