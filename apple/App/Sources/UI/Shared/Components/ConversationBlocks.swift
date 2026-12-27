@@ -38,39 +38,37 @@ struct BlankChat: View {
 }
 
 
-struct ReplyBlock: View {
-    let id: UUID
-    let text: String
-    let took: String?
+/// 一轮留下的：过程一行，发给你看的文件（`sent`），最后的回答。
+struct ReplyBlock<Sent: View>: View {
+    let entry: ChatEntry
     let tools: ChatMessage.Tools?
-    let versions: [ChatEntry]
-    let earlier: [RoundProcess.Stretch]
     let session: SessionState
     let notes: [ReplyNote]
     var newest = false
     var bar: BarReveal?
     var fadesIn = true
+    @ViewBuilder let sent: Sent
     @Environment(\.chatAsk) private var ask
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.item) {
-            RoundProcess(tools: tools, earlier: earlier, session: session, message: id, fadesIn: fadesIn)
-            if !versions.isEmpty { VersionsLine(id: id, versions: versions, session: MessageSession(session)) }
-            MarkdownText(source: text, notes: notes, ask: newest ? ask : nil, reveal: newest ? .newest : .landed).equatable()
+            RoundProcess(tools: tools, past: entry.past, spoken: entry.spoken, took: entry.took, session: session, message: entry.id, fadesIn: fadesIn)
+            sent
+            MarkdownText(source: entry.text, notes: notes, ask: newest ? ask : nil, reveal: newest ? .newest : .landed).equatable()
                 #if os(iOS)
-                .environment(\.passageEntry, id)
+                .environment(\.passageEntry, entry.id)
                 #endif
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
                 .roundMenu(actions)
-                .padding(.top, tools?.items.contains { $0.kind == .said } == true ? RoundProcess.apart : 0)
+                .padding(.top, entry.spoken && tools?.lastSaid != nil ? RoundProcess.apart : 0)
         }
-        .environment(\.revealEntry, id)
-        .roundBar(actions, bar, took: took, newest: newest)
+        .environment(\.revealEntry, entry.id)
+        .roundBar(actions, bar, newest: newest)
         .transition(fadesIn ? .entry : .identity)
     }
 
-    private var actions: MessageActions { MessageActions(text: text, kind: .reply, session: MessageSession(session)) }
+    private var actions: MessageActions { MessageActions(text: entry.text, kind: .reply, session: MessageSession(session)) }
 }
 
 
