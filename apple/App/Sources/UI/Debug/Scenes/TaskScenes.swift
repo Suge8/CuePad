@@ -1,6 +1,6 @@
 #if DEBUG
 extension DebugSceneEntry {
-    /// task：打开一条任务的气泡（没有落点、在上方居中）。Mac 是本项目第一条没完成的顶层任务，iOS 是进行中的第一条；`-CuePadTask <标题开头>` 指定那一条（配 `-CuePadCanvasSteps YES` 有一条子任务都还没开工的"画布缩放锚点跟随指针"）。
+    /// task：打开一条任务的气泡（没有落点、在上方居中）。Mac 是本项目第一条没完成的顶层任务，iOS 是第一条有标题的，进行中的在前；`-CuePadTask <标题开头>` 指定那一条（配 `-CuePadCanvasSteps YES` 有一条子任务都还没开工的"画布缩放锚点跟随指针"）。
     /// more（iOS）：进行中第一条的"⋯ 更多"气泡（任务行左滑那一下，没有落点），`-CuePadTurnCycle YES` 配 more、task、search 就绪后来回翻页、换范围。
     static let task = DebugSceneEntry("task", "more") { workspace, _ in
         try await DebugScene.openTaskScene(workspace)
@@ -20,7 +20,7 @@ extension DebugScene {
                 workspace.moreCard = CardMoreRequest(card: task, opens: false, source: .unanchored)
             }
         } else {
-            await openTask(workspace) { $0.status == .inProgress }
+            await openTask(workspace) { !$0.body.isEmpty }
         }
         #endif
     }
