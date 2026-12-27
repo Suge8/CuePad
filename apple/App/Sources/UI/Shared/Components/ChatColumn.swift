@@ -38,7 +38,7 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
         GeometryReader { proxy in
             let size = proxy.size, window = self.window(size), first = ids.count - window
             let margin = ChatLayout.margin(size.width, readingWidth: readingWidth, inset: inset)
-            ChatScroll(followKey: followKey, readingWidth: readingWidth, inset: inset, follow: $follow, holding: holding, below: below, reading: reading) {
+            ChatScroll(readingWidth: readingWidth, inset: inset, follow: $follow, holding: holding, below: below, reading: reading) {
                 content(ChatWindow(column: column, count: window, earlier: first > 0 ? paging.step(size, first) : 0) { showEarlier(size) })
                     .environment(\.chatMargin, margin)
             }

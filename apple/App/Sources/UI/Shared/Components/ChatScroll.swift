@@ -15,8 +15,7 @@ import SwiftUI
 /// `.scrollView` 坐标空间两种边一样不含，对话里按它量的（`CueEndProbe`）不变。
 /// Mac 上不画系统滚动条，来回靠右下角的两步（`ChatSteps`）：按"显示滚动条"的系统设置，它要么是常驻的一根粗灰条，
 /// 要么是悬浮的、栏露出时亮一下再在主线程逐帧淡掉（约 250ms、千万条指令，每露出一次一回）。手机上的滚动指示条细、只在滚时出现，照系统。
-struct ChatScroll<Content: View, Key: Equatable>: View {
-    let followKey: Key
+struct ChatScroll<Content: View>: View {
     let readingWidth: CGFloat
     let inset: CGFloat
     let follow: Binding<ChatFollow>
