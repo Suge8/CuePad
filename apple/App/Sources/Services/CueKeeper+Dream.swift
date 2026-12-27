@@ -15,6 +15,7 @@ extension CueKeeper {
                 }
                 while let heard = progress.heard {
                     for await idle in Observations({ self.turn == nil }) where idle { break }
+                    guard !Task.isCancelled else { return }
                     tried = await dream(after: heard, tried: max(tried, heard))
                     if progress.heard == heard { break }
                 }
