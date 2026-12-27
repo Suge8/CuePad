@@ -25,8 +25,8 @@ nonisolated final class ChatOffset: Sendable {
         /// 滚动视图滚了多远：顶上空着的那截不是滚出来的
         var scrolled: CGFloat { read - min(0, end) }
 
-        /// 可见区再挪 `shift` 之后离最新处够不够近，算贴着最新；往上只到头，同真的去挪时（`ContentLift.scroll`）。只在这里判，只在最后取整一次
-        func near(after shift: CGFloat) -> Bool { (newest - max(seen.minY + shift, min(seen.minY, 0, newest))).rounded() <= ChatFollow.slack }
+        /// 跟过去之后离最新处够不够近，算贴着最新。只在这里判，只在最后取整一次
+        var near: Bool { (newest - seen.minY - shift).rounded() <= ChatFollow.slack }
     }
 
     /// 只在它变了时交给 `ChatScroll`，滚动时每帧不碰页面的状态；所以可见区自己的尺寸与位置（每帧都变）只记在 `Place`，不进这里。
@@ -50,15 +50,17 @@ nonisolated final class ChatOffset: Sendable {
     private var now: Place { place.withLock { $0 } }
     var read: CGFloat { now.read }
     var end: CGFloat { now.end }
-    var near: Bool { let now = now; return now.near(after: now.shift) }
+    var near: Bool { now.near }
     var container: CGFloat { now.container }
 
     /// 露着 `seen` 这一片、内容高 `total`（其中浮着的那块占 `floating`）：记下来，报出读数
     func reading(_ seen: CGRect, of total: CGFloat, floating: CGFloat, wrap: Wrap, anchor: ChatAnchor, keeping: Bool) -> Reading {
-        let tracked = anchor.track(read: seen.minY, height: seen.height, keeping: keeping), now = Place(seen: seen, total: total, shift: tracked.shift, wrap: wrap)
+        var now = Place(seen: seen, total: total, wrap: wrap)
+        let tracked = anchor.track(read: seen.minY, height: seen.height, newest: now.newest, keeping: keeping)
+        now.shift = tracked.shift
         place.withLock { $0 = now }
         return Reading(
-            nearNewest: now.near(after: tracked.shift), nearOldest: seen.minY + tracked.shift < seen.height, height: (total - floating).rounded(), floating: floating,
+            nearNewest: now.near, nearOldest: seen.minY + now.shift < seen.height, height: (total - floating).rounded(), floating: floating,
             anchor: tracked, sideways: seen.minX.rounded())
     }
 

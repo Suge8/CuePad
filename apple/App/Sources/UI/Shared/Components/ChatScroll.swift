@@ -85,6 +85,10 @@ struct ChatScroll<Content: View>: View {
                     // 还在滚就撤掉了（甩着翻时离开，会话页趁不在眼前整段重摆）：停下的那一下不再报来
                     .onDisappear { if follow.wrappedValue.scrolling { follow.wrappedValue.scrolling = false } }
                     .onChange(of: follow.wrappedValue.scrolling) { catchUp() }
+                    #if os(iOS)
+                    // 可见区带着动画变高变矮（顶上滑出一条）、内容刚好比一屏多一点时，系统贴底贴到收尾那几帧会松手，差几点又都算贴着，没有读数报来
+                    .onChange(of: proxy.size.height) { settle(reader, after: Motion.Glide.duration) }
+                    #endif
                     .onChange(of: holding) {
                         let slides = follow.wrappedValue.holdingChanged(holding, sliding: sliding != nil)
                         if holding, let sliding {

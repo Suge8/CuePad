@@ -159,10 +159,8 @@ private struct ChatSegment: View, Equatable {
     private static var turnGap: CGFloat { Spacing.block }
 
     var body: some View {
-        ChatRows(ids: items.map(\.id), spacing: Conversation.spacing) {
-            ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                row(item, last: !(items.indices.contains(index + 1) && items[index + 1].role.isOutgoing)).benchSpot(item.id)
-            }
+        ChatRows(Array(items.enumerated()), id: \.element.id, spacing: Conversation.spacing) { index, item in
+            row(item, last: !(items.indices.contains(index + 1) && items[index + 1].role.isOutgoing)).benchSpot(item.id)
         }
     }
 

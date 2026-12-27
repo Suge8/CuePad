@@ -18,8 +18,8 @@ extension ChatScroll {
         let onScreen = lift.travels ? self.onScreen.union(reading.anchor.onScreen) : reading.anchor.onScreen
         if onScreen != self.onScreen { self.onScreen = onScreen }
         if self.reading.above != reading.anchor.above { self.reading.above = reading.anchor.above }
-        let (moved, follows) = anchor.take()
-        if follows, moved != 0 { lift.scroll(by: moved - spare) }
+        let (moved, from, follows) = anchor.take()
+        if follows, moved != 0 { lift.scroll(by: moved - spare, from: from) }
         if follow.wrappedValue.prepending, taller > 0 {
             // 上面排开的一批到了。离最早那头还近不近当场定，再排哪一批不看之后的读数来得早晚：没贴着最新时按跟过正在读的那一条之后的位置
             // （读数已按它算）；贴着最新时正在读的就是最新处，停回新的最新处（打开时顶栏边距刚生效、系统把偏移放回了顶上，读数也不在最新处）

@@ -27,7 +27,7 @@ struct Fold<Label: View, Content: View>: View {
 /// 钮在底边：折着时也露一截（`content(false)`），展开是 `content(true)`。开合时钮与它底下的都不动、内容朝上长：钮留在指针下，再点一下原样收回。
 /// 高是一帧帧真的在变（`Unfolding`），不是排版一步到位、画面补间：对话的滚动区按底边锚定只认真的内容高，补间的那种它第一帧就把偏移挪到头，
 /// 再靠整段上滑（`ContentLift`）补回来，两条曲线对不上，钮底下的那些先被推下去再回来。
-/// 每排一次报一次这回因开合高了多少（`ChatAnchor.rose`），滚动区只跟这一截。否决的方案：开合前后各报一声、当中总高变多少都算它的——
+/// 每走一步先说一声（`ChatAnchor.rises`），滚动区这一步跟着它的下沿走。否决的方案：开合前后各报一声、当中总高变多少都算它的——
 /// 这当口末尾来的也算了进去，正在读的被推走；动画报走完时最后一步常还没落地，又漏掉一截。
 struct RisingFold<Label: View, Content: View>: View {
     @Binding var open: Bool
@@ -37,10 +37,11 @@ struct RisingFold<Label: View, Content: View>: View {
     @ViewBuilder let label: Label
     @ViewBuilder let content: (_ unfolded: Bool) -> Content
     @Environment(\.chatAnchor) private var anchor
+    @Environment(\.chatRow) private var row
 
     var body: some View {
         VStack(alignment: alignment, spacing: 0) {
-            Unfolding(phase: open ? 1 : 0, folded: content(false), unfolded: content(true), rose: { [anchor] in anchor?.rose(by: $0) }).clipsFold()
+            Unfolding(phase: open ? 1 : 0, folded: content(false), unfolded: content(true), rises: { [anchor, row] in anchor?.rises(in: row, since: $0) }).clipsFold()
             FoldToggle(open: open, toggles: toggles, press: press) {
                 withAnimation(Motion.glide) { open.toggle() }
             } label: {
@@ -85,7 +86,7 @@ private struct Unfolding<Content: View>: View, Animatable {
     var phase: CGFloat
     let folded: Content
     let unfolded: Content
-    let rose: @Sendable (CGFloat) -> Void
+    let rises: @Sendable (Int?) -> Int?
 
     var animatableData: CGFloat {
         get { phase }
@@ -93,7 +94,7 @@ private struct Unfolding<Content: View>: View, Animatable {
     }
 
     var body: some View {
-        UnfoldingHeight(phase: phase, rose: rose) {
+        UnfoldingHeight(phase: phase, rises: rises) {
             VStack(alignment: .leading, spacing: 0) { folded }.opacity(phase > 0 ? 0 : 1).readerHidden(phase > 0)
             if phase > 0 { VStack(alignment: .leading, spacing: 0) { unfolded } }
         }
@@ -102,27 +103,33 @@ private struct Unfolding<Content: View>: View, Animatable {
 
 private struct UnfoldingHeight: Layout {
     let phase: CGFloat
-    let rose: @Sendable (CGFloat) -> Void
+    let rises: @Sendable (Int?) -> Int?
 
-    /// 上一次摆时开到几成、多高。开到几成没变、高却变了的是里面的内容自己变的，不算
-    typealias Placed = (phase: CGFloat, height: CGFloat)
+    /// 上一次量时开到几成；半开着时还有这一趟从何时起（`ChatAnchor.rises`）
+    typealias Step = (phase: CGFloat, since: Int?)
 
-    func makeCache(subviews: Subviews) -> Placed? { nil }
+    func makeCache(subviews: Subviews) -> Step? { nil }
 
-    func updateCache(_ cache: inout Placed?, subviews: Subviews) {}
+    func updateCache(_ cache: inout Step?, subviews: Subviews) {}
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Placed?) -> CGSize {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Step?) -> CGSize {
+        // 半开着时为别的重排（改宽）也算一步
+        let half = phase > 0 && phase < 1
+        if let last = cache, half || last.phase != phase {
+            let since = rises(last.since)
+            cache = (phase, half ? since : nil)
+        } else {
+            cache = (phase, nil)
+        }
         let sizes = subviews.map { $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) }
         guard let folded = sizes.first, let unfolded = sizes.last else { return .zero }
         return CGSize(width: max(folded.width, unfolded.width), height: folded.height + (unfolded.height - folded.height) * phase)
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Placed?) {
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Step?) {
         for subview in subviews {
             subview.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(width: bounds.width, height: nil))
         }
-        if let last = cache, last.phase != phase { rose(bounds.height - last.height) }
-        cache = (phase, bounds.height)
     }
 }
 
