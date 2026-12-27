@@ -49,7 +49,7 @@ struct CommandLineToolRow: View {
         case .installed:
             return switch tool.pathIncludesLinkDirectory {
             case true?: (.calm, Dotted("\(tool.linkDirectoryDisplay)/cuepad"))
-            case false?: (.notice, Dotted(String(localized: "cuepad 不可用：\(tool.linkDirectoryDisplay) 不在 PATH 里")))
+            case false?: (.notice, Dotted(String(localized: "\(tool.linkDirectoryDisplay) 不在 PATH 里")))
             case nil: (.notice, Dotted(String(localized: "无法读取终端的 PATH，请确认其中包含 \(tool.linkDirectoryDisplay)")))
             }
         }

@@ -62,8 +62,8 @@ nonisolated struct SyncSummary: Equatable {
     private static func describe(_ decision: SyncDecision) -> String {
         switch decision {
         case .accountSwitched: String(localized: "iCloud 账号已更换，本机数据属于上一个账号")
-        case .cloudDataDeleted: String(localized: "CuePad 的 iCloud 数据已在系统设置里删除。本机数据还在，同步已暂停")
-        case .cloudDataReset: String(localized: "有设备删除了全部数据，iCloud 已清空。本机数据还在，同步已暂停")
+        case .cloudDataDeleted: String(localized: "CuePad 的 iCloud 数据已在系统设置里删除。本机数据还在")
+        case .cloudDataReset: String(localized: "有设备删除了全部数据，iCloud 已清空。本机数据还在")
         }
     }
 }

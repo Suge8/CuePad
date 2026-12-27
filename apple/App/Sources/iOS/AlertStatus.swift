@@ -25,7 +25,7 @@ struct AlertStatus: Equatable {
         case (_, _, .offline):
             self = Self(.calm, "等待连接 iCloud", "没有网络或 iCloud 暂时不可用，连接后自动开启")
         case (_, .registered, .active):
-            self = Self(.calm, "已开启锁屏通知", nil)
+            self = Self(.calm, "通知已开启", nil)
         default:
             self = Self(.calm, "正在开启…", nil)
         }

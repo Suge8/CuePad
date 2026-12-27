@@ -22,7 +22,7 @@ final class SyncChoices {
              Choice(title: String(localized: "用云端数据替换本机…"), consequence: String(localized: "丢弃本机的灵感、任务、项目与图片，从当前账号的云端重新下载")),
              String(localized: "本机的灵感、任务、项目与图片会删除，无法恢复"), String(localized: "用云端数据替换本机"))
         case .cloudDataReset, .cloudDataDeleted:
-            (Choice(title: String(localized: "把本机数据传回 iCloud"), consequence: String(localized: "本机的灵感、任务、项目与附件会重新上传，其他设备也会收到")),
+            (Choice(title: String(localized: "上传本机数据"), consequence: String(localized: "本机的灵感、任务、项目与附件会重新上传，其他设备也会收到")),
              Choice(title: String(localized: "清空本机…"), consequence: String(localized: "同时清空本机，与 iCloud 一致")),
              String(localized: "本机的灵感、任务、项目、附件与 Cue 的记忆会删除，无法恢复"), String(localized: "清空本机"))
         }
