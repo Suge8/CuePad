@@ -16,7 +16,9 @@ struct ChatFill: Layout {
         return CGSize(width: size.width, height: max(size.height, screen))
     }
 
+    // 从上沿量，不从底边：滚动区把总高对齐到整点，按底边摆的话内容一帧帧变高时上沿跟着差半点来回错
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: CGPoint(x: bounds.minX, y: bounds.maxY), anchor: .bottomLeading, proposal: proposal)
+        guard let child = subviews.first else { return }
+        child.place(at: CGPoint(x: bounds.minX, y: bounds.minY + max(0, screen - child.sizeThatFits(proposal).height)), proposal: proposal)
     }
 }

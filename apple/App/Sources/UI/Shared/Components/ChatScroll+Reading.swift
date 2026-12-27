@@ -14,13 +14,14 @@ extension ChatScroll {
         // 之前离满一屏还差多少：整段贴着底，顶上空着这么多。长出来的先填它，整段自己往上挪；填满了才滚得动
         let spare = max(0, place.container - last.height - last.floating), taller = reading.height - last.height
         // 钮在底边的折叠在开合（`RisingFold`）：这一段的高不是在末尾长出来的，它底下的留在原处，不滑、不留白。
-        // 贴着最新时底边锚定已经做到；没贴着时系统的底边锚定不管，每帧把偏移跟上变的那一截。离最新处多远按跟上之后的算：
-        // 收得快时一帧矮下去几十点，按跟上之前的算就成了已经滚到最新处，接着整段被拽下去
+        // 贴着最新时底边锚定已经做到；没贴着时系统的底边锚定不管，每帧把偏移跟上变的那一截（不取整：一帧差半点，收到一半就越过贴底的线）。
+        // 离最新处够不够近按跟上之后的算：收得快时一帧矮下去几十点，按跟上之前的算就成了已经滚到最新处，接着整段被拽下去
         let unfolding = follow.wrappedValue.growsUp
         var near = reading.nearNewest
-        if unfolding, !pinned, taller != 0 {
-            lift.scroll(by: taller - spare)
-            near = max(0, place.end) - max(0, place.scrolled + taller - spare) <= ChatFollow.slack
+        if unfolding, !pinned, let before {
+            let rose = max(-place.scrolled, place.total - reading.floating - (before.place.total - last.floating) - spare)
+            lift.scroll(by: rose)
+            near = place.near(after: rose)
         }
         let glides = before?.place.wrap == place.wrap
         // 正滑过去时出发的那一处还露着，不换成空白

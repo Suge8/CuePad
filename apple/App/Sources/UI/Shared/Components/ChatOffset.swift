@@ -14,8 +14,8 @@ nonisolated final class ChatOffset: Sendable {
         /// 露着的那一片，与内容多高
         var seen = CGRect.zero
         var total: CGFloat = 0
-        /// 够不够近，算贴着最新：只在这里判
-        var near = true
+        /// 正在读的挪了、可见区还没跟过去的那一截（`ChatAnchor.Tracked`）
+        var shift: CGFloat = 0
         var wrap = Wrap()
         /// 停在最新处时露着的从哪起
         var newest: CGFloat { total - seen.height }
@@ -24,6 +24,9 @@ nonisolated final class ChatOffset: Sendable {
         var container: CGFloat { seen.height.rounded() }
         /// 滚动视图滚了多远：顶上空着的那截不是滚出来的
         var scrolled: CGFloat { read - min(0, end) }
+
+        /// 可见区再挪 `shift` 之后离最新处够不够近，算贴着最新。只在这里判，只在最后取整一次
+        func near(after shift: CGFloat) -> Bool { (newest - seen.minY - shift).rounded() <= ChatFollow.slack }
     }
 
     /// 只在它变了时交给 `ChatScroll`，滚动时每帧不碰页面的状态；所以可见区自己的尺寸与位置（每帧都变）只记在 `Place`，不进这里。
@@ -47,17 +50,16 @@ nonisolated final class ChatOffset: Sendable {
     private var now: Place { place.withLock { $0 } }
     var read: CGFloat { now.read }
     var end: CGFloat { now.end }
-    var near: Bool { now.near }
+    var near: Bool { let now = now; return now.near(after: now.shift) }
     var container: CGFloat { now.container }
 
     /// 露着 `seen` 这一片、内容高 `total`（其中浮着的那块占 `floating`）：记下来，报出读数
     func reading(_ seen: CGRect, of total: CGFloat, floating: CGFloat, wrap: Wrap, anchor: ChatAnchor, keeping: Bool) -> Reading {
-        let tracked = anchor.track(read: seen.minY, height: seen.height, keeping: keeping), settled = seen.minY + tracked.shift
-        let near = (total - settled - seen.height).rounded() <= ChatFollow.slack
-        place.withLock { $0 = Place(seen: seen, total: total, near: near, wrap: wrap) }
+        let tracked = anchor.track(read: seen.minY, height: seen.height, keeping: keeping), now = Place(seen: seen, total: total, shift: tracked.shift, wrap: wrap)
+        place.withLock { $0 = now }
         return Reading(
-            nearNewest: near, nearOldest: settled < seen.height, height: (total - floating).rounded(), floating: floating, anchor: tracked,
-            sideways: seen.minX.rounded())
+            nearNewest: now.near(after: tracked.shift), nearOldest: seen.minY + tracked.shift < seen.height, height: (total - floating).rounded(), floating: floating,
+            anchor: tracked, sideways: seen.minX.rounded())
     }
 
     /// 此刻露着哪一片，与上一次交到手里的

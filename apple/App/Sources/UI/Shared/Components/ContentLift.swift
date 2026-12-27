@@ -19,10 +19,10 @@ import SwiftUI
     /// 滑多少按屏上画着的算，不按长高了多少（`rising`）：系统会漏报读数，漏掉的那一截已经画在新位置上，照长高的滑就是整段沉下去又上来。
     /// 键盘升降时反过来：系统带着动画挪滚动位置，屏上画着的还在半路，那一段它自己走完，算进来就是先跳开再滑回来。
     func follow(to y: CGFloat, above: CGFloat, rising: CGFloat, glides: Bool) {
-        guard let window else { return }
+        guard let window, let shown else { return }
         let y = max(0, y) - top, drawn = (window.presentation() ?? window).bounds.minY
         let driven = window.animationKeys()?.contains { $0.hasPrefix("bounds") } ?? false, way = driven ? rising : y - drawn - told - above
-        stand(at: y)
+        if abs(shown.minY - y) > 0.5 { stand(at: y) }
         told = y - drawn
         if glides { slide(by: way) }
     }
@@ -158,13 +158,18 @@ import SwiftUI
     /// 直接改平台滚动视图的偏移，在内容变高的这次更新里生效、这一帧就画在原处，正滚着（触控板的惯性、滚轮、手指拖着）也接着从新的位置滚。
     /// 否决的方案：SwiftUI 的滚动位置（`ScrollPosition.scrollTo(y:)`）晚一次更新才用上，Mac 上正滚着时常被滚动盖掉：正在读的被推下去一整段，
     /// 离最早那头仍不到一屏、不再排开更早的，停在"更早的 N 条"上；按底边锚定（`defaultScrollAnchor(_:for: .sizeChanges)`）正滚着时系统不管。
-    /// 往上只到头。
+    /// 往上只到头。平台把偏移对齐到像素，没挪到的零头留到下一次一起挪：折叠一帧帧开合时每帧丢一点的话，走完就差出大半点，刚离开最新处的又算贴着了。
     func scroll(by height: CGFloat) {
-        if let shown { stand(at: max(shown.minY + height, min(shown.minY, -top))) }
+        guard let shown else { return }
+        let y = max(shown.minY + height + owing, min(shown.minY, -top))
+        stand(at: y)
+        let left = y - (self.shown?.minY ?? y)
+        owing = abs(left) < 1 ? left : 0
     }
+    private var owing: CGFloat = 0
 
     private func stand(at y: CGFloat) {
-        guard let shown, abs(shown.minY - y) > 0.5 else { return }
+        guard let shown, shown.minY != y else { return }
         #if os(iOS)
         place(at: y)
         #else
@@ -276,56 +281,4 @@ import SwiftUI
 
     func stopCoasting() {}
     #endif
-
-    struct Anchor {
-        let lift: ContentLift
-    }
-
-    final class Probe: PlatformView {
-        #if os(macOS)
-        /// 系统在挪头一下之前就报滚起来了，滚完（连惯性）再报一次；滚动视图没有属性可读
-        fileprivate private(set) var scrolled = false
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            NotificationCenter.default.removeObserver(self)
-            scrolled = false
-            guard let scroll = enclosingScrollView else { return }
-            NotificationCenter.default.addObserver(self, selector: #selector(began), name: NSScrollView.willStartLiveScrollNotification, object: scroll)
-            NotificationCenter.default.addObserver(self, selector: #selector(ended), name: NSScrollView.didEndLiveScrollNotification, object: scroll)
-        }
-
-        @objc private func began() { scrolled = true }
-        @objc private func ended() { scrolled = false }
-
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-        #endif
-    }
 }
-
-#if os(iOS)
-typealias PlatformView = UIView
-typealias PlatformWindow = UIWindow
-extension ContentLift.Anchor: UIViewRepresentable {
-    func makeUIView(context: Context) -> ContentLift.Probe {
-        let probe = ContentLift.Probe()
-        probe.isUserInteractionEnabled = false
-        lift.probe = probe
-        return probe
-    }
-
-    func updateUIView(_ probe: ContentLift.Probe, context: Context) {}
-}
-#else
-typealias PlatformView = NSView
-typealias PlatformWindow = NSWindow
-extension ContentLift.Anchor: NSViewRepresentable {
-    func makeNSView(context: Context) -> ContentLift.Probe {
-        let probe = ContentLift.Probe()
-        lift.probe = probe
-        return probe
-    }
-
-    func updateNSView(_ probe: ContentLift.Probe, context: Context) {}
-}
-#endif
