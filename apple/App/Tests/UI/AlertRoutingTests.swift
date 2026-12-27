@@ -137,14 +137,14 @@ struct AlertRoutingTests {
         try await eventually("读到它在等你") { app.services.sessionFeed.board.held.count == 1 }
         let window = try ShownWindow(IOSRoot(services: app.services).environment(alertCenter()).environment(\.scenePhase, .active))
         defer { window.close() }
-        try await eventually("Cue 举着那一件") { window.button("看对话") != nil }
+        try await eventually("Cue 举着那一件") { window.button("查看对话") != nil }
 
         let said = try await store.addCueMessage(.cue, text: "证书过期了")
-        try await eventually("看得出有新消息") { window.button("看对话，有新消息") != nil }
+        try await eventually("看得出有新消息") { window.button("查看对话，有新消息") != nil }
         await quietPeriod(CueViewing.dwell * 2)
         #expect(try await store.cueUnread() == [said.id], "举着的时候不算看过")
 
-        #expect(try #require(window.button("看对话，有新消息")).accessibilityActivate())
+        #expect(try #require(window.button("查看对话，有新消息")).accessibilityActivate())
         try await eventually("对话露出来") { await window.shows("证书过期了") }
         #expect(try await store.cueUnread() == [said.id], "刚翻到，还没停够")
         try await eventually("停够了") { try await store.cueUnread().isEmpty }

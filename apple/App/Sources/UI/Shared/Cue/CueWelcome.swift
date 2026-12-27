@@ -35,7 +35,7 @@ struct CueWelcome: View {
                 Button(SyncSummary.settingsTitle) { openURL(SyncSummary.settings) }.buttonStyle(ControlButtonStyle(kind: .primary))
             }
         case .install:
-            ShareLink(item: CueSettings.macDownload) { Label("发出 Mac 版的下载链接", icon: .share) }
+            ShareLink(item: CueSettings.macDownload) { Label("发送 Mac 版下载链接", icon: .share) }
                 .buttonStyle(ControlButtonStyle(kind: .primary))
         case .agents:
             EmptyView()
@@ -54,7 +54,7 @@ struct CueWelcome: View {
                 }
             }
             let others = hosts.filter { $0.id != host?.id }
-            if host != nil, !others.isEmpty { hostMenu(others, title: String(localized: "选别的 Mac"), kind: .glass) }
+            if host != nil, !others.isEmpty { hostMenu(others, title: String(localized: "选择其他 Mac"), kind: .glass) }
         }
         .disabled(model.enabling != nil)
     }

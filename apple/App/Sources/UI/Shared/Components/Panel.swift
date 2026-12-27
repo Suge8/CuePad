@@ -98,7 +98,6 @@ private struct Shown: Identifiable { let id = true }
 
 extension View {
     /// 从这个控件长出的气泡，开着时一直跟着它。
-    /// 系统导航栏里的项用不了它（栏里的项建好之后系统不再跑它上面的 `onChange`）：栏里的问号由钮自己量框交出气泡（`BarHelpButton`）。
     func bubble(_ shown: Binding<BubbleSwitch>, width: BubblePlacement.Width = .fitting, @ViewBuilder content: @escaping () -> some View) -> some View {
         modifier(ControlBubble(isPresented: shown.open, width: width, panel: content))
     }

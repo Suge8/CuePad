@@ -29,24 +29,16 @@ struct NotificationRows: View {
         #else
         PushStatusRow(alerts: alerts)
         #endif
-        alertRow("等你回答时", kind: .waitingForUser, note: "Agent 在等你回答，或 Cue 有急事")
+        alertRow("等你回答时", kind: .waitingForUser)
         #if os(iOS)
             .observing(services.store, into: $muted, onError: workspace.fail) { try $0.pushAlertsMuted() }
         #endif
-        alertRow("有新回复时", kind: .awaitsReply, note: "Agent 做完了、轮到你看；Cue 值班时只提示它留给你的")
+        alertRow("有新回复时", kind: .awaitsReply)
     }
 
-    private func alertRow(_ title: LocalizedStringResource, kind: AlertKind, note: LocalizedStringResource) -> some View {
+    private func alertRow(_ title: LocalizedStringResource, kind: AlertKind) -> some View {
         SettingRow(title: title) {
             Toggle(String(localized: title), isOn: isOn(kind)).labelsHidden()
-        } help: {
-            SettingBubble(title: title) {
-                Text(verbatim: String(localized: note))
-                #if os(iOS)
-                Text(verbatim: String(localized: "App 开着时的横幅也归它管"))
-                Text(verbatim: String(localized: "手机与 iPad 共用这个开关：推送经你的 iCloud 发来，同一个账号的一起收"))
-                #endif
-            }
         }
     }
 
@@ -68,7 +60,7 @@ struct NotificationRows: View {
     @ViewBuilder private var permission: some View {
         switch alerts.authorization {
         case .notDetermined:
-            SettingRow(title: "系统通知", tone: .notice, status: Dotted(String(localized: "还没开启"))) {
+            SettingRow(title: "系统通知", tone: .notice, status: Dotted(String(localized: "未开启"))) {
                 Button("开启") { Task { await alerts.requestAuthorization() } }.settingAction()
             }
         case .denied:
@@ -98,16 +90,9 @@ private struct PushStatusRow: View {
             authorization: alerts.authorization, registration: alerts.registration, subscription: services.syncing.state.alerts, cue: workspace.cue.name)
         let status = DebugHooks.pinnedAlerts ?? live
         let detail = status.detail.map { Dotted($0) }
-        if let diagnostics = status.diagnostics {
-            SettingRow(title: .verbatim(status.title), tone: status.tone, status: detail, titleIsState: true) {
-                action(status.action)
-            } help: {
-                SettingBubble(title: "详情") {
-                    Text(diagnostics).font(Typography.caption.monospaced()).alwaysSelectable()
-                }
-            }
-        } else {
-            SettingRow(title: .verbatim(status.title), tone: status.tone, status: detail, titleIsState: true) { action(status.action) }
+        SettingRow(title: .verbatim(status.title), tone: status.tone, status: detail, titleIsState: true) {
+            if let diagnostics = status.diagnostics { SettingDetails(text: diagnostics) }
+            action(status.action)
         }
     }
 

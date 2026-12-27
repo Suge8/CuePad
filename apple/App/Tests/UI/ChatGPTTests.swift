@@ -74,7 +74,7 @@ struct ChatGPTTests {
             #expect(history.messages.contains { $0.text == "PARTIAL_REPLY" })
         }
         if prompt == "[[quota]]" {
-            #expect(workspace.shownOnPage(state, delivery: nil).label == "达到用量限制")
+            #expect(workspace.shownOnPage(state, delivery: nil).label == "已达额度上限")
             #expect(state.usageURL?.absoluteString == "https://chatgpt.com/settings/usage")
         }
         if prompt == "[[403]]" {

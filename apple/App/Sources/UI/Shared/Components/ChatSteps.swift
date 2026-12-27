@@ -27,7 +27,7 @@ struct ChatSteps<Key: Equatable>: View {
             if previous != nil || down {
                 VStack(spacing: 0) {
                     if previous != nil { button(.previous, label: ChatStep.previous.title) }
-                    if down { button(.latest, label: !away ? "看要你定的" : unseen ? "回到最新，有新内容" : ChatStep.latest.title) }
+                    if down { button(.latest, label: !away ? "查看等你的" : unseen ? "回到最新，有新内容" : ChatStep.latest.title) }
                 }
                 .chatSteps(bottom: bottomInset)
                 .transition(Motion.pop)
@@ -133,9 +133,9 @@ struct ChatStepRequest: Equatable {
 enum ChatStep: Int {
     case previous, latest
 
-    var title: LocalizedStringResource { self == .previous ? "上一条你说的" : "回到最新" }
+    var title: LocalizedStringResource { self == .previous ? "你的上一条" : "回到最新" }
     var menuTitle: LocalizedStringResource {
-        self == .previous ? LocalizedStringResource("上一条你说的", table: "Menu") : LocalizedStringResource("回到最新", table: "Menu")
+        self == .previous ? LocalizedStringResource("你的上一条", table: "Menu") : LocalizedStringResource("回到最新", table: "Menu")
     }
     var icon: Icon { self == .previous ? .toPrevious : .toLatest }
     var key: KeyEquivalent { self == .previous ? .upArrow : .downArrow }

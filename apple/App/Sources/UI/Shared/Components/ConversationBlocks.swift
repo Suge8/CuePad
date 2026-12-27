@@ -25,7 +25,7 @@ struct BlankChat: View {
 
     var body: some View {
         GeometryReader { proxy in
-            EmptyState(mascot: .welcome, title: "还没说过话", message: "在下面说第一句")
+            EmptyState(mascot: .welcome, title: "还没有消息", message: "输入第一条消息")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.horizontal, ChatLayout.margin(proxy.size.width, readingWidth: readingWidth, inset: inset))
         }

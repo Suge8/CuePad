@@ -43,7 +43,7 @@ extension AgentLibrary {
     func fileName(_ file: LibraryFile) -> String? { self.file(file).map { URL(filePath: $0.textPath).lastPathComponent } }
 
     func detail(of file: LibraryFile, draft: FileDraft?) -> Dotted {
-        Dotted(fileName(file), draft?.shownState ?? (self.file(file)?.hash == nil ? String(localized: "还没有") : nil))
+        Dotted(fileName(file), draft?.shownState ?? (self.file(file)?.hash == nil ? String(localized: "未创建") : nil))
     }
 
     static func arrived(_ path: String, hash: String?, in texts: [String: String]?) -> String?? {

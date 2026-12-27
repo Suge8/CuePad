@@ -15,7 +15,7 @@ extension AppServices {
         startSessionFeed()
         startAccountQuotas()
         startForeground()
-        follow(stopping: { String(localized: "这台设备开着哪一页不再同步给 Mac") }) { [viewer] in try await viewer.keep() }
+        follow(stopping: { String(localized: "这台设备打开的页面已停止同步到 Mac") }) { [viewer] in try await viewer.keep() }
         followFront(viewer)
         startDiagnostics()
         follow { for await ready in Observations({ self.knowsActivityState }) where ready { await self.cueActivity?.syncReady() } }

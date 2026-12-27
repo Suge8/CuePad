@@ -42,11 +42,11 @@ nonisolated extension DeliveryShown.Transit {
 
     var note: String {
         switch self {
-        case .sending: String(localized: "你的话发送中")
-        case .sent: String(localized: "你的话已发出")
-        case .delivering: String(localized: "你的话送达中")
-        case .waking: String(localized: "你的话正在唤醒")
-        case .unconfirmed: String(localized: "你的话送达未确认")
+        case .sending: String(localized: "消息发送中")
+        case .sent: String(localized: "消息已发出")
+        case .delivering: String(localized: "消息送达中")
+        case .waking: String(localized: "正在唤醒")
+        case .unconfirmed: String(localized: "消息送达未确认")
         }
     }
 }

@@ -17,7 +17,7 @@ extension AgyRuntime {
             let (executable, arguments, environment) = try await launchable(["usage", "--json"])
             let ran = await ChildProcess.attemptKeepingErrors(executable, arguments, environment: environment, timeout: AgentTimeouts.probe)
             errors = ran.errors
-            guard case .finished(let status, let output) = ran.attempt else { throw AgyQuotaError.unreadable(String(localized: "agy usage 没有回应")) }
+            guard case .finished(let status, let output) = ran.attempt else { throw AgyQuotaError.unreadable(String(localized: "Antigravity 未返回额度")) }
             let windows = try Self.windows(output, status: status)
             bridge.emit(.quota(QuotaReport(provider: Self.quotaProvider, windows: windows, complete: true, account: Self.account, requestedAt: requestedAt)))
         } catch {
@@ -34,7 +34,7 @@ extension AgyRuntime {
         let windows = groups.compactMap { group in
             (group["buckets"]?.array ?? []).compactMap(weekly).max { $0.used < $1.used }
         }
-        guard !windows.isEmpty else { throw AgyQuotaError.unreadable(String(localized: "没有认得出的周额度")) }
+        guard !windows.isEmpty else { throw AgyQuotaError.unreadable(String(localized: "没有可识别的周额度")) }
         return windows.sorted { $0.used > $1.used }
     }
 
@@ -56,7 +56,7 @@ enum AgyQuotaError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unreadable(let why): String(localized: "Antigravity 的额度没读出来：\(why)")
+        case .unreadable(let why): String(localized: "Antigravity 的额度读取失败：\(why)")
         }
     }
 }

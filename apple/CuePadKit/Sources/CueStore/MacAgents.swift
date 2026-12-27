@@ -45,7 +45,7 @@ public struct MacAgents: Equatable, Sendable {
   public var whyNoBrain: String { Self.why(problems.filter(\.kind.canBeCue)) }
 
   private static func why(_ problems: [MacAgentProblem]) -> String {
-    problems.isEmpty ? String(localized: "还没查过有哪些 Agent 能用") : problems.map { "\($0.kind.name) \($0.reason)" }.joined(separator: " · ")
+    problems.isEmpty ? String(localized: "尚未检测可用的 Agent") : problems.map { "\($0.kind.name) \($0.reason)" }.joined(separator: " · ")
   }
 
   public static func recordID(host: String) -> UUID { DeterministicID.uuid("mac-agents/\(host)") }
@@ -87,8 +87,8 @@ public struct MacAgentProblem: Codable, Equatable, Sendable {
 
     public var description: String {
       switch self {
-      case .notInstalled: String(localized: "没装")
-      case .notLoggedIn: String(localized: "没登录")
+      case .notInstalled: String(localized: "未安装")
+      case .notLoggedIn: String(localized: "未登录")
       case .other(let text): text.text
       }
     }

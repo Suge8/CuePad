@@ -148,7 +148,7 @@ enum SetupStep: Equatable {
             let line = failure.map { Dotted($0) } ?? (terminal ? Dotted(String(localized: "在 \(kind.name) 里输入 /login")) : nil)
             return SetupLogin(action: terminal ? "打开终端" : "登录", line: line, failed: failure != nil, inProgress: false, help: terminal ? nil : "在浏览器里登录")
         case .loggingIn:
-            return SetupLogin(action: "重新登录", line: Dotted(String(localized: "在浏览器里登录完回到这里")), failed: false, inProgress: true, help: nil)
+            return SetupLogin(action: "重新登录", line: Dotted(String(localized: "在浏览器里登录后返回这里")), failed: false, inProgress: true, help: nil)
         default:
             return nil
         }

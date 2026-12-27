@@ -26,7 +26,10 @@ TODO = f"{APPLE}/.derived/strings-todo.json"
 APP_TARGETS = ("CuePad", "CuePadWidget", "CuePadShare", "CuePadNotify")  # 测试目标与命令行工具的字不上界面
 # 界面上不用的词 → 改成什么
 BANNED = {"可不填": "占位字不写这三个字，能不能空着由提交钮亮不亮说", "在跑": "正在干活写“工作中”，没休眠的会话写“开着”",
-          "推进中": "看板的列与任务的状态写“进行中”，“推进”只是交给 Cue 的一档", "结束会话": "让会话歇下写“休眠”", "活预览": "写“预览”"}
+          "推进中": "看板的列与任务的状态写“进行中”，“推进”只是交给 Cue 的一档", "结束会话": "让会话歇下写“休眠”", "活预览": "写“预览”",
+          "没能": "结果写“…失败：原因”，做不到写“无法…”", "这会儿": "写“暂时”", "开工": "写“开始”", "歇着": "写“空闲”",
+          "大脑": "写“模型”", "派发": "写“发送”", "观测": "写“更新”，没有数时写“暂无数据”", "用量": "写“额度”", "打电话": "写“通话”",
+          "会话条": "写“侧栏”", "取回": "写“恢复”", "撤不回": "写“无法撤回”", "连不上": "写“无法连接”", "叫醒": "写“唤醒”"}
 HAN = re.compile(r"[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]")
 SPEC = re.compile(r"%(?:\d+\$)?[-+ 0#]*\d*(?:\.\d+)?(?:hh|h|ll|l|q|z|t|j|L)?([@dDiuUxXoOfeEgGcCsSpaA%])")
 def intermediates(config):
@@ -72,6 +75,12 @@ def english(entry):
     if "stringUnit" in en:
         return [en["stringUnit"]["value"]] if en["stringUnit"]["state"] == "translated" else []
     return [v["stringUnit"]["value"] for v in en.get("variations", {}).get("plural", {}).values()]
+
+
+def retired(entry):
+    """代码里已经没有、但旧版写进库里的句子（ShownText 存的是键）：留着译文，各端才显示得出。xcstringstool 只清 stale 的，标 manual 的不动。
+    改 ShownText 的原文时，旧键在目录里标 extractionState manual，中文值写新的说法；直接删掉，英文界面的旧消息就露出中文。"""
+    return entry.get("extractionState") == "manual"
 
 
 def problems(key, entry):
@@ -219,7 +228,8 @@ def check():
            for _, d in stringsdata(["Debug-iphonesimulator"]) for t, strings in d["tables"].items() for s in strings
            if s["key"] not in catalogs.get(t, {})]
     bad += [f"「{k}」{why}" for c in catalogs.values() for k, e in c.items() if (why := problems(k, e))]
-    bad += [f"「{k}」写了{word}：{fix}" for k in catalogs["Localizable"] for word, fix in BANNED.items() if word in k]
+    bad += [f"「{k}」写了{word}：{fix}" for t in ("Localizable", "Menu") for k, e in catalogs[t].items() if not retired(e)
+            for word, fix in BANNED.items() if word in k]
     bad += [f"「{k}」的英文菜单项“{v}”里 {'、'.join(low)} 要大写：菜单项用标题式（系统插进同一张菜单的项是标题式），句中只有冠词、连词、短介词小写"
             for k, e in catalogs["Menu"].items() for v in english(e) if (low := lowercased(v))]
     bad = sorted(set(bad))

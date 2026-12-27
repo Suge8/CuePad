@@ -37,7 +37,7 @@ struct CueEvalFailoverTests {
             let health = rig.health
             let tasks = try await rig.store.cueBoard().tasks.map(\.task)
             let demo = try await rig.store.projects().first { $0.name == "演示" }
-            let switched = try await rig.count("我换到 \(to.runtime.name) 接着干"), errors = try await rig.count("这一轮出错了")
+            let switched = try await rig.count("我已换到 \(to.runtime.name) 继续"), errors = try await rig.count("这一轮出错了")
             let delivered = try await rig.store.cueMessages().first { $0.text == said }?.deliveredAt != nil
             return [
                 Check(.result, "你设定的那家不动（设置还是 Pi）", profile?.runtime == .known(.pi)),

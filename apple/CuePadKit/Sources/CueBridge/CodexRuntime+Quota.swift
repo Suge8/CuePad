@@ -54,6 +54,6 @@ extension CodexRuntime {
 enum CodexQuotaError: LocalizedError {
     case unreadable
 
-    var errorDescription: String? { String(localized: "Codex 没有报出额度窗口") }
+    var errorDescription: String? { String(localized: "Codex 没有返回额度") }
 }
 #endif

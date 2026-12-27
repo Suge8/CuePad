@@ -135,6 +135,6 @@ struct CueMove: Identifiable, Equatable {
 
     var id: String { to.id }
     var title: String { to.isHere ? String(localized: "让 \(cue) 改在这台 Mac 上运行？") : String(localized: "让 \(cue) 改在「\(to.name)」上运行？") }
-    var message: String { String(localized: "原来那台「\(from)」就不再运行 \(cue)。") }
-    var confirm: String { to.isHere ? String(localized: "改在这台运行") : String(localized: "改在「\(to.name)」运行") }
+    var message: String { String(localized: "「\(from)」会停止运行 \(cue)。") }
+    var confirm: String { to.isHere ? String(localized: "改在这台 Mac 运行") : String(localized: "改在「\(to.name)」运行") }
 }

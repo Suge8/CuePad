@@ -106,19 +106,16 @@ private struct LanguageRow: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        SettingRow(title: "语言", status: Dotted(String(localized: "重开后生效"))) {
+        SettingRow(title: "语言", status: Dotted(Self.how)) {
             button
-        } help: {
-            SettingBubble(title: "语言") {
-                #if os(macOS)
-                Text(verbatim: String(localized: "在「语言与地区」的「应用程序」中添加或选择 CuePad，再选择语言；移除 CuePad 可恢复跟随系统"))
-                Text(verbatim: String(localized: "会话回复框的文字与批注会保留；其他未发送内容请先保存或发出"))
-                #else
-                Text("退出不保留草稿中的卡片和图片")
-                #endif
-            }
         }
     }
+
+    #if os(macOS)
+    private static var how: String { String(localized: "在「应用程序」里选择，重启 App 后生效") }
+    #else
+    private static var how: String { String(localized: "重启 App 后生效") }
+    #endif
 
     private var button: some View {
         Button(AppLanguage.name, action: openSettings)

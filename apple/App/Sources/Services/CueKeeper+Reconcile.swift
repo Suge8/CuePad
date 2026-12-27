@@ -194,7 +194,7 @@ extension CueKeeper {
                 Self.log.notice("Cue 就地换不了（\(reason, privacy: .public)），换个大脑用选的设置")
                 updateShift { $0.retiring = true }
             } catch {
-                await broke(ShownText("换不了模型：\(ShownText(error).embedded)"))
+                await broke(ShownText("无法更换模型：\(ShownText(error).embedded)"))
             }
         case .starting, .running:
             break

@@ -21,7 +21,7 @@ extension MCPTests {
       for bad in [["agent": "pi"], ["agent": "opencode", "model": "big-pickle"], ["agent": "cursor"]] {
         try await server.refused("task", ["action": "start", "task": task.id.uuidString].merging(bad) { $1 })
       }
-      #expect(try await server.refused("task", ["action": "start", "task": task.id.uuidString, "agent": "pi"]).contains("Pi 没登录"))
+      #expect(try await server.refused("task", ["action": "start", "task": task.id.uuidString, "agent": "pi"]).contains("Pi 未登录"))
       #expect(try await store.deliveryRequests().isEmpty)
 
       let other = try await store.createTask("改文案", in: project.id)

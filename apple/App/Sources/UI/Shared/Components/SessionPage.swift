@@ -261,7 +261,7 @@ private struct SessionPageBody: View {
                         .replyNotes(session: session.id, messages: digest.messages)
                     #endif
                 } else {
-                    EmptyState(mascot: .search, title: "找不到这个会话", message: "Mac 上这个会话的文件可能已经删掉了")
+                    EmptyState(mascot: .search, title: "找不到这个会话", message: "这个会话在 Mac 上的文件可能已删除")
                         .padding(.horizontal, Spacing.page)
                         .frame(maxHeight: .infinity)
                 }

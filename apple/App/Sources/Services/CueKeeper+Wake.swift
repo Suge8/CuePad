@@ -22,7 +22,7 @@ extension CueKeeper {
                 do {
                     try await shift.brain.newSession()
                 } catch {
-                    await broke(ShownText("开不了新会话：\(ShownText(error).embedded)"))
+                    await broke(ShownText("无法新建会话：\(ShownText(error).embedded)"))
                     return false
                 }
                 Self.log.notice("Cue 换新：开了新会话")
@@ -74,7 +74,7 @@ extension CueKeeper {
             try await shift.brain.send(text, images: images, id: sending)
             return true
         } catch {
-            await broke(ShownText("发不进去：\(ShownText(error).embedded)"))
+            await broke(ShownText("发送失败：\(ShownText(error).embedded)"))
             return false
         }
     }
@@ -105,8 +105,8 @@ extension CueKeeper {
             do {
                 switch try await fetchAttachments(Set(keys), into: files, until: { try await timing.sleepUntil(deadline) }, using: { _ = try await fetchFile($0) }) {
                 case .arrived: failure = nil
-                case .expired: failure = ShownText("附件到期还没传到这台 Mac")
-                case .missing: failure = ShownText("附件取过了仍不在这台 Mac 上")
+                case .expired: failure = ShownText("附件未及时传到这台 Mac")
+                case .missing: failure = ShownText("附件下载后仍不在这台 Mac 上")
                 }
             } catch is CancellationError {
                 return
@@ -115,7 +115,7 @@ extension CueKeeper {
             }
             if let failure {
                 unfetchable.insert(message)
-                await say(.cue, ShownText("你发的附件没能交给我：\(failure.embedded)"))
+                await say(.cue, ShownText("你发的附件我没有收到：\(failure.embedded)"))
             }
             fetchingFiles[message] = nil
             input.yield(.kick)
@@ -129,7 +129,7 @@ extension CueKeeper {
         do {
             return try contents.flatMap { try $0.messageImages(from: store.files) }
         } catch {
-            await say(.cue, ShownText("你发的图没能交给我：\(ShownText(error).embedded)"))
+            await say(.cue, ShownText("你发的图片我没有收到：\(ShownText(error).embedded)"))
             return []
         }
     }

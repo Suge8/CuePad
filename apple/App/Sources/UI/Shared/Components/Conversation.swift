@@ -29,7 +29,7 @@ struct Conversation: View, Equatable {
         let newest = all.last { $0.role == .pi }?.id, last = all.last?.id, resting = resting
         ChatStack(spacing: Self.spacing) {
             if fetching {
-                Label("正在从 Mac 取对话…", icon: .fetching).font(Typography.meta).foregroundStyle(palette.ink3).frame(maxWidth: .infinity)
+                Label("正在从 Mac 读取…", icon: .fetching).font(Typography.meta).foregroundStyle(palette.ink3).frame(maxWidth: .infinity)
             }
             if all.allSatisfy(\.role.isOutgoing), let prompt = session.pendingPrompt ?? session.lastPrompt { RecapPreview(session: session, prompt: prompt) }
             ChatSegments(items: all, window: window, size: Self.segment, arrivesLate: \.arrivesLate) { items in

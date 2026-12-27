@@ -11,7 +11,7 @@ struct TrashScreen: View {
         List {
             if let data {
                 if data.isEmpty {
-                    EmptyState(mascot: .trash, title: "没有删掉的东西").listRowBackground(Color.clear)
+                    EmptyState(mascot: .trash, title: "回收站是空的").listRowBackground(Color.clear)
                 }
                 if !data.projects.isEmpty {
                     Section("项目") { ForEach(data.projects) { row($0) } }

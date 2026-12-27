@@ -20,7 +20,7 @@ struct AgentProbe {
     func run(_ kind: AgentKind, _ status: AgentStatus) async -> AgentFinding {
         func unusable(_ reason: MacAgentProblem.Reason) -> AgentFinding { .unusable(MacAgentProblem(kind: kind, reason: reason)) }
         if let reason = Self.absent(kind, status) { return unusable(reason) }
-        guard let executable = status.executable else { return unusable(.other(ShownText("没找到它的命令行程序"))) }
+        guard let executable = status.executable else { return unusable(.other(ShownText("未找到命令行程序"))) }
         do {
             let agent = try await withDeadline(AgentTimeouts.probe, timing: timing, orThrow: ProbeError.timedOut) { [self] in
                 try await kind.facts.probe(executable, self)
@@ -29,7 +29,7 @@ struct AgentProbe {
         } catch let error as ProbeError {
             return unusable(.other(ShownText(error)))
         } catch {
-            return unusable(.other(ShownText("问不出模型（\(error.localizedDescription.clipped(Self.messageLimit))）")))
+            return unusable(.other(ShownText("无法读取模型（\(error.localizedDescription.clipped(Self.messageLimit))）")))
         }
     }
 
@@ -38,7 +38,7 @@ struct AgentProbe {
     private static func absent(_ kind: AgentKind, _ status: AgentStatus) -> MacAgentProblem.Reason? {
         switch status.presence {
         case .notFound: .notInstalled
-        case .unresponsive: .other(ShownText("问版本没有回应，稍后再试"))
+        case .unresponsive: .other(ShownText("无法读取版本，请稍后重试"))
         case .tooOld(let version): .other(ShownText("版本太旧（\(version.description)，要 \(kind.facts.minimumVersion?.description ?? "") 或更新）"))
         case .found: nil
         }
@@ -66,8 +66,8 @@ struct AgentProbe {
         case noAnswer(status: Int32)
         var shown: String.LocalizationValue {
             switch self {
-            case .timedOut: "问不出模型（\(AgentTimeouts.probe.components.seconds) 秒没回答）"
-            case .noAnswer(let status): "问不出模型（没报模型就退出了，退出码 \(status)）"
+            case .timedOut: "无法读取模型（\(AgentTimeouts.probe.components.seconds) 秒无回应）"
+            case .noAnswer(let status): "无法读取模型（已退出，退出码 \(status)）"
             }
         }
     }

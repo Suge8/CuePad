@@ -23,7 +23,7 @@ extension VoiceFlowTests {
         let expected: [String: VoiceAction] = ["permission": .microphoneSettings, "codex": .start, "login": .useSystemVoice, "quota": .useSystemVoice]
         #expect(recovery == expected[kind], "登录与额度要先在 Mac 上处理，重拨没用，给换系统语音的钮")
         let said = try fixture.details().issues.map { String(localized: $0.message) }
-        if kind == "codex" { #expect(said.contains("Codex 没响应，看看 Mac 上的提示")) }
+        if kind == "codex" { #expect(said.contains("Codex 没有响应，请查看 Mac")) }
         fixture.media.failure = nil
         fixture.connectError = nil
         fixture.access = validAccess

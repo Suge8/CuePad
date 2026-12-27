@@ -25,9 +25,9 @@ struct CardMeta: View {
             } else { changed }
             Spacer(minLength: 0)
             if text.files > 0 { AttachmentMark(count: text.files) }
-            if card.conflictOf != nil { Label("两个版本", icon: .conflict).labelStyle(.titleAndIcon).foregroundStyle(palette.waiting).help("另一台设备同时改了这条，打开后选一份") }
+            if card.conflictOf != nil { Label("两个版本", icon: .conflict).labelStyle(.titleAndIcon).foregroundStyle(palette.waiting).help("另一台设备同时改了这条，打开后选择一份") }
             if card.isTask { Image(.task).help("任务").iconLabel("任务") }
-            if floated { Image(.floated).help("刚从更早的灵感里拿回来").iconLabel("刚从更早的灵感里拿回来") }
+            if floated { Image(.floated).help("最近移回的旧灵感").iconLabel("最近移回的旧灵感") }
             if card.isPinned { Image(.pin).help("已置顶").iconLabel("已置顶") }
         }
         .font(font)

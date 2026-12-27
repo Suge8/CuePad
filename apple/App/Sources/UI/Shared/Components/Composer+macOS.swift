@@ -35,7 +35,7 @@ struct AttachmentButton<Label: View>: View {
         Button(action: open, label: content)
             .buttonStyle(PressStyle(.button))
             .accessibilityLabel(Text(label))
-            .accessibilityHint("看全文")
+            .accessibilityHint("查看全文")
             .contextMenu { ChoiceMenuItems(sections: menu) }
     }
 }

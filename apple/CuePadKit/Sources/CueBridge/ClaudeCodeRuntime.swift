@@ -123,8 +123,8 @@ public enum ClaudeCodeError: Error, Equatable, ShownError {
 
     public var shown: String.LocalizationValue {
         switch self {
-        case .exited(let reason): reason.map { "在后台启动的 Claude Code 退出了：\($0.embedded)" } ?? "在后台启动的 Claude Code 没连上就退出了"
-        case .listingFailed: "没能问到 Claude Code 此刻开着哪些会话"
+        case .exited(let reason): reason.map { "Claude Code 在后台退出：\($0.embedded)" } ?? "Claude Code 启动失败：未连接就退出了"
+        case .listingFailed: "无法读取 Claude Code 当前打开的会话"
         }
     }
 }

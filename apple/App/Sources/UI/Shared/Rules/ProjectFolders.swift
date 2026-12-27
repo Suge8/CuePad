@@ -19,12 +19,12 @@ nonisolated enum ProjectFolders {
         }
     }
 
-    static var pending: String { String(localized: "开工时建好") }
+    static var pending: String { String(localized: "开始时创建") }
 
     static func place(of project: Project, bindings: [DirectoryBinding], workMac: MacAgents?) -> Dotted {
         let own = bindings.filter { $0.projectID == project.id }
         guard own.isEmpty else { return Dotted(own.map { String(localized: "\($0.macName) 上的 \($0.folder)") }) }
-        guard let workMac else { return Dotted(String(localized: "开工要一台装了 CuePad 的 Mac")) }
+        guard let workMac else { return Dotted(String(localized: "需要装有 CuePad 的 Mac")) }
         return Dotted(String(localized: "\(workMac.shownName) 上的 \(Workspaces.folderName(for: project))"), pending)
     }
 

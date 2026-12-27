@@ -98,14 +98,14 @@ struct LaunchAttachmentTests {
         try await clock.waitForSleeper()
         clock.advance(.seconds(try #require(request.dispatchDeadline).timeIntervalSince(clock.now)))
         let failed = try await mac.services.store.outcome(of: request)
-        #expect(failed.failure == "附件到期还没传到这台 Mac，没有发出，可以重发")
+        #expect(failed.failure == "附件未及时传到这台 Mac，未发出，可以重发")
         #expect(mac.host.calls.isEmpty)
 
         clock.advance(.seconds(DeliveryExecutor.retention.seconds + 1))
         try await mac.services.store.deleteExpiredDeliveries(at: clock.now)
         #expect(try await mac.services.store.deliveryRequest(first.request) != nil)
         try await relay(first.request, from: mac, to: phone)
-        #expect(try await phase(first) == .failed(.reported("附件到期还没传到这台 Mac，没有发出，可以重发")))
+        #expect(try await phase(first) == .failed(.reported("附件未及时传到这台 Mac，未发出，可以重发")))
         #expect(try await phase(first).submission == .safe, "明确失败允许安全替换")
 
         let second = try await launch(replacing: first)

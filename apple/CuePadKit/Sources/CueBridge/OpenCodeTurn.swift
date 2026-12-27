@@ -102,7 +102,7 @@ struct OpenCodeTurn {
         return [limit.input, limit.context].compactMap { $0 }.filter { $0 > 0 }.min()
     }
 
-    static let unknownFailure = String(localized: "出错了，原因不明")
+    static let unknownFailure = String(localized: "出错，原因未知")
 }
 extension TurnEvent {
     var changesFacts: Bool { if case .speaking = self { false } else { true } }

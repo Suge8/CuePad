@@ -6,33 +6,33 @@ extension Workspace {
         switch tidy.kind {
         case .stray(let moves):
             return TidyFact(
-                problem: String(localized: "\(moves.count) 个技能不在共用目录里"),
-                plan: String(localized: "搬进共用的 .agents/skills：\(Self.listed(moves.map(\.skill.name)))"))
+                problem: String(localized: "\(moves.count) 个技能未共用"),
+                plan: String(localized: "整理后所有 Agent 都能用：\(Self.listed(moves.map(\.skill.name)))"))
         case .unlinked(let agent, let skills):
             return TidyFact(
                 problem: String(localized: "\(skills.count) 个技能 \(agent.name) 读不到"),
-                plan: String(localized: "在它的技能目录里建链接：\(Self.listed(skills.map(\.name)))"))
+                plan: String(localized: "整理后可用：\(Self.listed(skills.map(\.name)))"))
         case .empty(let directories):
             return TidyFact(
                 problem: String(localized: "\(directories.count) 个空文件夹"),
-                plan: String(localized: "移到废纸篓：\(Self.listed(directories.map(library.shown)))"))
+                plan: String(localized: "整理后移到废纸篓：\(Self.listed(directories.map(library.shown)))"))
         case .globalInstructions:
             guard let global = library.instruction(.global), global.hash != nil else {
                 return TidyFact(
-                    problem: String(localized: "还没有全局规则"),
-                    plan: String(localized: "拿 \(tidy.writers.named) 那份当全局规则，各家都链到它"))
+                    problem: String(localized: "没有共用的全局规则"),
+                    plan: String(localized: "整理后，所有 Agent 共用 \(tidy.writers.named) 现在的规则"))
             }
             let unseen = library.unseen(global)
             let agents = AgentKind.allCases.filter { tidy.writers.contains($0) || unseen.contains($0) }
             return TidyFact(
-                problem: String(localized: "\(agents.named) 还没读全局规则"),
+                problem: String(localized: "\(agents.named) 未使用全局规则"),
                 plan: tidy.writers.isEmpty
-                    ? String(localized: "在它的配置目录里建一个指向全局规则的链接")
-                    : String(localized: "自己那份内容相同，换成指向全局规则的链接"))
+                    ? String(localized: "整理后使用全局规则")
+                    : String(localized: "内容相同，整理后改用全局规则"))
         case .projectClaude(let project, _):
             return TidyFact(
                 problem: String(localized: "Claude Code 读不到「\(projectName(project))」的项目规则"),
-                plan: String(localized: "在项目里建一个指向 AGENTS.md 的 CLAUDE.md"))
+                plan: String(localized: "整理后可用，会增加一个 CLAUDE.md"))
         case .duplicate(let name, _):
             return TidyFact(problem: name, plan: "")
         }
@@ -90,7 +90,7 @@ extension LibraryTidy {
 
 extension AgentLibrary {
     var selfManagedNote: String? {
-        selfManaged.isEmpty ? nil : String(localized: "另有 \(selfManaged.map(\.title).formatted(.list(type: .and)))，由它们自己管")
+        selfManaged.isEmpty ? nil : String(localized: "另有 \(selfManaged.map(\.title).formatted(.list(type: .and)))，不会改动")
     }
 }
 

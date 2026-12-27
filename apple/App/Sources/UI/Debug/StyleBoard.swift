@@ -65,7 +65,6 @@ struct StyleBoard: View {
                 Button {} label: { Text(verbatim: "次按钮") }.buttonStyle(ControlButtonStyle(size: .compact))
                 Button {} label: { Text(verbatim: "安静") }.buttonStyle(ControlButtonStyle(kind: .quiet, size: .compact))
                 Button {} label: { Image(.close) }.buttonStyle(ControlButtonStyle(kind: .round, size: .compact)).accessibilityLabel("关闭")
-                HelpButton { Text(verbatim: "说明气泡里的一句").padding(16) }
             }
             HStack(spacing: 8) {
                 ForEach(Self.sizes, id: \.name) { size in

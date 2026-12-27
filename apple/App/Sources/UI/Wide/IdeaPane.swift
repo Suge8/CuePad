@@ -88,7 +88,7 @@ private struct BesideTool: View {
     var body: some View {
         let under = workspace.pane(in: workspace.pageHost)
         if under?.standsAlone == false {
-            HeadTool(label: under?.session == nil ? "并排打开" : "边聊边看", icon: .rightColumn) {
+            HeadTool(label: under?.session == nil ? "并排打开" : "并排打开", icon: .rightColumn) {
                 let fits = workspace.wideShown < workspace.wideRoom
                 if !fits || !workspace.drop(.card(cardID), at: workspace.pageHost.index + 1, replacing: false) { workspace.say("窗口太窄，放不下并排", tone: .failure) }
             }
@@ -104,7 +104,7 @@ struct ChatAlongsideButton: View {
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
-        Button("边聊边看", icon: .rightColumn) {
+        Button("并排打开", icon: .rightColumn) {
             workspace.attempt { [workspace, editing, cardID] in
                 _ = try await editing?.flushed()
                 workspace.pickDock(cardID)

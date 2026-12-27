@@ -11,7 +11,7 @@ nonisolated enum CommandLineToolError: Error, Equatable, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .unavailable: String(localized: "这个 App 里没有命令行工具")
-        case .occupied(let path): String(localized: "\(path) 已经被别的文件或链接占用，没有覆盖；确认不需要后请自行删除再安装")
+        case .occupied(let path): String(localized: "\(path) 已被其他文件或链接占用，没有覆盖。不需要它时请删除后重新安装")
         }
     }
 }

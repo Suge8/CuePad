@@ -23,7 +23,7 @@ struct PreviewWeb: View {
                 OfflineWebView(file: file, rules: rules, unreadable: $unreadable).ignoresSafeArea(.container, edges: OfflineWebView.edges)
                     .overlay { if unreadable { PreviewUnreadable() } }
             } else if let failure {
-                EmptyState(mascot: .error, title: "没法安全地打开这个页面", message: .verbatim(failure)).padding(Spacing.page).frame(maxHeight: .infinity)
+                EmptyState(mascot: .error, title: "无法安全打开这个页面", message: .verbatim(failure)).padding(Spacing.page).frame(maxHeight: .infinity)
             } else {
                 #if os(iOS)
                 PreviewCoverView().ignoresSafeArea(.container, edges: OfflineWebView.edges)

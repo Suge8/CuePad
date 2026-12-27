@@ -70,10 +70,10 @@ public enum ChatNotice: String, Sendable, CaseIterable {
   public var label: String {
     switch self {
     case .compacted: String(localized: "已压缩上下文")
-    case .stopped: String(localized: "被中断")
+    case .stopped: String(localized: "已中断")
     case .declined: String(localized: "已拒绝")
     case .truncated: String(localized: "回答未完成：达到输出长度上限")
-    case .unreadable: String(localized: "这里有读不出的内容：这家 Agent 的会话格式可能改了，更新 CuePad 后重读")
+    case .unreadable: String(localized: "有内容无法显示：Agent 的会话格式可能已更新，请更新 CuePad")
     }
   }
 }

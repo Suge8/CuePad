@@ -9,7 +9,7 @@ nonisolated enum FileStatus {
         PreviewKind(fileName: name)?.label ?? AttachmentKey.format(ofName: name).uppercased().nonEmpty ?? String(localized: "文件")
     }
 
-    static var overQuota: String { String(localized: "iCloud 空间已满：附件先留在这台，腾出空间后接着传") }
+    static var overQuota: String { String(localized: "iCloud 空间已满：附件暂存本机，腾出空间后继续上传") }
 
     private static func size(of file: URL) -> String? {
         guard let bytes = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize else { return nil }
@@ -23,7 +23,7 @@ nonisolated enum FileStatus {
             let doing = transfer.direction == .upload ? String(localized: "上传中 \(percent)") : String(localized: "下载中 \(percent)")
             return CueFileStatus(detail: Dotted(kind, doing).visible, progress: transfer.fraction)
         }
-        guard let file else { return CueFileStatus(detail: Dotted(kind, String(localized: "点一下从 iCloud 取")).visible) }
+        guard let file else { return CueFileStatus(detail: Dotted(kind, String(localized: "点按从 iCloud 下载")).visible) }
         return CueFileStatus(detail: Dotted(kind, size(of: file)).visible)
     }
 }

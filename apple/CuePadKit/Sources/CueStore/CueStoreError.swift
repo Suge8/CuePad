@@ -61,22 +61,22 @@ extension CueStoreError: LocalizedError {
     case .changedSinceUndo: String(localized: "已改过，无法撤销")
     case .blankTaskContent: String(localized: "任务内容不能为空")
     case .blankProjectName: String(localized: "项目名不能为空")
-    case .fileTooLarge(let limit): String(localized: "文件超过 \(limit / 1_000_000) MB，存不进来")
+    case .fileTooLarge(let limit): String(localized: "文件超过 \(limit / 1_000_000) MB，无法添加")
     case .invalidProject: String(localized: "目标项目已不存在或在回收站")
     case .defaultProjectUndeletable: String(localized: "默认项目不能删除")
-    case .notAConflictCopy: String(localized: "这条不是冲突副本")
-    case .attachmentHashMismatch: String(localized: "附件内容与其哈希不符")
-    case .invalidAttachmentHash: String(localized: "附件的哈希格式不对")
-    case .deliveryAlreadyHanded: String(localized: "这句可能已经交出，不能安全撤回")
+    case .notAConflictCopy: String(localized: "这条不是冲突的版本")
+    case .attachmentHashMismatch: String(localized: "附件已损坏")
+    case .invalidAttachmentHash: String(localized: "附件标识无效")
+    case .deliveryAlreadyHanded: String(localized: "消息可能已经送达，无法撤回")
     case .blankDeliveryContent: String(localized: "发送内容不能为空")
-    case .attachmentFilesNotRemoved(let keys): String(localized: "已永久删除，但有 \(keys.count) 个附件文件没能删掉")
+    case .attachmentFilesNotRemoved(let keys): String(localized: "已永久删除，但有 \(keys.count) 个附件文件删除失败")
     case .strayFilesNotRemoved(let removed, let failed): "启动清理删掉了 \(removed) 个附件文件，\(failed.count) 处没能删：\(failed.joined(separator: "；"))"
-    case .unsupportedSchemaVersion(let version): String(localized: "资料库由更新版本的 CuePad 建立（结构版本 \(version)），这个版本打不开")
-    case .schemaTooOld(let version): String(localized: "资料库由更早版本的 CuePad 建立（结构版本 \(version)），这个版本不再升级它")
+    case .unsupportedSchemaVersion(let version): String(localized: "资料库由更新版本的 CuePad 创建（版本 \(version)），当前版本无法打开")
+    case .schemaTooOld(let version): String(localized: "资料库由更早版本的 CuePad 创建（版本 \(version)），当前版本无法升级")
     case .invalidParent: String(localized: "只能挂到任务下，不能挂到自己或自己的下级下")
     case .taskTooDeep: String(localized: "任务最多 \(Card.maxTaskDepth) 级（任务 → 子任务）")
-    case .notALeaf: String(localized: "有子任务的任务不直接绑会话，绑到它的某个子任务上")
-    case .notATask: String(localized: "这是灵感，没有状态：要做的事另建任务，或把这条灵感接进一条任务")
+    case .notALeaf: String(localized: "有子任务的任务不能直接关联会话，请关联它的子任务")
+    case .notATask: String(localized: "灵感没有状态。请新建任务，或把它合并到任务里")
     case .readOnlyLibrary: String(localized: "资料库是只读的，写不进去")
     case .noSession(let title): "「\(title)」还没有会话"
     case .alreadyStarted(let title): "「\(title)」已有会话"
@@ -84,7 +84,7 @@ extension CueStoreError: LocalizedError {
     case .stepInHand(let title): "「\(title)」的会话还没停下，同一件任务一次只开一条：没开工"
     case .sending(let title): "「\(title)」上一句的送达尚未确认：先查看会话，可能已经执行，避免重复操作"
     case .launching(let title): "「\(title)」的会话启动结果尚未确认：先查看已有会话，避免重复创建"
-    case .noMac: String(localized: "还没有 Mac 打开过 CuePad，开不了会话：先在 Mac 上打开它")
+    case .noMac: String(localized: "没有可用的 Mac，无法新建会话。请先在 Mac 上打开 CuePad")
     case .agentUnavailable(let problem): "开不了会话：\(problem.kind.name) \(problem.reason)"
     case .noAgent(let agents): "开会话的那台 Mac 上没有能用的 Agent（\(agents.whyNone)）"
     case .invalidModel(let agent): "\(agent) 的 model 写成 provider/id：提供方与模型 id 用 / 隔开（Claude Code、Codex 只写 id）"
@@ -97,16 +97,16 @@ extension CueStoreError: LocalizedError {
     case .sessionUnconfirmed(let title):
       "会话「\(title)」此刻在做什么还没确认（它所在的 Mac 这次开机后还没报过它，或报的状态这个版本不认识）：这次没有发出"
     case .turnSourceUnconfirmed(let title): "会话「\(title)」正在跑的这一轮查不到是谁开的：现在说会打断它，没说出去"
-    case .sessionEnding: String(localized: "会话正在休眠，确认结果后才能关联或发送")
+    case .sessionEnding: String(localized: "会话正在休眠，完成后才能关联或发送")
     case .sessionInUse(let title): "会话「\(title)」还在用（没做完的事绑着它、下一步要接着用它、它在干活，或有话正送进去），没结束"
     case .sessionTaken(let task): String(localized: "这个会话正在做「\(task)」：先把它做完，或给这件事开个新会话")
     case .notStopped(let title): "会话「\(title)」没停着（在跑或已结束）"
     case .invalidAnswer(let options): "会话在等提问的回答，答案要是其中之一（原文或从 1 起的序号）：\(options.joined(separator: " / "))"
-    case .memoryLineTooLong(let limit): String(localized: "一条记忆最多 \(limit) 字节（UTF-8）")
+    case .memoryLineTooLong(let limit): String(localized: "记忆太长，最多 \(limit) 字节")
     case .cueNotEnabled: "Cue 没有启用"
     case .questionIsHis(let title): "会话「\(title)」在问他，这个会话没交给你全权：它问的由他自己回，没答"
     case .helperTier(let title): "会话「\(title)」是别的会话叫来帮忙的，不单独换档：它问的、出的错由他自己管"
-    case .questionChanged(let title, let now): now == nil ? String(localized: "会话「\(title)」那一问已经不在了，没答") : String(localized: "会话「\(title)」现在问的是另一问，没答")
+    case .questionChanged(let title, let now): now == nil ? String(localized: "会话「\(title)」的问题已失效，未提交回答") : String(localized: "会话「\(title)」已换问题，未提交回答")
     case .phrase(let field, let hint, let limit): "\(field)：\(hint)，一行、不超过 \(limit) 字"
     case .shots(let limit): "点名的图至多 \(limit) 张、不能重复"
     case .shotMissing(let id): "发到手机的里没有 \(id)"

@@ -185,7 +185,7 @@ struct CueActivityTests {
         try await store.writeTranscript(SessionTranscript(sessionID: "halt", messages: [], recap: Recap(lastPrompt: "跑", lastReply: "", answeredAt: .now)))
         let sent = try JSONEncoder().encode(try ActivityPush.fitted(CueActivityState(now: try await island())))
         let shown = try JSONDecoder().decode(CueActivityState.self, from: sent).now
-        #expect(Dictionary(uniqueKeysWithValues: shown.items.map { ($0.name, $0.label) }) == ["quota": "达到用量限制", "cut": "被打断", "halt": "已停下"])
+        #expect(Dictionary(uniqueKeysWithValues: shown.items.map { ($0.name, $0.label) }) == ["quota": "已达额度上限", "cut": "已中断", "halt": "已停止"])
     }
 
     /// 以后的 Mac 不再算、不再发子代理数（没有界面读它）：装着这一版的手机照样解得出。

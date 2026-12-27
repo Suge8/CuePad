@@ -68,9 +68,9 @@ struct CueTitle: View {
     private func opener(@ViewBuilder _ label: () -> some View) -> some View {
         Button { toggle() } label: { label().frame(width: width).pressFace(Self.shape) }
             .buttonStyle(PressStyle(.button))
-            .help(open ? "" : "换模型，看它刚记下的，去记忆、定时与设置")
+            .help(open ? "" : "更换模型，打开记忆、定时与设置")
             .accessibilityAddTraits(.isHeader)
-            .accessibilityHint(open ? "收起" : "换模型，看它刚记下的，去记忆与设置")
+            .accessibilityHint(open ? "收起" : "更换模型，打开记忆与设置")
     }
 
     private func toggle(to value: Bool? = nil) {

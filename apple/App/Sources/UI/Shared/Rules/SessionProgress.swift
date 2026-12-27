@@ -6,7 +6,7 @@ nonisolated enum SessionProgress {
     static func note(of session: SessionState, failure: String?) -> String? {
         if let failure { return failure }
         if let progress = line(of: session) { return progress }
-        if session.runtimeState == .known(.settled), !session.hasStarted { return String(localized: "等你说第一句") }
+        if session.runtimeState == .known(.settled), !session.hasStarted { return String(localized: "等你发消息") }
         return nil
     }
 

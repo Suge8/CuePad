@@ -108,10 +108,10 @@ struct ReplyBar: View, Equatable {
                 VStack(spacing: 0) {
                     DockedCard(picked, gap: 0) { pickedLine($0) }
                     if picked == nil, !draft.wordless {
-                        notice(String(localized: "写好的那句先留着，答完再发"), icon: .above)
+                        notice(String(localized: "草稿已保留，回答后再发送"), icon: .above)
                     }
                 }
-            case .unanswerable: notice(String(localized: "CuePad 答不了这类提问，只能让这个会话休眠"), icon: .mac)
+            case .unanswerable: notice(String(localized: "CuePad 不支持回答这类问题，只能让会话休眠"), icon: .mac)
             case .message, .answer:
                 composer.composerNotice(commandProgress != nil || showsFailure) {
                     if let commandProgress { progressLine(commandProgress) }
@@ -164,10 +164,10 @@ struct ReplyBar: View, Equatable {
 
     private var strayNote: some View {
         HStack(spacing: Spacing.item) {
-            Text(answering == nil ? "这句答的那一问已经不在了" : "这句是它问这一问之前写的").font(Typography.caption).foregroundStyle(palette.ink2)
+            Text(answering == nil ? "这条草稿回答的问题已失效" : "这条草稿写在当前问题之前").font(Typography.caption).foregroundStyle(palette.ink2)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if macOff == nil {
-                Button("照样发", action: sendAnyway).buttonStyle(ControlButtonStyle(kind: .secondary, size: .compact))
+                Button("仍然发送", action: sendAnyway).buttonStyle(ControlButtonStyle(kind: .secondary, size: .compact))
             }
         }
         .padding(.leading, Spacing.block).padding(.trailing, ComposerMetrics.inset).padding(.top, ComposerMetrics.inset)
@@ -260,7 +260,7 @@ struct ReplyBar: View, Equatable {
             Button(action: stop) { SendGlyph(stopping ? .stopping : .stop) }
                 .buttonStyle(PressStyle(.button))
                 .disabled(stopping || !reachable)
-                .accessibilityLabel(stopping ? Text("正在停止") : Text("停止这一轮"))
+                .accessibilityLabel(stopping ? Text("正在停止") : Text("停止本轮"))
         case .answer:
             Button(action: answer) { SendGlyph(glyph) }
                 .buttonStyle(PressStyle(.button))
@@ -279,16 +279,16 @@ struct ReplyBar: View, Equatable {
     }
 
     private var interrupts: Bool { session.turnRunning }
-    private static let interruptNote = String(localized: "会打断这一轮，以这句接着做")
+    private static let interruptNote = String(localized: "停止本轮，并按这条消息继续")
     private var sendNote: String { interrupts ? Self.interruptNote : "" }
 
     private var placeholder: LocalizedStringResource {
         if let answering {
             guard answering.acceptsText else { return "选好再发送" }
-            return !picks.isEmpty ? "补一句" : answering.kind == .known(.select) ? "或者自己写" : "写你的回答"
+            return !picks.isEmpty ? "补充说明" : answering.kind == .known(.select) ? "或自己输入" : "输入回答"
         }
-        if !draft.attachments.isEmpty || !draft.files.isEmpty { return "补一句" }
-        return interrupts ? "打断本轮" : replyPrompt
+        if !draft.attachments.isEmpty || !draft.files.isEmpty { return "补充说明" }
+        return interrupts ? "停止本轮" : replyPrompt
     }
 
     private var prompt: LocalizedStringResource { compact ? replyPrompt : placeholder }

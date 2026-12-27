@@ -11,7 +11,7 @@ struct LibraryScreen: View {
             if let library = workspace.library {
                 LibraryDeck(library: library)
             } else {
-                Text(verbatim: String(localized: "在 Mac 上打开 CuePad，它会把那台的技能与规则报过来"))
+                Text(verbatim: String(localized: "在 Mac 上打开 CuePad 后，这里会显示它的技能与规则"))
                     .font(Typography.secondary).foregroundStyle(palette.ink3).multilineTextAlignment(.center)
                     .padding(.horizontal, Spacing.page + Spacing.inset).padding(.top, Spacing.vacant)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)

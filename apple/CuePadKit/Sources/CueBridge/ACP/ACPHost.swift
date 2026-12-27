@@ -85,7 +85,7 @@ final class ACPHost {
         }
         let process = connection.process
         guard !connection.isClosed else {
-            throw AgentRuntimeError.launchFailed(agent, await process.exited()?.text ?? String(localized: "开好会话就退出了"))
+            throw AgentRuntimeError.launchFailed(agent, await process.exited()?.text ?? String(localized: "会话打开后立即退出"))
         }
         var state = Session(
             id: Session.bridgeID(sessionID: sessionID, pid: process.pid), sessionID: sessionID, agent: agent, sessionFile: sessionFile(directory, sessionID), pid: process.pid,
