@@ -186,17 +186,20 @@ enum ChatScrollBench {
         finish(0)
     }
 
+    /// 要量的那段对话，排出两屏以上才算排好：会话页在主区，Cue 页是右边那一栏。按在哪一块、是不是对话认，不挑最大的滚动区：
+    /// 机器慢时会话还没排好，那时最大的是先排好的 Cue 那一栏，量的就成了它。
     private static func chatScroll(in root: NSView) -> NSScrollView? {
-        var best: NSScrollView?
-        func visit(_ view: NSView) {
-            guard view.isShown else { return }
-            if let scroll = view as? NSScrollView, scroll.frame.width > 300, let document = scroll.documentView,
-               document.frame.height > 2 * scroll.contentView.bounds.height,
-               best.map({ scroll.frame.width * scroll.frame.height > $0.frame.width * $0.frame.height }) ?? true { best = scroll }
-            view.subviews.forEach(visit)
+        let slot: WideSlot = DebugScene.args.scene == "cue" ? .cue : .pane(.main)
+        func first<Kind: NSView>(_ kind: Kind.Type, in view: NSView, where fits: (Kind) -> Bool = { _ in true }) -> Kind? {
+            guard view.isShown else { return nil }
+            if let view = view as? Kind, fits(view) { return view }
+            for child in view.subviews { if let found = first(kind, in: child, where: fits) { return found } }
+            return nil
         }
-        visit(root)
-        return best
+        guard let column = first(WideColumnView.self, in: root, where: { $0.slot == slot }),
+              let scroll = first(ContentLift.Probe.self, in: column)?.enclosingScrollView,
+              let document = scroll.documentView, document.frame.height > 2 * scroll.contentView.bounds.height else { return nil }
+        return scroll
     }
 
     private static func events(up: Bool, _ gesture: Gesture) -> [Event] {
