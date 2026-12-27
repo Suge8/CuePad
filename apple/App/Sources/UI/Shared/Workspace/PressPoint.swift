@@ -12,6 +12,9 @@ nonisolated struct PressPoint {
 
     var point: CGPoint? { last.flatMap { Self.isFresh($0.at) ? $0.point : nil } }
 
+    /// 拖起来时抓住的那一点：还按着的就是最后这一下，不管按了多久才拖
+    var grip: CGPoint? { last?.point }
+
     var source: BubbleSource {
         guard let point else { return .unanchored }
         return .press(point, left: lane.flatMap { $0.contains(point.x) ? $0.lowerBound : nil })

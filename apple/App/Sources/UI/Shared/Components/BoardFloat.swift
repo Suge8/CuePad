@@ -32,7 +32,12 @@ struct BoardFloat: View {
         .sensoryFeedback(.selection, trigger: moves?.making)
         .sensoryFeedback(.selection, trigger: moves?.over) { _, over in over != nil }
         .sensoryFeedback(.impact(weight: .light), trigger: moves?.held?.phase) { $0 == .dragging && $1 != .dragging }
-        .onChange(of: drags?.current) { if drags?.current == nil { moves?.systemEnded() } }
+        .onChange(of: drags?.flight) { _, flight in
+            #if os(macOS)
+            if let flight { moves?.systemBegan(flight, at: workspace.press.grip) }
+            #endif
+            if flight == nil { moves?.systemEnded() }
+        }
         .onChange(of: workspace.asksAboutDrop, initial: true) { moves?.asking = workspace.asksAboutDrop }
         .onChange(of: workspace.dropDeclines) { moves?.decline() }
     }

@@ -59,6 +59,12 @@ extension BoardMoves {
 
     // MARK: 系统拖放
 
+    /// 系统画的那张按抓住的那一处跟手，松手后换上的那张（`drop`）要停在同一处：一行很宽，按中点对着指针放会横着跳开半行。
+    func systemBegan(_ flight: TaskBoard.Flight, at grip: CGPoint?) {
+        guard let grip, let frame = frame(of: flight) else { return grab = .zero }
+        grab = CGSize(width: grip.x - origin.x - frame.midX, height: grip.y - origin.y - frame.midY)
+    }
+
     func hover(_ card: DraggedCard, flight: TaskBoard.Flight, at local: CGPoint, in column: TaskBoard.Column, on board: TaskBoard) {
         retire()
         guard float == nil, let area = areas[column] else { return }
@@ -87,11 +93,11 @@ extension BoardMoves {
         hover(card, flight: flight, at: local, in: column, on: board)
         guard let held, held.card == card, held.phase == .dragging, let area = areas[column] else { return nil }
         let drop = board.drop(card, into: column, at: slot)
-        let spot = CGPoint(x: area.minX + local.x, y: area.minY + local.y)
+        let spot = CGPoint(x: area.minX + local.x - grab.width, y: area.minY + local.y - grab.height)
         hand = CGRect(x: spot.x - held.size.width / 2, y: spot.y - held.size.height / 2, width: held.size.width, height: held.size.height)
         if Self.waits(drop) {
             point = spot
-            float = Float(face: board.face(held.id), grab: .zero)
+            float = Float(face: board.face(held.id), grab: grab)
         }
         land(drop)
         return drop
