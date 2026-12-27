@@ -182,7 +182,7 @@ extension MacSyncTests {
         })
         #expect(try await store.macOnline(TestApp.hostID))
         #expect(stored?.runtimeState == .known(.settled))
-        let woke = try await store.cueChanges(after: CueMarks(mark))
+        let woke = try await store.cueChanges(after: CueMarks(mark)).changes
         #expect(woke.map { "\($0.kind)\($0.interrupted ? "（被打断）" : "") \($0.session?.sessionID ?? "")" } == (running ? ["settled s1"] : []))
     }
 

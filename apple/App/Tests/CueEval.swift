@@ -85,9 +85,10 @@ final class CueEval {
     }
 
     private func idle(since from: Date) async throws -> Bool {
+        try await rig.reconciled()
         let rounds = rig.rounds
         guard rounds.contains(where: { $0.startedAt >= from && $0.finishedAt != nil }), rounds.allSatisfy({ $0.finishedAt != nil }) else { return false }
-        guard try await rig.store.cueState()?.state == .known(.settled) else { return false }
+        guard rig.services.cue.keeper?.work.state == .settled else { return false }
         return try await rig.store.cueMessagesToDeliver().isEmpty
     }
 

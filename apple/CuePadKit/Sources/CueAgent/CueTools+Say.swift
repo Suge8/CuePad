@@ -46,18 +46,22 @@ extension CueTools {
 
   func spoken(_ request: DeliveryRequest, _ what: String, tail short: String, from host: String) async throws -> Result {
     let latest = try await settled(request)
-    let tail = "（\(short)）\n\(CueToolReceipt(.request, request.id).mark)"
     let moment = Speech.Moment.always(localHost: host)
     switch Speech.trip(latest, at: moment) {
     case .preparing(let reason):
-      return .ok("\(what)：\(reason)。这是原请求，不要重复发送。\(tail)")
+      return Self.result(of: request, "\(what)：\(reason)。这是原请求，不要重复发送。", short)
     case .delivered:
-      return .ok("\(what)：已送达。\(tail)")
+      return Self.result(of: request, "\(what)：已送达。", short)
     case .failed(.reported(let reason)):
-      return Result(text: "\(what)：没送到——\(reason)\(tail)", isError: true)
+      return Self.result(of: request, "\(what)：没送到——\(reason)", short, failed: true)
     case .sending, .sent, .unconfirmed:
-      return .ok("\(what)：送达尚未确认，可能已经执行；不要自动重发。若收到后续回执或消息，再据实判断。\(tail)")
+      return Self.result(of: request, "\(what)：送达尚未确认，可能已经执行；不要自动重发。若收到后续回执或消息，再据实判断。", short)
     }
+  }
+
+  /// 交代出去的一条请求怎么样了：都带着它的编号，值班凭它认出 Cue 当场就知道没办成的（`markTold`）。
+  static func result(of request: DeliveryRequest, _ text: String, _ short: String, failed: Bool = false) -> Result {
+    Result(text: "\(text)（\(short)）\n\(CueToolReceipt(.request, request.id).mark)", isError: failed)
   }
 
   /// Pi 收到停止就回受理，会话随后才停：看会话自己停没停，不看请求办成没有。
@@ -72,9 +76,9 @@ extension CueTools {
       throw CancellationError()
     }
     switch halted {
-    case .stopped: return .ok("\(target.label)的这一轮停下了。（\(target.short)）")
-    case .failed(let reason): return Result(text: "没能停下\(target.label)的这一轮：\(reason)（\(target.short)）", isError: true)
-    case .running, nil: return .ok("已请\(target.label)停下这一轮，还没停。（\(target.short)）")
+    case .stopped: return Self.result(of: request, "\(target.label)的这一轮停下了。", target.short)
+    case .failed(let reason): return Self.result(of: request, "没能停下\(target.label)的这一轮：\(reason)", target.short, failed: true)
+    case .running, nil: return Self.result(of: request, "已请\(target.label)停下这一轮，还没停。", target.short)
     }
   }
 

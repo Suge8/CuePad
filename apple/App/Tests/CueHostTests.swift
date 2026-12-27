@@ -74,6 +74,7 @@ struct CueHostTests {
         let rig = try await Rig()
         try await rig.settleTask(titled: "修好登录页 转图")
         try await rig.message(.cue, containing: "登录页那边歇下了")
+        try await rig.roundDone()
         let image = try rig.image()
         try await rig.say("请把这张图转给登录页\n\(image)")
         let session = try #require(rig.app.host.extensions.values.first)
@@ -100,7 +101,7 @@ struct CueHostTests {
     @Test func 刚启用说过话_开场只有一条() async throws {
         let rig = try await Rig(asksOnEnable: true, prepare: Rig.handOverWork)
         try await eventually("回了最后一句") { rig.model.answered("已告诉用户") }
-        try await eventually("这一轮做完") { try await rig.store.cueState()?.state == .known(.settled) }
+        try await rig.roundDone()
         let said = try await rig.store.cueMessages().filter { $0.author == .known(.cue) }
         #expect(said.map(\.text) == ["要交给我跟进吗？"])
         await rig.stop()

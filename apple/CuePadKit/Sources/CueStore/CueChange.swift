@@ -22,6 +22,8 @@ public struct CueChange: Equatable, Sendable {
   public var interrupted = false
   public var tier: CueTier?
   public var stop: CueStop?
+  /// Cue 自己交代出去、没办成的那条请求。
+  public var request: UUID?
 }
 
 /// 会话停下的一停。一次等回答里会接连问几句（`stateSince` 不变），每一问各是一停。
@@ -37,21 +39,35 @@ extension SessionState {
   var stop: CueStop { CueStop(session: sessionID, since: stateSince, prompt: state == .known(.waitingForUser) ? question?.promptID : nil) }
 }
 
-/// Cue 上次醒来看到哪：没送到的话、做完的一步、没动静的子代理。会话停下的不在内，它欠不欠去处另看事实（`CueStore.owedStops`）。
+/// 告诉过 Cue 的变化到哪为止：没送到的话与做完的一步按写入序号，没动静的子代理按会话逐条记到哪一次停住（`stallsAt`）。Cue 自己做完的一步不算变化（`CueStore.finishTask`）。会话停下的不在内，它欠不欠去处另看事实（`CueStore.owedStops`）。
 public struct CueMarks: Codable, Equatable, Sendable {
-  public var deliveries: Int
-  public var tasks: Int
-  public var stalls: Date?
+  public var writes: Int
+  public var stalls: [String: Date]
 
-  private enum CodingKeys: String, CodingKey { case deliveries = "sessions", tasks, stalls }
+  /// `stalls` 这个键旧版存过一个时刻，不再用。
+  private enum CodingKeys: String, CodingKey { case writes = "sessions", stalls = "stalled" }
 
-  public init(deliveries: Int, tasks: Int, stalls: Date? = nil) {
-    self.deliveries = deliveries
-    self.tasks = tasks
+  public init(_ writes: Int, stalls: [String: Date] = [:]) {
+    self.writes = writes
     self.stalls = stalls
   }
 
-  public init(_ both: Int, stalls: Date? = nil) { self.init(deliveries: both, tasks: both, stalls: stalls) }
+  public init(from decoder: any Decoder) throws {
+    let values = try decoder.container(keyedBy: CodingKeys.self)
+    writes = try values.decode(Int.self, forKey: .writes)
+    stalls = try values.decodeIfPresent([String: Date].self, forKey: .stalls) ?? [:]
+  }
+
+  public func includes(_ change: CueChange) -> Bool {
+    guard change.kind == .stalled, let session = change.session else { return change.seq <= writes }
+    return stalls[session.sessionID].map { change.at <= $0 } ?? false
+  }
+}
+
+/// 要告诉 Cue 的变化，与告诉过它之后的基线：同一次读出来，两样对得上。
+public struct CueChanges: Equatable, Sendable {
+  public var changes: [CueChange]
+  public var told: CueMarks
 }
 
 extension SessionState {
