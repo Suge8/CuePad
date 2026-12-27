@@ -52,9 +52,9 @@ struct ReplyBlock<Sent: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.item) {
-            RoundProcess(tools: tools, past: entry.past, spoken: entry.spoken, took: entry.took, session: session, message: entry.id, fadesIn: fadesIn)
+            RoundProcess(tools: tools, past: entry.past, notes: notes, spoken: entry.spoken, took: entry.took, session: session, message: entry.id, fadesIn: fadesIn)
             sent
-            MarkdownText(source: entry.text, notes: notes, ask: newest ? ask : nil, reveal: newest ? .newest : .landed).equatable()
+            MarkdownText(source: entry.text, notes: notes.filter { $0.entry == entry.id }, ask: newest ? ask : nil, reveal: newest ? .newest : .landed).equatable()
                 #if os(iOS)
                 .environment(\.passageEntry, entry.id)
                 #endif
