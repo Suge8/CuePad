@@ -134,4 +134,7 @@ nonisolated enum ChatTime {
     }
 
     static func time(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
+
+    /// 今天的只写几点，别的日子带上哪天
+    static func stamp(_ date: Date) -> String { [day(date), time(date)].compactMap(\.self).joined(separator: " ") }
 }

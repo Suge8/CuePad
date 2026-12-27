@@ -43,6 +43,7 @@ struct ReplyBlock: View {
     let text: String
     let took: String?
     let tools: ChatMessage.Tools?
+    let versions: [ChatEntry]
     let session: SessionState
     let notes: [ReplyNote]
     var newest = false
@@ -52,7 +53,9 @@ struct ReplyBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.item) {
-            RoundProcess(tools: tools, session: session, message: id, fadesIn: fadesIn)
+            RoundProcess(
+                tools: tools, earlier: versions.map { RoundProcess.Stretch(id: $0.id, tools: $0.tools?.value) }, session: session, message: id, fadesIn: fadesIn)
+            if !versions.isEmpty { VersionsLine(id: id, versions: versions, session: MessageSession(session)) }
             MarkdownText(source: text, notes: notes, ask: newest ? ask : nil, reveal: newest ? .newest : .landed).equatable()
                 #if os(iOS)
                 .environment(\.passageEntry, id)

@@ -8,8 +8,10 @@ import SwiftUI
 /// 隔开的总是最新那段，它落进过程、落成回答时间距不变，读着的那段不跳。
 /// 开没开记在对话那一层（`RoundFolds`），按这一轮各项的身份认（`Chat.keys`）：在跑那块与回答那块有共同的项就是同一轮，
 /// 收尾时升成回答的那句话从过程里拿走也认得出，在跑时点开的，回答落下后照样开着
+/// 一份回答写过几稿的，写前几稿的那几段（`earlier`）也是这份过程的：收着时只算进顶上那一行，点开从头排起
 struct RoundProcess: View {
     let tools: ChatMessage.Tools?
+    var earlier: [Stretch] = []
     var draft: String?
     var speaking = false
     let session: SessionState
@@ -19,31 +21,35 @@ struct RoundProcess: View {
     @Environment(\.roundFolds) private var folds
     @State private var flippedHere = false
 
+    /// 写出一稿的那一段：步骤记在那一稿自己的那条回复上，点开一步按它取详情
+    struct Stretch: Identifiable {
+        let id: UUID
+        let tools: ChatMessage.Tools?
+    }
+
+    private var stretches: [ChatMessage.Tools] { (earlier.map(\.tools) + [tools]).compactMap(\.self) }
+
     private var fold: Binding<Bool> {
-        let preset = DebugHooks.toolsOpen, round = Chat.keys(tools)
+        let preset = DebugHooks.toolsOpen, round = Set(stretches.flatMap(Chat.keys))
         guard !round.isEmpty, let folds else { return Binding { preset != flippedHere } set: { flippedHere = $0 != preset } }
         return folds.open(round)
     }
 
     var body: some View {
         let open = fold.wrappedValue
-        let items = tools?.items ?? [], process = Chat.process(tools)
-        let parts = Chat.parts(items).filter { if case .steps = $0 { open } else { true } }
+        let items = tools?.items ?? [], process = Chat.process(stretches)
         let said = items.indices.filter { items[$0].kind == .said }
         let newest = message == nil && draft == nil && said.count > 1 ? said.last : nil
-        if process != nil || !parts.isEmpty || draft != nil {
+        if process != nil || !said.isEmpty || draft != nil {
             VStack(alignment: .leading, spacing: Spacing.item) {
-                if let process { summary(process, items: items) }
-                ForEach(parts) { part in
-                    switch part {
-                    case .said(let index):
-                        SaidText(text: items[index].target, session: MessageSession(session), reveal: message == nil && index == said.last ? .newest : .landed)
-                            .equatable()
-                            .padding(.top, index == newest ? Self.apart : 0)
-                            .transition(fadesIn ? .entry : .identity)
-                    case .steps(let range): NoteThread { list(items[range]) }.transition(.opacity)
+                if let process { summary(process, open: open) }
+                if open, !earlier.isEmpty {
+                    VStack(alignment: .leading, spacing: Spacing.item) {
+                        ForEach(earlier) { passage($0.tools?.items ?? [], of: $0.id, open: true) }
                     }
+                    .transition(.opacity)
                 }
+                passage(items, of: message, open: open, lastSaid: message == nil ? said.last : nil, newest: newest)
                 if let draft {
                     MarkdownText(source: draft, reveal: speaking ? .speaking : .landed).equatable()
                         .padding(.top, said.isEmpty || message != nil ? 0 : Self.apart)
@@ -55,19 +61,33 @@ struct RoundProcess: View {
         }
     }
 
-    @ViewBuilder private func summary(_ process: Chat.Process, items: [ChatMessage.Tools.Item]) -> some View {
-        if let tools, tools.steps > 0 {
-            let listed = items.contains { $0.kind != .said }
+    private func passage(_ items: [ChatMessage.Tools.Item], of reply: UUID?, open: Bool, lastSaid: Int? = nil, newest: Int? = nil) -> some View {
+        ForEach(Chat.parts(items).filter { if case .steps = $0 { open } else { true } }) { part in
+            switch part {
+            case .said(let index):
+                SaidText(text: items[index].target, session: MessageSession(session), reveal: index == lastSaid ? .newest : .landed)
+                    .equatable()
+                    .padding(.top, index == newest ? Self.apart : 0)
+                    .transition(fadesIn ? .entry : .identity)
+            case .steps(let range): NoteThread { list(items[range], of: reply) }.transition(.opacity)
+            }
+        }
+    }
+
+    @ViewBuilder private func summary(_ process: Chat.Process, open: Bool) -> some View {
+        if !process.spoken.isEmpty {
+            let listed = stretches.contains { $0.items.contains { $0.kind != .said } }
+            let images = (open ? ChatMessage.Tools(items: stretches.flatMap(\.items)) : tools)?.images ?? []
             Fold(open: fold, toggles: listed) {
-                header(process, open: listed ? fold.wrappedValue : nil)
+                header(process, open: listed ? open : nil)
                     .accessibilityElement(children: .ignore).accessibilityLabel(process.spoken.spoken)
                     #if os(macOS)
                     .help(process.spoken.visible)
                     #endif
             } content: {
-                if !tools.images.isEmpty {
+                if !images.isEmpty {
                     NoteThread {
-                        ChatImages(hashes: tools.images, edge: .leading, side: Self.imageSide, columns: Self.imageColumns, collapsed: !fold.wrappedValue)
+                        ChatImages(hashes: images, edge: .leading, side: Self.imageSide, columns: Self.imageColumns, collapsed: !open)
                             .padding(.vertical, Spacing.hair)
                     }
                 }
@@ -102,11 +122,11 @@ struct RoundProcess: View {
         }
     }
 
-    @ViewBuilder private func list(_ items: ArraySlice<ChatMessage.Tools.Item>) -> some View {
-        ForEach(Chat.rows(items, settled: message != nil), id: \.self) { row in
+    private func list(_ items: ArraySlice<ChatMessage.Tools.Item>, of reply: UUID?) -> some View {
+        ForEach(Chat.rows(items, settled: reply != nil), id: \.self) { row in
             switch row {
-            case .step(let index): StepRow(item: items[index], session: session, message: message, index: index).id(items[index].calls?.first)
-            case .looks(let range): LooksRow(range: range, items: items, session: session, message: message)
+            case .step(let index): StepRow(item: items[index], session: session, message: reply, index: index).id(items[index].calls?.first)
+            case .looks(let range): LooksRow(range: range, items: items, session: session, message: reply)
             }
         }
     }
@@ -123,7 +143,7 @@ struct RoundProcess: View {
     }
 }
 
-private struct SaidText: View, Equatable {
+struct SaidText: View, Equatable {
     let text: String
     let session: MessageSession
     let reveal: RevealRole

@@ -64,6 +64,7 @@ public struct HistoryCheckpoint: Sendable, Codable, Equatable {
     }
 
     struct Round: Sendable, Codable, Equatable {
+        /// 没有谁叫、说完又接着做的为空：写进回复后，对话凭它认前稿（`ChatMessage.unprompted`）
         var startedAt: Date?
         var tools = ToolLog()
         var declined = false
