@@ -5,11 +5,10 @@
 //   - 正在说的话：dsh-acp 只在一段话说完时发整段 `agent_message_chunk`；这里把模型的逐字增量发成同样的 `agent_message_chunk`，
 //     随后那条整段的（与增量拼起来相同）不再发
 //   - 斜杠命令：会话开好（`session/new`、`session/load` 的回应）后发 `available_commands_update`；`/` 开头、命令名认得的 `session/prompt`
-//     由这里执行（`ctx.commands`），不交给 dsh-acp
-//   - 一句话（命令也是）到都歇下才回：dsh-acp 自己那一轮做完就回，自动一轮接一轮往下做的目标（/goal，长活里模型自己也会建）它不管。
-//     没做成的（命令回错误、模型出错、目标做不下去）回错误
-//   - `session/cancel` 连目标、派出的子代理一起停（dsh-acp 只停它自己那一轮），都停了才回。带 `_meta.cuepadSuperseded` 的是他说了下一句：
-//     子代理接着干，结果交给下一句
+//     是命令（`ctx.commands`）
+//   - 说话与停止（`session/prompt`、`session/cancel`）由这里办，不经 dsh-acp（`dsh-cuepad-work.mjs`）。它自己那一轮做完就回，自动一轮接一轮
+//     往下做的目标（/goal，长活里模型自己也会建）它不管；停只停那一轮，还清空收件箱，子代理刚交回的结果就丢了。
+//     这里到都歇下才回，没做成的回错误；停止连目标、派出的子代理一起停，带 `_meta.cuepadSuperseded` 的是他说了下一句：子代理接着干
 //   - `session/load`：dsh-acp 只有 `session/resume`（不重放历史），改名转给它
 //   - 会话文件的位置：`session/new`、`session/load` 的回应里带 `_meta.cuepadFile`
 //   - 模型选项的值：dsh-acp 的是 `["提供方","模型"]` 的 JSON 原文，进出都换成 CuePad 的写法 `提供方/模型`
@@ -22,8 +21,8 @@
 // 插件发给 CuePad 的请求（CuePad 回了才接着做）：
 //   `_cuepad/ask_user_question` {sessionId, questions}：`ask_user_question` 工具要你回答（dsh 的 `AskUserQuestionItem`，托管会话才插这个工具）；
 //   回 {answers} 交给它，回 {cancelled: true}（这一轮停下、没答就作废）这次提问失败。dsh 自己收回（停下这一轮）时不再等回应
-// CuePad 送进去的话带投送请求 id（`session/prompt` 的 `_meta.cuepadDelivery`）：这句话进收件箱时往会话记录里先记一条
-// `plugin:cuepad/delivery` {message, delivery}，随后的 `user/message` 按 message id 认（`DshHistory`）。
+// CuePad 送进去的话带投送请求 id（`session/prompt` 的 `_meta.cuepadDelivery`）：记在这句话的来源上（`source.cuepadDelivery`，dsh 自己的网页也这样记
+// 请求 id），会话文件里的 `user/message` 带着它（`DshHistory`）。
 // config.prompt：给了就是 Cue 的大脑，整份替换系统提示（文件路径，原样不插值）。
 // config.brief：托管会话的指引（`SessionBrief`），原样接在系统提示末尾（排在 dsh 自己的各段之后，它们止于 10200）。
 // 环境 CUEPAD_MODEL（`提供方/模型`）：新会话用它；没给用 acp profile 的缺省模型（`agent-default-model`，dsh-acp 自己写死的那个不用）。
@@ -59,9 +58,7 @@ export async function apply(ctx, config = {}) {
     return void probe(ctx);
   }
 
-  const { appendPluginRecord } = await ctx.loader.internal.import("@deepseek-ai/dsh-session", ctx.baseUrl, {});
-  const record = (session, message, delivery) => appendPluginRecord(session, "plugin:cuepad/delivery", { message, delivery });
-  const streamed = new Map(), deliveries = new Map();
+  const streamed = new Map();
   const asking = new Map();
   ctx.on("user-questions/request", (request, next) => {
     if (request.agent === undefined) return next();
@@ -73,12 +70,8 @@ export async function apply(ctx, config = {}) {
     });
   });
 
-  /** 转给 dsh-acp 的请求里，回应由这里接着办的：请求 id → 怎么办 */
-  const answering = new Map();
-  const forward = (message) => new Promise((resolve, reject) => {
-    answering.set(message.id, (reply) => (reply.error ? reject(reply.error) : resolve(reply.result)));
-    toAcp.enqueue(message);
-  });
+  /** 开会话的请求：请求 id → 拿到 dsh-acp 的回应接着办什么 */
+  const opening = new Map();
   const fromAcp = (message) => {
     if (message.result?.configOptions) message = { ...message, result: { ...message.result, configOptions: rewriteModels(message.result.configOptions) } };
     const u = message.params?.update;
@@ -88,9 +81,9 @@ export async function apply(ctx, config = {}) {
       if (pending.startsWith(u.content.text)) return void streamed.set(message.params.sessionId, pending.slice(u.content.text.length));
       streamed.delete(message.params.sessionId);
     }
-    const answered = "method" in message ? undefined : answering.get(message.id);
+    const answered = "method" in message ? undefined : opening.get(message.id);
     if (!answered) return void send(message);
-    answering.delete(message.id);
+    opening.delete(message.id);
     answered(message);
   };
   ctx.provide("cuepadAcp", { stream: { readable, writable: new WritableStream({ write: fromAcp }) }, ...route(ctx) });
@@ -105,22 +98,19 @@ export async function apply(ctx, config = {}) {
     if (!steered.delete(message.id)) return;
     send({ jsonrpc: "2.0", method: `${prefix}claimed`, params: { sessionId: agent.session.id, messageId: message.id } });
   });
-  ctx.on("agent/inbox/inserted", ({ agent, message }) => {
-    const delivery = deliveries.get(agent.session.id);
-    if (delivery === undefined || message.source?.kind !== "user") return;
-    deliveries.delete(agent.session.id);
-    record(agent.session, message.id, delivery);
-  });
 
   const work = inProgress(ctx, (agent, run) => {
     const turn = (params) => send({ jsonrpc: "2.0", method: `${prefix}turn`, params: { sessionId: agent.session.id, ...params } });
     turn({ running: true });
     run.then(() => turn({ running: false }), (error) => turn({ running: false, error: error.message }));
   });
-  const command = (agent, line) => async (signal) => {
+  const execute = async (agent, line, signal) => {
     const { result } = await ctx.commands.execute(agent, line, [], signal);
     if (result.kind === "error") throw failure(result.text, internal);
-    return { stopReason: "end_turn" };
+  };
+  const compose = ({ prompt, _meta }) => {
+    const text = prompt.filter((block) => block.type === "text").map((block) => block.text).join("");
+    return userMessage(ctx, text, prompt.filter((block) => block.type === "image"), _meta?.cuepadDelivery);
   };
 
   const steered = new Set();
@@ -140,7 +130,7 @@ export async function apply(ctx, config = {}) {
     switch (method) {
       case "session/new":
       case "session/load":
-        answering.set(id, (reply) => {
+        opening.set(id, (reply) => {
           const sessionId = reply.result?.sessionId ?? params.sessionId, agent = !reply.error && ctx.agents.get(sessionId);
           if (!agent) return void send(reply);
           work.open(agent);
@@ -157,13 +147,12 @@ export async function apply(ctx, config = {}) {
         if (!agent) break;
         const line = params.prompt?.length === 1 && params.prompt[0].type === "text" ? params.prompt[0].text : "";
         const name = line.startsWith("/") ? line.slice(1).split(/\s/, 1)[0] : undefined;
-        if (name && commands(ctx, agent).some((c) => c.name === name)) return answer(message, work.run(agent, command(agent, line)), send);
-        if (params._meta?.cuepadDelivery) deliveries.set(params.sessionId, params._meta.cuepadDelivery);
-        return answer(message, work.run(agent, () => forward(message)), send);
+        const known = name && commands(ctx, agent).some((c) => c.name === name);
+        return answer(message, known ? work.command(agent, (signal) => execute(agent, line, signal)) : work.say(agent, () => compose(params)), send);
       }
       case "session/cancel":
-        work.cancel(agent, params._meta?.cuepadSuperseded === true);
-        break;
+        if (agent) work.cancel(agent, params._meta?.cuepadSuperseded === true);
+        return;
     }
     toAcp.enqueue(message);
   };
@@ -205,10 +194,7 @@ function extensions(ctx, steered) {
     async steer({ sessionId, text, images = [] }) {
       const target = agent(sessionId);
       if (target.status !== "running") throw failure("the session is idle: send it as a prompt", idle);
-      const refs = images.length === 0 ? [] : await ctx.get("attachments").saveImages(
-        images.map((image) => ({ mediaType: image.mimeType, data: Buffer.from(image.data, "base64") })));
-      const content = [...(text ? [{ type: "text", text }] : []), ...refs.map((attachment) => ({ type: "image", attachment }))];
-      const message = Object.freeze({ id: randomUUID(), role: "user", content, source: { kind: "user" } });
+      const message = await userMessage(ctx, text, images);
       steered.add(message.id);
       target.steer(message);
       return { messageId: message.id };
@@ -218,6 +204,14 @@ function extensions(ctx, steered) {
       return {};
     },
   };
+}
+
+/** 他说的话，dsh 的消息；图先存进它的附件库。`delivery` 是投送请求 id */
+async function userMessage(ctx, text, images, delivery) {
+  const refs = images.length === 0 ? [] : await ctx.get("attachments").saveImages(
+    images.map((image) => ({ mediaType: image.mimeType, data: Buffer.from(image.data, "base64") })));
+  const content = [...(text ? [{ type: "text", text }] : []), ...refs.map((attachment) => ({ type: "image", attachment }))];
+  return Object.freeze({ id: randomUUID(), role: "user", content, source: { kind: "user", ...(delivery ? { cuepadDelivery: delivery } : {}) } });
 }
 
 /** 插件自己答的请求（通知不回） */

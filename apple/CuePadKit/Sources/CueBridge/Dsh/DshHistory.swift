@@ -14,7 +14,8 @@ import Foundation
 ///   `compaction/end` 没出错是压缩；`session/title` 是会话名：来源是 `user` 的（你或 CuePad 改的）是你起的，dsh 自己起的（首句占位或标题模型给的）在你没起过时算。
 /// - 你的话里的图片是 dsh 附件库里的引用（`<DSH_HOME>/attachments/v1/objects/<前两位>/<sha256>`），按会话文件的位置找到那个 DSH_HOME。
 ///   `tool/result` 的内容块与你的话同一种（图片是引用或内嵌的 base64），工具结果里的图缩小后记在那一步上（`ToolImage`）。
-/// - CuePad 送进去的话：插件在它进收件箱时先记一条 `plugin:cuepad/delivery` {message, delivery}（`dsh-cuepad.mjs`），随后那条 `user/message` 按 id 认领。
+/// - CuePad 送进去的话在来源里带着投送请求 id（`source.cuepadDelivery`，`dsh-cuepad.mjs`）。旧版插件另记一条 `plugin:cuepad/delivery` {message, delivery}，
+///   随后那条 `user/message` 按 id 认领：那些会话文件还在，照样认。
 enum DshHistory {
     static let fileName = "session.v4.jsonl"
 
@@ -70,7 +71,7 @@ enum DshHistory {
                 default: break
                 }
             }
-            cp.said(said, entry, deliveryID: data.id.flatMap { cp.deliveries.removeValue(forKey: $0) }, into: &transcript)
+            cp.said(said, entry, deliveryID: data.source?.cuepadDelivery ?? data.id.flatMap { cp.deliveries.removeValue(forKey: $0) }, into: &transcript)
         case "subagent-settled", "tool-jobs":
             cp.machine(text, entry, into: &transcript)
         default:
@@ -134,7 +135,7 @@ enum DshHistory {
             }
         }
 
-        struct Source: Decodable { var kind: String? }
+        struct Source: Decodable { var kind: String?, cuepadDelivery: String? }
 
         struct Message: Decodable {
             var id: String?

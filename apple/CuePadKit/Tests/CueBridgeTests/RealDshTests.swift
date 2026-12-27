@@ -15,10 +15,14 @@ struct RealDshTests {
             let id = try await rig.runtime.open(in: rig.work, launchToken: "token-send", name: nil, model: rig.model, thinking: nil)
             let command = commandLine(of: try #require(rig.bridge.session(id: id)).pid)
             #expect(command.contains("/\(PinnedAgent.dsh.name)/\(PinnedAgent.dsh.version)/"), "起的不是钉住的 dsh：\(command)")
-            try await rig.bridge.send(SessionMessage(text: "Reply with exactly the word PONG."), to: id)
+            let delivery = UUID(), image = MessageImage(mimeType: "image/png", data: redPNG)
+            try await rig.bridge.send(SessionMessage(text: "Reply with exactly the word PONG.", images: [image], deliveryID: delivery.uuidString), to: id)
             try await rig.settled(id, replying: "PONG")
             let request = try #require(rig.fake.requests.first { $0.prompt.contains("PONG") }, "假模型没收到")
             #expect(request.api == .messages && request.model == rig.model.id && !request.tools.isEmpty, "\(request.api) \(request.model)")
+            #expect(request.images.count == 1, "\(request.images)")
+            let mine = try rig.messages(try #require(rig.bridge.session(id: id))).filter { $0.role == .known(.user) }
+            #expect(mine.map(\.deliveryID) == [delivery] && mine.first?.text.contains("![](cuepad://file/") == true, "对话里带着图，认得出是哪次投送的：\(mine)")
         }
     }
 
@@ -118,7 +122,7 @@ struct RealDshTests {
         }
     }
 
-    /// 刚交出就停：停止和这句话一起读进来，也停得住（目标曾照跑到 256 轮）
+    /// 刚交出就停：停止和这句话一起读进来，也停得住（目标曾照跑到 256 轮），停掉的那句也不跟着下一句再冒出来
     @Test(arguments: ["/goal STOPPED-EARLY", "STOPPED-EARLY"]) func stoppingBeforeItBeganStopsIt(_ line: String) async throws {
         try await withDshRig { rig in
             let id = try await rig.open("token-early"), pid = try #require(rig.bridge.session(id: id)).pid
@@ -130,74 +134,10 @@ struct RealDshTests {
             try #require(kill(pid, SIGCONT) == 0)
             try await stopping.value
             await quietPeriod(.milliseconds(500))
-            #expect(!rig.fake.requests.contains { $0.prompt.contains("STOPPED-EARLY") } && rig.bridge.session(id: id)?.state == .settled)
-        }
-    }
-
-    /// 它在等派出的子代理时：说一句先答这句，子代理接着干；停止连子代理一起停（曾照跑，做完叫醒主会话接着干，而会话显示已停）
-    @Test(arguments: ["/goal HAND-IT-OUT", "/plan HAND-IT-OUT", "HAND-IT-OUT"]) func speakingLeavesItsAgentsWorking_StoppingStopsThemToo(_ line: String) async throws {
-        try await withDshRig { rig in
-            let id = try await rig.open("token-agents"), children = rig.fake.gate()
-            defer { children.openForever() }
-            @MainActor func session() -> Session? { rig.bridge.session(id: id) }
-            rig.fake.on("HAND-IT-OUT", times: 1, .calls((1...3).map { .call("subagent", ["description": "Check", "prompt": "CHILD-\($0)"]) }))
-            rig.fake.on("CHILD-", .held(children, then: .say("child done")))
-            // 收子代理时 dsh 给主会话留的话：模型听到就会又派一个
-            rig.fake.on("was stopped before it finished", .call("subagent", ["description": "Retry", "prompt": "RETRY"]))
-            let log = ChangeLog(rig.bridge)
-            try await rig.say(line, to: id)
-            try await eventually("主会话说完了，三个子代理都在干") { children.waiting == 3 && session().map { !rig.replies($0).isEmpty } == true }
-            await quietPeriod(.milliseconds(300))
-            #expect(session()?.state.isWorking == true && log.settles == 0, "还没做完：\(log.states)")
-
-            let first = rig.fake.gate()
-            defer { first.openForever() }
-            rig.fake.on("MEANWHILE", times: 1, .held(first, then: .say("LATE")))
-            try await rig.bridge.send(SessionMessage(text: "MEANWHILE"), to: id)
-            try await first.reached()
-            try await rig.bridge.send(SessionMessage(text: "AND-THIS"), to: id)
-            try await eventually("先答了这句") { session().map { rig.replies($0).last?.contains("AND-THIS") } == true }
-            #expect(children.waiting == 3 && session()?.state.isWorking == true)
-
-            let asked = rig.fake.requests.count
-            try await rig.bridge.abort(id)
-            #expect(children.waiting == 0 && rig.fake.requests.count == asked && session()?.state == .settled, "停下报成时子代理都停了，没有谁再问过模型")
-            let file = try #require(session()?.sessionFile)
-            let said = try History.index(file: file, agent: .dsh, from: nil, files: scratchFiles).messages.map(\.text)
-            #expect(said.count { $0 == ChatNotice.stopped.rawValue } == 1, "停下的只有被插话的那一轮，按停止时主会话歇着：\(said)")
-
-            rig.fake.on("SEND-ANOTHER", times: 1, .call("subagent", ["description": "Check", "prompt": "NEW-KID"]))
-            rig.fake.on("NEW-KID", .say("KID-REPORT"))
-            try await rig.bridge.send(SessionMessage(text: "SEND-ANOTHER"), to: id)
-            try await rig.settled(id, replying: "KID-REPORT")
-            #expect(!rig.fake.requests.contains { $0.prompt.contains("was stopped before it finished") || $0.prompt.contains("RETRY") }, "停下的话没混进下一句")
-        }
-    }
-
-    /// 它手上的命令要收拾一会儿才停：他说了一句又改成停止，一个子代理恰好这时做完，都不让它接着干（曾又去请求模型，停止一直等着）；停完马上说的一句照常答
-    @Test func whileItIsWindingDownNothingWakesItAgain() async throws {
-        try await withDshRig { rig in
-            let id = try await rig.open("token-winding-down"), quick = rig.fake.gate()
-            defer { quick.openForever() }
-            @MainActor func exists(_ name: String) -> Bool { FileManager.default.fileExists(atPath: rig.work.appending(path: name).path) }
-            func slow(_ name: String, _ seconds: Double) -> FakeReply {
-                .call("bash", ["command": "trap 'sleep \(seconds); touch \(name)-ended; exit' TERM; touch \(name)-began; sleep 30 & wait", "description": name])
-            }
-            let children: [FakeReply] = ["QUICK-ONE", "LONG-ONE"].map { .call("subagent", ["description": "Check", "prompt": $0]) }
-            rig.fake.on("HAND-IT-OUT", .calls(children), slow("main", 0.6))
-            rig.fake.on("QUICK-ONE", .held(quick, then: .say("quick done")))
-            rig.fake.on("LONG-ONE", slow("child", 1.2))
-            try await rig.bridge.send(SessionMessage(text: "HAND-IT-OUT"), to: id)
-            try await eventually("都在干") { quick.waiting == 1 && exists("main-began") && exists("child-began") }
-
-            let asked = rig.fake.requests.count, speaking = Task { try await rig.bridge.send(SessionMessage(text: "CHANGED-MY-MIND"), to: id) }
-            await quietPeriod(.milliseconds(60))
-            quick.openForever()
-            try await rig.bridge.abort(id)
-            _ = await speaking.result
-            #expect(exists("child-ended") && rig.fake.requests.count == asked && rig.bridge.session(id: id)?.state == .settled)
+            #expect(rig.bridge.session(id: id)?.state == .settled)
             try await rig.bridge.send(SessionMessage(text: "AFTER-THAT"), to: id)
             try await rig.settled(id, replying: "AFTER-THAT")
+            #expect(!rig.fake.requests.contains { String(decoding: $0.body, as: UTF8.self).contains("STOPPED-EARLY") })
         }
     }
 
@@ -227,86 +167,5 @@ struct RealDshTests {
             }
         }
     }
-}
-
-func commandLine(of pid: Int32) -> String {
-    let ps = Process()
-    ps.executableURL = URL(filePath: "/bin/ps")
-    ps.arguments = ["-p", String(pid), "-o", "command="]
-    let output = Pipe()
-    ps.standardOutput = output
-    guard let exit = try? ProcessExit(launching: ps) else { return "" }
-    let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-    _ = exit.blockingValue
-    return text
-}
-
-@MainActor
-final class DshRig {
-    let root: URL
-    let bridge: Bridge
-    let fake: FakeModel
-    let paths: AgentPaths
-    let runtime: DshRuntime
-    let model = ModelKey(provider: "deepseek-official", id: "deepseek-flash")
-    var work: URL { root.appending(path: "work", directoryHint: .isDirectory) }
-
-    static func environment(_ fake: FakeModel, in root: URL) throws -> [String: String] {
-        try FileManager.default.createDirectory(at: root.appending(path: "home"), withIntermediateDirectories: true)
-        return PinnedAgent.dsh.environment(home: root.appending(path: "home"), [
-            "DSH_HOME": root.appending(path: "dsh").path, "DEEPSEEK_API_KEY": "fake-key", "DEEPSEEK_BASE_URL": fake.baseURL,
-            "DEEPSEEK_SEARCH_BASE_URL": fake.baseURL, "DSH_TELEMETRY_DISABLED": "1",
-        ])
-    }
-
-    init(fake: FakeModel? = nil) async throws {
-        try PinnedAgent.dsh.require()
-        root = try makeTempDirectory().resolvingSymlinksInPath()
-        try FileManager.default.createDirectory(at: root.appending(path: "work"), withIntermediateDirectories: true)
-        let model: FakeModel
-        if let fake { model = fake } else { model = try await FakeModel() }
-        self.fake = model
-        paths = AgentPaths(environment: try Self.environment(model, in: root))
-        bridge = Bridge(socketDirectory: root.appending(path: "s", directoryHint: .isDirectory))
-        runtime = DshRuntime(bridge: bridge, paths: paths, brief: SessionBrief(cuepad: PiProcess.cuepad), dsh: { PinnedAgent.dsh.executable }, locate: { PinnedAgent.dsh.locator }, timing: noDeadline)
-        try bridge.start()
-    }
-
-    func stop() async {
-        await runtime.stop()()
-        bridge.stop()
-        fake.stop()
-        try? FileManager.default.removeItem(at: root)
-    }
-
-    /// 开好会话，斜杠命令的清单也到了
-    func open(_ token: String) async throws -> Session.ID {
-        let id = try await runtime.open(in: work, launchToken: token, name: nil, model: model, thinking: nil)
-        try await eventually("斜杠命令的清单到了") { bridge.session(id: id)?.commands.isEmpty == false }
-        return id
-    }
-
-    func say(_ line: String, to id: Session.ID) async throws {
-        if line.hasPrefix("/") { try await bridge.command(line, in: id) } else { try await bridge.send(SessionMessage(text: line), to: id) }
-    }
-
-    func replies(_ session: Session) -> [String] {
-        let file = session.sessionFile
-        let messages = file.flatMap { try? History.index(file: $0, agent: .dsh, from: nil, files: scratchFiles).messages } ?? []
-        return messages.filter { $0.role == .known(.pi) }.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }
-    }
-
-    func settled(_ id: Session.ID, replying text: String) async throws {
-        try await eventually("这一轮做完，回答里有 \(text)") {
-            self.bridge.session(id: id).map { $0.state == .settled && self.replies($0).last?.contains(text) == true } == true
-        }
-    }
-}
-
-@MainActor
-func withDshRig(_ body: (DshRig) async throws -> Void) async throws {
-    let rig = try await DshRig()
-    do { try await body(rig) } catch { await rig.stop(); throw error }
-    await rig.stop()
 }
 #endif

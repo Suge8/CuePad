@@ -1,0 +1,97 @@
+#if os(macOS)
+import CueStore
+import CueTestSupport
+import Foundation
+import Testing
+@testable import CueBridge
+
+func commandLine(of pid: Int32) -> String {
+    let ps = Process()
+    ps.executableURL = URL(filePath: "/bin/ps")
+    ps.arguments = ["-p", String(pid), "-o", "command="]
+    let output = Pipe()
+    ps.standardOutput = output
+    guard let exit = try? ProcessExit(launching: ps) else { return "" }
+    let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+    _ = exit.blockingValue
+    return text
+}
+
+@MainActor
+final class DshRig {
+    let root: URL
+    let bridge: Bridge
+    let fake: FakeModel
+    let paths: AgentPaths
+    let runtime: DshRuntime
+    let model = ModelKey(provider: "deepseek-official", id: "deepseek-flash")
+    var work: URL { root.appending(path: "work", directoryHint: .isDirectory) }
+
+    static func environment(_ fake: FakeModel, in root: URL) throws -> [String: String] {
+        try FileManager.default.createDirectory(at: root.appending(path: "home"), withIntermediateDirectories: true)
+        return PinnedAgent.dsh.environment(home: root.appending(path: "home"), [
+            "DSH_HOME": root.appending(path: "dsh").path, "DEEPSEEK_API_KEY": "fake-key", "DEEPSEEK_BASE_URL": fake.baseURL,
+            "DEEPSEEK_SEARCH_BASE_URL": fake.baseURL, "DSH_TELEMETRY_DISABLED": "1",
+        ])
+    }
+
+    init(fake: FakeModel? = nil) async throws {
+        try PinnedAgent.dsh.require()
+        root = try makeTempDirectory().resolvingSymlinksInPath()
+        try FileManager.default.createDirectory(at: root.appending(path: "work"), withIntermediateDirectories: true)
+        let model: FakeModel
+        if let fake { model = fake } else { model = try await FakeModel() }
+        self.fake = model
+        paths = AgentPaths(environment: try Self.environment(model, in: root))
+        bridge = Bridge(socketDirectory: root.appending(path: "s", directoryHint: .isDirectory))
+        runtime = DshRuntime(bridge: bridge, paths: paths, brief: SessionBrief(cuepad: PiProcess.cuepad), dsh: { PinnedAgent.dsh.executable }, locate: { PinnedAgent.dsh.locator }, timing: noDeadline)
+        try bridge.start()
+    }
+
+    func stop() async {
+        await runtime.stop()()
+        bridge.stop()
+        fake.stop()
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    /// 开好会话，斜杠命令的清单也到了
+    func open(_ token: String) async throws -> Session.ID {
+        let id = try await runtime.open(in: work, launchToken: token, name: nil, model: model, thinking: nil)
+        try await eventually("斜杠命令的清单到了") { bridge.session(id: id)?.commands.isEmpty == false }
+        return id
+    }
+
+    /// 叫它跑一条命令：停下时先收拾 `seconds` 秒才退。跑起来、开始收拾、收拾完各留一个文件（`has`）
+    func slow(_ name: String, _ seconds: Double) -> FakeReply {
+        .call("bash", ["command": "trap 'touch \(name)-ending; sleep \(seconds); touch \(name)-ended; exit' TERM; touch \(name)-began; sleep 30 & wait", "description": name])
+    }
+
+    func has(_ file: String) -> Bool { FileManager.default.fileExists(atPath: work.appending(path: file).path) }
+
+    func say(_ line: String, to id: Session.ID) async throws {
+        if line.hasPrefix("/") { try await bridge.command(line, in: id) } else { try await bridge.send(SessionMessage(text: line), to: id) }
+    }
+
+    func messages(_ session: Session) throws -> [ChatMessage] {
+        try History.index(file: try #require(session.sessionFile), agent: .dsh, from: nil, files: scratchFiles).messages
+    }
+
+    func replies(_ session: Session) -> [String] {
+        ((try? messages(session)) ?? []).filter { $0.role == .known(.pi) }.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
+
+    func settled(_ id: Session.ID, replying text: String) async throws {
+        try await eventually("这一轮做完，回答里有 \(text)") {
+            self.bridge.session(id: id).map { $0.state == .settled && self.replies($0).last?.contains(text) == true } == true
+        }
+    }
+}
+
+@MainActor
+func withDshRig(_ body: (DshRig) async throws -> Void) async throws {
+    let rig = try await DshRig()
+    do { try await body(rig) } catch { await rig.stop(); throw error }
+    await rig.stop()
+}
+#endif

@@ -4,7 +4,7 @@ import CueStore
 import Foundation
 
 extension DshRuntime {
-    /// 最低 0.2.1-rc.2（npm 上 `latest` 标的那版，往前没有实测）：要有 `--profile acp` 的多会话、模型与强度选项、插件的 `agent.steer`。
+    /// 最低 0.2.1-rc.2（定下时 npm 上 `latest` 标的那版，往前没有实测）：要有 `--profile acp` 的多会话、模型与强度选项、插件的 `agent.steer`。
     /// 只在 npm 上发（`@deepseek-ai/dsh`，全是预发布版），要 Node.js（下限取它依赖里最高的 `engines`）。
     /// 没有命令行登录：`dsh web` 打开它的网页，在设置里填 DeepSeek 的 API key 或登录 DeepSeek 账号（都存进 `$DSH_HOME/.credentials.yaml`），
     /// 环境里的 `DEEPSEEK_API_KEY` 它也认。只有桌面版时配置目录在、命令行程序不在：算装着（技能与规则照写），开不出会话。

@@ -165,9 +165,10 @@ final class ACPSession {
     }
 
     /// 请 Agent 停下这一轮（`session/cancel`，标准里没有回执）：收尾由 `HostedTurns` 等它的回应。
-    /// 没在跑就不发：交出即开轮（`begin`），没有开始晚到的窗口。
+    /// 没在跑就不发：交出即开轮（`begin`），没有开始晚到的窗口。说下一句时子代理接着干的那家例外：他刚说了又按停止，上一轮已经收尾、
+    /// 那句还没交出，子代理还在干。
     func cancel(superseded: Bool = false) throws {
-        guard turns.running, let sessionID else { return }
+        guard turns.running || (!superseded && dialect.supersededMeta != nil), let sessionID else { return }
         decline()
         var params: [String: JSONValue] = ["sessionId": .string(sessionID)]
         if superseded { params["_meta"] = dialect.supersededMeta }
