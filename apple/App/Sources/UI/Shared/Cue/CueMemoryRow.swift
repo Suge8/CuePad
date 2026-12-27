@@ -44,13 +44,34 @@ struct MemoryButton: View {
     }
 }
 
+extension RowAction {
+    /// 一条记忆上的两件事：行上（指针停着、右键、长按、左右滑）与抬起来的纸上是同一份。
+    static func memory(_ line: CueMemoryLine, pin: @escaping () -> Void, forget: @escaping () -> Void) -> [RowAction] {
+        [
+            line.pinned
+                ? RowAction("取消重点", menu: LocalizedStringResource("取消重点", table: "Menu"), icon: .unpin, run: pin)
+                : RowAction("标为重点", menu: LocalizedStringResource("标为重点", table: "Menu"), icon: .pin, run: pin),
+            RowAction("忘掉", menu: LocalizedStringResource("忘掉", table: "Menu"), icon: .trash, tone: .destructive, run: forget),
+        ]
+    }
+}
+
+private struct MemoryButtons: View {
+    let actions: [RowAction]
+
+    var body: some View {
+        HStack(spacing: MemoryButton.gap) {
+            ForEach(actions.keyed, id: \.key) { MemoryButton($0.action.title, icon: $0.action.icon, run: $0.action.run).help($0.action.title) }
+        }
+    }
+}
+
 /// 一条：字，末行右端是哪天记的，每条都到同一条线止。整条是一颗钮，点了原地改；取消重点与忘掉在 Mac 上指针停着时占日期那一格，另在右键、长按与左右滑里。
 struct MemoryRow: View {
     let line: CueMemoryLine
     let fresh: Bool
     let edit: () -> Void
-    let pin: () -> Void
-    let forget: () -> Void
+    let actions: [RowAction]
     #if os(iOS)
     @ScaledMetric(relativeTo: .body) private var spacing = Typography.readingLineSpacing
     @State private var width: CGFloat = 0
@@ -117,15 +138,6 @@ struct MemoryRow: View {
         Text(verbatim: "  " + date.map(String.init).joined(separator: "\u{2060}")).font(Typography.meta).foregroundStyle(.clear)
         #endif
     }
-
-    private var actions: [RowAction] {
-        [
-            line.pinned
-                ? RowAction("取消重点", menu: LocalizedStringResource("取消重点", table: "Menu"), icon: .unpin, run: pin)
-                : RowAction("标为重点", menu: LocalizedStringResource("标为重点", table: "Menu"), icon: .pin, run: pin),
-            RowAction("忘掉", menu: LocalizedStringResource("忘掉", table: "Menu"), icon: .trash, tone: .destructive, run: forget),
-        ]
-    }
 }
 
 #if os(macOS)
@@ -139,10 +151,7 @@ private struct MemoryHoverActions: View {
     static let room = 2 * ControlSize.compact.height + MemoryButton.gap + nest - MemoryMetrics.bleed + Spacing.item
 
     var body: some View {
-        HStack(spacing: MemoryButton.gap) {
-            ForEach(actions.keyed, id: \.key) { MemoryButton($0.action.title, icon: $0.action.icon, run: $0.action.run).help($0.action.title) }
-        }
-        .padding(.bottom, Self.nest).padding(.trailing, Self.nest - MemoryMetrics.bleed)
+        MemoryButtons(actions: actions).padding(.bottom, Self.nest).padding(.trailing, Self.nest - MemoryMetrics.bleed)
     }
 }
 #endif
@@ -155,8 +164,7 @@ struct MemorySlip: View {
     let raised: () -> Void
     let save: () -> Void
     let cancel: () -> Void
-    let pin: () -> Void
-    let forget: () -> Void
+    let actions: [RowAction]
     @State private var lifted = false
     @FocusState private var focused: Bool
     @Environment(Workspace.self) private var workspace
@@ -175,8 +183,7 @@ struct MemorySlip: View {
                 .focused($focused)
                 .padding(.top, MemoryMetrics.rise).padding(.horizontal, MemoryMetrics.bleed)
             HStack(spacing: MemoryButton.gap) {
-                MemoryButton(line.pinned ? "取消重点" : "标为重点", icon: line.pinned ? .unpin : .pin, run: pin).help(line.pinned ? "取消重点" : "标为重点")
-                MemoryButton("忘掉", icon: .trash, run: forget).help("忘掉")
+                MemoryButtons(actions: actions)
                 Spacer(minLength: Spacing.item)
                 Group {
                     if over {

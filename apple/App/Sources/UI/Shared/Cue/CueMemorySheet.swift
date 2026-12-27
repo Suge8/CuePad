@@ -15,7 +15,7 @@ struct CueMemorySheet: View {
     @Environment(\.skyGround) private var ground
     @Environment(\.palette) private var palette
     @EscapeTaken private var escapeTaken
-    @State private var memory: CueMemoryRecent?
+    @State private var memory: [CueMemoryLine]?
     @State private var draft = ""
     /// 全排开多高：纸只要这么高，再多就在里面滚
     @State private var length: CGFloat = 0
@@ -145,19 +145,20 @@ struct CueMemorySheet: View {
 
     /// 正在改的那条被 Cue 换掉、别的设备忘掉了也留在原处，改到一半的字不丢；存下时另记一条（`settle`）。
     private var shown: [CueMemoryLine] {
-        let lines = (memory?.lines ?? []).map { line in if let saving = cue.saving, saving.old == line { saving.new } else { line } }
+        let lines = (memory ?? []).map { line in if let saving = cue.saving, saving.old == line { saving.new } else { line } }
         guard let editing = cue.editing, !lines.contains(where: { $0.id == editing.id }) else { return lines }
         return (lines + [editing]).sorted { $0.createdAt > $1.createdAt }
     }
 
     private func rows(_ lines: [CueMemoryLine], in page: ScrollViewProxy) -> some View {
         ForEach(lines) { line in
+            let actions = RowAction.memory(line, pin: { pin(line) }, forget: { forget(line) })
             Group {
                 if cue.editing?.id == line.id {
                     // 最后那条抬起来之前，纸还没有那么长、滚不到位：停稳了再露一次
-                    MemorySlip(line: line, draft: $draft, raised: { reveal(in: page) }, save: { settle() }, cancel: { close() }, pin: { pin(line) }, forget: { forget(line) })
+                    MemorySlip(line: line, draft: $draft, raised: { reveal(in: page) }, save: { settle() }, cancel: { close() }, actions: actions)
                 } else {
-                    MemoryRow(line: line, fresh: line.createdAt > cue.raisedAt - Self.recent, edit: { edit(line) }, pin: { pin(line) }, forget: { forget(line) })
+                    MemoryRow(line: line, fresh: line.createdAt > cue.raisedAt - Self.recent, edit: { edit(line) }, actions: actions)
                         .opacity(cue.editing == nil ? 1 : 0.35)
                 }
             }
@@ -308,6 +309,6 @@ struct CueMemoryTitle: View {
         OnSky { palette in
             Text("记得 \(count ?? 0) 件事").font(Typography.title).foregroundStyle(palette.ink).lineLimit(1).counting(count ?? 0)
         }
-        .observing(services.store, into: $count, onError: workspace.fail) { try $0.recentCueMemory(limit: 0).count }
+        .observing(services.store, into: $count, onError: workspace.fail) { try $0.cueMemoryCount() }
     }
 }

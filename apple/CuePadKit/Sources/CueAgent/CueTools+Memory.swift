@@ -46,7 +46,7 @@ extension CueTools {
       let query = try args.required("query")
       let found = try await store.recallCue(query)
       let words = CueStore.recallWords(query)
-      var lines = found.lines.map { $0.shown() + ($0.deletedAt == nil ? "" : "（已忘掉）") }
+      var lines = found.lines.map { $0.shown() }
       lines += found.messages.map { "对话 \(iso($0.createdAt)) \($0.author.rawValue)：\(Self.excerpt(CueFormat.plainText($0.text), around: words))" }
       for card in found.cards { lines.append("\(card.isTask ? "任务" : "灵感")\(try await quoted(card))（\(card.id.shortID)）") }
       lines += found.replies.map { replyLine($0, around: words) }
@@ -121,7 +121,7 @@ extension CueTools {
   }
 
   private func line(_ raw: String) async throws -> CueMemoryLine {
-    guard let uuid = UUID(uuidString: raw) else { throw Failure("记忆用完整 UUID，不接受编号；用 recall 找到它") }
+    guard let uuid = UUID(uuidString: raw) else { throw Failure("记忆用完整 UUID：用 recall 找到它") }
     guard let line = try await store.cueLine(uuid) else { throw Failure("没有记忆 \(raw)：用 recall 找到它") }
     return line
   }

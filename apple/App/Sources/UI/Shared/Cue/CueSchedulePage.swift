@@ -4,6 +4,7 @@ import SwiftUI
 struct CueSchedulePage: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
+    @Environment(\.closePanel) private var close
     @Environment(\.palette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var shown: ScheduleShown?
@@ -15,25 +16,81 @@ struct CueSchedulePage: View {
     @FocusState private var adding: Bool
 
     var body: some View {
-        let name = workspace.cue.name, host = workspace.cue.hostName ?? MacAgents.unnamed
-        let schedules = shown?.schedules ?? []
-        CueListPanel(
-            title: String(localized: "定时"),
-            help: String(localized: "到点时，\(name) 在「\(host)」上照这句话去做；挂在任务上的，到点开工那件任务。也可以直接跟 \(name) 说，比如「每天早上 8 点汇总进展」。"),
-            isEmpty: shown != nil && schedules.isEmpty
-        ) {
-            Color.clear.frame(height: 8)
-            ForEach(schedules) { row($0).transition(.opacity) }
-        } field: {
-            field
-        } empty: {
-            EmptyState(mascot: .empty, title: "还没有定时", message: "跟 \(name) 说「每天早上 8 点汇总进展」，它就会到点去做")
+        page
+            .animation(Motion.nudge, value: shown?.schedules ?? [])
+            .animation(Motion.nudge, value: rescheduling?.id)
+            .animation(Motion.nudge, value: picking)
+            .observing(services.store, into: $shown, onError: workspace.fail) { try ScheduleShown.read($0) }
+            .stopScheduleDialog($ending)
+    }
+
+    #if os(macOS)
+    private var page: some View {
+        list
+            .safeAreaPadding(.top, ScheduleMetrics.top)
+            .contentMargins(.top, -ScheduleMetrics.top, for: .scrollIndicators)
+            .overlay(alignment: .topTrailing) {
+                HStack(spacing: Spacing.item) {
+                    HelpButton { help }
+                    PanelCloseButton()
+                }
+                .padding(Spacing.group)
+            }
+            .frame(width: 480).frame(maxHeight: 600)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("定时")
+    }
+    #else
+    private var page: some View {
+        NavigationStack {
+            list
+                .background(palette.desk)
+                .navigationTitle("定时")
+                // 标题只给读屏与多任务，顶上不写：移除标题项只去掉小标题，大标题还要靠 inline 才不出现
+                .toolbar(removing: .title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("关闭", icon: .close, role: .cancel) { close() } }
+                    ToolbarItem(placement: .primaryAction) { BarHelpButton { help } }
+                }
         }
-        .animation(Motion.nudge, value: schedules)
-        .animation(Motion.nudge, value: rescheduling?.id)
-        .animation(Motion.nudge, value: picking)
-        .observing(services.store, into: $shown, onError: workspace.fail) { try ScheduleShown.read($0) }
-        .stopScheduleDialog($ending)
+        .presentationDetents([.large])
+    }
+    #endif
+
+    private var help: some View {
+        let name = workspace.cue.name, host = workspace.cue.hostName ?? MacAgents.unnamed
+        return Text(verbatim: String(localized: "到点时，\(name) 在「\(host)」上照这句话去做；挂在任务上的，到点开工那件任务。也可以直接跟 \(name) 说，比如「每天早上 8 点汇总进展」。"))
+            .font(Typography.secondary).foregroundStyle(palette.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(width: 260, alignment: .leading)
+            .padding(Spacing.block)
+    }
+
+    private var list: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                ForEach(shown?.schedules ?? []) { row($0).transition(.opacity) }
+            }
+            .padding(.horizontal, ScheduleMetrics.margin)
+            .padding(.top, Spacing.item).padding(.bottom, Spacing.group)
+        }
+        .scrollEdgeEffectHidden()
+        .overlay {
+            if shown?.schedules.isEmpty == true {
+                EmptyState(mascot: .empty, title: "还没有定时", message: "跟 \(workspace.cue.name) 说「每天早上 8 点汇总进展」，它就会到点去做").padding(Spacing.panel)
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            field
+                .padding(.horizontal, Spacing.block)
+                .fieldArea()
+                .containerShape(.rect(cornerRadius: Radius.field))
+                .glass(in: .rect(cornerRadius: Radius.field))
+                .padding(.horizontal, Spacing.block)
+                .padding(.bottom, -ScheduleMetrics.field / 2)
+        }
+        .padding(.bottom, ScheduleMetrics.fieldBottom + ScheduleMetrics.field / 2)
     }
 
     private var field: some View {
@@ -62,7 +119,7 @@ struct CueSchedulePage: View {
                 .accessibilityHint("选几点")
             }
             .padding(.vertical, stacked ? Spacing.item : 0)
-            .frame(minHeight: CueListMetrics.field)
+            .frame(minHeight: ScheduleMetrics.field)
         }
     }
 
@@ -79,28 +136,10 @@ struct CueSchedulePage: View {
             )
             .padding(.vertical, Spacing.item)
         } else {
-            let day = ScheduleText.days(line)
-            let task = line.task.flatMap { shown?.tasks[$0] }.map { String(localized: "开工「\($0)」") }
-            let late = item.last.flatMap { $0.late ? ScheduleText.missed($0) : nil }
-            let note = Dotted(day, ScheduleText.overdue(line), task, late)
-            CueListRow(
-                label: line.text, meta: Dotted(ScheduleText.time(line), note.visible),
-                copy: .copy(line.text, workspace),
+            ScheduleRow(
+                item: item, task: line.task.flatMap { shown?.tasks[$0] },
                 leading: RowAction("改", menu: LocalizedStringResource("改", table: "Menu"), icon: .write) { rescheduling = Rescheduling(id: id, draft: ScheduleDraft(line)) },
-                trailing: RowAction("不再定时", menu: LocalizedStringResource("不再定时", table: "Menu"), icon: .remove, tone: .destructive) { ending = line }
-            ) {
-                HStack(alignment: .firstTextBaseline, spacing: ScheduleMetrics.gap) {
-                    ZStack(alignment: .leading) {
-                        ForEach([10, 22], id: \.self) { Text(verbatim: ScheduleText.clock(hour: $0, minute: 58)).hidden() }
-                        Text(verbatim: ScheduleText.time(line)).foregroundStyle(palette.ink)
-                    }
-                    .font(ScheduleMetrics.time)
-                    VStack(alignment: .leading, spacing: Spacing.hair) {
-                        Text(verbatim: line.text).font(Typography.body).foregroundStyle(palette.ink)
-                        Text(unwidowed: note).font(Typography.meta).foregroundStyle(palette.ink3)
-                    }
-                }
-            }
+                trailing: RowAction("不再定时", menu: LocalizedStringResource("不再定时", table: "Menu"), icon: .remove, tone: .destructive) { ending = line })
         }
     }
 
@@ -132,13 +171,4 @@ nonisolated private struct ScheduleShown: Equatable, Sendable {
 private struct Rescheduling: Equatable {
     let id: UUID
     var draft: ScheduleDraft
-}
-
-private enum ScheduleMetrics {
-    #if os(macOS)
-    static let time = Typography.bodyStrong
-    #else
-    static let time = Typography.title
-    #endif
-    static let gap = Spacing.group
 }

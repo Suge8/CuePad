@@ -136,15 +136,18 @@ extension CueStore {
     try db.run("UPDATE cueLines SET deletedAt = NULL, modifiedAt = ? WHERE id IN (SELECT value FROM json_each(?))", [stamp, Self.idList(lines)])
   }
 
-  /// 没忘掉的全部，连定时的一起，从早到晚。
-  public func cueMemory() throws -> [CueMemoryLine] {
-    try select(CueMemoryLine.self, where: "deletedAt IS NULL", orderBy: Self.lineOrder)
+  /// 交给 Cue 的，从早到晚：重点，或其余（定时的到点前也在里面）。
+  public func cueMemory(pinned: Bool) throws -> [CueMemoryLine] {
+    try select(CueMemoryLine.self, where: "pinned = ? AND deletedAt IS NULL", [pinned], orderBy: Self.lineOrder)
   }
 
-  public func recentCueMemory(limit: Int = -1) throws -> CueMemoryRecent {
-    let lines = try select(CueMemoryLine.self, where: Self.kept, orderBy: "createdAt DESC, id DESC", limit: limit)
-    let count = try db.first("SELECT count(*) FROM cueLines WHERE \(Self.kept)") { Int($0.int(0)) } ?? 0
-    return CueMemoryRecent(lines: lines, count: count)
+  /// 给人看的，新的在前；定时的另有一页。
+  public func recentCueMemory(limit: Int = -1) throws -> [CueMemoryLine] {
+    try select(CueMemoryLine.self, where: Self.kept, orderBy: "createdAt DESC, id DESC", limit: limit)
+  }
+
+  public func cueMemoryCount() throws -> Int {
+    try db.first("SELECT count(*) FROM cueLines WHERE \(Self.kept)") { Int($0.int(0)) } ?? 0
   }
 
   public func cueMemoryVersion() throws -> CueMemoryVersion {

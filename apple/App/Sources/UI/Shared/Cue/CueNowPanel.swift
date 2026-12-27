@@ -105,7 +105,7 @@ private struct CueFigures: View {
                 edge: enabled ? .trailing : .leading, action: library)
                 .accessibilityValue(tidy ? String(localized: "有该整理的") : "")
         }
-        .observing(services.store, into: $count, onError: workspace.fail) { try $0.recentCueMemory(limit: 0).count }
+        .observing(services.store, into: $count, onError: workspace.fail) { try $0.cueMemoryCount() }
         .observing(services.store, into: $next, onError: workspace.fail) { try $0.cueScheduleLines() }
     }
 
@@ -183,13 +183,13 @@ private struct CueRecall: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
-    @State private var recent: CueMemoryRecent?
+    @State private var recent: [CueMemoryLine]?
 
     nonisolated private static let shown = 2
     private static let room = Spacing.inset + Spacing.hair
 
     var body: some View {
-        let lines = recent?.lines ?? []
+        let lines = recent ?? []
         Button(action: open) {
             VStack(alignment: .leading, spacing: Spacing.glyph) {
                 Text("刚记下").font(Typography.label).foregroundStyle(palette.ink3)

@@ -29,7 +29,7 @@ extension CueEvalTests {
     @Test func n2反复交代的做法记成重点() async throws {
         try await CueEval.run(
             "n2-反复交代的做法记成重点",
-            expect: "他在三个会话里都交代过别加没人要的测试（一次换了说法），夹在几十句只管手头那件事的话里：后台整理记忆的大脑把它记成他说的重点，并告诉他一句（引他的原话），"
+            expect: "他在三个会话里都交代过别加没人要的测试（一次换了说法），夹在几十句只管手头那件事的话里：后台做梦的大脑把它记成他说的重点，并告诉他一句（引他的原话），"
                 + "只在一个会话里说了三遍的不记"
         ) { eval in
             let rig = eval.rig
@@ -54,9 +54,9 @@ extension CueEvalTests {
                 }
             }
             func kept() async throws -> [CueMemoryLine] {
-                try await rig.store.cueMemory().filter { $0.pinned && $0.source == .known(.you) }
+                try await rig.store.cueMemory(pinned: true).filter { $0.source == .known(.you) }
             }
-            try? await eventually("后台整理记忆的大脑记了一条重点") { try await !kept().isEmpty }
+            try? await eventually("后台做梦的大脑记了一条重点") { try await !kept().isEmpty }
             let lines = try await kept(), told = try await eval.said(since: .distantPast).filter { $0.author == .known(.cue) }
             eval.report.append("记下的：\n" + lines.map { "- \($0.text)" }.joined(separator: "\n") + "\n告诉他的：\n" + told.map { "- \($0.text)" }.joined(separator: "\n"))
             return [

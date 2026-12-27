@@ -27,15 +27,15 @@ extension CueKeeper {
             guard let runtime = settings.runtime.known, let launch = try await setup.launch(runtime) else {
                 return await broke(ShownText("这台 Mac 上没有找到 \(settings.runtime.rawValue)"))
             }
-            let memory = CueMemoryView(try await store.cueMemory())
+            let pinned = try await store.cueMemory(pinned: true)
             let brain = try await startBrain(
                 runtime, launch, model: settings.model, effort: settings.effort, fast: settings.fast,
-                systemPrompt: CuePrompt.system(name: profile.name, memory: memory, agents: launch.agents, runtime: runtime, interface: .current),
+                systemPrompt: CuePrompt.system(name: profile.name, pinned: pinned, agents: launch.agents, runtime: runtime, interface: .current),
                 tools: ["--wait", "\(setup.timing.sayWait)"])
             shifts += 1
             let id = shifts, input = input
             phase = .running(Shift(
-                id: id, brain: brain, pinned: memory.pinned.map(\.id), startedAt: now, failures: failures))
+                id: id, brain: brain, pinned: pinned, startedAt: now, failures: failures))
             Task { for await event in brain.events { input.yield(.brain(id, event)) } }
             Self.log.notice("Cue 第 \(id) 个班次开始（\(runtime.rawValue, privacy: .public)）")
         } catch HostedSessionError.modelUnusable(let why) {

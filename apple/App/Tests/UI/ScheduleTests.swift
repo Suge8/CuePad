@@ -28,7 +28,7 @@ struct ScheduleTests {
         #expect(next > .now && next <= .now.addingTimeInterval(7 * 86_400))
         #expect(changed?.text == "清理过期分支")
 
-        workspace.forgetCueLine(line.id)
+        workspace.stopSchedule(line.id)
         _ = try await eventually(store, { try $0.cueSchedules(task: task.id) }) { $0.isEmpty }
     }
 

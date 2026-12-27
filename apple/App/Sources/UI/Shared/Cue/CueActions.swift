@@ -38,7 +38,7 @@ extension Workspace {
 
     func rescheduleCueLine(_ id: UUID, _ draft: ScheduleDraft) {
         let at = draft.next(), repeats = draft.repeats
-        writeCueLine(id) { try await $0.rescheduleCueLine(id, at: at, repeats: repeats) }
+        writeCueLine { try await $0.rescheduleCueLine(id, at: at, repeats: repeats) }
     }
 
     /// 改一条就是换一条：旧的忘掉、新的算他刚说的，一次写完。号变了，值班的 Cue 随即换班、按新的来（`CueKeeper.outworn`）。
@@ -57,11 +57,11 @@ extension Workspace {
         }
     }
 
-    func forgetCueLine(_ id: UUID) { writeCueLine(id) { try await $0.forgetCueLine(id) } }
+    func stopSchedule(_ id: UUID) { writeCueLine { try await $0.forgetCueLine(id) } }
 
-    func pinCueLine(_ id: UUID, _ pinned: Bool) { writeCueLine(id) { try await $0.pinCueLine(id, pinned) } }
+    func pinCueLine(_ id: UUID, _ pinned: Bool) { writeCueLine { try await $0.pinCueLine(id, pinned) } }
 
-    private func writeCueLine(_ id: UUID, _ write: @escaping @Sendable (CueStore) async throws -> Void) {
+    private func writeCueLine(_ write: @escaping @Sendable (CueStore) async throws -> Void) {
         let store = services.store
         attempt { try await write(store) }
     }

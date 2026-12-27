@@ -1,7 +1,8 @@
 import CueStore
+import Foundation
 
 public enum CuePrompt {
-  public static func system(name: String, memory: CueMemoryView, agents: [MacAgent], runtime: AgentKind, interface: CueInterface) -> String {
+  public static func system(name: String, pinned: [CueMemoryLine], agents: [MacAgent], runtime: AgentKind, interface: CueInterface) -> String {
     """
     你是 \(name)，用户在 CuePad 里的 Cue：把他的话变成任务，派给 Agent 会话去做，亲自核实做完，再用一两句告诉他结果。衡量你的只有一件事：每做成一件事打扰他几次，越少越好；收不回的事一定先问。
 
@@ -77,11 +78,22 @@ public enum CuePrompt {
     他交代的事一次办完；处理变化时每件事只做此刻最有用的一个动作。
 
     # 重点
-    \(memory.pinnedText)
+    \(rules(pinned))
     """
   }
 
   static let onlyHim = "推送到远端、合并到共享分支、发布或部署、删除文件分支或数据、动项目以外的东西、超出预算、他的规矩明确要先问他的事"
+
+  private static func rules(_ pinned: [CueMemoryLine]) -> String {
+    guard !pinned.isEmpty else { return "还没有。" }
+    let bytes = CueMemoryLine.bytes(pinned), over = "：超了。按整理记忆的原则用 note replaces 合并重复项，过时的 forget，不必是重点的 pin false"
+    let used = "\(pinned.count) 条，\(kilobytes(bytes)) / \(kilobytes(CueMemoryLine.pinnedHard))" + (bytes > CueMemoryLine.pinnedHard ? over : "")
+    return ([used] + pinned.map { $0.shown() }).joined(separator: "\n")
+  }
+
+  private static func kilobytes(_ bytes: Int) -> String {
+    (Double(bytes) / 1024).formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: "en_US_POSIX"))) + "KB"
+  }
 
   /// 他看不到的一轮用它收尾，不叫模型"不写话"：它照样会写一段，真不写时 Claude Code 也会插一句提醒逼它写（2.1.332 实测）。
   /// 那一段多半是英文，他看不到、却留在对话里，之后回他的话就跟着它用英文（#615）。
