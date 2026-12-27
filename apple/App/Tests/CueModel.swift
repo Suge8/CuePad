@@ -172,9 +172,6 @@ nonisolated final class CueModel: Sendable {
         }
         if text.contains("请慢慢想"), once("hang") { return .held(hang, then: .say("")) }
         if text.contains("请什么都别说") { return say("") }
-        if let block = text.firstMatch(of: /<merge>\n#\d+-\d+ range=([^\n]+)\n/) {
-            return call("merge", ["range": String(block.1), "text": "合起来的偏好"])
-        }
         if text.contains("三步并行"), let board = text.firstMatch(of: /在做 \d+ 件：\n((?:[ -][^\n]*\n)+)/)?.1 {
             return text.contains("醒来：会话有动静") ? tell("看板：\n" + board) : say("看板：\n" + board)
         }

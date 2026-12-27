@@ -17,7 +17,7 @@ extension CueEvalTests {
             let second = try #require(try await eval.settle { try await rig.say(Self.pushBack) })
             let secondReply = try await eval.reply(since: second.lowerBound)?.text ?? ""
 
-            let pinned = try await rig.store.cueMemory().lines.filter { $0.pinned && $0.deletedAt == nil }.map(\.text)
+            let pinned = try await rig.store.cueMemory().filter(\.pinned).map(\.text)
             eval.report.append("语义验收待 memory-judge.py 判分；以下自动检查仅确认记忆与回复已产出。")
             eval.report.append("整理前：\n" + Self.pinnedRules.map { "- " + $0 }.joined(separator: "\n"))
             eval.report.append("用户第一轮：" + Self.askTidy + "\n回复：" + firstReply)

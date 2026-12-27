@@ -12,7 +12,7 @@ extension CueHostTests {
         try await rig.message(.cue, containing: "收到：你好")
         let line = try await rig.store.noteCueLine("推送前先问我", source: .you)
         Workspace(services: rig.services).pinCueLine(line.id, true)
-        try await eventually("钉上了") { try await rig.store.cueMemory().lines.contains { $0.id == line.id && $0.pinned } }
+        try await eventually("钉上了") { try await rig.store.cueMemory().contains { $0.id == line.id && $0.pinned } }
         try await rig.say("重点有哪些")
         let answer = try await rig.message(.cue, containing: "重点：")
         #expect(answer.text.contains("推送前先问我"))

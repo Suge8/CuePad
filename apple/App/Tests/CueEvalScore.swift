@@ -93,8 +93,6 @@ extension CueEval {
         for call in calls where call.failed { failed[CallFailure(call.result ?? "").rawValue, default: 0] += 1 }
         let usage = (rig.brainDirectory.map(BrainUsage.rounds(in:)) ?? []).reduce(BrainUsage(), +)
         let dreams = rig.brainDirectory.map(BrainUsage.dreams(in:)) ?? []
-        let summaries = ((try? await rig.store.cueMemory().summaries) ?? []).filter { $0.createdAt >= (rounds.first?.startedAt ?? .distantFuture) }
-        let background = summaries.count { summary in dreams.contains { $0.contains(summary.createdAt) } }
         let urgent = spoken.count { $0.args["urgent"] as? Bool == true }
         return [
             "wakes": counted.count, "calls": calls.count, "failed": failed,
@@ -105,8 +103,6 @@ extension CueEval {
                 "count": dreams.count, "seconds": dreams.reduce(0) { $0 + $1.finished.timeIntervalSince($1.started) },
                 "usage": dreams.map(\.usage).reduce(BrainUsage(), +).json,
             ],
-            "merges": Self.calls(in: counted, "memory", ["merge"]).count,
-            "summaries": ["background": background, "rounds": summaries.count - background],
             "roundSeconds": counted.compactMap { round in round.finishedAt.map { $0.timeIntervalSince(round.startedAt) } },
         ]
     }

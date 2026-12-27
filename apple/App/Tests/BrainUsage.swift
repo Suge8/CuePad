@@ -19,7 +19,6 @@ nonisolated struct BrainUsage {
     struct Dream {
         let started, finished: Date
         let usage: BrainUsage
-        func contains(_ date: Date) -> Bool { started <= date && date <= finished.addingTimeInterval(1) }
     }
 
     static func dreams(in root: URL) -> [Dream] {

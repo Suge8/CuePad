@@ -13,8 +13,7 @@
 ///
 /// 每张表的列与去向（明文、加密、只留本机）在它的记录类型上声明一次（`Record.columns`，`RecordColumn`），建表、读写与同步都从那里推出。
 ///
-/// 本机表（不同步）：`Table.synced` 之外的表，另有 piProcesses、syncRecords、syncState，以及 searchIndex（FTS5，由触发器随同步表维护，可随时重建）；
-/// cueSummaries 是 Cue 记忆的摘要缓存，可随时丢弃重建。
+/// 本机表（不同步）：`Table.synced` 之外的表，另有 piProcesses、syncRecords、syncState，以及 searchIndex（FTS5，由触发器随同步表维护，可随时重建）。
 ///
 /// 同步表只加表或可空列，不改已有列：其他版本的设备仍按旧字段读写同一批记录。下线的字段与表删掉本地列、不再读写，
 /// CloudKit 里照原样声明为已下线（`CloudKitSchema.retiredFields` / `retiredTypes`，生产环境删不掉）。
@@ -60,6 +59,8 @@ enum Schema {
     "ALTER TABLE piSessionStates ADD COLUMN wakeConfig TEXT;",
     // 115：库里这个会话的对话是不是整段（`transcribed`），删过一句就不是了（`transcriptBroken`），只在本机。升级前写的是不是整段没人记过，当不是：再读到它时从头读一遍
     "ALTER TABLE piSessions ADD COLUMN transcribed INTEGER;\n" + transcriptBroken,
+    // 116：Cue 的记忆不再并成摘要（`CueMemoryView`），这张缓存没人读了；原文一条不少都在 cueLines
+    "DROP TABLE cueSummaries;",
   ]
 
   static let syncRecordsTable = """

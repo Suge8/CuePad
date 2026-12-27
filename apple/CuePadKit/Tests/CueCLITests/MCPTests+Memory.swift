@@ -10,7 +10,7 @@ extension MCPTests {
     try await Server.run(library: sandbox.directory) { server in
       try await server.call("memory", ["action": "note", "text": "推送前先跑测试", "pin": true, "his": true])
       try await server.call("memory", ["action": "note", "text": "周会在周一"])
-      let before = try await store.cueMemory().lines
+      let before = try await store.cueMemory()
       let old = try #require(before.first { $0.text == "推送前先跑测试" })
       let meeting = try #require(before.first { $0.text == "周会在周一" })
       let reply = try await server.call("memory", ["action": "note", "text": "推送前先跑测试和 lint", "his": true, "replaces": [old.id.uuidString]])
@@ -25,7 +25,7 @@ extension MCPTests {
       try await server.call("memory", ["action": "remind", "text": "看周报", "at": Self.tomorrow(hour: 9)])
       let reminder = try #require(try await store.cueScheduleLines().first)
       #expect(try await server.refused("memory", ["action": "note", "text": "看月报", "replaces": [reminder.id.uuidString, meeting.id.uuidString]]).contains("定时"))
-      #expect(try await store.cueMemory().lines.count == 4)
+      #expect(try await store.cueMemory().count == 3)
       #expect(try await store.cueScheduleLines().map(\.text) == ["看周报"])
       #expect(try await store.recentCueMemory().count == 2)
     }
