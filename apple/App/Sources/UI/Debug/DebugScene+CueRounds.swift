@@ -53,7 +53,13 @@ extension DebugScene {
         case "sending":
             _ = try await store.addCueMessage(.you, text: String(localized: "顺便看看登录回调那个超时", table: "Demo"))
         case "clear":
-            for session in ["atlas", "billing", "deploy", "homepage", "notes", "notes-edit", "rename"] { try await demoRecorder(store).end(sessionID: session) }
+            try await endWaits(store)
+        case "clearing":
+            Task {
+                while !isReady { await Task.wait(for: .milliseconds(200)) }
+                await Task.wait(for: .seconds(4))
+                await running("让等你的都结束") { try await endWaits(store) }
+            }
         case "away":
             try await you(goingAway)
             try await seedAway(store)
@@ -76,6 +82,10 @@ extension DebugScene {
             }
         default: break
         }
+    }
+
+    private static func endWaits(_ store: CueStore) async throws {
+        for session in ["atlas", "billing", "deploy", "homepage", "notes", "notes-edit", "rename"] { try await demoRecorder(store).end(sessionID: session) }
     }
 }
 #endif

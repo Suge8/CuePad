@@ -27,9 +27,8 @@ struct CueTitle: View {
     static let band: CGFloat = 64
 
     var body: some View {
-        let holding = workspace.cue.face != .talk && !open
         VStack(spacing: 0) {
-            opener { CuePlate(card: open, style: .column, reserve: open ? 0 : Self.fold, opens: open ? nil : false) }.allowsHitTesting(!open)
+            opener.allowsHitTesting(!open)
             if open {
                 CueNowPanel(brain: brain, close: { toggle(to: false) }).transition(.opacity)
             }
@@ -37,12 +36,8 @@ struct CueTitle: View {
         .frame(width: width)
         .fixedSize(horizontal: false, vertical: true)
         .clipShape(Self.shape)
-        // 举着时名牌连玻璃一起透明，让给那一句；不换成没有玻璃的一档：平台的玻璃每换一次面都要拆掉、重建一块
         .glass(in: Self.shape, depth: open ? .thick : .thin)
-        .turns(!holding)
-        .overlay(alignment: .top) { opener { CueHoldTitle().frame(height: PlateStyle.column.height) }.turns(holding) }
         .grownInPlace(isPresented: $open) { toggle(to: false) }
-        .animation(workspace.cue.turning, value: workspace.cue.face)
         .overlay(alignment: .topTrailing) {
             if !open {
                 Button("收起右栏", icon: .rightColumn) { workspace.hideCue(fits: fits) }
@@ -51,7 +46,6 @@ struct CueTitle: View {
                     .padding(.trailing, Spacing.item)
                     .frame(height: PlateStyle.column.height)
                     .help("收起右栏（⌃⌘I）")
-                    .skyInked(holding)
                     .transition(.opacity)
             }
         }
@@ -65,8 +59,8 @@ struct CueTitle: View {
         .debugExposesCuePanel { toggle() }
     }
 
-    private func opener(@ViewBuilder _ label: () -> some View) -> some View {
-        Button { toggle() } label: { label().frame(width: width).pressFace(Self.shape) }
+    private var opener: some View {
+        Button { toggle() } label: { CuePlate(card: open, style: .column, reserve: open ? 0 : Self.fold, opens: open ? nil : false).frame(width: width).pressFace(Self.shape) }
             .buttonStyle(PressStyle(.button))
             .help(open ? "" : "更换模型，打开记忆、定时与设置")
             .accessibilityAddTraits(.isHeader)

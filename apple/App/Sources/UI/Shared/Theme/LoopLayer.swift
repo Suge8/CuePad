@@ -125,6 +125,13 @@ struct LoopLayer {
             _ keyPath: String, every period: Double, frameRate: Float = LoopLayer.frameRate, offset: Double = 0, additive: Bool = false,
             key: String = "loop", on layer: CALayer, _ value: (Double) -> Any
         ) {
+            layer.add(lap(keyPath, every: period, frameRate: frameRate, offset: offset, additive: additive, value), forKey: key)
+        }
+
+        /// 只烘不挂：几层放同一圈、各从自己那一处起（`timeOffset`）时烘一份就够。
+        static func lap(
+            _ keyPath: String, every period: Double, frameRate: Float = LoopLayer.frameRate, offset: Double = 0, additive: Bool = false, _ value: (Double) -> Any
+        ) -> CAKeyframeAnimation {
             let count = max(1, Int((period * Double(frameRate)).rounded()))
             let loop = CAKeyframeAnimation.steps(keyPath, (0..<count).map { value(Double($0) / Double(count)) }, over: period)
             loop.repeatCount = .infinity
@@ -133,7 +140,7 @@ struct LoopLayer {
             loop.preferredFrameRateRange = CAFrameRateRange(minimum: min(10, frameRate), maximum: frameRate, preferred: frameRate)
             loop.beginTime = zero
             loop.timeOffset = offset
-            layer.add(loop, forKey: key)
+            return loop
         }
 
         /// 一呼一吸：0 起，半圈到 1，再回来

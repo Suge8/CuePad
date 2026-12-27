@@ -303,15 +303,14 @@ private struct PinnedUsage: View {
     }
 }
 
-struct CueMemoryTitle: View {
+struct CueMemoryCount: View {
+    let font: Font
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @State private var count: Int?
 
     var body: some View {
-        OnSky { palette in
-            Text("\(count ?? 0) 条记忆").font(Typography.title).foregroundStyle(palette.ink).lineLimit(1).counting(count ?? 0)
-        }
-        .observing(services.store, into: $count, onError: workspace.fail) { try $0.cueMemoryCount() }
+        Text("\(count ?? 0) 条记忆").font(font).counting(count ?? 0)
+            .observing(services.store, into: $count, onError: workspace.fail) { try $0.cueMemoryCount() }
     }
 }

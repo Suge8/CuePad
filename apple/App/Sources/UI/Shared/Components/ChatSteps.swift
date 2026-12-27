@@ -86,16 +86,23 @@ struct ChatStepButton: View {
 
 extension View {
     /// 那一两步待的地方：右下角，回复框上方。
-    func chatSteps(bottom: CGFloat) -> some View {
-        // 不自成一个容器时，玻璃把整块的框记在先来的那颗钮头上：旁白的焦点框罩住两颗，按元素点的中心落在 ↓ 上
-        accessibilityElement(children: .contain)
-            .glass(in: .capsule, interactive: true)
-            .padding(FloatingGlyph.margin)
-            .padding(.trailing, FloatingGlyph.inset).padding(.bottom, FloatingGlyph.inset + bottom)
-    }
+    func chatSteps(bottom: CGFloat) -> some View { modifier(StepsCorner(bottom: bottom)) }
 
     /// 这一处对话的键盘走一步（`Workspace.stepChat`）。
     func onChatStep(at place: ChatPlace, _ take: @escaping (ChatStep) -> Void) -> some View { modifier(KeyedStep(place: place, take: take)) }
+}
+
+private struct StepsCorner: ViewModifier {
+    let bottom: CGFloat
+    @Environment(\.skyPage) private var skyPage
+
+    func body(content: Content) -> some View {
+        // 不自成一个容器时，玻璃把整块的框记在先来的那颗钮头上：旁白的焦点框罩住两颗，按元素点的中心落在 ↓ 上
+        content.accessibilityElement(children: .contain)
+            .glass(in: .capsule, interactive: true)
+            .padding(FloatingGlyph.margin)
+            .padding(.trailing, skyPage ? CuePage.stepsCorner : FloatingGlyph.inset).padding(.bottom, FloatingGlyph.inset + bottom)
+    }
 }
 
 private struct KeyedStep: ViewModifier {
