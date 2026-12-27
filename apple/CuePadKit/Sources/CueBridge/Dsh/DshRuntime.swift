@@ -45,9 +45,9 @@ public final class DshRuntime: AgentRuntime {
     public func resume(_ session: IndexedSession) async throws -> Session.ID { try await host.resume(session) }
 }
 
-struct DshDialect: ACPDialect {
+struct DshDialect: ACPTurnReporter {
     var patch: DshLaunch.Patch = .brain
-    static let idle = -32001
+    static let idle = -32001, dropped = -32002
 
     var agent: AgentKind { .dsh }
     var arguments: [String] { DshLaunch.arguments(patch) }
@@ -71,7 +71,7 @@ struct DshDialect: ACPDialect {
         switch method {
         case "_cuepad/claimed": params["messageId"]?.string.map { [.claimed($0)] } ?? []
         case "_cuepad/turn":
-            [params["running"]?.bool == true ? .turnStarted : .ownTurnFinished(failure: params["error"]?.string, cut: ACPContent.cut(params))]
+            [params["running"]?.bool == true ? .began : .rested(failure: params["error"]?.string, cut: params["stopReason"]?.string == "cancelled")]
         default: []
         }
     }
@@ -81,14 +81,20 @@ struct DshDialect: ACPDialect {
         return true
     }
 
-    func promptMeta(deliveryID: String?) -> JSONValue? { deliveryID.map { ["cuepadDelivery": .string($0)] } }
-
-    var takesOver: Bool { true }
+    @MainActor func say(_ blocks: [JSONValue], deliveryID: String?, session: String, on connection: ACPConnection, handed: @escaping @MainActor () -> Void) async throws {
+        var params: [String: JSONValue] = ["sessionId": .string(session), "prompt": .array(blocks)]
+        params["delivery"] = deliveryID.map(JSONValue.string)
+        do {
+            try await connection.call("_cuepad/say", .object(params)) { _ in handed() }
+        } catch ACPError.server(Self.dropped, _) {
+            throw CancellationError()
+        } catch ACPError.server(_, let reason) {
+            throw BridgeError.refused(reason)
+        }
+    }
 
     @MainActor func stop(session: String, on connection: ACPConnection) async throws {
-        _ = try await withDeadline(AgentTimeouts.stop, orThrow: BridgeError.ackTimeout) {
-            try await connection.call("_cuepad/stop", ["sessionId": .string(session)])
-        }
+        try await connection.call("_cuepad/stop", ["sessionId": .string(session)])
     }
 }
 #endif

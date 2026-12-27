@@ -8,8 +8,8 @@ extension ACPSession: SessionLink {
         guard !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !message.images.isEmpty else {
             throw BridgeError.rejected(.empty)
         }
-        try await turns.send(opener: message.opener, opens: true, stop: superseding) {
-            try prompt(ACPContent.prompt(text: message.text, images: message.images), deliveryID: message.deliveryID)
+        try await turns.send(opener: message.opener, opens: true, stop: halting) { handed in
+            try await say(ACPContent.prompt(text: message.text, images: message.images), deliveryID: message.deliveryID, handed: handed)
         }
         if !message.text.isEmpty, let id {
             bridge?.update(id) { if $0.firstMessage == nil { $0.firstMessage = message.text } }
@@ -21,16 +21,20 @@ extension ACPSession: SessionLink {
     }
 
     func command(_ line: String, opener: TurnOpener?, in _: Session.ID) async throws {
-        try await turns.send(opener: opener, opens: false, stop: superseding) {
-            try prompt(ACPContent.prompt(text: line, images: []))
+        try await turns.send(opener: opener, opens: false, stop: halting) { handed in
+            try await say(ACPContent.prompt(text: line, images: []), handed: handed)
         }
     }
 
-    /// 说下一句之前怎么停下在跑的那一轮；自己接手的那家不用
-    private var superseding: (@MainActor () async throws -> Void)? { dialect.takesOver ? nil : cancel }
+    /// 说下一句之前怎么停下在跑的那一轮；自己接手的那家不用先停
+    private var halting: (@MainActor () async throws -> Void)? {
+        guard reporter == nil else { return nil }
+        return { [self] in try cancel() }
+    }
 
     func abort(_: Session.ID) async throws {
-        try await turns.abort(takingAll: dialect.takesOver, stop: cancel)
+        if let reporter, let sessionID { return try await reporter.stop(session: sessionID, on: live) }
+        try await turns.abort { [self] in try cancel() }
     }
 
     func answer(_ answer: AnswerValue, to promptID: String, in _: Session.ID) async throws {

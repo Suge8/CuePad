@@ -53,22 +53,26 @@ extension RealDshTests {
             let id = try await rig.open("token-winding-down"), quick = rig.fake.gate()
             defer { quick.openForever() }
             let children: [FakeReply] = ["QUICK-ONE", "LONG-ONE"].map { .call("subagent", ["description": "Check", "prompt": $0]) }
-            rig.fake.on("HAND-IT-OUT", .calls(children), rig.slow("main", 0.6))
+            rig.fake.on("HAND-IT-OUT", .calls(children), rig.slow("main"))
             rig.fake.on("QUICK-ONE", .held(quick, then: .say("quick done")))
-            rig.fake.on("LONG-ONE", rig.slow("child", 1.2))
+            rig.fake.on("LONG-ONE", rig.slow("child"))
             try await rig.bridge.send(SessionMessage(text: "HAND-IT-OUT"), to: id)
             try await eventually("都在干") { quick.waiting == 1 && rig.has("main-began") && rig.has("child-began") }
 
             let asked = rig.fake.requests.count
-            try await rig.bridge.send(SessionMessage(text: "CHANGED-MY-MIND"), to: id)
+            let changing = Task { try await rig.bridge.send(SessionMessage(text: "CHANGED-MY-MIND"), to: id) }
+            try await eventually("它手上的命令在收拾") { rig.has("main-ending") }
             quick.openForever()
             let stopping = Task {
                 try await rig.bridge.abort(id)
                 #expect(rig.has("main-ended") && rig.has("child-ended"), "停止报成时都停了")
             }
             try await eventually("在停") { rig.has("child-ending") }
-            for words in ["AFTER-THAT", "AND-THIS"] { try await rig.bridge.send(SessionMessage(text: words), to: id) }
+            let saying = Task { for words in ["AFTER-THAT", "AND-THIS"] { try await rig.bridge.send(SessionMessage(text: words), to: id) } }
+            for each in ["main", "child"] { try rig.release(each) }
             try await stopping.value
+            await #expect(throws: CancellationError.self, "还没轮到就停了的，不说成交出了") { try await changing.value }
+            try await saying.value
             try await rig.settled(id, replying: "AND-THIS")
             let after = rig.fake.requests.dropFirst(asked).filter { !$0.isTitle }.map { String(decoding: $0.body, as: UTF8.self) }
             #expect(after.allSatisfy { $0.contains("AFTER-THAT") } && after.last?.contains(/AFTER-THAT.*AND-THIS/) == true, "只有停完说的两句，一句不少")
@@ -84,22 +88,25 @@ extension RealDshTests {
             defer { child.openForever() }
             @MainActor func session() -> Session? { rig.bridge.session(id: id) }
             func carries(_ text: String, _ request: FakeRequest) -> Bool { !request.isTitle && String(decoding: request.body, as: UTF8.self).contains(text) }
-            rig.fake.on("HAND-IT-OUT", .calls((1...4).map { .call("subagent", ["description": "Check", "prompt": "THE-CHILD-\($0)"]) }), rig.slow("main", 0.8))
+            rig.fake.on("HAND-IT-OUT", .calls((1...4).map { .call("subagent", ["description": "Check", "prompt": "THE-CHILD-\($0)"]) }), rig.slow("main"))
             for n in 1...4 { rig.fake.on("THE-CHILD-\(n)", .held(child, then: .say("CHILD-REPORT-\(n)"))) }
             rig.fake.on("CHILD-REPORT", .say("NOTED"))
             rig.fake.on("NEXT-WORDS", .say("GOT-IT"))
             rig.fake.on("CHECKPOINT COMPACTION", .say("SUMMARY"))
             try await rig.bridge.send(SessionMessage(text: "HAND-IT-OUT " + String(repeating: "填充 ", count: 800)), to: id)
             try await eventually("命令在跑，子代理在干") { child.waiting == 4 && rig.has("main-began") }
+            let reports = (1...4).map { "CHILD-REPORT-\($0)" }
             if early {
                 child.openForever()
-                let file = try #require(session()?.sessionFile)
-                try await eventually("结果交回了，它还没看到") { try String(contentsOf: file, encoding: .utf8).ranges(of: "CHILD-REPORT").count == 4 }
+                try await eventually("结果交回了，它还没看到") { try rig.recorded(id, reports) }
             }
             let next = SessionMessage(text: "NEXT-WORDS", images: [MessageImage(mimeType: "image/png", data: redPNG)])
-            if compacts { try await rig.bridge.command("/compact", in: id) } else { try await rig.bridge.send(next, to: id) }
+            let interrupting = Task { if compacts { try await rig.bridge.command("/compact", in: id) } else { try await rig.bridge.send(next, to: id) } }
             try await eventually("手上的命令在收拾") { rig.has("main-ending") }
             child.openForever()
+            try await eventually("结果都交回了") { try rig.recorded(id, reports) }
+            try rig.release("main")
+            try await interrupting.value
             try await rig.settled(id, replying: compacts ? "NOTED" : "GOT-IT")
             #expect(session()?.errorMessage == nil)
             if compacts {
@@ -107,29 +114,25 @@ extension RealDshTests {
                 try await rig.settled(id, replying: "GOT-IT")
             }
             let first = try #require(rig.fake.requests.first { carries("CHILD-REPORT", $0) })
-            #expect((1...4).allSatisfy { first.prompt.contains("CHILD-REPORT-\($0)") }, "一起看：\(first.prompt)")
+            #expect(reports.allSatisfy(first.prompt.contains), "一起看：\(first.prompt)")
             #expect(carries("NEXT-WORDS", first) != compacts && first.images.count == (compacts ? 0 : 1), "\(first.prompt)")
         }
     }
 
-    /// 连着交出的两样，它还没开始办第一样：第一样照样办到，图和投送 id 都在。跟着按的是压缩，压完照答（曾留在收件箱里，闲置回收时就丢了）；
-    /// 第一样是带着话的命令，两句一起看（曾整条丢掉）
-    @Test(arguments: [("LOOK-AT-THIS", "/compact"), ("/plan LOOK-AT-THIS", "AND-THIS")]) func theFirstOfTwoSentTogetherIsNotLost(_ first: String, _ second: String) async throws {
+    /// 后台命令恰好在它收尾时做完：办完他按的命令接着看结果，不留到他再开口（曾显示歇着，结果没人看）
+    @Test func whatFinishesWhileItWindsDownIsReadToo() async throws {
         try await withDshRig { rig in
-            let id = try await rig.open("token-together"), delivery = UUID(), pictured = !first.hasPrefix("/")
-            let pid = try #require(rig.bridge.session(id: id)).pid
-            try #require(kill(pid, SIGSTOP) == 0)
-            defer { _ = kill(pid, SIGCONT) }
-            let images = pictured ? [MessageImage(mimeType: "image/png", data: redPNG)] : []
-            try await rig.bridge.send(SessionMessage(text: first, images: images, deliveryID: delivery.uuidString), to: id)
-            let next = Task { try await rig.say(second, to: id) }
-            await quietPeriod(.milliseconds(150))
-            try #require(kill(pid, SIGCONT) == 0)
-            try await next.value
-            try await rig.settled(id, replying: "LOOK-AT-THIS")
-            let session = try #require(rig.bridge.session(id: id)), asked = try #require(rig.fake.requests.first { $0.prompt.contains("LOOK-AT-THIS") })
-            #expect(asked.images.count == images.count && asked.prompt.contains("AND-THIS") != pictured && session.errorMessage == nil, "\(asked.prompt)")
-            #expect(try rig.messages(session).filter { $0.role == .known(.user) }.map(\.deliveryID).first == delivery)
+            let id = try await rig.open("token-job")
+            let job = FakeReply.call("bash", ["command": "until [ -e main-ending ]; do sleep 0.03; done", "description": "job", "run_in_background": true])
+            rig.fake.on("START-JOB", job, rig.slow("main"))
+            rig.fake.on("background job", .say("JOB-NOTED"))
+            try await rig.bridge.send(SessionMessage(text: "START-JOB"), to: id)
+            try await eventually("在跑") { rig.has("main-began") }
+            let commanding = Task { try await rig.bridge.command("/plan off", in: id) }
+            try await eventually("后台命令做完了，它还在收尾") { try rig.recorded(id, ["finished [status: completed"]) }
+            try rig.release("main")
+            try await commanding.value
+            try await rig.settled(id, replying: "JOB-NOTED")
         }
     }
 }

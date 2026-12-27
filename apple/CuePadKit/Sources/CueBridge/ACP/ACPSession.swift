@@ -27,11 +27,8 @@ final class ACPSession {
     var pending: [(request: JSONValue, ask: AgentAsk)] = [] {
         didSet { turns.facts.questions = pending.map(\.ask.question) }
     }
-    private var prompts = 0
-    /// 在跑的这一轮是第几句开的；Agent 自己开的为 nil
+    private var turn = 0
     private var prompted: Int?
-    /// 交出了、在跑的那一轮一收尾就接上的一句（`ACPDialect.takesOver`）
-    private var next: Int?
     private var promptRunning = false
     private var reported: String?
     private var agentTurnNext = false
@@ -72,6 +69,7 @@ final class ACPSession {
     }
 
     var agent: AgentKind { dialect.agent }
+    var reporter: (any ACPTurnReporter)? { dialect as? any ACPTurnReporter }
     var seesImages: Bool { connection.map { dialect.acceptsImages($0.agent) } ?? false }
 
     @discardableResult
@@ -149,49 +147,53 @@ final class ACPSession {
         mcpWaiters = [:]
     }
 
-    func prompt(_ blocks: [JSONValue], deliveryID: String? = nil) throws {
+    func say(_ blocks: [JSONValue], deliveryID: String? = nil, handed: @escaping @MainActor () -> Void = {}) async throws {
         let connection = try live
         guard let sessionID else { throw HostedSessionError.notRunning }
+        if let reporter { return try await reporter.say(blocks, deliveryID: deliveryID, session: sessionID, on: connection, handed: handed) }
         var params: [String: JSONValue] = ["sessionId": .string(sessionID), "prompt": .array(blocks)]
         if let meta = dialect.promptMeta(deliveryID: deliveryID) { params["_meta"] = meta }
-        prompts += 1
-        let mine = prompts
-        if turns.running, dialect.takesOver { next = mine } else { begin(mine) }
+        let mine = begin()
         onRecord?(sessionID, .said(blocks, deliveryID: deliveryID))
+        prompted = mine
+        promptRunning = !dialect.queuesPrompts
         connection.request("session/prompt", .object(params)) { [weak self] reply in
             switch reply {
-            case .success(let result): self?.finish(mine, failure: nil, cut: ACPContent.cut(result))
+            case .success: self?.finish(mine, failure: nil)
             case .failure(.server(_, let message)): self?.finish(mine, failure: message)
             case .failure: break
             }
         }
+        handed()
     }
 
-    /// 请 Agent 停下这一轮。没在跑就不发：交出即开轮（`begin`），没有开始晚到的窗口。自己接手的那家照发：它自己醒来的消息可能还在路上。
-    func cancel() async throws {
-        guard turns.running || dialect.takesOver, let sessionID else { return }
+    /// 请 Agent 停下这一轮（`session/cancel`，标准里没有回执）：收尾由 `HostedTurns` 等它的回应。
+    /// 没在跑就不发：交出即开轮（`begin`），没有开始晚到的窗口。
+    func cancel() throws {
+        guard turns.running, let sessionID else { return }
         decline()
-        try await dialect.stop(session: sessionID, on: live)
+        try live.notify("session/cancel", ["sessionId": .string(sessionID)])
     }
 
-    /// 在跑的是 CuePad 开的那一轮：插话只并进它（Agent 自己开的一轮各家不保证收下，等它做完再开）
-    var steerable: Bool { turns.running && prompted != nil && promptRunning }
+    /// 在跑的是 CuePad 开的那一轮：插话只并进它（Agent 自己开的一轮各家不保证收下，等它做完再开；自己报每一轮的那家插不进时会说）
+    var steerable: Bool { turns.running && (reporter != nil || prompted == turn && promptRunning) }
 
     func nextChange() async throws {
         guard turns.running, connection?.isClosed == false else { return }
         try await changes.next()
     }
 
-    private func begin(_ prompt: Int?) {
-        prompted = prompt
-        promptRunning = prompt != nil && !dialect.queuesPrompts
+    @discardableResult
+    private func begin() -> Int {
+        turn += 1
         speak(nil)
         emit(.turnStarted)
         publish()
+        return turn
     }
 
     private func finish(_ which: Int?, failure: String?, cut: Bool = false) {
-        guard turns.running, which == nil || which == prompted else { return }
+        guard turns.running, which.map({ $0 == turn }) ?? true else { return }
         let stopping = turns.stopping
         let failure = stopping ? nil : reported ?? failure
         prompted = nil
@@ -204,17 +206,14 @@ final class ACPSession {
         if let sessionID { onRecord?(sessionID, .ended(stopped: stopping)) }
         changes.happened()
         publish()
-        if let next {
-            self.next = nil
-            begin(next)
-        } else if agentTurnNext {
+        if agentTurnNext {
             agentTurnNext = false
             beginStranded()
         }
     }
 
     private func beginStranded() {
-        begin(nil)
+        begin()
         for id in steers.takeStranded() { emit(.received(id)) }
     }
 
@@ -270,19 +269,19 @@ final class ACPSession {
         switch signal {
         case .turnStarted:
             if !turns.running {
-                begin(nil)
-            } else if prompted != nil, !promptRunning {
+                begin()
+            } else if prompted == turn, !promptRunning {
                 promptRunning = true
                 changes.happened()
             }
         case .turnFinished(let failure):
-            guard turns.running, prompted != nil else { return finish(nil, failure: failure) }
+            guard turns.running, prompted == turn else { return finish(nil, failure: failure) }
             reported = failure
             promptRunning = false
-        case .ownTurnFinished(let failure, let cut):
-            // 它醒来的消息与他的话在路上错过了：在跑的已是他那一句，到这里为止说的不是答他的
-            guard prompted == nil else { return speak(nil) }
-            finish(nil, failure: failure, cut: cut)
+        case .began:
+            turns.replacing { finish(nil, failure: nil, cut: true) }
+            begin()
+        case .rested(let failure, let cut): finish(nil, failure: failure, cut: cut)
         case .context(let used): noteContext(used: used, window: contextWindow)
         case .dispatched: turns.asked()
         case .claimed(let claim): if let id = steers.claimed(claim) { emit(.received(id)) }

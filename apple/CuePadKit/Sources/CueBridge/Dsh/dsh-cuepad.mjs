@@ -4,25 +4,26 @@
 // dsh-acp 没有、这里补上的标准部分：
 //   - 正在说的话：dsh-acp 只在一段话说完时发整段 `agent_message_chunk`；这里把模型的逐字增量发成同样的 `agent_message_chunk`，
 //     随后那条整段的（与增量拼起来相同）不再发
-//   - 斜杠命令：会话开好（`session/new`、`session/load` 的回应）后发 `available_commands_update`；`/` 开头、命令名认得的 `session/prompt`
-//     是命令（`ctx.commands`）
-//   - 说话（`session/prompt`）由这里办，不经 dsh-acp（`dsh-cuepad-work.mjs`）。它自己那一轮做完就回，自动一轮接一轮往下做的目标
-//     （/goal，长活里模型自己也会建）它不管，在跑时不收下一句。这里到都歇下才回，没做成的回错误；在跑时来的一句当场接手，上一句回 `cancelled`
+//   - 斜杠命令的清单：会话开好（`session/new`、`session/load` 的回应）后发 `available_commands_update`
 //   - `session/load`：dsh-acp 只有 `session/resume`（不重放历史），改名转给它
 //   - 会话文件的位置：`session/new`、`session/load` 的回应里带 `_meta.cuepadFile`
 //   - 模型选项的值：dsh-acp 的是 `["提供方","模型"]` 的 JSON 原文，进出都换成 CuePad 的写法 `提供方/模型`
-// 标准没有的，CuePad 的扩展方法（`ACPDialect`）：
-//   `_cuepad/steer`  {sessionId, text, images?[{mimeType, data}]} → {messageId}：插进在跑的这一轮，下一步就读到；歇着时回错误码 -32001，该走 session/prompt。
-//     它被一轮收下（`agent/inbox/claimed`）时发通知 `_cuepad/claimed` {sessionId, messageId}：可能先于这个回应到
-//   `_cuepad/stop`   {sessionId}：停下会话、它的目标与派出的子代理，回应时都停了。标准的 `session/cancel` 没有回执，dsh-acp 的还只停它自己那一轮
+// 说话与停止不用标准的 `session/prompt`、`session/cancel`：dsh-acp 自己那一轮做完就回，自动一轮接一轮往下做的目标（/goal，长活里模型自己也会建）、
+// 后台命令叫醒它做的活它都不管，在跑时不收下一句，停止只停它那一轮、没有回执。都由这里办（`dsh-cuepad-work.mjs`）。
+// CuePad 的扩展方法（`DshDialect`）：
+//   `_cuepad/say`    {sessionId, prompt, delivery?}：`prompt` 同 `session/prompt` 的；`/` 开头、命令名认得的是命令（`ctx.commands`）。在跑时当场接手。
+//     开始办了才回；没收下（图存不进去）回错误，排着时被停下回错误码 -32002，在办的都照旧
+//   `_cuepad/stop`   {sessionId}：停下会话、它的目标与派出的子代理，都停了才回
+//   `_cuepad/steer`  {sessionId, text, images?[{mimeType, data}]} → {messageId}：插进在跑的这一轮，下一步就读到；插不进（歇着、正要换轮或停下）回错误码
+//     -32001，该当一句话说。它被一轮收下（`agent/inbox/claimed`）时发通知 `_cuepad/claimed` {sessionId, messageId}：可能先于这个回应到
 //   `_cuepad/rename` {sessionId, name}
 // 插件发给 CuePad 的通知：
-//   `_cuepad/turn` {sessionId, running, stopReason?, error?}：没有谁开口，它自己动起来（后台命令做完了，dsh 叫醒它）与这一段的结束（同 `session/prompt` 的回应）
+//   `_cuepad/turn` {sessionId, running, stopReason?, error?}：它开始办新的一段（在办的那一段到此为止，中间不歇）、都歇下了。哪一段在办以这个为准
 // 插件发给 CuePad 的请求（CuePad 回了才接着做）：
 //   `_cuepad/ask_user_question` {sessionId, questions}：`ask_user_question` 工具要你回答（dsh 的 `AskUserQuestionItem`，托管会话才插这个工具）；
 //   回 {answers} 交给它，回 {cancelled: true}（这一轮停下、没答就作废）这次提问失败。dsh 自己收回（停下这一轮）时不再等回应
-// CuePad 送进去的话带投送请求 id（`session/prompt` 的 `_meta.cuepadDelivery`）：记在这句话的来源上（`source.cuepadDelivery`，dsh 自己的网页也这样记
-// 请求 id），会话文件里的 `user/message` 带着它（`DshHistory`）。
+// CuePad 送进去的话带投送请求 id（`delivery`）：记在这句话的来源上（`source.cuepadDelivery`，dsh 自己的网页也这样记请求 id），会话文件里的
+// `user/message` 带着它（`DshHistory`）。
 // config.prompt：给了就是 Cue 的大脑，整份替换系统提示（文件路径，原样不插值）。
 // config.brief：托管会话的指引（`SessionBrief`），原样接在系统提示末尾（排在 dsh 自己的各段之后，它们止于 10200）。
 // 环境 CUEPAD_MODEL（`提供方/模型`）：新会话用它；没给用 acp profile 的缺省模型（`agent-default-model`，dsh-acp 自己写死的那个不用）。
@@ -99,30 +100,9 @@ export async function apply(ctx, config = {}) {
     send({ jsonrpc: "2.0", method: `${prefix}claimed`, params: { sessionId: agent.session.id, messageId: message.id } });
   });
 
-  const work = inProgress(ctx, (agent) => {
-    const turn = (params) => send({ jsonrpc: "2.0", method: `${prefix}turn`, params: { sessionId: agent.session.id, ...params } });
-    turn({ running: true });
-    return ({ stopReason, error }) => turn({ running: false, ...(error ? { error: error.message } : { stopReason }) });
+  const work = inProgress(ctx, (agent, { error, ...turn }) => {
+    send({ jsonrpc: "2.0", method: `${prefix}turn`, params: { sessionId: agent.session.id, ...turn, ...(error ? { error: String(error.message ?? error) } : {}) } });
   });
-  /** `delivery`：以命令开头的开场话也是投送的一句，记在命令替他说给模型的那句上 */
-  const execute = async (agent, line, delivery) => {
-    const unmark = ctx.on("agent/inbox/inserted", ({ agent: to, message }) => {
-      if (!delivery || to !== agent || message.source.kind !== "user") return;
-      const source = { ...message.source, cuepadDelivery: delivery };
-      delivery = undefined;
-      agent.inbox.replace(message.id, Object.freeze({ ...message, source }));
-    });
-    try {
-      // 命令要的取消信号用不上：停下会话（`agent.cancel`）时压缩也停，别的命令当场就办完
-      const { result } = await ctx.commands.execute(agent, line, [], new AbortController().signal);
-      if (result.kind === "error") throw failure(result.text, internal);
-    } finally { unmark(); }
-  };
-  const compose = ({ prompt, _meta }) => {
-    const text = prompt.filter((block) => block.type === "text").map((block) => block.text).join("");
-    return userMessage(ctx, text, prompt.filter((block) => block.type === "image"), _meta?.cuepadDelivery);
-  };
-
   const steered = new Set();
   const methods = extensions(ctx, work, steered);
   const toAgent = (message) => {
@@ -136,7 +116,6 @@ export async function apply(ctx, config = {}) {
       else asked?.reject(failure("the user did not answer"));
       return;
     }
-    const agent = params.sessionId && ctx.agents.get(params.sessionId);
     switch (method) {
       case "session/new":
       case "session/load":
@@ -153,16 +132,6 @@ export async function apply(ctx, config = {}) {
       case "session/set_config_option":
         if (params.configId === "model") message = { ...message, params: { ...params, value: modelValue(params.value) } };
         break;
-      case "session/prompt": {
-        if (!agent) break;
-        const line = params.prompt?.length === 1 && params.prompt[0].type === "text" ? params.prompt[0].text : "";
-        const name = line.startsWith("/") ? line.slice(1).split(/\s/, 1)[0] : undefined;
-        const known = name && commands(ctx, agent).some((c) => c.name === name);
-        const ended = ({ error, ...result }) => send({ jsonrpc: "2.0", id, ...(error ? { error: refusal(error) } : { result }) });
-        if (known) work.command(() => execute(agent, line, params._meta?.cuepadDelivery), ended);
-        else work.say(() => compose(params), ended);
-        return;
-      }
     }
     toAcp.enqueue(message);
   };
@@ -201,10 +170,20 @@ function extensions(ctx, work, steered) {
     return found;
   };
   return {
+    async say({ sessionId, prompt, delivery }) {
+      const target = agent(sessionId), line = prompt.length === 1 && prompt[0].type === "text" ? prompt[0].text : "";
+      const name = line.startsWith("/") ? line.slice(1).split(/\s/, 1)[0] : undefined;
+      if (name && commands(ctx, target).some((c) => c.name === name)) {
+        await work.command(() => execute(ctx, target, line, delivery));
+      } else {
+        const text = prompt.filter((block) => block.type === "text").map((block) => block.text).join("");
+        await work.say(() => userMessage(ctx, text, prompt.filter((block) => block.type === "image"), delivery));
+      }
+      return {};
+    },
     async steer({ sessionId, text, images = [] }) {
-      const target = agent(sessionId);
-      if (target.status !== "running") throw failure("the session is idle: send it as a prompt", idle);
-      const message = await userMessage(ctx, text, images);
+      const target = agent(sessionId), message = await userMessage(ctx, text, images);
+      if (!work.steerable) throw failure("nothing to steer: say it instead", idle);
       steered.add(message.id);
       target.steer(message);
       return { messageId: message.id };
@@ -220,6 +199,21 @@ function extensions(ctx, work, steered) {
   };
 }
 
+/** 办一条命令。`delivery`：以命令开头的开场话也是投送的一句，记在命令替他说给模型的那句上（`/plan 做某事`）：命令当场就把它放进收件箱 */
+async function execute(ctx, agent, line, delivery) {
+  const unmark = ctx.on("agent/inbox/inserted", ({ agent: to, message }) => {
+    if (!delivery || to !== agent || message.source.kind !== "user") return;
+    const source = { ...message.source, cuepadDelivery: delivery };
+    delivery = undefined;
+    agent.inbox.replace(message.id, Object.freeze({ ...message, source }));
+  });
+  // 取消信号用不上：停下会话（`agent.cancel`）时压缩也停，别的命令当场就办完
+  const executed = ctx.commands.execute(agent, line, [], new AbortController().signal);
+  unmark();
+  const { result } = await executed;
+  if (result.kind === "error") throw failure(result.text, internal);
+}
+
 /** 他说的话，dsh 的消息；图先存进它的附件库。`delivery` 是投送请求 id */
 async function userMessage(ctx, text, images, delivery) {
   const refs = images.length === 0 ? [] : await ctx.get("attachments").saveImages(
@@ -231,12 +225,7 @@ async function userMessage(ctx, text, images, delivery) {
 /** 插件自己答的请求（通知不回） */
 function answer(message, result, send) {
   const reply = (body) => { if ("id" in message) send({ jsonrpc: "2.0", id: message.id, ...body }); };
-  result.then((result) => reply({ result }), (error) => reply({ error: refusal(error) }));
-}
-
-/** 没做成的原因，照 JSON-RPC 的写法 */
-function refusal(error) {
-  return { code: error?.code ?? internal, message: String(error?.message ?? error) };
+  result.then((result) => reply({ result }), (error) => reply({ error: { code: error?.code ?? internal, message: String(error?.message ?? error) } }));
 }
 
 async function call(method, message) {
@@ -244,7 +233,7 @@ async function call(method, message) {
   return method(message.params ?? {});
 }
 
-/** `_cuepad/steer` 遇上歇着的会话（`DshDialect.idle`） */
+/** `_cuepad/steer` 插不进（`DshDialect.idle`） */
 const idle = -32001;
 /** dsh-acp 的模型选项值是 `["提供方","模型"]` 的 JSON 原文；对 CuePad 写成 `提供方/模型`（`AgentKind.modelRef`）。 */
 const modelRef = (value) => {

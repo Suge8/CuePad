@@ -59,7 +59,7 @@ final class ACPConnection {
 
     /// 等到回应才返回，那时紧跟着回应的通知已经处理过了：得赶在它们之前做的放进 `read`。
     @discardableResult
-    func call(_ method: String, _ params: JSONValue, read: @escaping (JSONValue) -> Void = { _ in }) async throws -> JSONValue {
+    func call(_ method: String, _ params: JSONValue, read: @escaping @MainActor (JSONValue) -> Void = { _ in }) async throws -> JSONValue {
         let call = UUID()
         return try await replies.request(call) {
             request(method, params) { [weak self] reply in

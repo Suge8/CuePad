@@ -62,12 +62,21 @@ final class DshRig {
         return id
     }
 
-    /// 叫它跑一条命令：停下时先收拾 `seconds` 秒才退。跑起来、开始收拾、收拾完各留一个文件（`has`）
-    func slow(_ name: String, _ seconds: Double) -> FakeReply {
-        .call("bash", ["command": "trap 'touch \(name)-ending; sleep \(seconds); touch \(name)-ended; exit' TERM; touch \(name)-began; sleep 30 & wait", "description": name])
+    /// 叫它跑一条命令：停下时要收拾到 `release(name)` 才退。跑起来、开始收拾、收拾完各留一个文件（`has`）
+    func slow(_ name: String) -> FakeReply {
+        let tidying = "touch \(name)-ending; until [ -e \(name)-released ]; do sleep 0.02; done; touch \(name)-ended; exit"
+        return .call("bash", ["command": "trap '\(tidying)' TERM; touch \(name)-began; sleep 30 & wait", "description": name])
     }
 
+    func release(_ name: String) throws { try Data().write(to: work.appending(path: "\(name)-released")) }
+
     func has(_ file: String) -> Bool { FileManager.default.fileExists(atPath: work.appending(path: file).path) }
+
+    /// 会话记录里已经有这些话，还没被它读到的（收件箱里的）也算
+    func recorded(_ id: Session.ID, _ words: [String]) throws -> Bool {
+        let text = try String(contentsOf: try #require(bridge.session(id: id)?.sessionFile), encoding: .utf8)
+        return words.allSatisfy(text.contains)
+    }
 
     func say(_ line: String, to id: Session.ID) async throws {
         if line.hasPrefix("/") { try await bridge.command(line, in: id) } else { try await bridge.send(SessionMessage(text: line), to: id) }

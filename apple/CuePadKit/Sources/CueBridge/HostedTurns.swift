@@ -6,7 +6,7 @@ import Foundation
 /// 结束与出错只在这里改进 `facts`。
 /// - 在跑时说一句是换轮（`send`）：先停下这一轮（各家的 `stop` 只发出停止，收尾由这里等，至多 `AgentTimeouts.stop`），被停下的那一轮
 ///   收尾不报歇下，紧接着由这句开的一轮接上；停不下、被取消或交不出时才歇下。所以每句话只开一轮，两轮之间不会多一次"做完了"的提示。
-///   自己接手的那家（`stop` 为 nil）不用先停：话直接交出，它收了在跑的那一轮、接着开这一轮，中间没有谁都不管的一段。
+///   自己接手的那家（dsh，`ACPTurnReporter`）不用先停：直接交出，它报来新的一轮就是换了（`replacing`）。
 /// - 一句话的换轮到它交出为止；交出时上一轮已收尾、这句的开始还没到（OpenCode、Codex 的开始从事件流晚到），就到下一次开始为止。
 /// - 停下（`abort`）结束所有换轮、取消还在停上一轮的，自己那一段不可取消；被要求停下的这一轮收尾不算出错（`stopping`，到下一轮开始为止）。
 /// - 开轮者只在 CuePad 交的话说成、或他在 CuePad 之外说的一句被收下（`saidElsewhere`，OpenCode 的别的客户端，算他的、
@@ -36,8 +36,9 @@ final class HostedTurns {
     private var claims: [(order: Int, opener: TurnOpener)] = []
     private var said: (order: Int, opener: TurnOpener?) = (0, nil)
     /// 最晚交出的斜杠命令：活是它的（`facts.command`），到会话歇下或之后又说了话为止——连着两条命令交接的那一下还是前一条的，中间不算歇过。
-    /// 模型干起活来（`asked`）才算说了一句、算它开的轮。
-    private var command: (order: Int, opener: TurnOpener)?
+    /// 模型干起活来（`asked`）才算说了一句、算它开的轮。`turn`：它的是第几轮（`ends.count`），别的轮里模型说的不算它的；
+    /// 自己接手的那家交出时上一轮还在说，收下了才知道，在那之前为 nil。
+    private var command: (order: Int, opener: TurnOpener, turn: Int?)?
     private var orders = 0
     private var tools: Set<String> = []
     /// 交出的那一轮报来了开始，或不会来了（停下、断开、重连后没在跑）
@@ -112,12 +113,12 @@ final class HostedTurns {
     /// `opens`：交出就算说了一句。Agent 自己办的斜杠命令（/compact）、交出时不知道会不会让模型干活的给 false，模型干起活来报 `asked` 才算。
     /// 它那一轮报来开始才返回：开始从事件流晚到的（OpenCode；Codex 的压缩），先返回的话紧跟着的一句还当会话歇着，Cue 的会打断他刚交出的，
     /// 他的停不下它、被 Codex 拒收。等不到开始也算交出了。
-    func send(opener: TurnOpener?, opens: Bool, stop: (@MainActor () async throws -> Void)?, deliver: () async throws -> Void) async throws {
+    func send(opener: TurnOpener?, opens: Bool, stop: @escaping @MainActor () async throws -> Void, deliver: () async throws -> Void) async throws {
         try await send(opener: opener, opens: opens, stop: stop) { handed in
             let before = starts.count
             try await deliver()
             handed()
-            if phase != .running || stop == nil { try? await starts.wait(after: before) }
+            if phase != .running { try? await starts.wait(after: before) }
         }
     }
 
@@ -125,7 +126,7 @@ final class HostedTurns {
     /// 停不下在跑的那一轮（停止被拒、等不到收尾）抛 `previousTurnRunning`：这句确定没交出。
     func send(
         opener: TurnOpener?, opens: Bool, stop: (@MainActor () async throws -> Void)?,
-        deliver: (_ handed: () -> Void) async throws -> Void
+        deliver: (_ handed: @escaping @MainActor () -> Void) async throws -> Void
     ) async throws {
         let turn = runningTurn
         let token = UUID()
@@ -147,17 +148,16 @@ final class HostedTurns {
         orders += 1
         let order = orders
         if let opener {
-            if opens { claims.append((order, opener)) } else { command = (order, opener) }
+            if opens { claims.append((order, opener)) } else { command = (order, opener, turn: stop == nil ? nil : ends.count) }
             publishOpener()
         }
         var handedOut = false
-        let started = starts.count
         do {
             try await deliver { [self] in
                 handedOut = true
+                if command?.order == order, command?.turn == nil { command?.turn = ends.count }
                 guard handovers.contains(where: { $0.token == token && $0.step == .delivering }) else { return }
-                let takingOver = stop == nil && phase == .running && starts.count == started
-                if phase == .handedOver || takingOver { step(token, to: .awaitingStart) } else { handovers.removeAll { $0.token == token } }
+                if phase == .handedOver { step(token, to: .awaitingStart) } else { handovers.removeAll { $0.token == token } }
                 settleIfOrphaned()
             }
             settle(order, said: true)
@@ -184,7 +184,7 @@ final class HostedTurns {
 
     /// 模型干起活了：在跑的若是斜杠命令那一轮，从此算它开的。
     func asked() {
-        guard let command else { return }
+        guard let command, command.turn == ends.count else { return }
         self.command = nil
         land(command.order, command.opener)
         publishOpener()
@@ -204,6 +204,14 @@ final class HostedTurns {
         return true
     }
 
+    /// Agent 自己换了一轮，在跑的到此为止：`end` 收它的尾，中间不歇下，新的一轮紧接着报来
+    func replacing(_ end: () -> Void) {
+        let token = UUID()
+        handovers.append((token, .delivering))
+        end()
+        handovers.removeAll { $0.token == token }
+    }
+
     func open(_ deliver: () async throws -> Void) async -> Bool {
         let seen = ends.count
         do {
@@ -216,14 +224,13 @@ final class HostedTurns {
         return true
     }
 
-    /// `takingAll`：自己接手的那家。他说完下一句就按停止时，那句已经交出、随时接上：停止对准的是发出时在跑的，不是按下时的那一轮
-    func abort(takingAll: Bool = false, stop: @escaping @MainActor () async throws -> Void) async throws {
+    func abort(stop: @escaping @MainActor () async throws -> Void) async throws {
         let turn = runningTurn
         handovers = []
         starts.happened()
         stopPhase.cancelAll()
         settleIfOrphaned()
-        try await stopPhase.run(cancellable: false) { [self] in try await halt(stop, of: takingAll ? runningTurn : turn) }
+        try await stopPhase.run(cancellable: false) { [self] in try await halt(stop, of: turn) }
     }
 
     private var runningTurn: Int? { phase == .running ? ends.count : nil }

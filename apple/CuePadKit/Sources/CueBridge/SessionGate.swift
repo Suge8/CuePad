@@ -9,14 +9,16 @@ final class SessionGate {
     }
 
     private var generation = 0
+    /// 每个会话被叫停过几回：排到了、还没跑起来的也算在叫停之内
+    private var aborts: [Session.ID: Int] = [:]
     private var busy: Set<Session.ID> = []
     private var queue: [Session.ID: [Waiter]] = [:]
 
     func run<T>(_ id: Session.ID, _ body: () async throws -> T) async throws -> T {
-        let admittedGeneration = generation
+        let admitted = (generation, aborts[id])
         try await enter(id)
         defer { leave(id) }
-        guard admittedGeneration == generation else { throw CancellationError() }
+        guard admitted == (generation, aborts[id]) else { throw CancellationError() }
         return try await body()
     }
 
@@ -26,6 +28,7 @@ final class SessionGate {
     }
 
     func abort(_ id: Session.ID) {
+        aborts[id, default: 0] += 1
         for waiter in queue.removeValue(forKey: id) ?? [] { waiter.continuation.resume(throwing: CancellationError()) }
     }
 

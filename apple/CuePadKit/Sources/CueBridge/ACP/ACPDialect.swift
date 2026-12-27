@@ -13,10 +13,6 @@ protocol ACPDialect: Sendable {
     @MainActor func steer(_ text: String, images: [MessageImage], session: String, on connection: ACPConnection) async throws -> ACPSteer?
     @MainActor func rename(_ name: String, session: String, cwd: URL, on connection: ACPConnection) async throws -> Bool
     func promptMeta(deliveryID: String?) -> JSONValue?
-    /// 在跑时交出的一句它当场接手：自己停下在跑的那一轮、报那一轮收尾，接着办这一句。别家要先停下、等收尾了再交出（`HostedTurns.send`）
-    var takesOver: Bool { get }
-    /// 停下在跑的这一轮，回来时都停了；标准的 `session/cancel` 没有回执，发出就回，收尾等那一轮的回应（`HostedTurns`）
-    @MainActor func stop(session: String, on connection: ACPConnection) async throws
     func signals(_ method: String, _ params: JSONValue) -> [ACPSignal]
     /// 这段 `agent_message_chunk` 是 Agent 自己印的（斜杠命令的结果），不是模型说的
     func prints(_ update: JSONValue) -> Bool
@@ -29,6 +25,16 @@ protocol ACPDialect: Sendable {
     func ask(_ method: String, _ params: JSONValue) -> AgentAsk?
     /// 这家的模型记在哪个号的额度上（`ModelOption.account`，对上 `AccountQuota`）；额度不经 CuePad 的为 nil
     var account: ModelAccount? { get }
+}
+
+/// 每一轮自己报的那家（dsh）：在跑的是哪一轮以它报的为准（`ACPSignal.began`、`.rested`），说的话由它当场接手，不用先停下。
+/// 别家是标准的：`session/prompt` 交出即开轮、回应时结束，换轮、停下由 `ACPSession` 与 `HostedTurns` 推着走。
+protocol ACPTurnReporter: ACPDialect {
+    /// 开始办了才回，那时它那一轮的开始已经报到；读到回应当场调 `handed`，赶在紧跟着报来的歇下之前。
+    /// 没收下抛 `BridgeError.refused`，还没轮到就被停下抛 `CancellationError`，在跑的都照旧
+    @MainActor func say(_ blocks: [JSONValue], deliveryID: String?, session: String, on connection: ACPConnection, handed: @escaping @MainActor () -> Void) async throws
+    /// 连它派出的一起停下才回
+    @MainActor func stop(session: String, on connection: ACPConnection) async throws
 }
 
 struct ACPBrainSetup {
@@ -53,8 +59,10 @@ enum ACPRecord {
 enum ACPSignal {
     case turnStarted
     case turnFinished(failure: String?)
-    /// Agent 自己开的那一轮结束了（`cut` 是半路停下或被接手的）；它不这样报 CuePad 开的，那些以回应收尾
-    case ownTurnFinished(failure: String?, cut: Bool)
+    /// 新的一轮开始了，在跑的到此为止、中间不歇下（`ACPTurnReporter`）
+    case began
+    /// 都歇下了；`cut` 是被停下的（`ACPTurnReporter`）
+    case rested(failure: String?, cut: Bool)
     case context(used: Int)
     /// 派出了子代理：主会话还没开口，活已经在干
     case dispatched
@@ -74,12 +82,6 @@ extension ACPDialect {
     @MainActor func rename(_ name: String, session: String, cwd: URL, on connection: ACPConnection) async throws -> Bool { false }
 
     func promptMeta(deliveryID: String?) -> JSONValue? { nil }
-
-    var takesOver: Bool { false }
-
-    @MainActor func stop(session: String, on connection: ACPConnection) async throws {
-        connection.notify("session/cancel", ["sessionId": .string(session)])
-    }
 
     func signals(_ method: String, _ params: JSONValue) -> [ACPSignal] { [] }
 
@@ -103,9 +105,6 @@ enum ACPContent {
         let text: [JSONValue] = text.isEmpty ? [] : [["type": "text", "text": .string(text)]]
         return text + images.map { ["type": "image", "mimeType": .string($0.mimeType), "data": .string($0.data.base64EncodedString())] }
     }
-
-    /// 这一轮是半路停下的（`stopReason` 为 `cancelled`）：说到一半的不会再有下文
-    static func cut(_ result: JSONValue) -> Bool { result["stopReason"]?.string == "cancelled" }
 
     static func text(_ content: JSONValue?) -> String {
         if let text = content?["text"]?.string { return text }
