@@ -23,7 +23,7 @@ extension ChatScroll {
     func keep(_ shrunk: CGFloat) { held = bottomPadding + shrunk }
 
     /// 长出来的先填留白，返回没填下、要滑上去的那一截。
-    func fill(_ grown: CGFloat) -> CGFloat {
+    @discardableResult func fill(_ grown: CGFloat) -> CGFloat {
         guard let held, grown > 0 else { return grown }
         self.held = held - grown > bottomInset ? held - grown : nil
         return grown - min(grown, max(0, held - bottomInset))
@@ -44,6 +44,8 @@ extension ChatScroll {
         /// 够不够近，算贴着最新：只在这里判
         private(set) var near = true
         private(set) var container: CGFloat = 0
+        /// 带着动画变的那次，系统还在一帧帧挪
+        var easing = false
         private var wrap = Wrap()
         /// 不用 action 给的旧值：那是上一次求值，中间几次变化（打开时排开更早的一段）可能求了值却没调 action，拿它比内容变没变高会漏掉。
         private var delivered: (reading: Reading, container: CGFloat, wrap: Wrap, read: CGFloat, end: CGFloat)?
@@ -53,8 +55,9 @@ extension ChatScroll {
             let viewShrank: Bool
             let rewrapped: Bool
             let moved: Bool
-            /// 上一次就满一屏了
-            let filled: Bool
+            /// 上一次最新处在哪：不满一屏时是负的，顶上还空着那么多
+            let end: CGFloat
+            var filled: Bool { end > 0 }
         }
 
         func set(newest: CGFloat, read: CGFloat, end: CGFloat, near: Bool, container: CGFloat, wrap: Wrap) {
@@ -65,7 +68,7 @@ extension ChatScroll {
             defer { delivered = (reading, container, wrap, read, end) }
             return Delivered(
                 reading: delivered?.reading, viewShrank: delivered.map { container < $0.container } ?? false,
-                rewrapped: delivered.map { wrap != $0.wrap } ?? true, moved: delivered.map { $0.read != read } ?? true, filled: delivered.map { $0.end > 0 } ?? false)
+                rewrapped: delivered.map { wrap != $0.wrap } ?? true, moved: delivered.map { $0.read != read } ?? true, end: delivered?.end ?? 0)
         }
     }
 
@@ -129,7 +132,12 @@ extension ChatScroll {
     }
 
     func toNewest(_ cause: ChatFollow.ToNewest.Cause, _ reader: ScrollViewProxy) {
-        held = cause == .sent ? bottomPadding : nil
+        switch cause {
+        case .sent: held = bottomPadding
+        // 只收掉没露出来的那截：全收的话画面越过了新的底，一下掉下去
+        case .asked: fill(offset.end - offset.read)
+        case .reopened: held = nil
+        }
         guard cause == .reopened else { return slide() }
         follow.wrappedValue.departed()
         toEnd(reader)

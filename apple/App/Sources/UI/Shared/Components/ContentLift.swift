@@ -36,8 +36,8 @@ import SwiftUI
     /// 否决的方案：那一块用 SwiftUI 的动画反着挪——它按主线程这次更新开始的时刻起算，整段上滑按提交的时刻起算，新的一条到的那一拍主线程正忙，
     /// 两条曲线错开几十毫秒，那一块先被带下去一截再回来。
     func slide(by height: CGFloat) {
-        guard height > 0, !Motion.reduced, let content, let shown else { return }
-        let duration = Motion.Glide.duration(screens: height / shown.height)
+        guard height != 0, !Motion.reduced, let content, let shown else { return }
+        let duration = Motion.Glide.duration(screens: abs(height) / shown.height)
         for (view, height) in [(content, height)] + still.allObjects.map({ ($0, -height) }) { trail(height, over: duration, in: view, as: .slide) }
     }
 
@@ -92,6 +92,9 @@ import SwiftUI
         arrive()
         place(at: y)
     }
+
+    /// 滚动视图此刻离它的底还有多远
+    var room: CGFloat { shown.map { bounded(.infinity) - $0.minY } ?? 0 }
 
     private var frame: TimeInterval { (probe?.window?.screen).map { 1 / Double($0.maximumFramesPerSecond) } ?? 0 }
 
@@ -205,6 +208,8 @@ import SwiftUI
     /// 露着的那一片在内容里的位置，连同页头、回复框底下的
     private var shown: CGRect? { scrollView?.bounds }
     private var window: CALayer? { scrollView?.layer }
+    /// 滚动视图里的内容此刻多高：带着动画变时一帧帧到位
+    var height: CGFloat { scrollView?.contentSize.height ?? 0 }
 
     /// 内容里的 `y` 停在可见区上沿时的偏移，到头为止
     private func bounded(_ y: CGFloat) -> CGFloat {
@@ -240,6 +245,8 @@ import SwiftUI
     /// 露着的那一片在内容里的位置，连同页头底下的
     private var shown: CGRect? { probe?.enclosingScrollView?.contentView.bounds }
     private var window: CALayer? { probe?.enclosingScrollView?.contentView.layer }
+    /// 滚动视图里的内容此刻多高：带着动画变时一帧帧到位
+    var height: CGFloat { content?.frame.height ?? 0 }
 
     /// 内容里的 `y` 停在可见区上沿时的偏移，到头为止
     private func bounded(_ y: CGFloat) -> CGFloat {

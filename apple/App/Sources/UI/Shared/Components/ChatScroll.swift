@@ -42,7 +42,7 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                 ScrollView {
                     // 显式竖排正文与末尾锚点：宿主的隐式布局可能把零高锚点放在正文中部。
                     ZeroWidthSkip { VStack(spacing: 0) {
-                        content.padding(.bottom, padding).background { ContentLift.Anchor(lift: lift) }
+                        content.padding(.bottom, padding).background { ContentLift.Anchor(lift: lift).transaction { [anchor] in anchor.eases($0.animation != nil) } }
                             .background { if let below { PullPast(edge: .bottom, pulled: below.pulled) } }
                             .coordinateSpace(.named(chatContentSpace))
                             .environment(\.chatAnchor, anchor)
@@ -125,10 +125,14 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                         // 滑多少、留多少只算正在读的往下长出、收走的。上面的（图晚一步显出来、离屏空白换成真的）眼前没动过：
                         // 按总高算的话，上面矮了多少就在底下垫多高的空白，矮得多时整栏被顶出屏幕。两个数各自取整，差一点不算
                         let tail = taller - moved, grown = unfolding || abs(tail) <= 1 ? 0 : tail
-                        let rising = fill(grown)
                         // 滚起来的头一下，"他在滚"（`onScrollPhaseChange`）排在这次读数后面才报。只等它的话这一下先被当成系统挪走的、拽回最新处：
                         // 滚轮拨得快、甩得急时一下就越过 `slack`，下下都被拽回来，往上怎么都滚不动
                         let scrolling = follow.wrappedValue.scrolling || lift.scrolled, following = follow.wrappedValue.following && !scrolling
+                        // 带着动画变的（点开一块、细节晚到、收起）系统一帧帧挪，这里不滑。它挪完之前（滚动视图的内容高还没到上一次读数的高）位置都归它
+                        let eased = anchor.eased && taller != 0, easing = offset.easing && abs(lift.height - last.height - last.floating) > 1
+                        offset.easing = eased || easing
+                        // 这期间不动留白：一下就扣掉、添上，高却还在慢慢变，整段先跳一截再回来，iPhone 上还会把它停在半路
+                        let rising = eased || easing ? grown : fill(grown)
                         var next = follow.wrappedValue
                         // 算用户滚走的只有偏移真的挪了的那次：手指按着、甩着的期间可见区变高矮（键盘、输入框随贴底状态收起与展开）、内容边距变了，
                         // 离最新处也会越线，那不是用户滚的。算进去的话贴底状态改了回复框，回复框又改回可见区，一次排版里来回翻、永不收敛，主线程卡死
@@ -137,7 +141,15 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                             byUser: scrolling && delivered.moved)
                         let defers = following && grown > 0 && next.deferGrowth(holding: holding)
                         if next != follow.wrappedValue { follow.wrappedValue = next }
-                        guard following, !defers else { return }
+                        if eased { return }
+                        guard following, !defers else {
+                            // 没在跟着：不满一屏时整段贴着底，末尾长多少系统就往上挪多少，到顶上不空为止，剩下的长在底下；
+                            // 底下收走的，画面越过新的底多少就留多少空白——它还在挪时，此刻的底可能比挪完的低，按越过得多的那个
+                            let past = min(-grown, max(offset.read - offset.end, -grown - lift.room))
+                            if glides, grown > 0, !delivered.filled { lift.slide(by: min(rising, -delivered.end)) }
+                            if glides, past > 0 { keep(past) }
+                            return
+                        }
                         // 新内容、正在说的话在下面长出来：跟到新的最新处，整段滑上去。
                         // 贴着最新却离最新处远了（系统挪的：栏的高度第一次加进内容边距时它把偏移放回顶上）、回复框长高了：直接补滚过去。在读数里补（布局定下来之后）。
                         // 回复框长高不等离远了才补：Mac 打开会话时回复框比占位高，读数已报在底、画面与点按却还停在原处，最后一行压在回复框下、选不中；
@@ -145,14 +157,15 @@ struct ChatScroll<Content: View, Key: Equatable>: View {
                         // 底下空着一截，矮得多时整屏空白。只认变矮：发出一句的那一拍里有一次读数的可见区还没算上两行的输入框，
                         // 按"越过了"补回的话对话先掉下去再滑上来
                         let shrank = taller < 0 || reading.floating < last.floating
-                        if grown < 0, glides, reading.nearNewest, offset.read <= max(offset.end, 0) { keep(-grown) }
+                        if grown < 0, glides, !easing, reading.nearNewest, offset.read <= max(offset.end, 0) { keep(-grown) }
                         if !Self.followsKeyboard, delivered.viewShrank, !next.deferred {
                             // 窗口变矮（Mac）：读数报已停在新的最新处，画面却隔一次就有一次还在原处（实测 27.3），最后几行压在回复框下
                             toEnd(reader)
                             settle(reader)
-                        } else if grown > 0, !delivered.filled {
-                            // 原来不满一屏：系统撤掉短内容贴底的那段边距时连偏移一起挪，它放得准；这里再放就挪了两遍，滚过了底
-                            if glides { lift.slide(by: rising) }
+                        } else if easing || grown > 0 && !delivered.filled {
+                            // 位置归系统放，这里只滑：它还在挪；或原来不满一屏——它撤掉短内容贴底的那段边距时连偏移一起挪，放得准，这里再放就挪了两遍，滚过了底。
+                            // 收走的先扣此刻离底还有的那截（`room`），扣不够的才会掉下来
+                            if glides { lift.slide(by: grown > 0 ? rising : min(0, grown + lift.room)) }
                         } else if grown > 0 || grown == 0 && moved != 0, reading.nearNewest || offset.end - offset.read <= grown + ChatFollow.slack {
                             // 填进留白的那一截，底下跟着收掉同样高
                             lift.follow(to: offset.newest - (grown - rising), above: moved, glides: glides)

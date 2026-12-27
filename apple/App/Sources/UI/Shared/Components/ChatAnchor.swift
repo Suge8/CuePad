@@ -56,6 +56,7 @@ nonisolated final class ChatAnchor: Sendable {
         /// 按它认的话正在读的那一处就认错了（之后每次都按错的补）、越线也按没挪的位置报（贴底被误触发）。偏移变了就是反映出来了。
         var inFlight: CGFloat = 0
         var lastRead = CGFloat.nan
+        var eased = false
     }
 
     /// 上沿只被盖住这么一点的那条还算看得见：往它跳只挪一小步，像没点着。
@@ -90,6 +91,11 @@ nonisolated final class ChatAnchor: Sendable {
 
     /// 等他定的那一句在内容里的哪（`AskMark`）
     func asks(at y: CGFloat?) { state.withLock { $0.asked = y } }
+
+    /// 内容这次变高变矮带不带动画：带着的（点开一块、细节晚到）系统一帧帧挪，不带的（新到的、收走的）一下挪完
+    var eased: Bool { state.withLock(\.eased) }
+
+    func eases(_ eased: Bool) { state.withLock { $0.eased = eased } }
 
     /// 要去的那一处在内容里的位置；还没真排出来的没有。
     func spot(of target: ChatFollow.Target) -> (top: CGFloat, height: CGFloat)? {
