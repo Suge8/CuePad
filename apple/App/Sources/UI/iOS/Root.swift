@@ -73,7 +73,7 @@ struct RouteView: View {
     @Environment(\.palette) private var palette
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.headerHost) private var host
-    @Environment(\.narrowBarClearance) private var barClearance
+    @Environment(\.narrowBar) private var bar
     @Environment(Workspace.self) private var workspace
     @State private var floorCovered = false
 
@@ -82,10 +82,10 @@ struct RouteView: View {
         // 系统分组列表默认顶边清掉，第一行只按栏头安全区与 contentGap 让位。
         page.contentMargins(.top, 0, for: .scrollContent)
             .safeAreaPadding(.top, host == .navigationBar ? Bars.contentGap : 0)
-            // 手机底栏浮在每一页上：页在这里按它让出底边，回复框、列表的末尾都停在它上方；滚到这里的内容淡进页底（`NarrowFloor`；对话的页自己淡，`FloatingReply`）
-            .safeAreaPadding(.bottom, barClearance ?? 0)
+            // 手机底栏浮在每一页上，回复框、列表的末尾都停在它上方；滚到这里的内容淡进页底（`NarrowFloor`；对话的页自己淡，`FloatingReply`）
+            .background { if bar != nil { NarrowBarRoom() } }
             .overlay(alignment: .bottom) {
-                Group { if let barClearance, barClearance > 0, !hasReply, !floorCovered { NarrowFloor(color: background).transition(.opacity) } }
+                Group { if bar == true, !hasReply, !floorCovered { NarrowFloor(color: background).transition(.opacity) } }
                     .animation(Motion.fade, value: floorCovered)
             }
             .onPreferenceChange(NarrowFloorCovered.self) { floorCovered = $0 }

@@ -124,7 +124,7 @@ struct NarrowTabBar: View {
 }
 
 extension EnvironmentValues {
-    /// 手机底栏在每一页底下占的高（键盘起来时为 0）；nil 是不在手机的那几格里（宽屏没有底栏）。
-    @Entry var narrowBarClearance: CGFloat?
+    /// 手机底栏露没露着（键盘起来时盖住了）；nil 是不在手机的那几格里（宽屏没有底栏）。占的高在安全区里（`NarrowBarRoom`）。
+    @Entry var narrowBar: Bool?
 }
 #endif
