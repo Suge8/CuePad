@@ -145,10 +145,14 @@ private struct BoardFlight: ViewModifier {
     @Environment(\.palette) private var palette
     @State private var token = UUID()
 
+    private var work: UUID? { if case .task(let id) = id { id } else { nil } }
+
     func body(content: Content) -> some View {
         if let moves {
             let held = moves.held.map { $0.id == id && $0.phase != .landing } ?? false
             content
+                // 行没有自己的底：光铺到按下时那块底那么大
+                .background { Color.clear.changeLight(work, radius: Radius.row).padding(.horizontal, -RowMetrics.bleed) }
                 .opacity(held ? 0 : 1)
                 .background { if held { BoardWell() } }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView) } action: { moves.frames[id] = (column, $0) }

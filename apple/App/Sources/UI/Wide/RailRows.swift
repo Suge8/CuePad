@@ -127,6 +127,7 @@ struct RailSessions: View, Equatable {
     @Environment(AppServices.self) private var services
     @Environment(\.afloat) private var afloat
     @State private var waitingUnfolded = false
+    @State private var trips = RailTrips()
 
     nonisolated static func == (a: Self, b: Self) -> Bool {
         a.data == b.data && a.marked == b.marked && a.page == b.page && a.waitingCap == b.waitingCap
@@ -179,6 +180,7 @@ struct RailSessions: View, Equatable {
                     }
                 }
             }
+            .railTrips(trips)
             .padding(.horizontal, RowMetrics.bleed)
             .safeAreaPadding(.bottom, Chrome.fade)
             .animation(motion, value: expanded)
@@ -188,6 +190,10 @@ struct RailSessions: View, Equatable {
         .scrollIndicators(.hidden)
         .fades(.bottom)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .onChange(of: cards) { old, new in
+            let stays = Set(new.map(\.id))
+            trips.left(old.filter { !stays.contains($0.id) }) { services.stage.lights[$0] != nil }
+        }
         .onChange(of: page) { _, route in
             if case .project(let id)? = route, !expanded.contains(id) { expand { $0.insert(id) } }
         }

@@ -48,14 +48,19 @@ extension MarkdownBlock {
         sentence.last.map("：:".contains) == true && !sentence.contains("请告诉我")
     }
 
+    // 等你的卡每重画一次就要认一遍：写在函数里的话每次从头编译，占到点完成那一下主线程的六分之一。
+    // `Regex` 没标 `Sendable` 是因为可以带转换闭包，这几条没有
+    private nonisolated(unsafe) static let handingEnglish = /\bplease (confirm|choose|decide|approve|let me know)|your call|up to you|waiting (on|for) you to|need you to (decide|choose|confirm|approve)/.ignoresCase()
+    private nonisolated(unsafe) static let handing = /(?<before>.{0,5})(?:(?:等|要|由|请)你(?:本人|自己)?(?:来)?(?:定|决定|选|挑|拍板|确认|点头|批准|允许|同意|验收)(?<of>的)?|你(?:来)?定(?=[。；]|$)|等你(?=[：:]|$)|你说[^，。]{1,4}我就|请告诉我|你同意(?:了|的话))/
+    private nonisolated(unsafe) static let declining = /(没有|没|不|不用|不需要?|无需|[按替“"「『])$/
+
     /// 说明了等他定。`leading`：标题或领起下文的一句，只有这里认「要你定的」（别处后面跟「的」是在说一样东西）；
     /// 前面是「没有」「按」「替」这类的、写在引号里的不算。
     private static func handsOver(_ text: String, leading: Bool) -> Bool {
-        if text.contains(/\bplease (confirm|choose|decide|approve|let me know)|your call|up to you|waiting (on|for) you to|need you to (decide|choose|confirm|approve)/.ignoresCase()) { return true }
+        if text.contains(Self.handingEnglish) { return true }
         guard text.contains("你") else { return false }
-        let handing = /(?<before>.{0,5})(?:(?:等|要|由|请)你(?:本人|自己)?(?:来)?(?:定|决定|选|挑|拍板|确认|点头|批准|允许|同意|验收)(?<of>的)?|你(?:来)?定(?=[。；]|$)|等你(?=[：:]|$)|你说[^，。]{1,4}我就|请告诉我|你同意(?:了|的话))/
-        return text.matches(of: handing).contains { match in
-            !match.before.contains(/(没有|没|不|不用|不需要?|无需|[按替“"「『])$/) && (leading || match.of == nil)
+        return text.matches(of: Self.handing).contains { match in
+            !match.before.contains(Self.declining) && (leading || match.of == nil)
         }
     }
 

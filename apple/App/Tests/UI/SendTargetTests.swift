@@ -168,8 +168,11 @@ struct SendTargetTests {
         let beta = try await open("b", in: "/work/beta")
         alpha.onCommand = { _, command in command["t"] as? String == "config" ? nil : ["ok": true] }
         try await store.linkCard(task.id, toSession: "a")
-        var waits: [Bool] = []
-        rig.services.sessionWaiting = { sessionID, waiting in if sessionID == "a" { waits.append(waiting) } }
+        var states: [WorkState] = []
+        let reading = Task { [store] in
+            for try await state in store.observe({ try $0.sessionState("a")?.state.known }) { if let state { states.append(state) } }
+        }
+        defer { reading.cancel() }
         alpha.setState(["kind": "thinking"])
         beta.setState(["kind": "thinking"])
         try await eventually("都在跑") {
@@ -184,7 +187,7 @@ struct SendTargetTests {
         try await eventually("别的会话照常记下") { try await store.sessionState("b")?.state == .known(.settled) }
         #expect(try await store.sessionState("a")?.state == .known(.thinking), "a 的停下压着等改名")
         alpha.setState(["kind": "thinking"])
-        try await eventually("a 的那次停下照样记下，接着是新的一轮") { waits == [true, false] }
+        try await eventually("a 的那次停下照样记下，接着是新的一轮") { states.suffix(2) == [.waitingForUser, .thinking] }
         #expect(ContinuousClock.now - stopped < .seconds(5), "至多等两秒，不等到 Agent 超时")
         try await eventually("新的一轮") { try await store.sessionState("a")?.state == .known(.thinking) }
     }

@@ -51,8 +51,8 @@ struct BoardWork: View {
     var body: some View {
         let single = work.agents.count < 2, pulse = workspace.pulse(of: work.agent)
         VStack(alignment: .leading, spacing: 0) {
-            BoardTaskRow(item: work.item, column: .advancing, pulse: pulse) { name, struck in
-                BoardLine(title: name.title, pinned: work.item.task.isPinned, struck: struck, steps: work.item.steps, pulse: single ? pulse : nil)
+            BoardTaskRow(item: work.item, column: .advancing, pulse: pulse) { name in
+                BoardLine(title: name.title, pinned: work.item.task.isPinned, steps: work.item.steps, pulse: single ? pulse : nil)
             }
             if !single { ForEach(work.agents, id: \.state.sessionID) { BoardStepLine(agent: $0) } }
         }
@@ -98,7 +98,6 @@ struct BoardLink<Label: View>: View {
 struct BoardLine: View {
     let title: String
     var pinned = false
-    var struck = false
     /// 任务里的一步：比任务名轻一档、往里缩一格
     var part = false
     var steps: TaskProgress?
@@ -140,8 +139,7 @@ struct BoardLine: View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
             if pinned { BoardPin() }
             Text(verbatim: title.textGlyphs).font(part ? Typography.body : Typography.bodyStrong)
-                .strikethrough(struck, color: palette.ink3)
-                .foregroundStyle(struck ? palette.ink3 : pulse?.tier == .resting ? palette.ink2 : palette.ink)
+                .foregroundStyle(pulse?.tier == .resting ? palette.ink2 : palette.ink)
         }
     }
 

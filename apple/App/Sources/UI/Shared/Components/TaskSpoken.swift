@@ -3,10 +3,10 @@ import SwiftUI
 
 extension View {
     func taskSpoken(
-        _ task: Card, title: String, subtasks: TaskProgress?, next: TaskNext?, aside: String? = nil, check: Binding<TaskCheck>, open: @escaping () -> Void, follow: @escaping () -> Void,
+        _ task: Card, title: String, subtasks: TaskProgress?, next: TaskNext?, aside: String? = nil, open: @escaping () -> Void, follow: @escaping () -> Void,
         activate: (() -> Void)? = nil, @ViewBuilder more: () -> some View = { EmptyView() }
     ) -> some View {
-        modifier(TaskSpoken(task: task, title: title, subtasks: subtasks, next: next, aside: aside, check: check, open: open, follow: follow, activate: activate, more: more()))
+        modifier(TaskSpoken(task: task, title: title, subtasks: subtasks, next: next, aside: aside, open: open, follow: follow, activate: activate, more: more()))
     }
 }
 
@@ -16,7 +16,6 @@ private struct TaskSpoken<More: View>: ViewModifier {
     let subtasks: TaskProgress?
     let next: TaskNext?
     let aside: String?
-    @Binding var check: TaskCheck
     let open: () -> Void
     let follow: () -> Void
     /// 激活做的同点一下那件事（看板卡：打开）；没给时激活是勾完成（任务行：行首就是那个圈）。
@@ -27,17 +26,16 @@ private struct TaskSpoken<More: View>: ViewModifier {
 
 
     func body(content: Content) -> some View {
-        let done = check.done(task)
+        let done = task.status == .done
         content
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Dotted(title, subtasks.map(TaskCopy.progress), next?.speech, aside).spoken)
             .accessibilityValue(TaskSpeech.value(done ? .done : task.status))
             .accessibilityAddTraits(.isButton)
-            .accessibilityHint(activate == nil ? checkWord(done: done) : "")
-            .accessibilityAction { if let activate { activate() } else { workspace.tap($check, task: task) } }
-            .taskCheck(task, check: $check)
+            .accessibilityHint(activate == nil ? TaskSpeech.toggle(done: done) : "")
+            .accessibilityAction { if let activate { activate() } else { workspace.toggle(task) } }
             .accessibilityActions {
-                if activate != nil { Button(checkWord(done: done)) { workspace.tap($check, task: task) } }
+                if activate != nil { Button(TaskSpeech.toggle(done: done)) { workspace.toggle(task) } }
                 Button("打开", action: open)
                 more
                 switch next {
@@ -48,6 +46,4 @@ private struct TaskSpoken<More: View>: ViewModifier {
                 RowActionButtons(actions: TaskStructure.spoken.compactMap { $0.rowAction(on: task, in: workspace, structure: structure) }, place: .spoken)
             }
     }
-
-    private func checkWord(done: Bool) -> String { check.phase == .pending ? String(localized: "撤销完成") : TaskSpeech.toggle(done: done) }
 }

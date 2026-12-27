@@ -23,12 +23,20 @@ extension Workspace {
     }
 
     func complete(_ id: UUID) async throws {
-        let store = services.store
-        let (status, undo, stays) = try await store.completing(id)
-        guard status == .done else { return }
+        let store = services.store, stage = services.stage
+        stage.press(id, .done)
+        let status: TaskStatus, undo: Undo?, stays: Bool
+        do { (status, undo, stays) = try await store.completing(id) } catch { stage.drop(id); throw error }
+        guard status == .done else { return stage.drop(id) }
+        // 光、声、触感按下时都给过了，提示不另响
+        let done: LocalizedStringResource = stays ? "已完成，会话还在用，没有休眠" : "已完成"
+        #if os(macOS)
         if let undo { undoable("完成", undo) }
-        let archiving = NoticeAction(title: String(localized: "归档")) { try await $0.archive(id) }
-        say(stays ? "已完成，会话还在用，没有休眠" : "已完成", action: archiving, sound: .check)
+        say(done, action: NoticeAction(title: String(localized: "归档")) { try await $0.archive(id) }, quiet: true)
+        #else
+        // 触屏没有 ⌘Z：点错了在提示上撤
+        say(done, action: undo.map { .undo("完成", $0) }, quiet: true)
+        #endif
     }
 
     func confirmComplete(
@@ -52,7 +60,8 @@ extension Workspace {
     }
 
     func reopen(_ id: UUID) async throws {
-        try await services.store.setStatus(id, .todo)
+        services.stage.press(id, .reopened)
+        do { try await services.store.setStatus(id, .todo) } catch { services.stage.drop(id); throw error }
     }
 
     func mergeIdea(_ idea: UUID, into task: UUID) async throws {

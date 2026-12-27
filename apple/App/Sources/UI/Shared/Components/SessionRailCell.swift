@@ -23,24 +23,29 @@ struct SessionRailCell: View, Equatable {
     /// 各调用处给的都只经工作区开会话、不随别的变，不参与比较（`==`）：换页、换会话时会话条整条随"哪一行亮"重算，
     /// 每行拿到的都是新闭包，按闭包算每一行都变了。
     let open: (SessionState, SessionRailCell.Opening) -> Void
-    @Environment(\.palette) private var palette
     @Environment(Workspace.self) private var workspace
 
     nonisolated static func == (a: Self, b: Self) -> Bool { a.item == b.item && a.selected == b.selected && a.step == b.step }
 
     var body: some View {
-        label
+        Face(item: item, selected: selected, step: step, live: live)
             .contentShape(.rect)
             .modifier(RailTarget(item: item, selected: selected, row: true, holds: false, indent: Self.indent, open: open))
             .accessibilityLabel(live ? Text("\(spoken)，有预览") : Text(verbatim: spoken))
             .accessibilityValue(Dotted(item.shown.label, project?.shownName, item.session.agentMark, item.pulse.fullContext?.help.spoken).spoken)
-            .help(Dotted(title, project?.shownName, item.shown.label, item.doing, item.session.agentMark).visible)
+            .help(Dotted(item.title(step: step), project?.shownName, item.shown.label, item.doing, item.session.agentMark).visible)
     }
 
     static let indent: CGFloat = Chrome.icon / 2 + Spacing.tight + RowMetrics.bleed
     static let mark = Glyph.railMark
-
-    private var title: String { step ? item.name.step ?? item.name.title : item.name.title }
+    static let height = Chrome.row
+    /// 名字从那块底（`ground`）的左沿往里多远
+    static let titleSpot = RowMetrics.bleed + mark + Spacing.item
+    /// 行按下时那块底：从缩进处起，两边各伸出一圈
+    static let margins = EdgeInsets(top: 0, leading: indent - RowMetrics.bleed, bottom: 0, trailing: -RowMetrics.bleed)
+    static func ground(_ frame: CGRect) -> CGRect {
+        CGRect(x: frame.minX + margins.leading, y: frame.minY, width: frame.width - margins.leading - margins.trailing, height: frame.height)
+    }
 
     private var spoken: String { step ? Dotted(item.name.title, item.name.step).spoken : item.name.title }
 
@@ -54,20 +59,31 @@ struct SessionRailCell: View, Equatable {
 
     private var project: Project? { workspace.catalog?.project(item.session.projectID ?? Project.defaultID) }
 
-    private var label: some View {
-        RailLine(leadWidth: Self.mark) {
-            StateDot(shown: item.shown, side: Self.mark)
-        } rest: {
-            Text(verbatim: title)
-                .emphasis(selected ? .bold : nil)
-                .foregroundStyle(item.ended ? palette.ink3 : item.resting ? palette.ink2 : palette.ink)
-                .lineLimit(1)
-                .font(Typography.railChild)
-            Spacer(minLength: Spacing.item)
-            if live { Image(.livePreview).font(Glyph.small).foregroundStyle(palette.ink3).readerHidden(true).transition(.opacity) }
-            SessionRailReadout(item: item)
+    /// 这一行长什么样，不带点按：卡收成一行落下来的那一份（`RailTrips`）画的也是它。
+    struct Face: View {
+        let item: SessionRailRows.Item
+        let selected: Bool
+        let step: Bool
+        let live: Bool
+        /// 只有名字：正在落下来的那一份，状态与时间落定后由真的那一行写
+        var bare = false
+        @Environment(\.palette) private var palette
+
+        var body: some View {
+            RailLine(leadWidth: SessionRailCell.mark) {
+                if !bare { StateDot(shown: item.shown, side: SessionRailCell.mark).changeRing(item.task?.id) }
+            } rest: {
+                Text(verbatim: item.title(step: step))
+                    .emphasis(selected ? .bold : nil)
+                    .foregroundStyle(item.ended ? palette.ink3 : item.resting ? palette.ink2 : palette.ink)
+                    .lineLimit(1)
+                    .font(Typography.railChild)
+                Spacer(minLength: Spacing.item)
+                if live { Image(.livePreview).font(Glyph.small).foregroundStyle(palette.ink3).readerHidden(true).transition(.opacity) }
+                if !bare { SessionRailReadout(item: item) }
+            }
+            .animation(Motion.fade, value: live)
         }
-        .animation(Motion.fade, value: live)
     }
 }
 
@@ -128,41 +144,65 @@ struct RailWaitCard: View, Equatable {
 
     /// 浮着的那一条里卡的两边伸到与选中行的底同宽（`RowMetrics.bleed`）：没有板托着，卡比它底下那行的底窄一圈像没对齐。
     /// 伸出去的那一圈就是卡的内边距，行尾与卡外各行同列；会话条的板上卡不伸。
-    private var outset: CGFloat { afloat ? RowMetrics.bleed : 0 }
-    private var inset: CGFloat { afloat ? 0 : Spacing.item }
-    /// 卡外各行放图标的那一列，卡里是那道光（`StateGlow`）；字与卡外各行的字从同一条线起（`RailLine`）
-    private var lead: CGFloat { Chrome.icon + Spacing.item - inset }
+    fileprivate static func outset(_ afloat: Bool) -> CGFloat { afloat ? RowMetrics.bleed : 0 }
+    fileprivate static func inset(_ afloat: Bool) -> CGFloat { afloat ? 0 : Spacing.item }
+    /// 名字那一行的左端、半高处从卡的左上角往里多远（浮着的那一条里；会话条都是浮着的）
+    static let titleSpot = CGPoint(x: Chrome.icon + Spacing.item + RowMetrics.bleed, y: RowMetrics.bleed + RowMetrics.height / 4)
 
     private var card: some View {
-        VStack(alignment: .leading, spacing: Spacing.tight) {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-                Text(verbatim: first.name.title)
-                    .emphasis(selected ? .bold : nil).foregroundStyle(palette.ink).lineLimit(1)
-                    .font(Typography.railTitle)
-                Spacer(minLength: 0)
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
-                    MacOffMark(session: first.session)
-                    SessionRailTime(item: first).font(Typography.railNote).fixedSize()
+        let edge = Self.inset(afloat) + Self.outset(afloat)
+        return Face(items: items, selected: selected, yields: finishing != nil, open: open)
+            .rowContainer(RoundedRectangle(cornerRadius: Radius.card, style: .continuous), padding: edge)
+            .modifier(CardSurface(afloat: afloat))
+            .overlay { if selected { RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(palette.ink2, lineWidth: 1.5) } }
+            .changeLight(first.task?.id, radius: Radius.card)
+            .modifier(RailLeaves(work: first.task?.id))
+            .railSpot(first.task.map { .card($0.id) })
+            .pressFace(.rect(cornerRadius: Radius.card))
+            .padding(.horizontal, -Self.outset(afloat))
+    }
+
+    /// 卡上写的字与左沿那道光，不带纸与点按：卡收成一行落下去的那一份（`RailTrips`）画的也是它。
+    struct Face: View {
+        let items: [SessionRailRows.Item]
+        let selected: Bool
+        /// 时间让给悬停出来的那颗钮
+        var yields = false
+        var open: (SessionState, SessionRailCell.Opening) -> Void = { _, _ in }
+        @Environment(\.palette) private var palette
+        @Environment(\.afloat) private var afloat
+        @Environment(Workspace.self) private var workspace
+
+        var body: some View {
+            let first = items[0], project = workspace.catalog?.project(first.session.projectID ?? Project.defaultID)
+            let inset = RailWaitCard.inset(afloat), edge = inset + RailWaitCard.outset(afloat)
+            // 卡外各行放图标的那一列，卡里是那道光（`StateGlow`）；字与卡外各行的字从同一条线起（`RailLine`）
+            let lead = Chrome.icon + Spacing.item - inset
+            VStack(alignment: .leading, spacing: Spacing.tight) {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
+                    Text(verbatim: first.name.title)
+                        .emphasis(selected ? .bold : nil).foregroundStyle(palette.ink).lineLimit(1)
+                        .font(Typography.railTitle)
+                    Spacer(minLength: 0)
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
+                        MacOffMark(session: first.session)
+                        SessionRailTime(item: first).font(Typography.railNote).fixedSize()
+                    }
+                    .opacity(yields ? 0 : 1)
                 }
-                .opacity(finishing == nil ? 1 : 0)
+                RailAskLine(item: first, project: project, leads: true)
+                ForEach(items.dropFirst()) { item in
+                    RailWaitPart(item: item, open: open) { RailAskLine(item: item, project: project) }
+                    #if os(macOS)
+                    .help(Dotted(item.name.step, item.shown.label, item.ask).visible)
+                    #endif
+                }
             }
-            RailAskLine(item: first, project: project, leads: true)
-            ForEach(items.dropFirst()) { item in
-                RailWaitPart(item: item, open: open) { RailAskLine(item: item, project: project) }
-                #if os(macOS)
-                .help(Dotted(item.name.step, item.shown.label, item.ask).visible)
-                #endif
-            }
+            .padding(.leading, lead)
+            .padding(edge)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background { StateGlow(shown: first.shown, reach: lead + edge, radius: Radius.card) }
         }
-        .padding(.leading, lead)
-        .padding(inset + outset)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background { StateGlow(shown: first.shown, reach: lead + inset + outset, radius: Radius.card) }
-        .rowContainer(RoundedRectangle(cornerRadius: Radius.card, style: .continuous), padding: inset + outset)
-        .modifier(CardSurface(afloat: afloat))
-        .overlay { if selected { RoundedRectangle(cornerRadius: Radius.card, style: .continuous).strokeBorder(palette.ink2, lineWidth: 1.5) } }
-        .pressFace(.rect(cornerRadius: Radius.card))
-        .padding(.horizontal, -outset)
     }
 }
 
@@ -321,6 +361,8 @@ private struct SessionRailTime: View {
 }
 
 extension SessionRailRows.Item {
+    func title(step: Bool) -> String { step ? name.step ?? name.title : name.title }
+
     var shown: SessionShown { pulse.shown ?? SessionShown(status: .unknown) }
 
     var resting: Bool { wait == nil && pulse.tier == .resting }

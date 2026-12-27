@@ -65,6 +65,8 @@ struct Palette {
         return ink.opacity(firm ? 0.75 : (dark ? 0.6 : 0.64))
     }
     private var firm: Bool { highContrast || afloat }
+    /// 会话条上收成一行、正在往下落的那张卡（`RailTrips`）：盖得住它越过的几行字，又还是天上的颜色
+    var tripPaper: Color { dark ? Color(hex: 0x23284D) : Color(hex: 0xEEF0FA) }
     var hair: Color { ink.opacity(highContrast ? 0.3 : (dark ? 0.09 : 0.07)) }
     var fill: Color { ink.opacity(fillAmount) }
     private var fillAmount: Double { dark ? 0.07 : 0.05 }

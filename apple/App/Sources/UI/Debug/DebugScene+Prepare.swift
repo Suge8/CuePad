@@ -114,6 +114,7 @@ extension DebugScene {
             { await firstLookIfAsked(workspace.services.store) },
             { await boardTourIfAsked(services.store) },
             { await stepTourIfAsked(services.store) },
+            { await finishTourIfAsked(workspace) },
             { await cycleIfAsked(services) },
             { await stateTourIfAsked(services.store) },
             { launchArtIfAsked() },

@@ -35,7 +35,7 @@ private struct BoardDoneRow: View {
 
     var body: some View {
         let group = item.id.uuidString
-        BoardTaskRow(item: item, column: .done, look: item.shot.map { shot in { opened = BoardShot.opening(shot, group: group) } }) { name, _ in
+        BoardTaskRow(item: item, column: .done, look: item.shot.map { shot in { opened = BoardShot.opening(shot, group: group) } }) { name in
             HStack(spacing: Spacing.item) {
                 BoardName(item: item, title: name.title, ink: palette.ink2)
                 Spacer(minLength: Spacing.item)
@@ -102,9 +102,9 @@ struct BoardTodoRow: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        BoardTaskRow(item: item, column: .todo) { name, struck in
+        BoardTaskRow(item: item, column: .todo) { name in
             HStack(spacing: Spacing.item) {
-                BoardName(item: item, title: name.title, struck: struck, ink: palette.ink2)
+                BoardName(item: item, title: name.title, ink: palette.ink2)
                 Spacer(minLength: Spacing.item)
                 if let steps = item.steps { Text(verbatim: "\(steps.done)/\(steps.total)").foregroundStyle(palette.ink3).fixedSize() }
                 #if os(iOS)
@@ -121,15 +121,13 @@ struct BoardTodoRow: View {
 private struct BoardName: View {
     let item: TaskBoard.Item
     let title: String
-    var struck = false
     let ink: Color
-    @Environment(\.palette) private var palette
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
             BoardGlyph(project: item.task.projectID).padding(.leading, -ProjectGlyph.margin / 2)
             if item.task.isPinned { BoardPin() }
-            Text(verbatim: title.textGlyphs).font(Typography.body).strikethrough(struck, color: palette.ink3).foregroundStyle(struck ? palette.ink3 : ink).lineLimit(1)
+            Text(verbatim: title.textGlyphs).font(Typography.body).foregroundStyle(ink).lineLimit(1)
         }
     }
 }
