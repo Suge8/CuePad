@@ -3,7 +3,7 @@ import SwiftUI
 
 struct TaskRingView: View {
     let status: TaskStatus?
-    let done: Bool
+    var done = false
     let size: CGFloat
     var steps: TaskProgress?
     var running = false

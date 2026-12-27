@@ -243,7 +243,7 @@ extension Conversation {
 
 /// 手机会话页头的第二行只写这一页归谁、是不是最新：哪个 Agent 在做、交给 Cue 到哪一档、睡了还是正在睡、还在不在同步。
 /// Agent 此刻在做什么不写在这（发送中、运行工具、用了多久、几句没送到）：对话末尾的小人（`LiveRound`）、回复框、每句话旁的送达记号已经各说了一遍，
-/// 页头又只在滚到最新时才出现（`ChatFollow.showsHeader`），正是那几处都看得见的时候。一轮收尾的那一下震动仍从这里发。
+/// 页头又只在滚到最新时才出现（`ChatFollow.showsHeader`），正是那几处都看得见的时候。
 /// 叫来帮忙的会话，步骤那一格写的是哪一家（`TaskName`），Agent 记号已经写了，不写两遍。
 struct SessionSubtitle: View {
     let session: SessionState
@@ -251,18 +251,20 @@ struct SessionSubtitle: View {
     let delivery: DeliveryRequest?
     var tier: CueTier?
     var ending = false
+    /// 它那件事做完了
+    var done: UUID?
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
 
-    private enum Fact: Hashable { case step(String), agent, handed(CueTier), ending, ended, syncing }
+    private enum Fact: Hashable { case step(String), agent, handed(CueTier), ending, ended, done(UUID), syncing }
 
     private var facts: [Fact] {
         var facts: [Fact] = []
         if session.calledBy == nil, let step { facts.append(.step(step)) }
         if session.agentMark != nil { facts.append(.agent) }
         if let tier, tier != .yours { facts.append(.handed(tier)) }
-        if ending { facts.append(.ending) } else if session.staysEnded(by: delivery, at: services.speech) { facts.append(.ended) }
+        if let done { facts.append(.done(done)) } else if ending { facts.append(.ending) } else if session.staysEnded(by: delivery, at: services.speech) { facts.append(.ended) }
         if services.syncing.showsCatchingUp(on: session.hostID) { facts.append(.syncing) }
         return facts
     }
@@ -278,13 +280,13 @@ struct SessionSubtitle: View {
                 case .handed(let tier): Text("\(Image(Icon.cue)) \(Text(verbatim: String(localized: tier.title(workspace.cue.name))))").foregroundStyle(palette.signature)
                 case .ending: Text("正在休眠…").foregroundStyle(palette.ink3)
                 case .ended: EndedNote()
+                case .done(let work): DoneNote(work: work)
                 case .syncing: SyncingLabel()
                 }
             }
         }
         .font(Self.font).lineLimit(1)
         .relaySpot(session: session.sessionID)
-        .feelsTurnEnd(workspace.shownOnPage(session, delivery: delivery).status)
         .animation(Motion.fade, value: facts)
     }
 
@@ -315,22 +317,6 @@ struct SessionShownLabel: View {
             Text(shown.label).emphasis(shown.needsYou ? .bold : nil).foregroundStyle(shown.labelTint(palette))
                 .contentTransition(.opacity)
                 .animation(Motion.fade, value: shown)
-        }
-        .feelsTurnEnd(shown.status)
-    }
-}
-
-extension View {
-    /// 一轮收尾的那一下震动：停下等你、出错、做完各一种。
-    func feelsTurnEnd(_ status: SessionShown.Status) -> some View {
-        sensoryFeedback(trigger: status) { old, new in
-            guard case .working = old else { return nil }
-            return switch new {
-            case .asking, .cueAsking, .awaitsReply: .warning
-            case .failed, .delivery(.failed): .error
-            case .idle, .unread, .resting, .ended: .impact(flexibility: .soft, intensity: 0.6)
-            default: nil
-            }
         }
     }
 }

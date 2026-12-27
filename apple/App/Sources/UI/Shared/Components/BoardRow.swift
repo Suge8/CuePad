@@ -12,18 +12,16 @@ struct BoardTaskRow<Label: View>: View {
     var pulse = BoardPulse()
     /// 有成果图的：菜单里多一项"看成果"
     var look: (() -> Void)?
-    /// `struck`：点了完成、还没落定，名字划掉
-    @ViewBuilder let label: (_ name: TaskName, _ struck: Bool) -> Label
-    @State private var check = TaskCheck()
+    @ViewBuilder let label: (_ name: TaskName) -> Label
     @Environment(Workspace.self) private var workspace
 
     private var task: Card { item.task }
 
     var body: some View {
         let name = item.name(in: workspace), next = workspace.next(for: item, shown: workspace.pulse(of: item.agent).shown)
-        framed(label(name, check.phase != .idle).frame(maxWidth: .infinity, minHeight: BoardMetrics.row, alignment: .leading), title: name.title)
+        framed(label(name).frame(maxWidth: .infinity, minHeight: BoardMetrics.row, alignment: .leading), title: name.title)
             .help(tip)
-            .taskSpoken(task, title: Dotted(name.title, name.step).spoken, subtasks: item.steps, next: next, aside: aside, check: $check, open: { workspace.openTask(task) },
+            .taskSpoken(task, title: Dotted(name.title, name.step).spoken, subtasks: item.steps, next: next, aside: aside, open: { workspace.openTask(task) },
                         follow: { if let next { workspace.follow(next) } }, activate: { enter(false) }) { menu }
     }
 

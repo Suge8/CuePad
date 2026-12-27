@@ -29,8 +29,6 @@ final class AppServices {
     #if os(macOS)
     let bridge: Bridge
     let cue: CueService
-    /// 会话桥亲眼看到一个本机会话转成等你（true）或离开等你（false），交给头像（`CueWatch.sessionWaiting`）
-    @ObservationIgnored var sessionWaiting: ((_ sessionID: String, _ waiting: Bool) -> Void)?
     /// 开预览的隧道口（手机远看的入口）
     @ObservationIgnored var openLiveTunnel = LiveTunnel.Server.open
     #endif
@@ -84,6 +82,7 @@ final class AppServices {
     @ObservationIgnored let timing: Timing
     let sessionFeed: SessionFeed
     var cueFeed: CueFeed { sessionFeed.cueFeed }
+    @ObservationIgnored private(set) lazy var stage = ChangeStage(settings: settings)
     let accountQuotas = AccountQuotas()
 
     var pendingDeepLink: DeepLink?
@@ -242,6 +241,15 @@ final class AppServices {
     #if os(iOS)
     func post(_ alert: SessionAlert) { sessionAlert = alert }
     #endif
+
+    /// 他此刻看得见界面。看不见时变化不放动效，也不补放。
+    var watched: Bool {
+        #if os(macOS)
+        !viewer.covered
+        #else
+        UIApplication.shared.applicationState == .active
+        #endif
+    }
 
     /// 一条提示在这台设备上怎么到你：归它的那个开关关着就整条不到（横幅、声音都没有）；开着的按 `CueStore.reach`。
     func reach(_ subject: AlertSubject) async -> AlertPush? {

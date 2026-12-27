@@ -11,10 +11,17 @@ struct SessionAlert: Equatable, Identifiable {
     let status: SessionShown.Status
     /// 留给他的那一停；别的提示没有
     let left: CueLeft?
+    /// Cue 亲手留给他的
+    let handed: Bool
+    let since: Date
+    let host: String
 
-    init(_ item: SessionListItem, _ kind: AlertKind, cue: CueDuty?, left: CueLeft? = nil) {
+    init(_ item: SessionListItem, _ kind: AlertKind, cue: CueDuty?, left: CueLeft? = nil, handed: Bool = false) {
         self.left = left
+        self.handed = handed
         let state = item.state
+        since = state.stateSince
+        host = state.hostID
         session = state.id
         self.kind = kind
         name = item.name(at: .always())
@@ -24,6 +31,11 @@ struct SessionAlert: Equatable, Identifiable {
         default: state.awaited?.line
         }
         status = SessionShown(state, talk: item.talk, cue: cue, at: .always()).status
+    }
+
+    var change: StateChange.Kind {
+        if case .failed = status { return .failed }
+        return kind == .waitingForUser ? .asks : .replied
     }
 
     var content: (title: String, body: String) {
@@ -53,9 +65,9 @@ struct SessionAlertTracker {
         }
         return live.compactMap { item -> SessionAlert? in
             guard let previous = seen[item.id] else { return nil }
-            if let cue, cue.leftToYou(item.state),
-                known[item.id] != item.state.stateSince || (cue.tier(of: item.state) != .yours && justHanded.contains { $0.holds(for: item.state) }) {
-                return SessionAlert(item, item.state.leftAlert, cue: cue, left: CueLeft(stopOf: item.state))
+            let handed = justHanded.contains { $0.holds(for: item.state) }
+            if let cue, cue.leftToYou(item.state), (known[item.id] != item.state.stateSince && item.state.stateSince >= active) || (cue.tier(of: item.state) != .yours && handed) {
+                return SessionAlert(item, item.state.leftAlert, cue: cue, left: CueLeft(stopOf: item.state), handed: handed)
             }
             var kind = item.state.stateSince >= active ? item.state.alert(since: previous) : nil
             let settled = item.state.state == .known(.settled)
