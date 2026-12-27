@@ -203,14 +203,32 @@ private struct DefaultProjectView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         .widgetBackdrop {
             VStack(spacing: 0) {
-                // 还没打开过 App（没有快照）时不知道封面是哪张：铺 Cue 的天
-                Color.clear.overlay {
-                    Image(decorative: snapshot?.cover.map { "cover-\($0)" } ?? WidgetSky.asset(SkyPeriod(dark: scheme == .dark, hour: Calendar.current.component(.hour, from: date)), .wide))
-                        .resizable().interpolation(.none).scaledToFill()
-                }
-                .clipped()
+                Color.clear.overlay { art.resizable().interpolation(.none).scaledToFill() }.clipped()
                 palette.desk.frame(height: family == .systemSmall ? 72 : 96)
             }
         }
+    }
+
+    /// 还没打开过 App（没有快照）时不知道封面是哪张：铺 Cue 的天
+    private var art: Image {
+        snapshot?.cover.flatMap(WidgetCover.image)
+            ?? Image(decorative: WidgetSky.asset(SkyPeriod(dark: scheme == .dark, hour: Calendar.current.component(.hour, from: date)), .wide))
+    }
+}
+
+/// 项目的像素封面，在小组件里缩回一格一像素。系统按屏幕给小组件里的图限了像素数（中号那一块的两倍）：
+/// 原图一格 8×8，在 iPad 与 2 倍屏的 iPhone 上超限，整个小组件归档失败，一直停在占位的样子。
+private enum WidgetCover {
+    private static let cell = 8
+
+    static func image(_ name: String) -> Image? {
+        guard let art = UIImage(named: "cover-\(name)")?.cgImage else { return nil }
+        let size = CGSize(width: art.width / cell, height: art.height / cell), format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let small = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            context.cgContext.interpolationQuality = .none
+            UIImage(cgImage: art).draw(in: CGRect(origin: .zero, size: size))
+        }
+        return small.cgImage.map { Image(decorative: $0, scale: 1) }
     }
 }
