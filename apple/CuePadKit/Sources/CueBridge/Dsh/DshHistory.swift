@@ -161,23 +161,23 @@ enum DshHistory {
             /// `plugin:cuepad/delivery` 的 `message` 是消息 id 字符串，别的事件的 `message` 是消息对象
             init(from decoder: any Decoder) throws {
                 let c = try decoder.container(keyedBy: CodingKeys.self)
-                id = try? c.decode(String.self, forKey: .id)
-                content = try? c.decode([Block].self, forKey: .content)
-                source = try? c.decode(Source.self, forKey: .source)
-                reason = try? c.decode(Source.self, forKey: .reason)
-                callId = try? c.decode(String.self, forKey: .callId)
-                name = try? c.decode(String.self, forKey: .name)
-                arguments = try? c.decode(String.self, forKey: .arguments)
-                error = try? c.decode(String.self, forKey: .error)
-                title = try? c.decode(String.self, forKey: .title)
-                delivery = try? c.decode(String.self, forKey: .delivery)
-                message = try? c.decode(Message.self, forKey: .message)
-                messageID = message == nil ? try? c.decode(String.self, forKey: .message) : nil
-                target = try? c.decode(String.self, forKey: .target)
-                start = try? c.decode(Int.self, forKey: .start)
-                removedCount = try? c.decode(Int.self, forKey: .removedCount)
-                inserted = try? c.decode([Payload].self, forKey: .inserted)
-                outcome = try? c.decode(String.self, forKey: .outcome)
+                id = try? c.decodeIfPresent(String.self, forKey: .id)
+                content = try? c.decodeIfPresent([Block].self, forKey: .content)
+                source = try? c.decodeIfPresent(Source.self, forKey: .source)
+                reason = try? c.decodeIfPresent(Source.self, forKey: .reason)
+                callId = try? c.decodeIfPresent(String.self, forKey: .callId)
+                name = try? c.decodeIfPresent(String.self, forKey: .name)
+                arguments = try? c.decodeIfPresent(String.self, forKey: .arguments)
+                error = try? c.decodeIfPresent(String.self, forKey: .error)
+                title = try? c.decodeIfPresent(String.self, forKey: .title)
+                delivery = try? c.decodeIfPresent(String.self, forKey: .delivery)
+                message = try? c.decodeIfPresent(Message.self, forKey: .message)
+                messageID = message == nil ? try? c.decodeIfPresent(String.self, forKey: .message) : nil
+                target = try? c.decodeIfPresent(String.self, forKey: .target)
+                start = try? c.decodeIfPresent(Int.self, forKey: .start)
+                removedCount = try? c.decodeIfPresent(Int.self, forKey: .removedCount)
+                inserted = try? c.decodeIfPresent([Payload].self, forKey: .inserted)
+                outcome = try? c.decodeIfPresent(String.self, forKey: .outcome)
             }
         }
 
