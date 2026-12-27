@@ -5,6 +5,7 @@ struct CueSchedulePage: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var shown: ScheduleShown?
     @State private var text = ""
     @State private var draft = ScheduleDraft()
@@ -41,21 +42,26 @@ struct CueSchedulePage: View {
                 ScheduleEditor(text: "", draft: $draft, savable: CueMemoryLine.fits(text), save: add, cancel: { picking = false })
                     .padding(.top, Spacing.group)
             }
-            HStack(spacing: Spacing.item) {
-                Image(.add).font(Glyph.row).foregroundStyle(palette.ink2).readerHidden(true).allowsHitTesting(false)
-                Field("到时候做什么", text: $text).textFieldStyle(.plain).font(Typography.body)
-                    .focused($adding)
-                    .onSubmit(add)
-                    .accessibilityLabel("新定时")
+            let stacked = typeSize.isAccessibilitySize
+            let line = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: Spacing.item))
+            line {
+                HStack(spacing: Spacing.item) {
+                    Image(.add).font(Glyph.row).foregroundStyle(palette.ink2).readerHidden(true).allowsHitTesting(false)
+                    Field("到时候做什么", text: $text).textFieldStyle(.plain).font(Typography.body)
+                        .focused($adding)
+                        .onSubmit(add)
+                        .accessibilityLabel("新定时")
+                }
                 Button { picking.toggle() } label: {
                     let when = ScheduleText.when(draft)
-                    Label { Text(verbatim: "\(when.day) \(when.time)") } icon: { Image(.schedule) }
+                    Label { Text(verbatim: "\(when.day) \(when.time)").lineLimit(1).minimumScaleFactor(stacked ? 0.6 : 1) } icon: { Image(.schedule) }
                         .chip(on: picking, size: .compact)
-                        .fixedSize()
+                        .fixedSize(horizontal: !stacked, vertical: true)
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityHint("选几点")
             }
+            .padding(.vertical, stacked ? Spacing.item : 0)
             .frame(minHeight: CueListMetrics.field)
         }
     }
