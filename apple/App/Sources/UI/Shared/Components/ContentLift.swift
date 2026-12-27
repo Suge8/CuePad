@@ -137,6 +137,8 @@ import SwiftUI
         trail.fromValue = down(from, in: view)
         trail.toValue = down(to, in: view)
         trail.isAdditive = true
+        // 起始时刻是系统定的这一帧上屏的那一刻，比提交晚；在那之前按起点画，不然按终点画出一帧
+        trail.fillMode = .backwards
         trail.duration = duration
         trail.timingFunction = Motion.Glide.timing
         trail.preferredFrameRateRange = Motion.Glide.frames
