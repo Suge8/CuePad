@@ -84,17 +84,16 @@ struct DotLayer {
             phase()
         }
 
-        /// 按此刻的高定相；没挪过就不动。返回有没有重挂
-        @discardableResult fileprivate func phase() -> Bool {
-            guard plays, let look, window != nil else { return false }
+        /// 按此刻的高定相；没挪过就不动
+        fileprivate func phase() {
+            guard plays, let look, window != nil else { return }
             let height = look == .tide ? height.rounded() : 0
             let cycle = look.cycle
-            guard phasedAt != height, cycle.frames > 1 else { return false }
+            guard phasedAt != height, cycle.frames > 1 else { return }
             phasedAt = height
             LoopLayer.Host.loop("contentsRect", every: cycle.period, frameRate: Float(cycle.frames) / Float(cycle.period), offset: look.lag(at: height), on: grid) {
                 look.frame(Int(($0 * Double(cycle.frames)).rounded()))
             }
-            return true
         }
 
         private func keepTide() {
@@ -106,6 +105,8 @@ struct DotLayer {
 /// 在放潮汐的那几颗，相位一直跟着各自此刻的高。
 /// 行挪了位置（懒加载的行放到位、重排、上面插进一行），里面的视图收不到通知；而位置只在主线程跑过一圈后才会变，
 /// 所以每圈末尾、Core Animation 提交之后对一遍。界面静着时主线程不转，这里也不跑。
+/// 对好的不当场提交：这时候改了图层，Core Animation 自己会叫醒主线程再转一圈、送出去。当场提交（`CATransaction.flush`）会把界面也再更新一遍，
+/// 行一路挪着时每帧多干一份、隔一帧掉一帧。
 private final class Tide {
     static let shared = Tide()
     var hosts: Set<DotLayer.Host> = []
@@ -114,11 +115,7 @@ private final class Tide {
         /// Core Animation 的提交是这个次序，排在它后面
         let commit = 2_000_000
         let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, commit + 1) { _, _ in
-            MainActor.assumeIsolated {
-                var moved = false
-                for host in Tide.shared.hosts where host.phase() { moved = true }
-                if moved { CATransaction.flush() }
-            }
+            MainActor.assumeIsolated { Tide.shared.hosts.forEach { $0.phase() } }
         }
         CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
     }

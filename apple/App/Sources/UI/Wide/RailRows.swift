@@ -155,6 +155,7 @@ struct RailSessions: View, Equatable {
         let cap = waitingCap.flatMap { cards.count > $0 + 1 ? $0 : nil }
         let motion = Motion.nudge, lists = page != .progress
         ScrollView {
+            // 两组各当一整块挪（`geometryGroup`）：不然里面每个字、每颗点各带一条弹簧，收放的每一帧主线程多干两倍的活
             VStack(spacing: Chrome.groupGap) {
                 if lists, !rows.waiting.isEmpty {
                     // 浮着的那一条里卡没有投影，挨得近了连成一片
@@ -168,6 +169,7 @@ struct RailSessions: View, Equatable {
                             }
                         }
                     }
+                    .geometryGroup()
                     .transition(Motion.spatial(.modifier(active: RollUp(open: 0), identity: RollUp(open: 1))))
                 }
                 VStack(spacing: Spacing.hair) {
@@ -178,6 +180,7 @@ struct RailSessions: View, Equatable {
                         if expanded.contains(project.id) { RailProjectSessions(project: project.id, waiting: Set(rows.waiting.map(\.id)), marked: marked, open: open) }
                     }
                 }
+                .geometryGroup()
             }
             .padding(.horizontal, RowMetrics.bleed)
             .safeAreaPadding(.bottom, Chrome.fade)
