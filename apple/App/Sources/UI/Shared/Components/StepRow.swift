@@ -98,7 +98,7 @@ struct StepRow: View {
 
     private func land(_ fetched: Opened, over waited: Opened = .loading) {
         guard opened == .loading || opened?.refreshing == true || opened == waited else { return }
-        withAnimation(Motion.nudge) { opened = fetched }
+        withAnimation(Motion.glide) { opened = fetched }
     }
 
     private func fetch(_ id: UUID) async {
@@ -109,7 +109,7 @@ struct StepRow: View {
         if Task.isCancelled { return }
         if behind {
             behind = false
-            if case .success(let detail?) = fetched { withAnimation(Motion.nudge) { opened = .refreshing(detail) } }
+            if case .success(let detail?) = fetched { withAnimation(Motion.glide) { opened = .refreshing(detail) } }
             fetching = UUID()
             return
         }
@@ -265,7 +265,7 @@ private struct Peek<Content: View>: View {
         .fadesEdge(from == .top ? .bottom : .top, when: long && !open)
         .onTapGesture {
             guard long, !open else { return }
-            withAnimation(Motion.nudge) { open = true }
+            withAnimation(Motion.glide) { open = true }
         }
     }
     #endif

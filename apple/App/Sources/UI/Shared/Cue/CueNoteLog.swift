@@ -37,7 +37,7 @@ struct CueNoteLog: View {
         .clipsFold()
         .onSky()
         .animation(Motion.fade, value: folds)
-        .animation(Motion.nudge, value: settled)
+        .animation(Motion.glide, value: settled)
         .transition(.entry)
     }
 

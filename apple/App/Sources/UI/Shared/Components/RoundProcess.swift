@@ -58,7 +58,7 @@ struct RoundProcess: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .animation(Motion.nudge, value: newest)
+            .animation(Motion.glide, value: newest)
         }
     }
 
@@ -118,8 +118,8 @@ struct RoundProcess: View {
                 }
                 if let steps = process.steps { Text(steps).fixedSize().foregroundStyle(palette.ink3).rolling() }
             }
-            .animation(Motion.nudge, value: process.counts.map(\.count))
-            .animation(Motion.nudge, value: process.steps)
+            .animation(Motion.glide, value: process.counts.map(\.count))
+            .animation(Motion.glide, value: process.steps)
         }
     }
 
