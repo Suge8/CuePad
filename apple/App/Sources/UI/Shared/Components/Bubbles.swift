@@ -213,21 +213,14 @@ private struct BubbleEdge: View {
     @Environment(\.chatHighlight) private var highlight
 
     var body: some View {
-        let highlighted = id != nil && highlight == id
-        ZStack {
-            switch trip {
-            case .failed: shape.strokeBorder(palette.failure, lineWidth: 1)
-            case .arrived, .sending, .delivered:
-                if highlighted {
-                    shape.strokeBorder(palette.signature, lineWidth: 2)
-                } else if fromCue {
-                    shape.strokeBorder(palette.track)
-                } else if let edge = palette.bubbleEdge {
-                    shape.strokeBorder(edge)
-                }
+        if case .failed = trip {
+            shape.strokeBorder(palette.failure)
+        } else {
+            ZStack {
+                if let edge = fromCue ? palette.track : palette.bubbleEdge { shape.strokeBorder(edge) }
+                if let id, let lit = highlight[id] { shape.strokeBorder(palette.signature, lineWidth: 2).lights(lit) }
             }
         }
-        .animation(Motion.fade, value: highlighted)
     }
 }
 

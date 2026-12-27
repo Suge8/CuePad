@@ -135,7 +135,7 @@ private struct FlyingWords: View {
             .opacity(gone ? 0 : developed ? landing?.opacity ?? 1 : 1)
             .offset(x: spot.x - base.x, y: spot.y - base.y)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            // 落点是气泡排出来的那一次更新里报的，那一次重（整段对话多排一条、让出高度）：弹簧从那一刻起算的话，等它画上屏已经走掉一大截，
+            // 落点是气泡排出来的那一次更新里报的，那一次重（整段对话多排一条、让出高度）：从那一刻起算的话，等它画上屏已经走掉一大截，
             // 看着是字停了一下再一跳到位。等那一帧提交了再起飞；一帧里接连报的几个落点（对话还在定最新处）只认最后一个
             .task(id: landing) {
                 if landing != nil { await NextFrame.wait() }
@@ -156,7 +156,7 @@ private struct FlyingWords: View {
     }
 
     /// 按下当帧就先往上起飞一小段（气泡要几帧后才排出来，停在原处会压着输入框里冒出来的占位字）；
-    /// 落点到了、或在飞的途中挪了（滚到最新、键盘收起）就改终点：弹簧从当前的位置与速度接着走。
+    /// 落点到了、或在飞的途中挪了（滚到最新、键盘收起）就改终点：正飞着的那段照走完，与新的一段相加，位置与快慢都接得上。
     private func fly(to landing: SendFlight.Landing?) {
         guard !gone else { return }
         guard let landing else {

@@ -112,12 +112,10 @@ struct ChatMarker<Label: View>: View {
     private var rule: some View { palette.hair.frame(height: 1) }
 
     @ViewBuilder private var marker: some View {
-        let highlighted = id != nil && highlight == id
         let text = label
             .font(Typography.caption).foregroundStyle(palette.ink3).lineLimit(1)
             .padding(.horizontal, Spacing.item).padding(.vertical, Spacing.tight)
-            .background { if highlighted { Capsule().fill(palette.selection).transition(.opacity) } }
-            .animation(Motion.fade, value: highlighted)
+            .background { if let id, let lit = highlight[id] { Capsule().fill(palette.selection).lights(lit) } }
         if let action {
             Button(action: action) { text.pressFace(.capsule) }
                 .buttonStyle(PressStyle(.button))
