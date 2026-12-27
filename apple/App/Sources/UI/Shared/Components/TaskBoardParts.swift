@@ -51,7 +51,7 @@ struct BoardColumn: View {
     }
 
     private var header: some View {
-        BoardColumnHeader(column: column, count: board.count(column), archives: board.archives(column), marked: headLead == 0)
+        BoardColumnHeader(column: column, board: board, marked: headLead == 0)
             .padding(.leading, headLead).padding(.horizontal, BoardCardMetrics.inset)
     }
 
