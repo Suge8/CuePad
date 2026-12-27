@@ -136,10 +136,16 @@ struct CueSchedulePage: View {
             )
             .padding(.vertical, Spacing.item)
         } else {
-            ScheduleRow(
-                item: item, task: line.task.flatMap { shown?.tasks[$0] },
-                leading: RowAction("改", menu: LocalizedStringResource("改", table: "Menu"), icon: .write) { rescheduling = Rescheduling(id: id, draft: ScheduleDraft(line)) },
-                trailing: RowAction("不再定时", menu: LocalizedStringResource("不再定时", table: "Menu"), icon: .remove, tone: .destructive) { ending = line })
+            let task = line.task.flatMap { shown?.tasks[$0] }.map { String(localized: "开工「\($0)」") }
+            let late = item.last.flatMap { $0.late ? ScheduleText.missed($0) : nil }
+            let note = Dotted(ScheduleText.days(line), ScheduleText.overdue(line), task, late)
+            MemoryRow(
+                line: line, about: Dotted(ScheduleText.time(line), note.visible), hint: "改定时",
+                edit: { rescheduling = Rescheduling(id: id, draft: ScheduleDraft(line)) },
+                actions: [RowAction("不再定时", menu: LocalizedStringResource("不再定时", table: "Menu"), icon: .trash, tone: .destructive) { ending = line }]
+            ) {
+                ScheduleWords(line: line, note: note)
+            }
         }
     }
 
@@ -171,4 +177,49 @@ nonisolated private struct ScheduleShown: Equatable, Sendable {
 private struct Rescheduling: Equatable {
     let id: UUID
     var draft: ScheduleDraft
+}
+
+/// 几点、做什么，底下一行是哪天做、挂在哪件任务上。
+private struct ScheduleWords: View {
+    let line: CueMemoryLine
+    let note: Dotted
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.group) {
+            ZStack(alignment: .leading) {
+                ForEach([10, 22], id: \.self) { Text(verbatim: ScheduleText.clock(hour: $0, minute: 58)).hidden() }
+                Text(verbatim: ScheduleText.time(line)).foregroundStyle(palette.ink)
+            }
+            .font(ScheduleMetrics.time)
+            VStack(alignment: .leading, spacing: Spacing.hair) {
+                Text(verbatim: line.text).font(Typography.body).foregroundStyle(palette.ink)
+                Group {
+                    #if os(macOS)
+                    Text("\(Text(unwidowed: note))\(MemoryHoverActions.room(1))")
+                    #else
+                    Text(unwidowed: note)
+                    #endif
+                }
+                .font(Typography.meta).foregroundStyle(palette.ink3)
+            }
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+private enum ScheduleMetrics {
+    #if os(macOS)
+    static let time = Typography.bodyStrong
+    static let margin = Spacing.panel
+    static let top: CGFloat = 48
+    static let field: CGFloat = 44
+    static let fieldBottom = Spacing.block
+    #else
+    static let time = Typography.title
+    static let margin = Spacing.panel + Spacing.tight
+    static let field: CGFloat = 50
+    static let fieldBottom = Spacing.item
+    #endif
 }

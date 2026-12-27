@@ -1057,22 +1057,6 @@
         }
       }
     },
-    "改" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edit"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "改"
-          }
-        }
-      }
-    },
     "文件" : {
       "localizations" : {
         "en" : {

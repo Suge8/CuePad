@@ -158,8 +158,11 @@ struct CueMemorySheet: View {
                     // 最后那条抬起来之前，纸还没有那么长、滚不到位：停稳了再露一次
                     MemorySlip(line: line, draft: $draft, raised: { reveal(in: page) }, save: { settle() }, cancel: { close() }, actions: actions)
                 } else {
-                    MemoryRow(line: line, fresh: line.createdAt > cue.raisedAt - Self.recent, edit: { edit(line) }, actions: actions)
-                        .opacity(cue.editing == nil ? 1 : 0.35)
+                    let fresh = line.createdAt > cue.raisedAt - Self.recent, date = DateLabel.short(line.createdAt)
+                    MemoryRow(line: line, about: Dotted(date), hint: "改这一条", fresh: fresh, edit: { edit(line) }, actions: actions) {
+                        MemoryWords(line: line, date: date, fresh: fresh)
+                    }
+                    .opacity(cue.editing == nil ? 1 : 0.35)
                 }
             }
             .id(line.id)
