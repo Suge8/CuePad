@@ -193,7 +193,7 @@ final class CueWatch {
         canHear = presence != .disabled
         sending = if case .sending = presence { true } else { false }
         noteWake(digest.woke, catchingUp: catchingUp(digest.hostID))
-        let next = AppServices.cueNow(digest, at: moment, local: local).aged(to: .now)
+        let next = AppServices.cueNow(digest, at: moment, local: local, rows: .max).aged(to: .now)
         if !next.same(as: now) { show(next) }
         unread = digest.unread
         settled = digest.settled

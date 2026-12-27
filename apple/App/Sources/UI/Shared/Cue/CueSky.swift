@@ -71,7 +71,7 @@ struct CueSky: View {
                 case .window: EmptyView()
                 }
                 if cue.asleep, ground != .window { palette.backdrop }
-                figure(sky, stand.map { room[$0.place].offsetBy(dx: inset.leading, dy: inset.top) })
+                figure(sky, at: stand.map { room[$0.place].offsetBy(dx: inset.leading, dy: inset.top) })
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .offset(x: -inset.leading, y: -inset.top)
@@ -82,14 +82,14 @@ struct CueSky: View {
 
     @ViewBuilder private func ring(front: Bool) -> some View {
         if let orbit = stand?.orbit {
-            CueOrbitView(orbit: orbit, front: front).pageActive(cue.face == .hold).modifier(OffMemory(cue: cue)).transition(.opacity)
+            CueOrbitView(orbit: orbit, front: front).pageActive(cue.face == .hold).modifier(Behind(cue: cue)).transition(.opacity)
         }
     }
 
-    private func figure(_ sky: Sky, _ stand: CGRect?) -> some View {
+    private func figure(_ sky: Sky, at place: CGRect?) -> some View {
         // 取景底在云面以下多少
         let side = Self.side * sky.scale, below = Self.sink + side * (1 - Self.feet), bottom = sky.perch + below
-        let rest = stand.map { Rest(size: $0.width / side, lift: $0.maxY - bottom, room: self.stand?.room) } ?? Rest(size: 1, lift: 0, room: nil)
+        let rest = place.map { Rest(size: $0.width / side, lift: $0.maxY - bottom, room: stand?.room) } ?? Rest(size: 1, lift: 0, room: nil)
         return ZStack {
             // 沉下去也留着：每次翻回来都新建一只，那一下的主线程有六分之一花在它身上
             if perched || workspace.prewarmed {
@@ -98,7 +98,7 @@ struct CueSky: View {
                     .frame(width: side, height: side)
                     .background { ring(front: false) }
                     .background(alignment: .bottom) {
-                        if self.stand != nil { CueCloud().offset(y: CueCloud.size.height - CueCloud.surface - below).transition(.opacity) }
+                        if stand != nil { CueCloud().offset(y: CueCloud.size.height - CueCloud.surface - below).transition(.opacity) }
                     }
                     .overlay { ring(front: true) }
                     .relaySpot(cue: perched ? .perch : nil)
@@ -118,13 +118,6 @@ private struct Rest {
     let size, lift: CGFloat
     /// 换了地方才走过去；跟着手挪的不算（`CueStand.room`）
     let room: CGSize?
-}
-
-/// 举着记忆时圈让开：那张纸占满它头上
-private struct OffMemory: ViewModifier {
-    let cue: CueWatch
-
-    func body(content: Content) -> some View { content.opacity(1 - cue.shown(.memory)).turning(with: cue) }
 }
 
 /// 沉进云里几成，跟着两面走到哪；还没有对话时一直站着。

@@ -201,7 +201,8 @@ class LoopHost: PlatformView {
     private func follow() {
         guard let activity else { return }
         let shown = withObservationTracking { activity.active } onChange: { [weak self] in Task { @MainActor [weak self] in self?.follow() } }
-        root.speed = shown ? 1 : 0
+        // 只把速度归零，层的时间也归了零：正淡出的那一下，画面先跳回起点
+        (root.timeOffset, root.speed) = shown ? (0, 1) : (root.convertTime(CACurrentMediaTime(), from: nil), 0)
     }
 
     #if os(iOS)
