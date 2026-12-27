@@ -11,7 +11,7 @@ extension CueKeeper {
     ) async throws -> Bool {
         guard let shift else { return false }
         let store = self.store, now = self.now
-        let (mark, changes) = try store.snapshot { [marks] in (try $0.lastWrite(), try $0.cueChanges(after: marks, at: now)) }.value
+        let news = try store.snapshot { [marks] in try $0.cueChanges(after: marks, at: now) }.value, changes = news.changes
         let failure = setbacks.first { $0.wake == wake }?.failure ?? retrying
         let envelope = CueEnvelope.render(try await CueEnvelope.read(
             from: store, wake: wake, changes: changes, now: setup.timing.clock(), host: setup.recorder.hostID,
@@ -39,7 +39,7 @@ extension CueKeeper {
         guard try await hand(sent, images: images, id: sending, delivering: delivering) else { return false }
         var turn = Turn(
             answersYou: wake == .message || !shift.taken.isEmpty, round: beginRound(wake, sent: [sent], at: now),
-            selfStarted: wake == .message ? nil : wake, delivered: shift.taken, told: CueMarks(mark, stalls: now), stops: wake.isSessionActivity ? changes.compactMap(\.stop) : [])
+            selfStarted: wake == .message ? nil : wake, delivered: shift.taken, told: news.told, stops: wake.isSessionActivity ? changes.compactMap(\.stop) : [])
         Self.log.notice("Cue 醒来：\(String(describing: wake).prefix(60), privacy: .public)，回复写成 \(turn.author.rawValue, privacy: .public)")
         if !turn.answersYou {
             do {

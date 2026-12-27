@@ -184,7 +184,6 @@ extension CueKeeper {
                 $0.turn = nil
                 $0.failures = 0
             }
-            if !finished.replay { await markTold(finished.round) }
             if let failure = finished.round.failure {
                 if finished.replay {
                     await replay(finished, failure: failure)
@@ -213,6 +212,7 @@ extension CueKeeper {
                     worked[settings.runtime.rawValue] = settings.model
                     progress.worked = worked
                 }
+                await markTold(finished.round)
                 progress.marks = finished.told
                 save()
             }
@@ -299,7 +299,7 @@ extension CueKeeper {
     }
 
     func changes(at now: Date) async throws -> [CueChange] {
-        try await store.cueChanges(after: marks, at: now)
+        try await store.cueChanges(after: marks, at: now).changes
     }
 
     private func setBack(_ failure: String, told: CueMarks, retrying wake: CueWake, now: Bool = false, holding: [UUID] = [], stops: [CueStop] = []) {

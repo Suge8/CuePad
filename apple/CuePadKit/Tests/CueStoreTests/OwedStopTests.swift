@@ -39,7 +39,7 @@ import Testing
     try await store.finishDelivery(answer, outcome, at: clock.now)
   }
 
-  private func owed() async throws -> [String?] { try await store.cueChanges(after: CueMarks(0)).map { $0.session?.question?.promptID } }
+  private func owed() async throws -> [String?] { try await store.cueChanges(after: CueMarks(0)).changes.map { $0.session?.question?.promptID } }
 
   @Test func Cue收回头一问自己答了_接着的第二问照样欠着() async throws {
     _ = try await working()

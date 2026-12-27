@@ -96,12 +96,7 @@ extension CueKeeper {
                 return nil
             }
             let changes = try await self.changes(at: now)
-            func fresh(_ held: Setback) -> Bool {
-                changes.contains { change in
-                    guard change.kind == .stalled else { return change.seq > held.told.writes }
-                    return held.told.stalls.map { change.at > $0 } ?? true
-                }
-            }
+            func fresh(_ held: Setback) -> Bool { changes.contains { $0.request == nil && !held.told.includes($0) } }
             if setbacks.contains(where: { $0.supersedable && fresh($0) }) { setbacks.removeAll { $0.supersedable && fresh($0) } }
             if let held = setback, held.wake != .message, held.retryAt.map({ now >= $0 }) == true {
                 if try await wakeUp(held.wake), held.supersedable { edit(held.wake) { $0.stage = .awaitingChange } }

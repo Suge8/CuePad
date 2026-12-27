@@ -282,7 +282,7 @@ extension CueTools {
     let host = launch.host
     let request = try await store.startLeaf(
       leaf.id, agent: launch.agent, fresh: launch.fresh, model: launch.model, thinking: launch.thinking, host: host, cue: true)
-    if request.mode == .known(.start) { return .ok("已请 Mac 为\(try await quoted(leaf))开新会话，正文作为第一句。（\(leaf.id.shortID)）\n\(CueToolReceipt(.request, request.id).mark)") }
+    if request.mode == .known(.start) { return Self.result(of: request, "已请 Mac 为\(try await quoted(leaf))开新会话，正文作为第一句。", leaf.id.shortID) }
     return try await spoken(request, "已请求\(try await quoted(leaf))沿用上一步的会话，正文作为下一句", tail: leaf.id.shortID, from: host)
   }
 

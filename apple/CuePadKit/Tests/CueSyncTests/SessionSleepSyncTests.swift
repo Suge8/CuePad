@@ -54,7 +54,7 @@ import Testing
     try await devices.push(mac, [.live])
     try await devices.pull(phone)
     #expect(try await phone.store.sessionState("s1")?.state == .known(.settled), "前提：停下的那一版到了")
-    #expect(try await phone.store.cueChanges(after: CueMarks(0)).filter { $0.session?.sessionID == "s1" }.isEmpty)
+    #expect(try await phone.store.cueChanges(after: CueMarks(0)).changes.filter { $0.session?.sessionID == "s1" }.isEmpty)
   }
 
   /// 别的设备清空回收站（永久删除了那件事）同步到宿主：宿主看到卡被清除，当场点名结束它名下手上再没事的活会话。

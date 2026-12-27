@@ -58,7 +58,7 @@ import Testing
     try await store.writeTranscript(SessionTranscript(sessionID: "x", messages: [], recap: Recap(lastPrompt: "跑", lastReply: "停了", answeredAt: clock.now)))
   }
 
-  private func told() async throws -> [CueChange.Kind] { try await store.cueChanges(after: CueMarks(0)).map(\.kind) }
+  private func told() async throws -> [CueChange.Kind] { try await store.cueChanges(after: CueMarks(0)).changes.map(\.kind) }
 
   @Test func 停下时后台还有活_之后歇下_又自己跑了一轮_都不报给Cue() async throws {
     try await stopped(leaving: .delegating)

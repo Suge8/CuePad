@@ -164,10 +164,11 @@ final class CueKeeper {
             await publish()
             if progress.marks == nil {
                 do {
-                    progress.marks = CueMarks(try await store.lastWrite(), stalls: now)
+                    let now = self.now
+                    progress.marks = try store.snapshot { try $0.cueChanges(after: CueMarks(0), at: now) }.value.told
                     save()
                 } catch {
-                    Self.log.error("Cue 读写入序号失败：\(error.localizedDescription, privacy: .public)")
+                    Self.log.error("Cue 读变化失败：\(error.localizedDescription, privacy: .public)")
                 }
             }
             await startShift()
