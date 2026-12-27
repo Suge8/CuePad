@@ -35,11 +35,7 @@ extension View {
     func fieldArea(enabled: Bool = true, takesFiles: Bool = false) -> some View {
         background {
             if enabled {
-                FieldArea(takesFiles: takesFiles)
-                    #if os(macOS)
-                    .pointerStyle(.horizontalText)
-                    #endif
-                    .readerHidden(true)
+                FieldArea(takesFiles: takesFiles).readerHidden(true)
             }
         }
     }
@@ -72,6 +68,29 @@ private struct FieldArea: NSViewRepresentable {
         /// 透明的视图系统当成标题栏的底：输入框在窗口顶上那一排时（活预览的地址），按住空处会拖着窗口走。
         override var mouseDownCanMoveWindow: Bool { false }
 
+        private var pointing = false
+
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            trackingAreas.forEach(removeTrackingArea)
+            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+        }
+
+        /// 指针照这一点点下去归谁：归空处或文字是工字，移到前面的按钮上换回箭头。
+        /// 不用 `pointerStyle`：它按整块的框算，不看前面盖着什么，按钮上也是工字（真指针实测）。
+        override func mouseMoved(with event: NSEvent) {
+            let hit = window?.contentView?.superview?.hitTest(event.locationInWindow), writes = hit === self || hit is NSText
+            if writes { NSCursor.iBeam.set() } else if pointing { NSCursor.arrow.set() }
+            pointing = writes
+        }
+
+        override func mouseEntered(with event: NSEvent) { mouseMoved(with: event) }
+
+        override func mouseExited(with event: NSEvent) {
+            if pointing { NSCursor.arrow.set() }
+            pointing = false
+        }
+
         /// 拖来的文件：文字区接不接、怎么收，都问它自己。
         private var receiver: NSTextView? { inputAbove as? NSTextView }
 
@@ -85,17 +104,14 @@ private struct FieldArea: NSViewRepresentable {
         override func mouseDown(with event: NSEvent) {
             guard let input = inputAbove else { return }
             if input.editor == nil || window?.firstResponder !== input.editor { window?.makeFirstResponder(input) }
-            guard let editor = input.editor, editor.isEditable else { return }
-            if editor.hasMarkedText() {
-                editor.unmarkText()
-                editor.inputContext?.discardMarkedText()
-            }
+            // 拼音还没上屏时点哪里都接着组字，同点在字上
+            guard let editor = input.editor, editor.isEditable, !editor.hasMarkedText() else { return }
             anchor = editor.nearestIndex(to: event)
             editor.setSelectedRange(NSRange(location: anchor, length: 0))
         }
 
         override func mouseDragged(with event: NSEvent) {
-            guard let editor = inputAbove?.editor, editor.isEditable else { return }
+            guard let editor = inputAbove?.editor, editor.isEditable, !editor.hasMarkedText() else { return }
             let index = editor.nearestIndex(to: event)
             editor.setSelectedRange(NSRange(location: min(anchor, index), length: abs(index - anchor)))
         }
