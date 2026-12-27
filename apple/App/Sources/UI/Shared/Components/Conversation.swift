@@ -146,7 +146,7 @@ private struct ChatSegment: View, Equatable {
         self.session = session
         self.swapsInPlace = swapsInPlace
         self.newest = newest.flatMap { id in items.contains { $0.id == id } ? id : nil }
-        self.notes = notes.filter { note in items.contains { $0.id == note.entry } }
+        self.notes = notes.filter { note in items.contains { $0.holds(note.entry) } }
         bars = Dictionary(uniqueKeysWithValues: items.compactMap { item in bar(item.id).map { (item.id, $0) } })
         _opened = opened
     }
@@ -182,7 +182,7 @@ private struct ChatSegment: View, Equatable {
                 actions: MessageActions(text: entry.text, kind: .mine, session: MessageSession(session)))
         case .pi:
             ReplyBlock(
-                entry: entry, tools: entry.tools?.value, session: session, notes: notes.filter { $0.entry == entry.id }, newest: entry.id == newest, bar: bars[entry.id],
+                entry: entry, tools: entry.tools?.value, session: session, notes: notes.filter { entry.holds($0.entry) }, newest: entry.id == newest, bar: bars[entry.id],
                 fadesIn: !swapsInPlace
             ) { if !entry.previews.isEmpty { sent(entry).padding(.bottom, Spacing.item) } }
         case .call(let call): HelperCard(call: call)
