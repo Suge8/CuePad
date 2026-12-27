@@ -17,7 +17,7 @@ public struct ChatMessage: Identifiable, Equatable, Sendable {
   public var text: String
   public var at: Date
   public internal(set) var storedTools: StoredTools?
-  /// 回复：叫起这一轮的是什么时候的事（你的话、子代理交回、Agent 自己报的开工）。没有谁叫、说完又接着做的为空（`unprompted`）
+  /// 回复：叫起这一轮的是什么时候的事（你的话、子代理交回、Agent 自己报的开工）。没有谁叫、说完又接着做的为空
   public var roundStartedAt: Date?
   public var question: String?
   public var shownText: ShownText?
@@ -52,9 +52,6 @@ public struct ChatMessage: Identifiable, Equatable, Sendable {
   public var notice: ChatNotice? { role == .known(.system) ? ChatNotice(rawValue: text) : nil }
 
   var isYours: Bool { role == .known(.user) }
-
-  /// 上一条说完之后没有谁叫它，它接着做、又写的一条：叫它的在对话里看不见（FireCode 停下前的自查、Claude Code 的 Stop 钩子），同上一条是一份回答
-  public var unprompted: Bool { role == .known(.pi) && roundStartedAt == nil }
 
   /// 这一轮没做完：被停下，或他拒绝了要用的工具
   var cutsTurn: Bool { notice == .stopped || notice == .declined }

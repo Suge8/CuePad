@@ -32,7 +32,7 @@ extension Command {
     path: ["show"], summary: "send files to the user's CuePad (viewable on phone and computer): a card appears in the current agent session's conversation", arguments: "<file…> --title <title>…",
     options: [Opt("title", "one per file, in file order; \(PreviewItem.titleRule)", value: "title")],
     notes: """
-      The user follows this conversation in CuePad, on their phone or their computer. On the phone they see only your reply text, the previews you send, and images in tool results; local paths don't open. Send what they should see, and say in your reply what you sent.
+      The user follows this conversation in CuePad, on their phone or their computer. Of a finished turn they see your last reply and the previews you send; everything before that reply, images in tool results included, is folded into one line. Local paths don't open on the phone. Send what they should see, and say in your last reply what you sent.
       When to send: only when they should take a look or decide: a page, document, plan, or UI result you made. Don't send pure code changes (say in your reply what changed), and don't take screenshots just to prove you're done.
       What to send: the real thing, not a screenshot of it. Documents as .md, code changes for them to review as a .diff saved from git diff, pages as .html, plus PDFs, images, and screen recordings; send a screenshot only when they need to see how the UI itself looks.
       When their reply quotes `Preview “title”: …` (or `预览「title」：…`), it means the file you sent with that title.
