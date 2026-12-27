@@ -66,13 +66,15 @@ extension CueStore {
     return stalls.filter { sessions[$0.key]?.subagents.contains(where: \.isRunning) == true }
   }
 
-  public func nextCueStall(after now: Date) throws -> Date? {
+  public func nextCueStall(after now: Date) throws -> Date? { try cueStalls().values.filter { $0 > now }.min() }
+
+  /// 归 Cue 管的会话，等着的子代理都没动静的话，何时算停住。进展不打写入序号，较活跃的那个做完、这个时刻提前了，值班靠它才知道要重排。
+  public func cueStalls() throws -> [String: Date] {
     let duty = try cueAssignment()
-    return try select(SessionState.self, where: "state = ?", [WorkState.delegating.rawValue])
-      .compactMap { session -> Date? in
-        guard let due = session.stallsAt, let until = session.runtimeUntil, due < until, duty.covers(session) else { return nil }
-        return due
-      }.filter { $0 > now }.min()
+    return Dictionary(uniqueKeysWithValues: try select(SessionState.self, where: "state = ?", [WorkState.delegating.rawValue]).compactMap { session in
+      guard let at = session.stallsAt, let until = session.runtimeUntil, at < until, duty.covers(session) else { return nil }
+      return (session.sessionID, at)
+    })
   }
 
   private func stopped(_ session: SessionState, seq: Int, task: Card?, leaf: Card?, tier: CueTier) -> CueChange {

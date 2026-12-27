@@ -230,6 +230,64 @@ extension CueHostTests {
         await rig.stop()
     }
 
+    /// `due`：较活跃的那个做完时，余下的还有几秒算停住；负数是早已停住。
+    @Test(arguments: [-600.0, 30])
+    func 较活跃的子代理先做完_余下的一到停住就醒(due: TimeInterval) async throws {
+        let rig = try await Rig()
+        let (_, mac) = try await running(rig)
+        let now = rig.clock.now
+        func agent(_ name: String, _ phase: SubagentPhase, due: TimeInterval) -> SubagentState {
+            SubagentState(
+                name: name, role: "工程师", phase: .known(phase), action: "swift test", startedAt: now - 7200, progressAt: now + due - SessionState.stallAfter)
+        }
+        try await mac.update(sessionID: "far", state: .delegating, subagents: [agent("ui", .running, due: due), agent("api", .running, due: 900)])
+        await quietPeriod(.milliseconds(500))
+        try await rig.reconciled()
+        try await mac.update(sessionID: "far", state: .delegating, subagents: [agent("ui", .running, due: due), agent("api", .done, due: 900)])
+        await quietPeriod(.milliseconds(500))
+        if due > 0 {
+            #expect(rig.rounds.isEmpty)
+            rig.jump(to: now + due)
+        }
+        try await eventually("为余下那个醒来") { rig.rounds.flatMap(\.sent).contains { $0.contains("[等子代理") && $0.contains("ui：swift test") } }
+        await rig.stop()
+    }
+
+    /// 定时那轮叫停不成、随后出错；它没办成的又叫醒 Cue，那一轮做成了。
+    @Test func 定时那轮次次出错_别的轮做成也只让它提前重来一次() async throws {
+        let rig = try await Rig(timing: { ($0.retryWake, $0.slowRestarts) = (.seconds(120), [.seconds(3600)]) })
+        _ = try await running(rig)
+        let macB = DeliveryExecutor(store: rig.store, hostID: "mac-b", onIssue: { Issue.record("\($0)") }) { _, _ in .failed(.verbatim("会话已关闭")) }
+        try await macB.start()
+        rig.model.server.on({ $0.prompt.contains("醒来：定时到点") }) {
+            $0.step == 0 ? .call("task", ["action": "stop", "session": "far"]) : .fail("bad things happened")
+        }
+        _ = try await rig.store.noteCueLine("到点停下远处的活", source: .you, remindAt: .now)
+        func scheduled() -> Int { rig.finished.rounds.count { if case .schedule = $0.wake { true } else { false } } }
+        try await eventually("提前重来过一次，它没办成的又告诉了 Cue") { scheduled() == 2 && rig.finished.rounds.last?.wake.isSessionActivity == true }
+        try await rig.reconciled()
+        #expect(rig.rounds.count == 4 && scheduled() == 2, "\(rig.rounds.map(\.wake))")
+        rig.skipBackoff()
+        try await eventually("到点照样重来") { scheduled() == 3 }
+        await macB.stop()
+        await rig.stop()
+    }
+
+    @Test func 定时提前过一次又没成_换了模型_答上话就补() async throws {
+        let rig = try await Rig(timing: { ($0.retryWake, $0.slowRestarts) = (.seconds(120), [.seconds(3600)]) })
+        rig.model.server.on({ $0.prompt.contains("醒来：定时到点") && $0.model != "fake-model-2" }) { _ in .fail("bad things happened") }
+        _ = try await rig.store.noteCueLine("核对发布结果", source: .you, remindAt: .now)
+        func scheduled() -> [CueRound] { rig.finished.rounds.filter { if case .schedule = $0.wake { true } else { false } } }
+        try await eventually("定时没成") { scheduled().count == 1 }
+        try await rig.say("你好")
+        try await eventually("提前重来也没成") { scheduled().count == 2 }
+        try await rig.chose(model: "fake/fake-model-2", effort: .high)
+        try await rig.say("换好了吗")
+        try await eventually("补上了") { scheduled().count == 3 }
+        #expect(scheduled().map { $0.failure == nil } == [false, false, true])
+        await rig.stop()
+    }
+
     @Test func 旧版存的进度照样读得出_不重新打招呼() async throws {
         let rig = try await Rig()
         _ = try await rig.store.createTask("整理周报")

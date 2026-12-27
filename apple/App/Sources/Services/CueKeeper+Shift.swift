@@ -195,7 +195,7 @@ extension CueKeeper {
             } else {
                 setbacks = setbacks.filter { $0.wake != finished.round.wake && ($0.stuck || !$0.supersedable) }.map { held in
                     var held = held
-                    held.due(now)
+                    held.hurry(now, with: brainSettings)
                     return held
                 }
                 if case .schedule(let fires) = finished.selfStarted {
@@ -317,8 +317,10 @@ extension CueKeeper {
             } else {
                 .awaitingChange
             }
-        let held = Setback(stage: stage, wake: wake, told: told, failure: failure, held: Set(holding), stops: stops)
-        if let existing = setbacks.firstIndex(where: { $0.wake == wake }) { setbacks[existing] = held } else { setbacks.append(held) }
+        var held = Setback(stage: stage, wake: wake, told: told, failure: failure, held: Set(holding), stops: stops)
+        guard let existing = setbacks.firstIndex(where: { $0.wake == wake }) else { return setbacks.append(held) }
+        held.hurried = setbacks[existing].hurried
+        setbacks[existing] = held
     }
 
     private func replay(_ turn: Turn, failure: String) async {

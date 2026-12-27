@@ -113,6 +113,7 @@ extension CueKeeper {
         var failure: String?
         var held: Set<UUID> = []
         var stops: [CueStop] = []
+        var hurried: BrainSettings?
 
         var retryAt: Date? {
             switch stage {
@@ -141,6 +142,14 @@ extension CueKeeper {
             }
         }
 
+        /// 别的一轮做成了，出错的缘故多半已经过去：不等到点，马上重来。用着同一个模型只提前一次，又没成就是它自己的毛病，再提前会和别的轮来回接着错；
+        /// 卡住的（额度、登录）每次都提前：卡着时自己不开别的轮。
+        mutating func hurry(_ date: Date, with brain: BrainSettings?) {
+            guard stuck || hurried != brain else { return }
+            hurried = brain
+            due(date)
+        }
+
         mutating func due(_ date: Date) {
             switch stage {
             case .again: stage = .again(at: date)
@@ -164,6 +173,7 @@ extension CueKeeper {
         var profile: CueProfile?
         var written: Int
         var runtime: [Date]
+        var stalls: [String: Date]
     }
 }
 
