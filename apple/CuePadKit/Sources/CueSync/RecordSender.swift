@@ -289,7 +289,7 @@ actor RecordSender {
       return true
     } catch {
       answer(lane, readAt: readAt) { names.contains($0) ? false : nil }
-      if stopped || error is SyncPaused { return false }
+      if stopped || error is SyncPaused || error is RetryHeld { return false }
       await schedule(await coordinator.failed(error))
       return false
     }
