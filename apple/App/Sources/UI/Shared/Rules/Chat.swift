@@ -24,9 +24,14 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
     let id: UUID
     let role: Role
     let text: String
+    var at: Date?
     /// 回复：从你上一句话到它，过了多久
     var took: TimeInterval?
     var tools: ChatMessage.StoredTools?
+    /// 回复：没有谁叫，接着上一条写的（`ChatMessage.unprompted`）
+    var unprompted = false
+    /// 回复：同一份回答先前写过的几稿，早的在前（`Chat.versioned`）
+    var versions: [ChatEntry] = []
     var previews: [PreviewItem] = []
     var question: String?
     var fromCue = false
@@ -131,8 +136,9 @@ nonisolated enum Chat {
             if role == .user { asked = message.at }
             let origin = message.origin(origins)
             entries.append(ChatEntry(
-                id: message.id, role: role, text: message.text, took: role == .pi ? asked.map(message.at.timeIntervalSince) : nil, tools: message.storedTools,
-                fromCue: origin == .cue, caller: ChatCaller(origin, names: callers), replaces: message.deliveryID.flatMap { requested.contains($0) ? $0 : nil }))
+                id: message.id, role: role, text: message.text, at: message.at, took: role == .pi ? asked.map(message.at.timeIntervalSince) : nil,
+                tools: message.storedTools, unprompted: message.unprompted, fromCue: origin == .cue, caller: ChatCaller(origin, names: callers),
+                replaces: message.deliveryID.flatMap { requested.contains($0) ? $0 : nil }))
             if let ticket = message.deliveryID { entries += (helpers[ticket] ?? []).map { ChatEntry(id: $0.id, role: .call($0), text: $0.asked) } }
         }
         place(before: nil)
@@ -154,16 +160,16 @@ nonisolated enum Chat {
         var spoken: Dotted { Dotted(counts.map(\.spoken) + [steps]) }
     }
 
-    static func process(_ tools: ChatMessage.Tools?) -> Process? {
-        guard let tools else { return nil }
-        let recached = tools.cache?.recached.map { String(localized: "缓存失效，重读 \(CueContext.tokens($0))") }
-        guard tools.steps > 0 else { return recached.map { Process(recached: $0) } }
-        let edits = tools.items.count { $0.kind == .edit && !$0.failed }
+    static func process(_ stretches: [ChatMessage.Tools]) -> Process? {
+        let items = stretches.flatMap(\.items), steps = stretches.map(\.steps).reduce(0, +), missed = stretches.compactMap(\.cache?.recached).reduce(0, +)
+        let recached = missed > 0 ? String(localized: "缓存失效，重读 \(CueContext.tokens(missed))") : nil
+        guard steps > 0 else { return recached.map { Process(recached: $0) } }
+        let edits = items.count { $0.kind == .edit && !$0.failed }
         var counts = [Process.Count(kind: .edit, count: edits, spoken: String(localized: "改了 \(edits) 个文件"))]
-        let complete = tools.steps == tools.items.count { $0.kind != .said }
-        if complete { counts += looks(tools.items) }
+        let complete = steps == items.count { $0.kind != .said }
+        if complete { counts += looks(items) }
         counts.removeAll { $0.count == 0 }
-        return Process(counts: counts, steps: complete && !counts.isEmpty ? nil : String(localized: "共 \(tools.steps) 步"), recached: recached)
+        return Process(counts: counts, steps: complete && !counts.isEmpty ? nil : String(localized: "共 \(steps) 步"), recached: recached)
     }
 
     enum ProcessPart: Hashable, Identifiable {
