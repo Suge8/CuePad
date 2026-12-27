@@ -58,8 +58,13 @@ struct SessionAlertTracker {
     private var stops: [UUID: Date] = [:]
     /// 上一次的值班；没值班是 nil
     private var duty: CueDuty?
-    /// 停下了、答的那句还没到的：那一停算不算刚发生，到的时候照它说
-    private var unanswered: [UUID: Bool] = [:]
+    private var unanswered: [UUID: Unanswered] = [:]
+
+    /// 停下了、答的那句还没到的那一停：到的时候照停下那一刻说它是不是刚发生
+    private struct Unanswered {
+        let since: Date
+        let fresh: Bool
+    }
 
     /// `fresh`：这一停（或 Cue 这一交）是不是刚发生的
     mutating func alerts(
@@ -72,22 +77,20 @@ struct SessionAlertTracker {
             duty = cue
         }
         return live.compactMap { item -> SessionAlert? in
+            let state = item.state
+            // 每次先取走，对得上这一停才算数：不论从哪条路说出去，都不会再说一遍，也串不到下一停
+            let pending = unanswered.removeValue(forKey: item.id).flatMap { $0.since == state.stateSince && $0.since >= active && state.state == .known(.settled) ? $0 : nil }
             guard let previous = seen[item.id] else { return nil }
-            let handed = justHanded.contains { $0.holds(for: item.state) }
-            if let cue, cue.leftToYou(item.state), (known[item.id] != item.state.stateSince && item.state.stateSince >= active) || (cue.tier(of: item.state) != .yours && handed) {
-                return SessionAlert(item, item.state.leftAlert, cue: cue, left: CueLeft(stopOf: item.state), handed: handed, fresh: fresh(item.state, handed))
+            let handed = justHanded.contains { $0.holds(for: state) }, just = pending?.fresh ?? fresh(state, false)
+            if let cue, cue.leftToYou(state), (known[item.id] != state.stateSince && state.stateSince >= active) || (cue.tier(of: state) != .yours && handed) {
+                return SessionAlert(item, state.leftAlert, cue: cue, left: CueLeft(stopOf: state), handed: handed, fresh: handed ? fresh(state, true) : just)
             }
-            var kind = item.state.stateSince >= active ? item.state.alert(since: previous) : nil
-            var now = fresh(item.state, false)
-            let settled = item.state.state == .known(.settled)
-            if kind == .settled, !item.state.answered {
-                unanswered[item.id] = now
-                kind = nil
-            } else if kind == nil, settled, item.state.answered, let then = unanswered[item.id] {
-                (kind, now) = (.settled, then)
+            let kind = pending == nil ? state.stateSince >= active ? state.alert(since: previous) : nil : .settled
+            if kind == .settled, !state.answered {
+                unanswered[item.id] = Unanswered(since: state.stateSince, fresh: just)
+                return nil
             }
-            if kind != nil || !settled { unanswered[item.id] = nil }
-            return kind.map { SessionAlert(item, $0, cue: cue, fresh: now) }
+            return kind.map { SessionAlert(item, $0, cue: cue, fresh: just) }
         }
     }
 }
