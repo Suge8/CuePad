@@ -33,7 +33,7 @@ extension CueTools {
     switch try args.required("action") {
     case "note":
       let source: CueLineSource = args.bool("his") == true ? .you : .cue
-      let replaced = try await lines(args, "replaces", allowEmpty: true)
+      let replaced = try await replaced(args)
       if let schedule = replaced.first(where: { $0.remindAt != nil }) {
         throw Failure("\(schedule.id.uuidString.lowercased()) 是定时，不能替换：改定时先 forget 它再 remind")
       }
@@ -110,7 +110,12 @@ extension CueTools {
     guard !rule.isEmpty, rule.count <= Self.ruleLimit, !rule.contains(where: \.isNewline) else {
       throw Failure("rule 写那条做法本身，一行、≤\(Self.ruleLimit) 字，照他的话")
     }
-    try await store.keepHabit(rule, telling: try args.required("text"))
+    let text = try args.required("text"), old = try await replaced(args)
+    guard old.allSatisfy(\.pinned) else { throw Failure("replaces 只写 <pinned> 里的 UUID") }
+    guard old.allSatisfy({ text.contains($0.text) }) else {
+      throw Failure("text 里要照原文引出换掉的：" + old.map { "「\($0.text)」" }.joined(separator: "、"))
+    }
+    try await store.keepHabit(rule, replacing: old.map(\.id), telling: text)
     return .ok("已记成重点并告诉他。")
   }
 
@@ -126,12 +131,9 @@ extension CueTools {
     return line
   }
 
-  private func lines(_ args: Args, _ key: String, allowEmpty: Bool = false) async throws -> [CueMemoryLine] {
-    guard args.raw[key] != nil else {
-      if allowEmpty { return [] }
-      throw Failure("要给 \(key)：UUID 字符串数组")
-    }
-    guard let refs = args.strings(key) else { throw Failure("\(key) 要给 UUID 字符串数组") }
+  private func replaced(_ args: Args) async throws -> [CueMemoryLine] {
+    guard args.raw["replaces"] != nil else { return [] }
+    guard let refs = args.strings("replaces") else { throw Failure("replaces 要给 UUID 字符串数组") }
     var found: [CueMemoryLine] = []
     for ref in refs {
       let hit = try await line(ref)

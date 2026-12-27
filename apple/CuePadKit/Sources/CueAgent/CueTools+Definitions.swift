@@ -17,8 +17,8 @@ extension CueTools {
 
   static var keepDefinition: [String: Any] {
     [
-      "description": "把他在各会话里反复交代的一条做法记成重点，并告诉他。text 是给他看的一句话；rule 是那条做法（一行、≤\(CueTools.ruleLimit) 字）。",
-      "inputSchema": schema(["text": string, "rule": string], required: ["text", "rule"]),
+      "description": "把他在各会话里反复交代的一条做法记成重点，并告诉他。text 是给他看的一句话；rule 是那条做法（一行、≤\(CueTools.ruleLimit) 字）；replaces 是被它取代的重点的 UUID，同时忘掉它们，text 里要照原文引出换掉的。",
+      "inputSchema": schema(["text": string, "rule": string, "replaces": ["type": "array", "items": string]], required: ["text", "rule"]),
       "annotations": ["readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false],
     ]
   }
