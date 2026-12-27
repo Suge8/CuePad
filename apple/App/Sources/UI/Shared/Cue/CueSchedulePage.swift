@@ -139,10 +139,13 @@ struct CueSchedulePage: View {
             let task = line.task.flatMap { shown?.tasks[$0] }.map { String(localized: "开工「\($0)」") }
             let late = item.last.flatMap { $0.late ? ScheduleText.missed($0) : nil }
             let note = Dotted(ScheduleText.days(line), ScheduleText.overdue(line), task, late)
+            let edit = { rescheduling = Rescheduling(id: id, draft: ScheduleDraft(line)) }
             MemoryRow(
-                line: line, about: Dotted(ScheduleText.time(line), note.visible), hint: "改定时",
-                edit: { rescheduling = Rescheduling(id: id, draft: ScheduleDraft(line)) },
-                actions: [RowAction("不再定时", menu: LocalizedStringResource("不再定时", table: "Menu"), icon: .trash, tone: .destructive) { ending = line }]
+                line: line, about: Dotted(ScheduleText.time(line), note.visible), hint: "改定时", edit: edit,
+                actions: [
+                    RowAction("改", menu: LocalizedStringResource("改", table: "Menu"), icon: .write, run: edit),
+                    RowAction("不再定时", menu: LocalizedStringResource("不再定时", table: "Menu"), icon: .trash, tone: .destructive) { ending = line },
+                ]
             ) {
                 ScheduleWords(line: line, note: note)
             }
@@ -196,7 +199,7 @@ private struct ScheduleWords: View {
                 Text(verbatim: line.text).font(Typography.body).foregroundStyle(palette.ink)
                 Group {
                     #if os(macOS)
-                    Text("\(Text(unwidowed: note))\(MemoryHoverActions.room(1))")
+                    Text("\(Text(unwidowed: note))\(MemoryHoverActions.room)")
                     #else
                     Text(unwidowed: note)
                     #endif

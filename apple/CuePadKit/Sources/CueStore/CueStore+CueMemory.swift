@@ -142,9 +142,9 @@ extension CueStore {
     try db.run("UPDATE cueLines SET deletedAt = NULL, modifiedAt = ? WHERE id IN (SELECT value FROM json_each(?))", [stamp, Self.idList(lines)])
   }
 
-  /// 交给 Cue 的，从早到晚：重点，或其余（定时的到点前也在里面）。
+  /// 交给 Cue 的，从早到晚：重点，或其余（定时的到点前也在里面，旧版标成重点的也算其余）。
   public func cueMemory(pinned: Bool) throws -> [CueMemoryLine] {
-    try select(CueMemoryLine.self, where: "pinned = ? AND deletedAt IS NULL", [pinned], orderBy: Self.lineOrder)
+    try select(CueMemoryLine.self, where: "(pinned AND remindAt IS NULL) = ? AND deletedAt IS NULL", [pinned], orderBy: Self.lineOrder)
   }
 
   /// 给人看的，新的在前；定时的另有一页。

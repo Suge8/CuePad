@@ -146,7 +146,7 @@ struct MemoryWords: View {
     /// 末行右端空给日期的那一截，放不下就自己折到下一行：字永远不被日期压住，Mac 上也不被换上来的两颗钮压住。
     private var room: Text {
         #if os(macOS)
-        MemoryHoverActions.room(2)
+        MemoryHoverActions.room
         #else
         Text(verbatim: "  " + date.map(String.init).joined(separator: "\u{2060}")).font(Typography.meta).foregroundStyle(.clear)
         #endif
@@ -161,9 +161,9 @@ struct MemoryHoverActions: View {
     /// 离灰底的边多远：一行字的灰底高减去钮，上下各一半
     private static let nest = (Typography.readingSize * 1.2 + 2 * MemoryMetrics.rise - ControlSize.compact.height) / 2
 
-    /// 给几颗钮空出的地方，连同与字之间的一道空。
-    static func room(_ count: CGFloat) -> Text {
-        let width = count * ControlSize.compact.height + (count - 1) * MemoryButton.gap + nest - MemoryMetrics.bleed + Spacing.item
+    /// 给两颗钮空出的地方，连同与字之间的一道空。
+    static var room: Text {
+        let width = 2 * ControlSize.compact.height + MemoryButton.gap + nest - MemoryMetrics.bleed + Spacing.item
         return Text("\u{200B}\(Text(Image(size: CGSize(width: width, height: 1)) { _ in }))\u{2060}\u{00A0}")
     }
 
