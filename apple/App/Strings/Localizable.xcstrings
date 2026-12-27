@@ -140,7 +140,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ %@（%@ 重置），我已换到 %@ 继续。"
+            "value" : "%1$@ %2$@（%3$@ 重置），我换到 %4$@ 接着干。"
           }
         }
       }
@@ -173,7 +173,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ %@，我已换到 %@ 继续。"
+            "value" : "%1$@ %2$@，我换到 %3$@ 接着干。"
           }
         }
       }
@@ -254,6 +254,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 上的网页说"
+          }
+        }
+      }
+    },
+    "%@ 不在 PATH 里" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ isn’t in PATH"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 不在 PATH 里"
           }
         }
       }
@@ -670,7 +686,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 启动超时"
+            "value" : "%@ 没有及时启动"
           }
         }
       }
@@ -687,7 +703,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 启动失败：%@"
+            "value" : "%1$@ 没能启动：%2$@"
           }
         }
       }
@@ -704,7 +720,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 暂时不可用：%@\n已改用默认模型。"
+            "value" : "%1$@ 现在用不了：%2$@\n改用默认模型。"
           }
         }
       }
@@ -1183,7 +1199,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Updated %@"
+            "value" : "Updated: %@"
           }
         },
         "zh-Hans" : {
@@ -3284,13 +3300,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Codex didn’t respond in time"
+            "value" : "The Codex app-server didn’t respond in time"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Codex 没有及时回应"
+            "value" : "Codex 的 app-server 没有及时回应"
           }
         }
       }
@@ -3301,13 +3317,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Codex quit without responding"
+            "value" : "The Codex app-server quit without responding"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Codex 没有回应就退出了"
+            "value" : "Codex 的 app-server 没有回应就退出了"
           }
         }
       }
@@ -3351,23 +3367,6 @@
       "shouldTranslate" : false
     },
     "Cue 已收到，无法撤回" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cue already got this; can’t withdraw"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cue 已收到，无法撤回"
-          }
-        }
-      }
-    },
-    "Cue 已经收到这句了，撤不回" : {
-      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3597,18 +3596,18 @@
         }
       }
     },
-    "CuePad 的 iCloud 数据已在系统设置里删除。本机数据还在，同步已暂停" : {
+    "CuePad 的 iCloud 数据已在系统设置里删除。本机数据还在" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad’s data was deleted in iCloud settings. Everything on this device is kept; syncing is paused."
+            "value" : "CuePad’s data was deleted in iCloud settings. This device’s data is still here."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad 的 iCloud 数据已在系统设置里删除。本机数据还在，同步已暂停"
+            "value" : "CuePad 的 iCloud 数据已在系统设置里删除。本机数据还在"
           }
         }
       }
@@ -3677,22 +3676,6 @@
         }
       }
     },
-    "Mac 上刚修改过" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Just changed on Mac"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac 上刚修改过"
-          }
-        }
-      }
-    },
     "Mac 上刚改过" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3705,7 +3688,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac 上刚修改过"
+            "value" : "Mac 上刚改过"
           }
         }
       }
@@ -3754,7 +3737,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac 上的 CuePad 在处理时退出，未确认是否送达，不会自动重发"
+            "value" : "Mac 上的 CuePad 在执行过程中退出，送达尚未确认，不会自动重发"
           }
         }
       }
@@ -3819,7 +3802,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac 已开始处理，无法撤回"
+            "value" : "Mac 已经领取，撤不回"
           }
         }
       }
@@ -4258,22 +4241,6 @@
         }
       }
     },
-    "cuepad 不可用：%@ 不在 PATH 里" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ isn’t in PATH"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "cuepad 不可用：%@ 不在 PATH 里"
-          }
-        }
-      }
-    },
     "iCloud 不可用，无法连接 Mac" : {
       "localizations" : {
         "en" : {
@@ -4286,6 +4253,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud 不可用，无法连接 Mac"
+          }
+        }
+      }
+    },
+    "iCloud 冲突，保存失败：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud conflict, not saved: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 冲突，保存失败：%@"
           }
         }
       }
@@ -4375,7 +4358,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iCloud isn’t syncing, so only this device’s ideas, tasks, projects, attachments, and Cue’s memory are deleted, for good. If iCloud still has a copy, sign in to that account and delete again."
+            "value" : "This deletes only this device’s ideas, tasks, projects, attachments, and Cue’s memory, for good. To delete a copy in iCloud, sign in to that account first."
           }
         },
         "zh-Hans" : {
@@ -4804,24 +4787,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「%@」已完成\n\n%@"
-          }
-        }
-      }
-    },
-    "「%@」关了手机遥控，没有发出：在那台 Mac 的设置里打开后再发" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” has remote control off. Not sent. Turn it on in that Mac’s settings, then send again."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%@」已关闭手机遥控，未发出。请在那台 Mac 的设置里打开"
+            "value" : "「%1$@」做完了\n\n%2$@"
           }
         }
       }
@@ -4886,23 +4852,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「%1$@」已接入 %2$@。"
-          }
-        }
-      }
-    },
-    "「%@」没开，没有发出" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "“%@” is offline. Not sent."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%@」离线，未发出"
           }
         }
       }
@@ -5735,22 +5684,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "与 Agent 的连接已断开，操作结果尚未确认"
-          }
-        }
-      }
-    },
-    "与 iCloud 冲突，保存失败：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Save conflict without a server version: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "与 iCloud 冲突，保存失败：%@"
           }
         }
       }
@@ -6691,7 +6624,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "会话组件正在更新"
+            "value" : "会话扩展正在升级"
           }
         }
       }
@@ -8124,7 +8057,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "准备完成，等待发送"
+            "value" : "准备就绪，等待派发"
           }
         }
       }
@@ -8390,7 +8323,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The agent stops when you delete this. Undo brings the task back, but the agent won’t resume"
+            "value" : "The agent stops when you delete this. Undo brings the task back, but the agent won’t resume."
           }
         },
         "zh-Hans" : {
@@ -8489,7 +8422,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "超时没有发送（%@），可以重发"
+            "value" : "到期仍未派发（%@），没有发出，可以重发"
           }
         }
       }
@@ -8506,7 +8439,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "超时没有发送，可以重发"
+            "value" : "到期仍未派发，没有发出，可以重发"
           }
         }
       }
@@ -8875,7 +8808,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已恢复工作，使用 %@。"
+            "value" : "又能干活了，用的是 %@。"
           }
         }
       }
@@ -10704,7 +10637,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude Code 启动失败：未连接就退出了"
+            "value" : "在后台启动的 Claude Code 没连上就退出了"
           }
         }
       }
@@ -10721,7 +10654,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Claude Code 在后台退出：%@"
+            "value" : "在后台启动的 Claude Code 退出了：%@"
           }
         }
       }
@@ -10738,7 +10671,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pi 启动失败：未能连接"
+            "value" : "在后台启动的 Pi 一直没连上"
           }
         }
       }
@@ -10755,7 +10688,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pi 启动失败：未连接就退出了"
+            "value" : "在后台启动的 Pi 没连上就退出了"
           }
         }
       }
@@ -10772,7 +10705,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pi 启动失败：%@"
+            "value" : "在后台启动的 Pi 没连上就退出了：%@"
           }
         }
       }
@@ -11093,7 +11026,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "模型意外退出"
+            "value" : "大脑退出了"
           }
         }
       }
@@ -11110,7 +11043,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "模型意外退出（%@）"
+            "value" : "大脑退出了（%@）"
           }
         }
       }
@@ -11200,7 +11133,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Subagents working"
+            "value" : "Subagents"
           }
         },
         "zh-Hans" : {
@@ -11351,7 +11284,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它正忙，这次请求未成功"
+            "value" : "它正忙着别的，这次没叫成"
           }
         }
       }
@@ -11804,18 +11737,18 @@
         }
       }
     },
-    "将删除本机与 iCloud 里的灵感、任务、项目、附件与 Cue 的记忆，无法恢复。Agent 的会话记录不受影响，其他设备会在下次同步时询问你" : {
+    "将删除本机与 iCloud 里的灵感、任务、项目、附件与 Cue 的记忆，无法恢复。Agent 会话记录保留，其他设备同步时会询问你" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ideas, tasks, projects, attachments, and Cue’s memory on this device and in iCloud will be deleted for good. Agent session transcripts aren’t affected. Your other devices will ask you at their next sync."
+            "value" : "This deletes the ideas, tasks, projects, attachments, and Cue’s memory on this device and in iCloud. It can’t be undone. Agent sessions stay; other devices will ask when they sync."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将删除本机与 iCloud 里的灵感、任务、项目、附件与 Cue 的记忆，无法恢复。Agent 的会话记录不受影响，其他设备会在下次同步时询问你"
+            "value" : "将删除本机与 iCloud 里的灵感、任务、项目、附件与 Cue 的记忆，无法恢复。Agent 会话记录保留，其他设备同步时会询问你"
           }
         }
       }
@@ -11932,23 +11865,6 @@
         }
       }
     },
-    "尚未派发：%@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not sent: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有发送：%@"
-          }
-        }
-      }
-    },
     "尚未确认会话已结束" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11961,7 +11877,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未确认会话是否已结束"
+            "value" : "尚未确认会话已结束"
           }
         }
       }
@@ -12698,22 +12614,6 @@
         }
       }
     },
-    "已开启锁屏通知" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lock Screen alerts are on"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已开启锁屏通知"
-          }
-        }
-      }
-    },
     "已归档" : {
       "localizations" : {
         "en" : {
@@ -13194,7 +13094,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在压缩上下文，无需重复操作"
+            "value" : "已经在压缩上下文，这次没有再压"
           }
         }
       }
@@ -13560,7 +13460,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turn on to get Lock Screen alerts when something needs you"
+            "value" : "Lock Screen alerts when something needs you"
           }
         },
         "zh-Hans" : {
@@ -13576,7 +13476,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turn on notifications"
+            "value" : "Turn on"
           }
         },
         "zh-Hans" : {
@@ -13807,7 +13707,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法确认本轮由谁发起，Cue 没有打断"
+            "value" : "当前轮次的来源尚未确认，Cue 没有打断"
           }
         }
       }
@@ -14009,7 +13909,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Thinking…"
+            "value" : "Thinking"
           }
         },
         "zh-Hans" : {
@@ -14116,18 +14016,18 @@
         }
       }
     },
-    "我在你的 Mac 上运行，通过 iCloud 连接手机。" : {
+    "我在你的 Mac 上运行，通过 iCloud 连接你的设备。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I live on your Mac and reach your phone through iCloud."
+            "value" : "I live on your Mac and reach your devices through iCloud."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "我在你的 Mac 上运行，通过 iCloud 连接手机。"
+            "value" : "我在你的 Mac 上运行，通过 iCloud 连接你的设备。"
           }
         }
       }
@@ -14192,7 +14092,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "我启动失败了：%@\n我会自动重试；给我发条消息，我会马上重试。"
+            "value" : "我起不来了：%@\n我隔一阵会自己再试；你发条消息，我马上再试。"
           }
         }
       }
@@ -14865,22 +14765,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "把最近日志发到 Mac"
-          }
-        }
-      }
-    },
-    "把本机数据传回 iCloud" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Upload this device’s data"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "把本机数据传回 iCloud"
           }
         }
       }
@@ -15597,18 +15481,18 @@
         }
       }
     },
-    "改在这台 Mac 运行" : {
+    "改在这台运行" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Run on this Mac"
+            "value" : "Run here"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "改在这台 Mac 运行"
+            "value" : "改在这台运行"
           }
         }
       }
@@ -15705,7 +15589,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "整理后文件又有改动，没有撤销"
+            "value" : "整理之后这些文件又改过，没有撤销"
           }
         }
       }
@@ -15758,6 +15642,22 @@
         }
       }
     },
+    "整理后所有 Agent 共用 %@ 的规则" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidying up shares %@’s rules with every agent"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "整理后所有 Agent 共用 %@ 的规则"
+          }
+        }
+      }
+    },
     "整理后所有 Agent 都能用：%@" : {
       "localizations" : {
         "en" : {
@@ -15795,29 +15695,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tidying up moves them to the Trash: %@"
+            "value" : "Goes to the Trash when you tidy up: %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "整理后移到废纸篓：%@"
-          }
-        }
-      }
-    },
-    "整理后，所有 Agent 共用 %@ 现在的规则" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tidying up makes %@’s current rules shared by every agent"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "整理后，所有 Agent 共用 %@ 现在的规则"
           }
         }
       }
@@ -17634,18 +17518,18 @@
         }
       }
     },
-    "有设备删除了全部数据，iCloud 已清空。本机数据还在，同步已暂停" : {
+    "有设备删除了全部数据，iCloud 已清空。本机数据还在" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A device deleted all data, so iCloud is empty. Everything on this device is still here; syncing is paused."
+            "value" : "Another device deleted all data, so iCloud is empty. This device’s data is still here."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "有设备删除了全部数据，iCloud 已清空。本机数据还在，同步已暂停"
+            "value" : "有设备删除了全部数据，iCloud 已清空。本机数据还在"
           }
         }
       }
@@ -19054,7 +18938,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "上一轮没有停下，消息未发出"
+            "value" : "正在做的那一轮没能停下，这句没有发出"
           }
         }
       }
@@ -19160,7 +19044,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Compacting context"
+            "value" : "Compacting"
           }
         },
         "zh-Hans" : {
@@ -19759,7 +19643,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正文里有附件已丢失，无法发送"
+            "value" : "正文里有附件找不到了，无法发送"
           }
         }
       }
@@ -20000,7 +19884,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未找到命令行程序"
+            "value" : "没找到它的命令行程序"
           }
         }
       }
@@ -20017,7 +19901,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "更换 %@ 失败：%@\n已改回 %@。"
+            "value" : "没换成 %1$@：%2$@\n改回 %3$@。"
           }
         }
       }
@@ -20034,7 +19918,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "更换 %@ 失败：%@\n已改回默认模型。"
+            "value" : "没换成 %1$@：%2$@\n改回默认模型。"
           }
         }
       }
@@ -20051,7 +19935,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "更换模型设置失败，消息未发出：%@"
+            "value" : "没换成选好的模型设置，没有发出：%@"
           }
         }
       }
@@ -20456,23 +20340,6 @@
         }
       }
     },
-    "没有能查额度的 Mac" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Mac can check usage"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "没有可查额度的 Mac"
-          }
-        }
-      }
-    },
     "没有选择项目" : {
       "localizations" : {
         "en" : {
@@ -20489,23 +20356,6 @@
         }
       }
     },
-    "没能送达：%@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not delivered: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未送达：%@"
-          }
-        }
-      }
-    },
     "没能问到 Claude Code 此刻开着哪些会话" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20518,7 +20368,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法读取 Claude Code 当前打开的会话"
+            "value" : "没能问到 Claude Code 此刻开着哪些会话"
           }
         }
       }
@@ -21516,7 +21366,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Left for you: %@"
+            "value" : "For you: %@"
           }
         },
         "zh-Hans" : {
@@ -22431,23 +22281,6 @@
         }
       }
     },
-    "等待目标就绪" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Waiting for target"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "等待会话就绪"
-          }
-        }
-      }
-    },
     "等待连接 iCloud" : {
       "localizations" : {
         "en" : {
@@ -22476,7 +22309,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "回答与问题不匹配"
+            "value" : "答案和问题对不上（选项不在列表里，或类型不对）"
           }
         }
       }
@@ -23941,23 +23774,6 @@
         }
       }
     },
-    "请求尚未确认上传，联网后可重试" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Upload unconfirmed. Reconnect and try again."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请求可能没有发出，联网后请重试"
-          }
-        }
-      }
-    },
     "请求已保存" : {
       "localizations" : {
         "en" : {
@@ -24002,7 +23818,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请求已取消，没有发送"
+            "value" : "请求已放弃，尚未派发"
           }
         }
       }
@@ -24815,7 +24631,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac 上已找不到这一步"
+            "value" : "这一步在 Mac 上已经不在了"
           }
         }
       }
@@ -24860,7 +24676,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这一轮 %lld 分钟没有进展，模型可能卡住了"
+            "value" : "这一轮 %lld 分钟没有动静，大脑像是卡住了"
           }
         }
       }
@@ -24985,7 +24801,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这个会话不支持该命令（可能已移除，或只能在终端里使用）"
+            "value" : "这个 Agent 会话里没有这个命令（可能已经被移除，或是只能在终端里用）"
           }
         }
       }
@@ -25098,7 +24914,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这个会话已在其他地方打开（如终端），请先在那里退出"
+            "value" : "这个会话正开在别处（如终端里），先在那里退出再从 CuePad 接着说"
           }
         }
       }
@@ -25115,7 +24931,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "没有可重试的内容：会话正在工作，或上一轮没有出错"
+            "value" : "这个会话现在没有出错的一轮可重跑（它正在工作，或最后一轮不是出错结束的）"
           }
         }
       }
@@ -25180,7 +24996,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这个模型的服务商还没有在这台 Mac 上登录或配置密钥"
+            "value" : "这个模型的提供方在这台 Mac 上还没有登录或配置密钥"
           }
         }
       }
@@ -25213,7 +25029,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CuePad 版本过旧，不支持「%@」，没有执行。请更新 Mac 上的 CuePad"
+            "value" : "这个版本的 CuePad 不认识发送方式「%@」，没有执行（可能来自更新版本，请升级 Mac 上的 CuePad）"
           }
         }
       }
@@ -25294,7 +25110,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这个问题已回答或已失效"
+            "value" : "这个问题已经答过了，或 Agent 已经不在等这个问题"
           }
         }
       }
@@ -25343,7 +25159,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "项目还没有同步到这台 Mac，请稍后重试"
+            "value" : "这个项目还没同步到这台 Mac，稍后再开"
           }
         }
       }
@@ -25392,7 +25208,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这一项已不需要整理"
+            "value" : "这件已经不用整理了"
           }
         }
       }
@@ -25425,7 +25241,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "文件已不存在"
+            "value" : "这份文件已经不在了"
           }
         }
       }
@@ -25490,23 +25306,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这份资料库由更早版本的 CuePad 创建，当前版本无法升级。你的内容没有改动，请导出诊断并发给开发者。"
-          }
-        }
-      }
-    },
-    "这句可能已经交出，不能安全撤回" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This message may already be on its way and can’t be safely withdrawn."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "消息可能已经送达，无法撤回"
           }
         }
       }
@@ -25603,7 +25402,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这台 Mac 上的 CuePad 不支持这种发送方式（%@），请更新"
+            "value" : "这台 Mac 上的 CuePad 不认识这种发送方式（%@），请更新"
           }
         }
       }
@@ -25684,7 +25483,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这台 Mac 已关闭手机遥控，没有执行"
+            "value" : "这台 Mac 关了手机遥控，没有执行"
           }
         }
       }
@@ -26489,6 +26288,22 @@
         }
       }
     },
+    "通知已开启" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications are on"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知已开启"
+          }
+        }
+      }
+    },
     "通话" : {
       "localizations" : {
         "en" : {
@@ -26697,41 +26512,7 @@
         }
       }
     },
-    "那台 Mac 没有写回结果" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "That Mac didn’t report a result"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "那台 Mac 没有返回结果"
-          }
-        }
-      }
-    },
     "那台 Mac 没有回应" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No reply from that Mac"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "那台 Mac 没有回应"
-          }
-        }
-      }
-    },
-    "那台 Mac 没有回音" : {
-      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -26775,23 +26556,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "那台 Mac 离线，消息会在它上线后自动送达"
-          }
-        }
-      }
-    },
-    "那台 Mac 还没回音：它收到撤回时这句还没发出就会撤掉" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Withdrawal requested; waiting for that Mac. The message is withdrawn if it hasn’t been handled yet."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已请求撤回，等待那台 Mac 确认；还没处理的消息会撤回"
           }
         }
       }
@@ -26881,7 +26645,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Restart to apply"
+            "value" : "Reopen the app to apply"
           }
         },
         "zh-Hans" : {
@@ -27320,7 +27084,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法读取模型（%@）"
+            "value" : "问不出模型（%@）"
           }
         }
       }
@@ -27349,7 +27113,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法读取模型（%lld 秒无回应）"
+            "value" : "问不出模型（%lld 秒没回答）"
           }
         }
       }
@@ -27366,7 +27130,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法读取模型（已退出，退出码 %d）"
+            "value" : "问不出模型（没报模型就退出了，退出码 %d）"
           }
         }
       }
@@ -27383,7 +27147,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法读取版本，请稍后重试"
+            "value" : "问版本没有回应，稍后再试"
           }
         }
       }
@@ -27464,7 +27228,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "附件未及时传到这台 Mac"
+            "value" : "附件到期还没传到这台 Mac"
           }
         }
       }
@@ -27481,7 +27245,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "附件未及时传到这台 Mac，未发出，可以重发"
+            "value" : "附件到期还没传到这台 Mac，没有发出，可以重发"
           }
         }
       }
@@ -27498,7 +27262,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "附件下载后仍不在这台 Mac 上，未发出，可以重发"
+            "value" : "附件取过了仍不在这台 Mac 上，没有发出，可以重发"
           }
         }
       }
@@ -27947,7 +27711,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "项目「%@」还没有绑定文件夹"
+            "value" : "项目「%@」还没有绑定文件夹，不知道目录在哪"
           }
         }
       }

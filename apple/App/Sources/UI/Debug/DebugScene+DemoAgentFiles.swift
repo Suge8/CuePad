@@ -18,7 +18,7 @@ extension DebugScene {
         let claude = URL(filePath: claudePath, directoryHint: .isDirectory)
         let pi = URL(filePath: piPath, directoryHint: .isDirectory)
         let codex = URL(filePath: codexPath, directoryHint: .isDirectory)
-        let look = args.agentLibrary, blank = look == "blank", clean = look == "clean" || blank
+        let look = args.agentLibrary, solo = look == "solo", blank = look == "blank" || solo, clean = look == "clean" || blank
         let skills = shared.appending(path: "skills")
 
         func write(_ text: String, _ file: URL) throws {
@@ -57,10 +57,11 @@ extension DebugScene {
         if clean { try link(atlas.appending(path: ".claude/skills/load-test"), to: atlas.appending(path: ".agents/skills/load-test")) }
         try write(DemoAgentLibrary.homepageRules, homepage.appending(path: "AGENTS.md"))
         if !blank { try write(DemoAgentLibrary.sharedRules, rules) }
-        for file in [pi.appending(path: "AGENTS.md"), codex.appending(path: "AGENTS.md")] { try link(file, to: rules) }
+        if solo { try write(DemoAgentLibrary.claudeRules, claude.appending(path: "CLAUDE.md")) }
+        else { for file in [pi.appending(path: "AGENTS.md"), codex.appending(path: "AGENTS.md")] { try link(file, to: rules) } }
         try write(DemoAgentLibrary.piSystem, pi.appending(path: "SYSTEM.md"))
         if clean {
-            try link(claude.appending(path: "rules/AGENTS.md"), to: rules)
+            if !solo { try link(claude.appending(path: "rules/AGENTS.md"), to: rules) }
             try link(homepage.appending(path: "CLAUDE.md"), to: homepage.appending(path: "AGENTS.md"))
             return
         }

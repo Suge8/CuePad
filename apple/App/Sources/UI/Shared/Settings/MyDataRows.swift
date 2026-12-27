@@ -176,7 +176,7 @@ private struct EraseRow: View {
 
     private var consequence: String {
         switch scope {
-        case .withCloud: String(localized: "将删除本机与 iCloud 里的灵感、任务、项目、附件与 Cue 的记忆，无法恢复。Agent 的会话记录不受影响，其他设备会在下次同步时询问你")
+        case .withCloud: String(localized: "将删除本机与 iCloud 里的灵感、任务、项目、附件与 Cue 的记忆，无法恢复。Agent 会话记录保留，其他设备同步时会询问你")
         case .notSyncing: String(localized: "iCloud 未同步，只删除本机的灵感、任务、项目、附件与 Cue 的记忆，无法恢复。iCloud 里如有数据，请登录对应账号再删除")
         case .accountSwitched: String(localized: "iCloud 账号已更换，只清除本机的灵感、任务、项目、附件与 Cue 的记忆，未上传的无法恢复。之后会换成当前账号的内容")
         }

@@ -64,7 +64,7 @@ enum CueGuide: Equatable {
             [Line(text: String(localized: "你有多台 Mac，请选一台让我运行。"))]
         #if os(iOS)
         case .offline(let status):
-            [Line(text: String(localized: "我在你的 Mac 上运行，通过 iCloud 连接手机。")), Line(text: SyncSummary(status).title, detail: SyncSummary(status).detail)]
+            [Line(text: String(localized: "我在你的 Mac 上运行，通过 iCloud 连接你的设备。")), Line(text: SyncSummary(status).title, detail: SyncSummary(status).detail)]
         case .install:
             [Line(text: String(localized: "我在你的 Mac 上运行，替你照看 Agent。")), Line(text: String(localized: "在 Mac 上安装 CuePad，登录同一个 iCloud，就能找到我。"))]
         case .agents(let mac):

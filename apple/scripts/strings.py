@@ -27,9 +27,8 @@ APP_TARGETS = ("CuePad", "CuePadWidget", "CuePadShare", "CuePadNotify")  # 测�
 # 界面上不用的词 → 改成什么
 BANNED = {"可不填": "占位字不写这三个字，能不能空着由提交钮亮不亮说", "在跑": "正在干活写“工作中”，没休眠的会话写“开着”",
           "推进中": "看板的列与任务的状态写“进行中”，“推进”只是交给 Cue 的一档", "结束会话": "让会话歇下写“休眠”", "活预览": "写“预览”",
-          "没能": "结果写“…失败：原因”，做不到写“无法…”", "这会儿": "写“暂时”", "开工": "写“开始”", "歇着": "写“空闲”",
-          "大脑": "写“模型”", "派发": "写“发送”", "观测": "写“更新”，没有数时写“暂无数据”", "用量": "写“额度”", "打电话": "写“通话”",
-          "会话条": "写“侧栏”", "取回": "写“恢复”", "撤不回": "写“无法撤回”", "连不上": "写“无法连接”", "叫醒": "写“唤醒”"}
+          "大脑": "代码里的叫法，界面写“模型”", "会话条": "代码里的叫法，界面写“侧栏”", "派发": "代码里的叫法，界面写“发送”",
+          "观测": "代码里的叫法，界面写“更新”，没有数时写“暂无数据”"}
 HAN = re.compile(r"[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]")
 SPEC = re.compile(r"%(?:\d+\$)?[-+ 0#]*\d*(?:\.\d+)?(?:hh|h|ll|l|q|z|t|j|L)?([@dDiuUxXoOfeEgGcCsSpaA%])")
 def intermediates(config):
@@ -78,8 +77,8 @@ def english(entry):
 
 
 def retired(entry):
-    """代码里已经没有、但旧版写进库里的句子（ShownText 存的是键）：留着译文，各端才显示得出。xcstringstool 只清 stale 的，标 manual 的不动。
-    改 ShownText 的原文时，旧键在目录里标 extractionState manual，中文值写新的说法；直接删掉，英文界面的旧消息就露出中文。"""
+    """代码里已经没有、但库里或旧版 Mac 还会写来的句子（ShownText 存的是键）：原来那条不动，只标 extractionState manual，sync 就不删。
+    删掉了，英文界面的旧消息露出中文；中文界面照旧，键就是原文。"""
     return entry.get("extractionState") == "manual"
 
 
@@ -141,8 +140,11 @@ def sync():
     for table in CATALOGS:
         catalog = load(table)
         strings = catalog["strings"]
-        for key in [k for k, e in strings.items() if e.get("extractionState") == "stale"]:
+        gone = [k for k, e in strings.items() if e.get("extractionState") == "stale"]
+        for key in gone:
             del strings[key]
+        if gone:
+            print("代码里没有了，删掉：" + "".join(f"「{k}」" for k in gone) + "。其中是 ShownText 的要留（见 retired）")
         for key, entry in strings.items():
             keep_source(key, entry)
             if not HAN.search(key) and not english(entry):

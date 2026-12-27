@@ -20,7 +20,7 @@ extension Workspace {
             guard let global = library.instruction(.global), global.hash != nil else {
                 return TidyFact(
                     problem: String(localized: "没有共用的全局规则"),
-                    plan: String(localized: "整理后，所有 Agent 共用 \(tidy.writers.named) 现在的规则"))
+                    plan: String(localized: "整理后所有 Agent 共用 \(tidy.writers.named) 的规则"))
             }
             let unseen = library.unseen(global)
             let agents = AgentKind.allCases.filter { tidy.writers.contains($0) || unseen.contains($0) }
