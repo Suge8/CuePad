@@ -34,9 +34,6 @@ extension CueTools {
     case "note":
       let source: CueLineSource = args.bool("his") == true ? .you : .cue
       let replaced = try await replaced(args)
-      if let schedule = replaced.first(where: { $0.remindAt != nil }) {
-        throw Failure("\(schedule.id.uuidString.lowercased()) 是定时，不能替换：改定时先 forget 它再 remind")
-      }
       let pin = args.bool("pin") ?? replaced.contains { $0.pinned }
       let line = try await store.noteCueLine(
         try args.required("text"), source: source, pinned: pin, replacing: replaced.map(\.id))
@@ -138,6 +135,7 @@ extension CueTools {
     for ref in refs {
       let hit = try await line(ref)
       guard hit.deletedAt == nil else { throw Failure("\(hit.id.uuidString.lowercased()) 已经忘掉了") }
+      guard hit.remindAt == nil else { throw Failure("\(hit.id.uuidString.lowercased()) 是定时，不能替换：改定时先 forget 它再 remind") }
       if !found.contains(where: { $0.id == hit.id }) { found.append(hit) }
     }
     return found

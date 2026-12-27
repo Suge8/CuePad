@@ -19,6 +19,24 @@ extension CueHostTests {
         await rig.stop()
     }
 
+    @Test func 一轮在跑时忘掉一条重点又撤销_不白换一次大脑() async throws {
+        let rig = try await Rig(prepare: { try await $0.store.noteCueLine("先给结论", source: .you, pinned: true) })
+        let keeper = try #require(rig.services.cue.keeper), workspace = Workspace(services: rig.services)
+        let line = try #require(try await rig.store.cueMemory(pinned: true).first)
+        try await rig.say("请等我放行")
+        try await eventually("这一轮停在模型那里") { rig.model.holding }
+        let shift = keeper.shifts
+        workspace.forgetMemory(line.id)
+        try await eventually("忘掉了，能撤销") { workspace.notice?.action != nil }
+        try await #require(workspace.notice?.action).run(workspace)
+        try await eventually("找回来了") { try await rig.store.cueMemory(pinned: true).map(\.id) == [line.id] }
+        rig.model.release()
+        try await rig.roundDone()
+        try await rig.reconciled()
+        #expect(keeper.shifts == shift)
+        await rig.stop()
+    }
+
     @Test func 一轮在跑时他问以前的事_插进去的那段带上查到的会话回复() async throws {
         let rig = try await Rig()
         try await Self.handedBack(rig, "出依赖升级清单", in: "remote-deps", ["Node 20 已经结束维护，建议把 CI 与部署的 Node 升到 22。"])

@@ -15,10 +15,7 @@ extension CueStore {
     guard !text.isEmpty else { throw CueStoreError.blankTaskContent }
     guard CueMemoryLine.fits(text) else { throw CueStoreError.memoryLineTooLong(CueMemoryLine.maxBytes) }
     return try write {
-      for id in replacing {
-        guard let old = try find(CueMemoryLine.self, id), old.deletedAt == nil, old.remindAt == nil else { throw CueStoreError.notFound }
-      }
-      try forget(replacing)
+      try supersede(replacing)
       return try insertLine(text, source: source, pinned: pinned, remindAt: remindAt, repeats: repeats, task: task)
     }
   }
@@ -126,6 +123,13 @@ extension CueStore {
     let ended = try db.query("SELECT id FROM cueLines WHERE \(condition)", [now, argument]) { $0.uuid(0) }
     try db.run("UPDATE cueLines SET deletedAt = ?1, modifiedAt = ?1 WHERE \(condition)", [now, argument])
     return ended
+  }
+
+  func supersede(_ lines: [UUID]) throws {
+    for id in lines {
+      guard let old = try find(CueMemoryLine.self, id), old.deletedAt == nil, old.remindAt == nil else { throw CueStoreError.notFound }
+    }
+    try forget(lines)
   }
 
   func forget(_ lines: [UUID]) throws {

@@ -31,7 +31,7 @@ extension CueKeeper {
     struct Shift {
         let id: Int
         let brain: any HostedSession
-        let pinned: [CueMemoryLine]
+        let pinned: [UUID]
         var primed = false
         let startedAt: Date
         var turn: Turn?
