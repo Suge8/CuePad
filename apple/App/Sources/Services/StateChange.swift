@@ -21,10 +21,11 @@ nonisolated struct StateChange: Equatable, Sendable {
         return changes.compactMap { flight -> StateChange? in
             guard case .task(let work) = flight, let column = after.column(of: flight), let item = after.item(work) else { return nil }
             let session = held[flight]?.session ?? item.agent?.state, was = moved[flight]
+            let given = handed.contains { $0.sessionID == session?.sessionID }
             let kind: Kind? = switch column {
             case .done: .done
             // 还是做完前的那一停，也不是 Cue 刚交来的：撤销、重开，不是又问了、又答了一次
-            case .waiting where was == .done && session?.stateSince == before.item(work)?.agent?.state.stateSince && !handed.contains(where: { $0.sessionID == session?.sessionID }): .reopened
+            case .waiting where was == .done && session?.stateSince == before.item(work)?.agent?.state.stateSince && !given: .reopened
             case .waiting:
                 switch session?.state {
                 case .known(.waitingForUser): .asks
@@ -35,6 +36,8 @@ nonisolated struct StateChange: Equatable, Sendable {
             case .todo: was == .done ? .reopened : nil
             }
             guard let kind else { return nil }
+            // Cue 现在交来的可能是早就停下的一条：交过来就是刚才，算它那台的
+            if given, column == .waiting { return StateChange(work: work, kind: kind, at: .now, host: new.cueRead.digest.hostID) }
             let at = kind == .done ? item.task.completedAt : kind == .reopened ? item.task.modifiedAt : session?.stateSince ?? item.task.startedAt
             return StateChange(work: work, kind: kind, at: at ?? .now, host: kind == .done || kind == .reopened ? nil : session?.hostID)
         }
