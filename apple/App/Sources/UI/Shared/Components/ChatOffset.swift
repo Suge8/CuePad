@@ -56,7 +56,6 @@ nonisolated final class ChatOffset: Sendable {
     var end: CGFloat { now.end }
     var newest: CGFloat { now.newest }
     var near: Bool { now.near }
-    var past: Bool { now.past }
     var container: CGFloat { now.container }
 
     /// 露着 `seen` 这一片、内容高 `total`（其中浮着的那块占 `floating`）：记下来，报出读数
