@@ -44,7 +44,7 @@ final class ChatDerived {
         self.key = key
         let outgoing = Chat.outgoing(digest.deliveries, messages: digest.messages)
         let entries = Chat.entries(
-            digest.messages, previews: digest.previews, deliveries: digest.deliveries, outgoing: outgoing, origins: key.origins, callers: key.callers, calls: key.calls, at: moment)
+            digest.messages, previews: digest.previews, outgoing: outgoing, origins: key.origins, callers: key.callers, calls: key.calls, at: moment)
         var (items, folded) = Chat.folded(entries, keeping: away ? noted : shown.union(noted))
         let tidied = facts.tidied + (shown.isDisjoint(with: folded) && (spoken.isEmpty || !away) ? 0 : 1)
         if away {

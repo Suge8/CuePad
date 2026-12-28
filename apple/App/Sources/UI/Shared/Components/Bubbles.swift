@@ -44,9 +44,7 @@ struct UserBubble: View {
     var fromCue = false
     var caller: ChatCaller?
     var marksTransit = true
-    var fadesIn = true
     var quote: BubbleQuote?
-    var said: UUID?
     var actions: MessageActions?
     var acts = Acts.platform
     @Environment(\.sendFlight) private var flight
@@ -65,7 +63,7 @@ struct UserBubble: View {
                         id: id, text: skill?.line ?? text, look: look, trip: trip, fromCue: fromCue, caller: caller, foldedLines: Self.foldedLines,
                         quote: quote)
                     .tripMark(images.isEmpty && parts.files.isEmpty ? mark : .arrived, above: look.padding.bottom)
-                    .flightLanding(plain && flight?.carries(said) == true ? flight : nil, look: look, opacity: trip.opacity)
+                    .flightLanding(plain && flight?.carries(id) == true ? flight : nil, look: look, opacity: trip.opacity)
                 }
                 if let skill, !skill.body.isEmpty { SkillBody(skill: skill) }
                 if !images.isEmpty { ChatImages(hashes: images, trip: trip).tripMark(parts.files.isEmpty ? mark : .arrived, above: 0) }
@@ -79,7 +77,7 @@ struct UserBubble: View {
         #if os(macOS)
         .gapBar(acts == .bar ? actions : nil)
         #endif
-        .transition(fadesIn ? .arrival : .identity)
+        .transition(.arrival)
     }
 }
 

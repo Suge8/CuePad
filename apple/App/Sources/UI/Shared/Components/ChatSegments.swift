@@ -22,7 +22,7 @@ struct ChatSegments<Item: Identifiable, Segment: View>: View where Item.ID == UU
     let size: Int
     var spare = 1
     /// 到的时候等上面让开再淡入的那几种（`AnyTransition.arrival`）。新到的正好起了一段时这一段是整段插进来的，段里各条自己的进场不播，
-    /// 它实着从终位下方滑上来、压着留在原处的角色过：末尾新到的段（排在排过的段后面、自己还没排过）里有这种的，整段照它的进场来。
+    /// 它实着从终位下方滑上来、压着留在原处的角色过：末尾新到的段（排在排过的段后面、自己还没排过）里有新到的这种，整段照它的进场来。
     /// 往上翻排开的段在排过的段前面，不算。
     var arrivesLate: (Item) -> Bool = { _ in false }
     @ViewBuilder let segment: (ArraySlice<Item>) -> Segment
@@ -47,7 +47,7 @@ struct ChatSegments<Item: Identifiable, Segment: View>: View where Item.ID == UU
         let laid = anchor?.laidRuns ?? [], firstLaid = runs.firstIndex { laid.contains($0.id) } ?? runs.count
         let blanks = anchor?.blanks(runs.map { ($0.id, items[$0.range].map(\.id)) }) ?? []
         ForEach(runs) { run in
-            let arrives = run.index > firstLaid && !laid.contains(run.id) && items[run.range].contains(where: arrivesLate)
+            let arrives = run.index > firstLaid && !laid.contains(run.id) && items[run.range].contains { arrivesLate($0) && anchor?.laid($0.id) == false }
             let real = shown.contains { abs($0 - run.index) <= spare }
             cell(run, blank: real || blanks.isEmpty ? nil : blanks[run.index])
                 .transition(.asymmetric(insertion: arrives ? .arrival : .identity, removal: .identity))

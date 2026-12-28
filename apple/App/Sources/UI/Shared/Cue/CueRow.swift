@@ -84,9 +84,10 @@ struct CueRow: View, Equatable {
         let cue = workspace.cue
         switch row {
         case .you(let message):
-            SpeechBubble(said: .cue(message, host: cue.hostID), box: Bindable(cue).draft, showsDelivered: delivered, look: .cue(joined: joined), acts: acts) { _ in
-                MessageActions(text: message.text, kind: .cue)
-            }
+            SpeechBubble(
+                id: message.id, text: message.text, underway: SpeechBubble.Underway(said: .cue(message, host: cue.hostID), box: Bindable(cue).draft),
+                showsDelivered: delivered, look: .cue(joined: joined), acts: acts
+            ) { _ in MessageActions(text: message.text, kind: .cue) }
         case .cue(let message, let task):
             CueSays(message: message, task: task, shots: shots, open: { opened = $0 }, joined: joined, bar: bar, reveal: settled ? .landed : .newest)
         case .result(let message, let task):

@@ -166,14 +166,7 @@ private struct ChatSegment: View, Equatable {
 
     @ViewBuilder private func row(_ entry: ChatEntry, last: Bool) -> some View {
         switch entry.role {
-        case .user:
-            UserBubble(
-                id: entry.id, stored: entry.text, look: .session, fromCue: entry.fromCue, caller: entry.caller, fadesIn: entry.arrivesLate,
-                said: entry.replaces, actions: MessageActions(text: SkillCall.shown(entry.text), kind: .mine, session: MessageSession(session))
-            )
-                .padding(.top, Self.turnGap)
-        case .outgoing(let request):
-            outgoing(request, caller: entry.caller, marksTransit: last).padding(.top, Self.turnGap)
+        case .user, .outgoing: speech(entry, marksTransit: last).padding(.top, Self.turnGap)
         case .answer:
             AnswerBubble(
                 id: entry.id, answer: entry.text, quote: entry.question.map { BubbleQuote(text: $0) }, look: .session,
@@ -203,12 +196,19 @@ private struct ChatSegment: View, Equatable {
 
 
 extension ChatSegment {
-    private func outgoing(_ request: DeliveryRequest, caller: ChatCaller?, marksTransit: Bool) -> some View {
-        let session = session, said = Said.request(request), box = services.settings.replyDraftBinding(for: session.id)
-        return SpeechBubble(said: said, box: box, session: session, fromCue: request.isFromCue, caller: caller, marksTransit: marksTransit, look: .session) { trip in
-            MessageActions(
-                text: request.content, kind: trip.unconfirmedReason == nil ? .outgoing(failed: trip.failure != nil) : .unconfirmed, session: MessageSession(session),
-                resend: { workspace.resend(said, restoringInto: box) }, remove: { workspace.remove(said) })
+    private func speech(_ entry: ChatEntry, marksTransit: Bool) -> some View {
+        let session = session
+        let underway: SpeechBubble.Underway? = if case .outgoing(let request) = entry.role {
+            SpeechBubble.Underway(said: .request(request), box: services.settings.replyDraftBinding(for: session.id))
+        } else { nil }
+        return SpeechBubble(
+            id: entry.id, text: entry.text, underway: underway, session: session, fromCue: entry.fromCue, caller: entry.caller, marksTransit: marksTransit,
+            look: .session, arrivesLate: entry.arrivesLate
+        ) { trip in
+            guard let underway, let trip else { return MessageActions(text: SkillCall.shown(entry.text), kind: .mine, session: MessageSession(session)) }
+            return MessageActions(
+                text: entry.text, kind: trip.unconfirmedReason == nil ? .outgoing(failed: trip.failure != nil) : .unconfirmed, session: MessageSession(session),
+                resend: { workspace.resend(underway.said, restoringInto: underway.box) }, remove: { workspace.remove(underway.said) })
         }
     }
 }

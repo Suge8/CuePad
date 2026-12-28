@@ -19,6 +19,7 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
         }
     }
 
+    /// 你说的一句按请求的编号认，落库后也是：从在途到落下，对话里始终是同一条，点开着的不合上，滚动区也认得出它还在原处
     let id: UUID
     let role: Role
     let text: String
@@ -35,8 +36,6 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
     var fromCue = false
     /// 叫它来帮忙的那条会话说的（`cuepad call`）：气泡上标出是哪一条，点过去。
     var caller: ChatCaller?
-    /// 你说的这句在途时已经作为请求（`outgoing`）摆在对话里：落库后换成的这一条接在同一处，不再淡入一遍；还在飞的话按请求的编号接着认领（`SendFlight`）。
-    var replaces: UUID?
 
     /// 你自己说的：Cue 代发的、叫它来的会话说的不算
     var isMine: Bool { role.speaker == .you && !fromCue && caller == nil }
@@ -44,7 +43,7 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
     /// 到的时候等上面让开、再在终位淡入（`AnyTransition.arrival`）：别处发来的一句、一轮被停下的那行字。
     var arrivesLate: Bool {
         switch role {
-        case .user: replaces == nil
+        case .user: true
         case .notice(let notice): !notice.changesContext
         default: false
         }
@@ -100,7 +99,7 @@ private nonisolated enum Timed {
 nonisolated enum Chat {
     /// `origins`：你的话里不是他说的那几句是谁说的（`CueStore.deliveryOrigins`）；`callers`：叫它来的会话叫什么。
     static func entries(
-        _ messages: [ChatMessage], previews: [PreviewItem], deliveries: [DeliveryRequest], outgoing: [DeliveryRequest], origins: [UUID: DeliveryOrigin],
+        _ messages: [ChatMessage], previews: [PreviewItem], outgoing: [DeliveryRequest], origins: [UUID: DeliveryOrigin],
         callers: [String: String], calls: [HelperCall] = [], at moment: Speech.Moment
     ) -> [ChatEntry] {
         let tail = outgoing.firstIndex { Speech.trip($0, at: moment).failure == nil } ?? outgoing.endIndex
@@ -108,7 +107,6 @@ nonisolated enum Chat {
         let batches = previews.map { (at: $0.createdAt, key: $0.id.uuidString, item: Timed.preview($0)) }
         let stranded = outgoing[..<tail].map { (at: $0.createdAt, key: $0.id.uuidString, item: Timed.stranded($0)) }
         var waiting = (answers + batches + stranded).sorted { ($0.at, $0.key) < ($1.at, $1.key) }.map(\.item)[...]
-        let requested = Set(deliveries.map(\.id))
         let helpers = Dictionary(grouping: calls, by: \.ticket)
         var entries: [ChatEntry] = [], asked: Date?
         func place(before time: Date?) {
@@ -134,9 +132,9 @@ nonisolated enum Chat {
             if role == .user { asked = message.at }
             let origin = message.origin(origins)
             entries.append(ChatEntry(
-                id: message.id, role: role, text: message.text, at: message.at, took: role == .pi ? asked.map(message.at.timeIntervalSince) : nil,
-                tools: message.storedTools, fromCue: origin == .cue, caller: ChatCaller(origin, names: callers),
-                replaces: message.deliveryID.flatMap { requested.contains($0) ? $0 : nil }))
+                id: message.deliveryID ?? message.id, role: role, text: message.text, at: message.at,
+                took: role == .pi ? asked.map(message.at.timeIntervalSince) : nil,
+                tools: message.storedTools, fromCue: origin == .cue, caller: ChatCaller(origin, names: callers)))
             if let ticket = message.deliveryID { entries += (helpers[ticket] ?? []).map { ChatEntry(id: $0.id, role: .call($0), text: $0.asked) } }
         }
         place(before: nil)
