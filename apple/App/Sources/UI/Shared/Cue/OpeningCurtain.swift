@@ -3,6 +3,7 @@ import SwiftUI
 /// 盖在窗口上的三层：墨色（开门时换成一格格散开的逐帧图）、光（点阵屏与字标，`OpeningLight`；开门时跟着墨色一格格碎掉）与 Cue。
 /// Cue 的图四边带出一圈（`CueLineFace.bleed`）：层比取景大这一圈，锚在脚下那条边上，挪动、缩放都照取景算。
 final class OpeningCurtain {
+    let root: CALayer
     private let canvas = CALayer()
     private let veil = CALayer()
     private let light = CALayer()
@@ -11,13 +12,19 @@ final class OpeningCurtain {
     private let figure = CALayer()
     private let world: CALayer?
     private let standing: CGImage
+    private var filled: CGSize
+
+    /// 整幕放大了几倍
+    private(set) var zoom: CGFloat = 1
 
     /// Cue 在墨色上等门开时一呼一吸地浮着（启动屏上它是静的，从原位起步，接缝看不出）。
     private static let breath = (rise: CGFloat(3), period: 1.4)
 
     init(root: CALayer, world: CALayer?, ink: CGColor, cue: CGImage, stage: OpeningDoor.Stage, mark still: CGImage, up: CGFloat, breathes: Bool) {
+        self.root = root
         self.world = world
         standing = cue
+        filled = root.bounds.size
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         canvas.frame = root.bounds
@@ -52,6 +59,21 @@ final class OpeningCurtain {
         root.addSublayer(canvas)
         CATransaction.commit()
     }
+
+    var fills: Bool { filled == root.bounds.size }
+
+    /// 整幕是按起步那一刻的窗口画好的一张：窗口变大就等比放大、变小就裁掉四边，一直铺满、居中。
+    func fill() {
+        filled = root.bounds.size
+        zoom = max(1, filled.width / canvas.bounds.width, filled.height / canvas.bounds.height)
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        canvas.position = CGPoint(x: root.bounds.midX, y: root.bounds.midY)
+        canvas.transform = CATransform3DMakeScale(zoom, zoom, 1)
+        CATransaction.commit()
+    }
+
+    func convert(_ frame: CGRect) -> CGRect { canvas.convert(frame, from: root) }
 
     /// 点阵屏亮起来：从第 0 帧（一格不亮、字米白，与启动图接上）放到最后一帧停住。
     func glow(_ frames: OpeningLight.Frames) {
@@ -162,7 +184,12 @@ final class OpeningCurtain {
         remove()
     }
 
-    func remove() { canvas.removeFromSuperlayer() }
+    /// 门正开着也当场撤掉：动画一摘，`open` 就回来。
+    func remove() {
+        canvas.removeFromSuperlayer()
+        for layer in [veil, light.mask, figure] { layer?.removeAllAnimations() }
+        world?.removeAnimation(forKey: "transform")
+    }
 
     private func add(_ layer: CALayer, _ keyPath: String, _ values: [Any], holds: Bool = true) {
         let animation = CAKeyframeAnimation(keyPath: keyPath)
