@@ -67,7 +67,17 @@ final class DshRig {
 
     /// 开好会话，斜杠命令的清单也到了
     func open(_ token: String) async throws -> Session.ID {
-        let id = try await runtime.open(in: work, launchToken: token, name: nil, model: model, thinking: nil)
+        try await listed(try await runtime.open(in: work, launchToken: token, name: nil, model: model, thinking: nil))
+    }
+
+    /// 等它的进程退了，再打开这个会话
+    func reopen(_ session: Session) async throws -> Session.ID {
+        try await eventually("进程退了") { bridge.session(sessionID: session.sessionID) == nil }
+        let file = try #require(session.sessionFile).path
+        return try await listed(try await runtime.resume(IndexedSession(id: session.sessionID, path: file, cwd: work.path, lastActivityAt: .now, agent: .dsh)))
+    }
+
+    private func listed(_ id: Session.ID) async throws -> Session.ID {
         try await eventually("斜杠命令的清单到了") { bridge.session(id: id)?.commands.isEmpty == false }
         return id
     }
@@ -80,7 +90,7 @@ final class DshRig {
 
     func release(_ name: String) throws { try Data().write(to: work.appending(path: "\(name)-released")) }
 
-    /// 他自己装了个插件，每一步之前都要等：`release("step")` 才放行，`step-fails` 出现就出错，`step-vetoed` 出现就不许它看。
+    /// 他自己装了个插件，每一步之前都要等：`release("step")` 才放行，`step-fails` 出现就出错，`step-vetoed` 出现就不许它看（`step-returned` 也在就放回收件箱）。
     /// 上下文快满时先压缩也是这样等着：话收下了，它还没读到
     func holdsEveryStep() throws {
         let plugin = root.appending(path: "hold.mjs"), home = root.appending(path: "dsh")
@@ -88,10 +98,13 @@ final class DshRig {
             import { existsSync } from "node:fs";
             export const name = "hold";
             export function apply(ctx) {
-              ctx.on("agent/pre-step", async ({ signal }, next) => {
+              ctx.on("agent/pre-step", async ({ agent, messages, signal }, next) => {
                 while (!existsSync("step-released")) {
                   if (existsSync("step-fails")) throw new Error("no luck today");
-                  if (existsSync("step-vetoed")) return { kind: "reject" };
+                  if (existsSync("step-vetoed")) {
+                    if (existsSync("step-returned")) agent.inbox.splice("next-step", 0, 0, messages);
+                    return { kind: "reject" };
+                  }
                   await new Promise((done) => setTimeout(done, 10));
                   signal.throwIfAborted();
                 }

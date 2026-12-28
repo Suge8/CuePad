@@ -13,7 +13,7 @@ import Foundation
 ///   `assistant/message` 的文字块是说的一段，最后一段在这一轮结束时成为回答；`tool/call`、`tool/result` 记工具活动；
 /// - 你的话它从收件箱取走就算进对话，不等 `user/message`：中间它可能先压缩很久，没压成、被停下、进程退出了就一直没读到。
 ///   收件箱（`agent/inbox/spliced`）是各队列一次次增删：从 `start` 起移出 `removedCount` 条、放进 `inserted`；移出时没写 `outcome: canceled` 的是它取走的。
-///   `compaction/end` 没出错是压缩；`session/title` 是会话名：来源是 `user` 的（你或 CuePad 改的）是你起的，dsh 自己起的（首句占位或标题模型给的）在你没起过时算。
+///   `command/run` 是停止那条命令（`dsh-cuepad-work.mjs` 的 `stopping`）的，那一轮没迈步也算停下；`compaction/end` 没出错是压缩；`session/title` 是会话名：来源是 `user` 的（你或 CuePad 改的）是你起的，dsh 自己起的（首句占位或标题模型给的）在你没起过时算。
 /// - 你的话里的图片是 dsh 附件库里的引用（`<DSH_HOME>/attachments/v1/objects/<前两位>/<sha256>`），按会话文件的位置找到那个 DSH_HOME。
 ///   `tool/result` 的内容块与你的话同一种（图片是引用或内嵌的 base64），工具结果里的图缩小后记在那一步上（`ToolImage`）。
 /// - CuePad 送进去的话在来源里带着投送请求 id（`source.cuepadDelivery`，`dsh-cuepad.mjs`）。旧版插件另记一条 `plugin:cuepad/delivery` {message, delivery}，
@@ -37,10 +37,10 @@ enum DshHistory {
             cp.round?.idle = true
         case "step/start":
             cp.round?.idle = nil
+        case "command/run":
+            if data?.name == "cuepad-stop" { cp.round?.idle = nil }
         case "turn/end":
-            let idle = cp.round?.idle == true
-            if idle, cp.recap.pendingPrompt == nil { return cp.round = nil }
-            if !idle, data?.reason?.kind == "aborted" { cp.interrupted(entry, into: &transcript) } else { cp.answered("", entry, into: &transcript) }
+            if cp.round?.idle != true, data?.reason?.kind == "aborted" { cp.interrupted(entry, into: &transcript) } else { cp.answered("", entry, into: &transcript) }
         case "agent/inbox/spliced":
             guard let data else { return }
             try spliced(data, at: at, into: &cp, transcript: &transcript)

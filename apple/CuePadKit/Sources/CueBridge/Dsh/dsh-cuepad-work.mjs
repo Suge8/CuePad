@@ -9,19 +9,97 @@
 //   `say(compose, by)`：他的一句话，`compose()` 写成 dsh 的消息（图先存好）
 //   `command(execute, by)`：一条命令；它没做成是那一段没做成
 //     两样都是接手：停下会话手上的与目标，子代理接着干；会话歇下了就开始新的一段，还没看到的（子代理交回的结果、上一句）和这句一起看。
-//     开始办了、落了盘才回；没写成、排着时被停下的抛错，在办的那一段照旧。回了它就一定会看：没看到就停下、退出、被杀掉的，和他下一句一起看；
-//     没看到就出错的（上下文快满、没压成），他再说话、再办命令时看
+//     开始办了、落了盘才回；没写成、排着时被停下的抛错，在办的那一段照旧。回了它就一定会看，还没看到就断了的照 `unread` 的账接着看
 //   `stop()`：连子代理一起停，还没看到的、还排着的都不办了；都停了才回
 //   `leave()`：进程要退出了，排着的不办了，之后什么都不再办
-// 只用 dsh 核心的接口（名册、收件箱、会话记录、取消、歇下、每步之前的钩子）；子代理模块的接口跟着版本改名、删减，等子代理交回那一处认不出就不等，不报错。
-// 会话记录只读不写：往对话里插一条不是 dsh 写的，它会认定整份记录坏了，再也打不开这个会话（系统提示没写下时就插进一句，实测如此）。
+// 只用 dsh 核心的接口（名册、收件箱、命令、会话记录、取消、歇下、每步之前的钩子）；子代理模块的接口跟着版本改名、删减，等子代理交回那一处认不出就不等，
+// 不报错。会话记录只读不写：往对话里插一条不是 dsh 写的，它会认定整份记录坏了，再也打不开这个会话（系统提示没写下时就插进一句，实测如此）。
 
 const cancelled = { stopReason: "cancelled" };
 /** 排着时他按了停止，没有办（`DshDialect.dropped`）；开始办了，会话记录却写不进去（`DshDialect.unsaved`） */
 const dropped = -32002, unsaved = -32003;
+/** 停止是一条 dsh 命令（不列给他）：办过哪条命令 dsh 都记着，重开后也认得他停过。`DshHistory` 也认它 */
+export const stopping = "cuepad-stop";
+
+/** 他说的，或命令替他说的（来源上记着投送 id，没有的记着 null）。插进在跑那一轮的（`cuepadNote`）不算 */
+const his = ({ source }) => source.cuepadDelivery !== undefined;
+
+/** 还没看到的账。停下、出错、退出、被杀掉时，它取走了还没看的 dsh 可能就丢了；会话记录里都有，照着一条条记。活着时听着记，重开时从头过一遍，
+    走到的一样：会改变这本账的，记录里都得有（dsh 的计划模式也这样从记录里认自己的命令）。
+      出错了的：他再说话、再办命令时看，歇久了睡过一觉也一样
+      他按了停止：CuePad 交来的（他的话、插进去的）等他再说话时一起看，别的不要了
+      看到一半退出、被杀掉的：都等他再说话 */
+function unread() {
+  /** 收件箱里排着的；取走了、还没写进对话的，这一轮取走的（消息的 id） */
+  const queues = { "next-step": [], "next-turn": [] }, taken = new Map(), batch = new Set();
+  /** 从收件箱清掉的。dsh 退出时也清空它：到重开都没看过、也没好好收过尾的，还算没看 */
+  const cleared = new Map();
+  /** 该它自己接着看的（id），别的等他再说话；按过的停止（命令的 id） */
+  const owing = new Set(), stops = new Set();
+  let ours = true, turning = false, failed = false;
+  /** 归这本账管的。目标的那一轮不管：还要做的，dsh 自己会再排。旧版 CuePad 交来的话没有记号：那时丢下的都了结了，不翻出来 */
+  const mine = (messages) => (ours ? messages.filter(({ source }) => source.kind !== "goal") : []);
+  const waiting = () => [...queues["next-step"], ...queues["next-turn"]];
+  const queued = (id) => waiting().some((message) => message.id === id);
+  const follow = ({ type, data }) => {
+    switch (type) {
+      case "turn/start":
+        turning = true;
+        batch.clear();
+        break;
+      case "agent/inbox/spliced": {
+        const gone = queues[data.target].splice(data.start, data.removedCount ?? 0, ...data.inserted);
+        for (const message of data.inserted) if (message.source.kind === "user") ours = his(message) || message.source.cuepadNote === true;
+        for (const message of mine(data.inserted)) {
+          // 在跑时交到的，本来这一轮接着就会看。歇着时放进来、随下一句捎上的（计划模式的说明）不算
+          if (turning) owing.add(message.id);
+          if (his(message) && !taken.has(message.id)) for (const id of taken.keys()) owing.add(id);
+        }
+        for (const message of mine(gone)) {
+          if (data.outcome === "canceled") cleared.set(message.id, message);
+          else {
+            taken.set(message.id, message);
+            for (const ids of [batch, owing]) ids.add(message.id);
+          }
+        }
+        break;
+      }
+      case "user/message":
+        for (const kept of [taken, owing, cleared]) kept.delete(data.id);
+        break;
+      case "turn/end":
+        turning = false;
+        failed = data.reason.kind === "error";
+        if (["aborted", "error", "interrupted"].includes(data.reason.kind)) break;
+        // 好好收了尾，取走的却没写进对话、也没放回收件箱：别的插件拦下、收走了，不再给它看
+        for (const id of batch) if (!queued(id)) taken.delete(id);
+        cleared.clear();
+        break;
+      // 重开了；上回做到一半的那一轮，dsh 先补一条 `turn/end`
+      case "session/end-seed":
+        for (const message of [...cleared.values(), ...waiting()]) if (owing.has(message.id)) taken.set(message.id, message);
+        if (!failed) owing.clear();
+        break;
+      // 停止：按下时、停好时各过一遍，停的这会儿交来的也不要
+      case "command/run":
+      case "command/done":
+        if (data.name === stopping) stops.add(data.commandId);
+        if (!stops.has(data.commandId)) break;
+        owing.clear();
+        for (const message of waiting()) taken.set(message.id, message);
+        for (const [id, { source }] of taken) if (source.kind !== "user") taken.delete(id);
+    }
+  };
+  return {
+    follow,
+    /** 该它自己接着看的：排在收件箱里的；取走了没看成的 */
+    due: () => waiting().filter(({ id }) => owing.has(id)),
+    lost: () => [...taken.values()].filter(({ id }) => owing.has(id) && !queued(id)),
+  };
+}
 
 export function inProgress(ctx, report) {
-  let main;
+  let main, book;
   /** 在办的这一段，歇着就没有。`work`：开头的那句话或那条命令办得怎样；`by`、`asks` 见上 */
   let run;
   /** 最近一轮怎么收的尾；目标为什么做不下去 */
@@ -42,48 +120,17 @@ export function inProgress(ctx, report) {
     return place;
   };
 
-  /** 收件箱里排着的；`taken`：取走了、还没写进对话的。停下、出错、退出时 dsh 可能把取走的丢了，记录里都有：照着一条条算，重开了也接得上 */
-  let queues;
-  const taken = new Map();
-  /** 要它自己接着看的（消息的 id）：它在跑时交到的，本来这一轮接着就会看；取走过的。歇着时放进来、随下一句捎上的（计划模式的说明）不算 */
-  const owing = new Set();
-  const waiting = () => new Map([...queues["next-step"], ...queues["next-turn"]].map((message) => [message.id, message]));
-  const follow = ({ type, data }) => {
-    switch (type) {
-      case "agent/inbox/spliced": {
-        const gone = queues[data.target].splice(data.start, data.removedCount ?? 0, ...data.inserted);
-        if (data.outcome !== "canceled") for (const message of gone) {
-          taken.set(message.id, message);
-          owing.add(message.id);
-        }
-        if (main.status === "running") for (const { id } of data.inserted) owing.add(id);
-        break;
-      }
-      case "user/message":
-        for (const kept of [taken, owing]) kept.delete(data.id);
-        break;
-      case "turn/end": {
-        last = data.reason;
-        if (["aborted", "error", "interrupted"].includes(last.kind)) break;
-        // 好好收了尾，该看的却没看、也不在收件箱里：别的插件拦下、收走了，或旧版停下时丢掉的，不再给它看
-        const kept = waiting();
-        for (const id of owing) if (!kept.has(id)) taken.delete(id);
-      }
-    }
-  };
-  ctx.on("session/event", (session, event) => { if (session === main?.session) follow(event); });
-  /** 出错的那一轮不自己重来：还没请求模型就出错的会一直转圈 */
-  const owed = () => last?.kind !== "error" && [...waiting().keys()].some((id) => owing.has(id));
-  /** 取走了没看成的放回去，排在最前 */
-  const putBack = () => {
-    const kept = waiting();
-    for (const message of [...taken.values()].reverse()) if (!kept.has(message.id)) main.inbox.prepend("next-step", message);
-  };
-  /** 停下过、退出过：都不自己接着看了。他说过的留着，和下一句一起看；别的不要了 */
-  const keepHis = () => {
-    owing.clear();
-    for (const [id, { source }] of taken) if (source.kind !== "user") taken.delete(id);
-  };
+  ctx.on("session/event", (session, event) => {
+    if (session !== main?.session) return;
+    book.follow(event);
+    if (event.type === "turn/end") last = event.data.reason;
+  });
+  /** 取走了没看成的放回收件箱，排在最前 */
+  const putBack = () => main.inbox.splice("next-step", 0, 0, book.lost());
+  // 他又说话了（命令替他说的也是）：等着的放到这句前面，一起看
+  ctx.on("agent/inbox/inserted", ({ agent, message }) => { if (agent === main && his(message)) putBack(); });
+  /** 要叫醒它接着看的一句。出错了不自己重来：等他再说话、再办命令 */
+  const owed = () => (last?.kind === "error" ? undefined : book.due().at(-1));
   ctx.on("goal/changed", ({ agent, change }) => {
     if (agent === main) blocked = change.operation === "block" ? change.goal.blockedReason : undefined;
   });
@@ -142,18 +189,20 @@ export function inProgress(ctx, report) {
   const rest = async (mine) => {
     const [worked] = await Promise.allSettled([mine.work]);
     const busy = () => run !== mine || line.size > 0 || main.status === "running";
+    let woken;
     while (run === mine) {
       // 排着有要接手、要停下的，这一段就归它了结；它没办成，再接着等
       await (line.size > 0 ? tail : atRest());
       if (busy()) continue;
-      if (owed()) {
-        // 叫醒它看：最后一句重新交一次，它连别的一起取走
-        const message = [...waiting().values()].at(-1);
+      const message = owed();
+      if (message && message.id !== woken) {
+        // 叫醒它看：重新交一次，它连别的一起取走。又原样退回来的不再交，不然一直空转
+        woken = message.id;
         main.inbox.remove(message.id);
         main.steer(message);
         continue;
       }
-      if (await handedBack(ctx, main) || busy() || owed()) continue;
+      if (await handedBack(ctx, main) || busy() || owed()?.id !== message?.id) continue;
       if (!pursuing(ctx, main)) return end(mine, worked.status === "rejected" ? { error: worked.reason } : outcome());
       // 两轮之间歇着，目标还在自动往下做：等下一轮开始
       await changed.promise;
@@ -178,11 +227,9 @@ export function inProgress(ctx, report) {
       halt();
       await atRest(() => {
         if (place.stopped) throw new Error("stopped");
-        // 攒着的并到一起：排到下一轮的，dsh 一轮只取一句
-        for (const message of [...queues["next-turn"]]) {
-          main.inbox.remove(message.id);
-          main.inject(message);
-        }
+        // 攒着的并到一起：排到下一轮的，dsh 一轮只取一句。目标停了，它排着的那一轮不要了
+        const later = main.inbox.splice("next-turn", 0, Infinity, []);
+        main.inbox.splice("next-step", Infinity, 0, later.filter(({ source }) => source.kind !== "goal"));
         place.leave();
         start(() => hand(ready), by);
       });
@@ -194,22 +241,10 @@ export function inProgress(ctx, report) {
     await ctx.sessions.flush(main.session).catch((error) => { throw failure(error.message, unsaved); });
   };
 
-  return {
-    open(agent) {
-      if (run) end(run, cancelled);
-      main = agent;
-      queues = { "next-step": [], "next-turn": [] };
-      for (const kept of [taken, owing]) kept.clear();
-      last = undefined;
-      for (const event of agent.session.snapshotEvents()) follow(event);
-      // 出错后歇下的，睡一觉再醒也一样
-      if (last?.kind !== "error") keepHis();
-    },
-    /** 插得进在跑的这一轮：没有谁排着要接手、要停下 */
-    get steerable() { return main.status === "running" && line.size === 0; },
-    say: (compose, by) => takeOver(compose, (message) => main.steer(message), by),
-    command: (execute, by) => takeOver(async () => {}, execute, by),
-    async stop() {
+  ctx.commands.register({
+    name: stopping,
+    description: "Stop this session, its goal and its subagents.",
+    async handler() {
       const place = inLine(() => true), cancel = () => { for (const each of ctx.agents.list()) each.cancel({ kind: "user" }); };
       for (const each of line) each.stopped = true;
       try {
@@ -220,9 +255,26 @@ export function inProgress(ctx, report) {
         await atRest(() => main.runMaintenance(async () => {
           do cancel(); while (await handedBack(ctx, main));
         }));
-        keepHis();
       } finally { place.leave(); }
       if (run) end(run, cancelled);
+      return { kind: "success" };
+    },
+  });
+
+  return {
+    open(agent) {
+      if (run) end(run, cancelled);
+      main = agent;
+      book = unread();
+      for (const event of agent.session.snapshotEvents()) book.follow(event);
+    },
+    /** 插得进在跑的这一轮：没有谁排着要接手、要停下 */
+    get steerable() { return main.status === "running" && line.size === 0; },
+    say: (compose, by) => takeOver(compose, (message) => main.steer(message), by),
+    command: (execute, by) => takeOver(async () => {}, execute, by),
+    async stop() {
+      // 歇着、也没有排着的，没什么可停；不往记录里添（进程歇久了退出前也会来一次）
+      if (run || line.size > 0) await ctx.commands.execute(main, `/${stopping}`, [], new AbortController().signal);
     },
     leave() {
       for (const each of line) each.stopped = true;

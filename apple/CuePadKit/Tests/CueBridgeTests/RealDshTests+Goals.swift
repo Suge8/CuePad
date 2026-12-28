@@ -1,0 +1,102 @@
+#if os(macOS)
+import CueStore
+import CueTestSupport
+import Foundation
+import Testing
+@testable import CueBridge
+
+/// dsh 的目标（`/goal`）：它自己一轮接一轮往下做，说了话、按了停止、按了别的命令时怎么办，算谁开的。
+extension RealDshTests {
+    enum GoalCut: CaseIterable { case spokenAtOnce, spokenWhileItWaits, stoppedWhileItWaits }
+
+    /// 目标自己一轮接一轮往下做。刚定下、还没开始时说了别的，歇在两轮之间等子代理时说了话、按了停止：都到此为止，不再开下一轮
+    @Test(arguments: GoalCut.allCases) func aGoalGoesNoFurtherOnceYouSpeakOrStop(_ cut: GoalCut) async throws {
+        try await withDshRig { rig in
+            let id = try await rig.open("token-goal-cut"), pid = try #require(rig.bridge.session(id: id)).pid, child = rig.fake.gate()
+            defer { child.openForever(); _ = kill(pid, SIGCONT) }
+            @MainActor func answered(_ words: String) -> Bool { rig.bridge.session(id: id).map { rig.replies($0).last?.contains(words) } == true }
+            rig.fake.on("HAND-IT-OUT", .call("subagent", ["description": "Check", "prompt": "THE-CHILD"]), .say("waiting"))
+            rig.fake.on("THE-CHILD", .held(child, then: .say("CHILD-REPORT")))
+            rig.fake.on("AND-THIS", .say("THIS-TOO"))
+            if cut == .spokenAtOnce {
+                try #require(kill(pid, SIGSTOP) == 0)
+                let goal = Task { try await rig.say("/goal HAND-IT-OUT", to: id) }, saying = Task { try await rig.say("AND-THIS", to: id) }
+                await quietPeriod(.milliseconds(150))
+                try #require(kill(pid, SIGCONT) == 0)
+                try await goal.value
+                try await saying.value
+            } else {
+                try await rig.say("/goal HAND-IT-OUT", to: id)
+                try await eventually("这一轮说完了，在等子代理") { child.waiting == 1 && answered("waiting") }
+                if cut == .stoppedWhileItWaits { try await rig.bridge.abort(id) } else { try await rig.say("AND-THIS", to: id) }
+            }
+            if cut != .stoppedWhileItWaits { try await eventually("答了这句") { answered("THIS-TOO") } }
+            child.openForever()
+            if cut == .spokenWhileItWaits { try await rig.settled(id, replying: "CHILD-REPORT") }
+            await quietPeriod(.milliseconds(500))
+            let rounds = Set(rig.asks.flatMap { $0.prompt.matches(of: /Round: (\d+)\//).map { String($0.output.1) } })
+            #expect(rounds == (cut == .spokenAtOnce ? [] : ["1"]) && rig.bridge.session(id: id)?.state == .settled)
+        }
+    }
+
+    /// 目标的第一步还没迈（上下文快满时先压缩），他又按了别的命令：目标到此为止，不翻出来接着做，也不把这一轮记到那条命令头上；
+    /// 睡过一觉再说话也一样（曾把停掉的那一轮又交给它，dsh 不认、退回来、再交，一直空转，这句永远没人答）
+    @Test func aGoalYouCutShortStaysCut() async throws {
+        try await withDshRig { rig in
+            try rig.holdsEveryStep()
+            var id = try await rig.open("token-goal-short")
+            let session = try #require(rig.bridge.session(id: id)), goal = TurnOpener(delivery: UUID(), cue: true)
+            try await rig.bridge.command("/goal KEEP-AT-IT", opener: goal, in: id)
+            try await eventually("算目标开的") { rig.bridge.session(id: id)?.turnOpener == goal }
+            try await rig.bridge.command("/plan off", opener: TurnOpener(delivery: UUID(), cue: false), in: id)
+            try rig.release("step")
+            await quietPeriod(.milliseconds(300))
+            #expect(rig.asks.isEmpty && rig.bridge.session(id: id)?.state == .settled && rig.bridge.session(id: id)?.turnOpener == goal)
+            try await rig.bridge.end(id)
+            id = try await rig.reopen(session)
+            try await rig.say("GO-ON", to: id)
+            try await rig.settled(id, replying: "GO-ON")
+
+            try FileManager.default.removeItem(at: rig.work.appending(path: "step-released"))
+            try await rig.bridge.command("/goal resume", opener: goal, in: id)
+            try await eventually("又算目标开的") { rig.bridge.session(id: id)?.turnOpener == goal }
+            try await rig.say("ONCE-MORE", to: id)
+            try rig.release("step")
+            try await rig.settled(id, replying: "ONCE-MORE")
+            #expect(rig.asks.count == 2 && !rig.asks.contains { $0.prompt.contains("<goal_round>") })
+            #expect(try !rig.recorded(id, [#"{"kind":"blocked"}"#]), "停掉的那一轮没再交给它")
+        }
+    }
+
+    /// Cue 派的两个子代理还在干时他定了目标，目标等着它们。第一个交回了，看它的结果还是 Cue 那句的活，但目标等着，Cue 插不进来。这时按停止，
+    /// 目标没做过，还算 Cue 那句开的（曾一定下、曾看了一份结果就算目标开的）；都交回了，目标开始做，就算它开的
+    @Test(arguments: [true, false]) func aGoalOpensTheTurnOnceItStarts(_ stops: Bool) async throws {
+        try await withDshRig { rig in
+            let id = try await rig.open("token-goal-waits"), first = rig.fake.gate(), second = rig.fake.gate(), working = rig.fake.gate()
+            defer { for gate in [first, second, working] { gate.openForever() } }
+            let cue = UUID(), goal = TurnOpener(delivery: UUID(), cue: false)
+            @MainActor func replied(_ words: String) -> Bool { rig.bridge.session(id: id).map { rig.replies($0).last == words } == true }
+            rig.fake.on("HAND-IT-OUT", .calls(["CHILD-A", "CHILD-B"].map { .call("subagent", ["description": "Check", "prompt": $0]) }), .say("waiting"))
+            rig.fake.on("CHILD-A", .held(first, then: .say("REPORT-A")))
+            rig.fake.on("CHILD-B", .held(second, then: .say("REPORT-B")))
+            for report in ["A", "B"] { rig.fake.on("REPORT-\(report)", .say("NOTED-\(report)")) }
+            rig.fake.on("<goal_round>", .held(working, then: .say("still going")))
+            try await rig.bridge.send(SessionMessage(text: "HAND-IT-OUT", deliveryID: cue.uuidString, policy: .cue), to: id)
+            try await eventually("说完了，在等子代理") { first.waiting == 1 && second.waiting == 1 && replied("waiting") }
+            try await rig.bridge.command("/goal KEEP-AT-IT", opener: goal, in: id)
+            first.openForever()
+            try await eventually("看过第一份结果了") { replied("NOTED-A") }
+            #expect(rig.bridge.session(id: id)?.turnOpener?.delivery == cue && rig.bridge.session(id: id)?.state.isWorking == true)
+            await #expect(throws: BridgeError.rejected(.userTurn)) { try await rig.bridge.send(SessionMessage(text: "CUE-CUTS-IN", deliveryID: UUID().uuidString, policy: .cue), to: id) }
+            if stops {
+                try await rig.bridge.abort(id)
+                #expect(rig.bridge.session(id: id)?.turnOpener?.delivery == cue && !rig.asks.contains { $0.prompt.contains("<goal_round>") })
+            } else {
+                second.openForever()
+                try await working.reached()
+                try await eventually("算目标开的") { rig.bridge.session(id: id)?.turnOpener == goal }
+            }
+        }
+    }
+}
+#endif

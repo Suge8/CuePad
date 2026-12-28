@@ -15,8 +15,8 @@
 //     当场接手。开始办了、落了盘才回，那时已经报了 `_cuepad/turn`，`by` 原样带在里面；没收下（图存不进去）回错误，排着时被停下回错误码 -32002，
 //     在办的都照旧；开始办了却写不进会话记录的回错误码 -32003
 //   `_cuepad/stop`   {sessionId}：停下会话、它的目标与派出的子代理，都停了才回
-//   `_cuepad/steer`  {sessionId, text, images?[{mimeType, data}]} → {messageId}：插进在跑的这一轮，下一步就读到；插不进（歇着、正要换轮或停下）回错误码
-//     -32001，该当一句话说。它被一轮收下（`agent/inbox/claimed`）时发通知 `_cuepad/claimed` {sessionId, messageId}：可能先于这个回应到
+//   `_cuepad/steer`  {sessionId, text, images?[{mimeType, data}]} → {messageId}：插进在跑的这一轮，下一步就读到，落了盘才回；插不进（歇着、正要换轮或
+//     停下）回错误码 -32001，该当一句话说。它被一轮收下（`agent/inbox/claimed`）时发通知 `_cuepad/claimed` {sessionId, messageId}：可能先于这个回应到
 //   `_cuepad/rename` {sessionId, name}
 // 插件发给 CuePad 的通知：
 //   `_cuepad/turn` {sessionId, running, by?, asks?, stopReason?, error?}：它开始办新的一段（在办的那一段到此为止，中间不歇）、都歇下了。
@@ -24,8 +24,8 @@
 // 插件发给 CuePad 的请求（CuePad 回了才接着做）：
 //   `_cuepad/ask_user_question` {sessionId, questions}：`ask_user_question` 工具要你回答（dsh 的 `AskUserQuestionItem`，托管会话才插这个工具）；
 //   回 {answers} 交给它，回 {cancelled: true}（这一轮停下、没答就作废）这次提问失败。dsh 自己收回（停下这一轮）时不再等回应
-// CuePad 送进去的话带投送请求 id（`delivery`）：记在这句话的来源上（`source.cuepadDelivery`，dsh 自己的网页也这样记请求 id），会话文件里的
-// `user/message` 带着它（`DshHistory`）。
+// CuePad 送进去的话都带投送请求 id（`delivery`，没有的是 null）：记在这句话的来源上（`source.cuepadDelivery`，dsh 自己的网页也这样记请求 id），
+// 会话文件里的 `user/message` 带着它（`DshHistory`）；插进在跑那一轮的记 `source.cuepadNote`。
 // config.prompt：给了就是 Cue 的大脑，整份替换系统提示（文件路径，原样不插值）。
 // config.brief：托管会话的指引（`SessionBrief`），原样接在系统提示末尾（排在 dsh 自己的各段之后，它们止于 10200）。
 // 环境 CUEPAD_MODEL（`提供方/模型`）：新会话用它；没给用 acp profile 的缺省模型（`agent-default-model`，dsh-acp 自己写死的那个不用）。
@@ -34,7 +34,7 @@
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { StringDecoder } from "node:string_decoder";
-import { failure, inProgress, internal } from "./dsh-cuepad-work.mjs";
+import { failure, inProgress, internal, stopping } from "./dsh-cuepad-work.mjs";
 
 export const name = "cuepad";
 export const inject = ["agents", "sessions", "commands", "llm", "systemPrompt", "agentDefaultModel", "acpAppStartup"];
@@ -165,7 +165,7 @@ function route(ctx) {
 }
 
 function commands(ctx, agent) {
-  return ctx.commands.list(agent).map((c) => ({ name: c.name, description: c.description ?? "", ...(c.input?.hint ? { input: { hint: c.input.hint } } : {}) }));
+  return ctx.commands.list(agent).filter((c) => c.name !== stopping).map((c) => ({ name: c.name, description: c.description ?? "", ...(c.input?.hint ? { input: { hint: c.input.hint } } : {}) }));
 }
 
 function extensions(ctx, work, steered) {
@@ -175,22 +175,23 @@ function extensions(ctx, work, steered) {
     return found;
   };
   return {
-    async say({ sessionId, prompt, delivery, by }) {
+    async say({ sessionId, prompt, delivery = null, by }) {
       const target = agent(sessionId), line = prompt.length === 1 && prompt[0].type === "text" ? prompt[0].text : "";
       const name = line.startsWith("/") ? line.slice(1).split(/\s/, 1)[0] : undefined;
       if (name && commands(ctx, target).some((c) => c.name === name)) {
         await work.command(() => execute(ctx, target, line, delivery), by);
       } else {
         const text = prompt.filter((block) => block.type === "text").map((block) => block.text).join("");
-        await work.say(() => userMessage(ctx, text, prompt.filter((block) => block.type === "image"), delivery), by);
+        await work.say(() => userMessage(ctx, text, prompt.filter((block) => block.type === "image"), { cuepadDelivery: delivery }), by);
       }
       return {};
     },
     async steer({ sessionId, text, images = [] }) {
-      const target = agent(sessionId), message = await userMessage(ctx, text, images);
+      const target = agent(sessionId), message = await userMessage(ctx, text, images, { cuepadNote: true });
       if (!work.steerable) throw failure("nothing to steer: say it instead", idle);
       steered.add(message.id);
       target.steer(message);
+      await ctx.sessions.flush(target.session);
       return { messageId: message.id };
     },
     async stop() {
@@ -204,27 +205,26 @@ function extensions(ctx, work, steered) {
   };
 }
 
-/** 办一条命令。`delivery`：以命令开头的开场话也是投送的一句，记在命令替他说给模型的那句上（`/plan 做某事`）：命令当场就把它放进收件箱 */
+/** 办一条命令。投送 id 记在命令替他说给模型的那句上（`/plan 做某事`）：办着的这会儿放进收件箱、还没有记号的就是 */
 async function execute(ctx, agent, line, delivery) {
   const unmark = ctx.on("agent/inbox/inserted", ({ agent: to, message }) => {
-    if (!delivery || to !== agent || message.source.kind !== "user") return;
+    const { kind, cuepadDelivery, cuepadNote } = message.source;
+    if (to !== agent || kind !== "user" || cuepadDelivery !== undefined || cuepadNote) return;
     const source = { ...message.source, cuepadDelivery: delivery };
-    delivery = undefined;
+    delivery = null;
     agent.inbox.replace(message.id, Object.freeze({ ...message, source }));
   });
   // 取消信号用不上：停下会话（`agent.cancel`）时压缩也停，别的命令当场就办完
-  const executed = ctx.commands.execute(agent, line, [], new AbortController().signal);
-  unmark();
-  const { result } = await executed;
+  const { result } = await ctx.commands.execute(agent, line, [], new AbortController().signal).finally(unmark);
   if (result.kind === "error") throw failure(result.text, internal);
 }
 
-/** 他说的话，dsh 的消息；图先存进它的附件库。`delivery` 是投送请求 id */
-async function userMessage(ctx, text, images, delivery) {
+/** 交进去的话，dsh 的消息；图先存进它的附件库。`mark` 记在来源上 */
+async function userMessage(ctx, text, images, mark) {
   const refs = images.length === 0 ? [] : await ctx.get("attachments").saveImages(
     images.map((image) => ({ mediaType: image.mimeType, data: Buffer.from(image.data, "base64") })));
   const content = [...(text ? [{ type: "text", text }] : []), ...refs.map((attachment) => ({ type: "image", attachment }))];
-  return Object.freeze({ id: randomUUID(), role: "user", content, source: { kind: "user", ...(delivery ? { cuepadDelivery: delivery } : {}) } });
+  return Object.freeze({ id: randomUUID(), role: "user", content, source: { kind: "user", ...mark } });
 }
 
 /** 插件自己答的请求（通知不回） */
