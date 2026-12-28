@@ -9,7 +9,7 @@ struct RailLine<Lead: View, Rest: View>: View {
     @ViewBuilder let rest: Rest
 
     var body: some View {
-        HStack(spacing: Spacing.item) {
+        HStack(spacing: Chrome.railGap) {
             lead.frame(width: leadWidth)
             HStack(spacing: Spacing.glyph) { rest }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -239,10 +239,7 @@ struct RailSessions: View, Equatable {
         return Button { workspace.selectPane(.projects) } label: {
             HStack(spacing: Spacing.glyph) {
                 Text("项目").emphasis(selected ? .bold : nil).foregroundStyle(selected ? palette.ink : palette.ink3).lineLimit(1)
-                // 触屏上行尾那一列是展开钮，个数挨着标题、同"等你"一个写法；Mac 上行尾是一列数，个数排进那一列
-                if !RailInput.touch { Spacer(minLength: 0) }
-                Text(workspace.lineup.projects?.count ?? 0, format: .number).foregroundStyle(palette.ink3)
-                if RailInput.touch { Spacer(minLength: 0) }
+                Spacer(minLength: 0)
             }
             .font(Typography.railHead)
             .railHeadInset()

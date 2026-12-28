@@ -78,8 +78,7 @@ enum Typography {
     static let railHead = secondaryBold
     /// 项目底下的会话：触屏上归次一档，同项目名一样大时分不出谁是谁的下一层；Mac 的正文本来就小，靠缩进分。
     static let railChild = secondary
-    /// 等你的卡的名字：触屏上加粗，一张卡两行里要有一行压得住（同进展页的卡）；Mac 的卡小、有底色和投影托着，不加。
-    static let railTitle = bodyBold
+    static let railTitle = body
     static let sectionTitle = ui(.headline, .bold)
     static let caption = ui(.caption)
     static let captionBold = ui(.caption, .bold)

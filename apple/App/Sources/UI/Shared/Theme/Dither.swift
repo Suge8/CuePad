@@ -6,8 +6,8 @@ struct DitherImage: View {
     let placement: CGRect
     let size: CGSize
     var fade: CGFloat = 0
-    /// 糊开的那一份：不抖成网点，画那片网点糊开以后的颜色，明暗收进这一段（`Palette.haze`）
-    var haze: SIMD2<Float>?
+    /// 糊开的那一份：不抖成网点，画那片网点糊开以后的颜色，明暗与浓淡照 `Palette.haze` 收过
+    var haze: SIMD3<Float>?
     /// 云面离上沿多远：网点贴着它最实，越往高处越匀（着色器里的 `calm`）。没给的整片都实
     var clouds: CGFloat?
     /// 画好的那一份，一格一像素
@@ -48,7 +48,7 @@ struct DitherImage: View {
         return DitherGPU.Job(
             asset: asset, width: cells(size.width), height: cells(size.height),
             origin: SIMD2(px(placement.minX), px(placement.minY)), extent: SIMD2(px(placement.width), px(placement.height)),
-            cell: Float(cellPx), fade: px(fade), calm: clouds.map { SIMD2(px($0 - Self.high), px($0 - Self.low)) } ?? DitherGPU.Job.crisp, haze: haze.map { .init(range: $0) })
+            cell: Float(cellPx), fade: px(fade), calm: clouds.map { SIMD2(px($0 - Self.high), px($0 - Self.low)) } ?? DitherGPU.Job.crisp, haze: haze.map { .init(tone: $0) })
     }
 
     /// 云面以上多高起网点开始匀开、到多高匀到头
@@ -100,7 +100,8 @@ final class DitherGPU {
         var haze: Haze?
 
         struct Haze: Hashable {
-            let range: SIMD2<Float>
+            /// `Palette.haze`
+            let tone: SIMD3<Float>
             /// 糊多开：高斯的 σ 是它的 1.7 倍，按原图的像素
             var step: Float = 8
         }
@@ -109,7 +110,8 @@ final class DitherGPU {
     }
 
     private struct Uniforms {
-        var origin, extent, texel, calm, haze: SIMD2<Float>
+        var origin, extent, texel, calm: SIMD2<Float>
+        var haze: SIMD3<Float>
         var width, height: UInt32
         var cell, fade: Float
         var step: Float
@@ -145,7 +147,7 @@ final class DitherGPU {
         let width = Int(job.width), height = Int(job.height)
         let out = device.makeBuffer(length: width * height * 4, options: .storageModeShared)!
         var uniforms = Uniforms(
-            origin: job.origin, extent: job.extent, texel: SIMD2(1 / Float(texture.width), 1 / Float(texture.height)), calm: job.calm, haze: job.haze?.range ?? .zero,
+            origin: job.origin, extent: job.extent, texel: SIMD2(1 / Float(texture.width), 1 / Float(texture.height)), calm: job.calm, haze: job.haze?.tone ?? .zero,
             width: job.width, height: job.height, cell: job.cell, fade: job.fade, step: job.haze?.step ?? 0)
         let commands = queue.makeCommandBuffer()!, encoder = commands.makeComputeCommandEncoder()!
         encoder.setComputePipelineState(pipeline)
@@ -174,7 +176,7 @@ struct Job {
     float2 extent;   // 图的宽高（像素）
     float2 texel;    // 原图一个像素在 uv 里的大小
     float2 calm;     // 网点从哪儿起变实、到哪儿全实（设备像素）
-    float2 haze;     // 糊开的那份明度收在哪一段
+    float3 haze;     // 糊开的那份明度收在哪一段、留几成浓
     uint width, height;  // 出图多少格（一格一像素）
     float cell, fade;    // 一格、上沿散开那一截（设备像素）
     float step;          // 糊开的那份每隔几个原图像素取一处；0 是不糊
@@ -186,11 +188,11 @@ static float3 tone(float3 c) { return saturate((mix(float3(dot(c, float3(0.2126,
 static float3 light(float3 c) { return select(pow((c + 0.055) / 1.055, 2.4), c / 12.92, c <= 0.04045); }
 static float3 ink(float3 c) { return select(1.055 * pow(c, 1.0 / 2.4) - 0.055, c * 12.92, c <= 0.0031308); }
 
-// 明度按比例收进一段，色相不变；提亮、压暗后颜色显得更艳，收一点
-static float3 tame(float3 c, float2 range) {
+// 明度按比例收进 x 到 y 那一段，颜色留 z 成浓，色相不变
+static float3 tame(float3 c, float3 haze) {
     float3 m = float3x3(float3(0.4122, 0.2119, 0.0883), float3(0.5363, 0.6807, 0.2817), float3(0.0514, 0.1074, 0.6300)) * c;
     float3 lab = float3x3(float3(0.2105, 1.9780, 0.0259), float3(0.7936, -2.4286, 0.7828), float3(-0.0041, 0.4506, -0.8087)) * pow(m, 1.0 / 3.0);
-    lab = float3(mix(range.x, range.y, saturate(lab.x)), lab.yz * 0.5);
+    lab = float3(mix(haze.x, haze.y, saturate(lab.x)), lab.yz * haze.z);
     m = float3x3(float3(1.0), float3(0.3963, -0.1056, -0.0895), float3(0.2158, -0.0639, -1.2915)) * lab;
     return saturate(float3x3(float3(4.0767, -1.2684, -0.0042), float3(-3.3077, 2.6098, -0.7034), float3(0.2310, -0.3413, 1.7076)) * (m * m * m));
 }

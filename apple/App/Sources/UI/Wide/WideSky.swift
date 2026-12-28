@@ -82,7 +82,7 @@ private struct SheetShade: View {
 /// Cue 站的那朵云画在图里，落在 Cue 那一栏正中（`cloud`）。比图还大的窗口才整张放大。
 struct WindowSky: View {
     let window: CGSize
-    var haze: SIMD2<Float>?
+    var haze: SIMD3<Float>?
     var onDraw: () -> Void = {}
     @Environment(\.palette) private var palette
 

@@ -40,7 +40,7 @@ struct SessionRailCell: View, Equatable {
     static let mark = Glyph.railMark
     static let height = Chrome.row
     /// 名字从那块底（`ground`）的左沿往里多远
-    static let titleSpot = RowMetrics.bleed + mark + Spacing.item
+    static let titleSpot = RowMetrics.bleed + mark + Chrome.railGap
     /// 行按下时那块底：从缩进处起，两边各伸出一圈
     static let margins = EdgeInsets(top: 0, leading: indent - RowMetrics.bleed, bottom: 0, trailing: -RowMetrics.bleed)
     static func ground(_ frame: CGRect) -> CGRect {
@@ -147,9 +147,11 @@ struct RailWaitCard: View, Equatable {
     /// 伸出去的那一圈就是卡的内边距，行尾与卡外各行同列；会话条的板上卡不伸。
     fileprivate static func outset(_ afloat: Bool) -> CGFloat { afloat ? RowMetrics.bleed : 0 }
     static let edge = RowMetrics.bleed + Chrome.railEdge
-    fileprivate static func inset(_ afloat: Bool) -> CGFloat { afloat ? 0 : Spacing.item }
+    /// 触屏的字大一档，行与行、字与卡边跟着多空一点
+    private static let gap = RailInput.touch ? Spacing.glyph : Spacing.tight
+    private static let head: CGFloat = RailInput.touch ? 14 : edge
     /// 名字那一行的左端、半高处从卡的左上角往里多远（浮着的那一条里；会话条都是浮着的）
-    static let titleSpot = CGPoint(x: edge, y: edge + RowMetrics.height / 4)
+    static let titleSpot = CGPoint(x: edge, y: head + RowMetrics.height / 4)
 
     private var card: some View {
         let edge = Self.edge
@@ -182,7 +184,7 @@ struct RailWaitCard: View, Equatable {
         var body: some View {
             let first = items[0], project = workspace.catalog?.project(first.session.projectID ?? Project.defaultID)
             let edge = RailWaitCard.edge
-            VStack(alignment: .leading, spacing: Spacing.tight) {
+            VStack(alignment: .leading, spacing: RailWaitCard.gap) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                     Text(verbatim: first.name.title)
                         .emphasis(selected ? .bold : nil).foregroundStyle(palette.ink).lineLimit(1)
@@ -203,7 +205,7 @@ struct RailWaitCard: View, Equatable {
                     #endif
                 }
             }
-            .padding(edge).padding(.bottom, RailWaitCard.shore)
+            .padding(.horizontal, edge).padding(.vertical, RailWaitCard.head).padding(.bottom, RailWaitCard.shore)
             .frame(maxWidth: .infinity, alignment: .leading)
             .waves(first.shown, of: first.session.id, radius: Radius.card, depth: RailWaitCard.waves, surges: true)
         }

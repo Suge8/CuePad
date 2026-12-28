@@ -64,7 +64,7 @@ struct SidebarVeil: View {
         let cells = SIMD2<Float>(64, 96)
         return DitherGPU.Job(
             asset: period.asset(wide: false), width: UInt32(cells.x), height: UInt32(cells.y), origin: .zero, extent: cells, cell: 1, fade: 0,
-            haze: .init(range: palette.haze, step: Self.step))
+            haze: .init(tone: palette.haze, step: Self.step))
     }
 
     private static let step: Float = 96
