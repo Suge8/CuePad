@@ -51,7 +51,6 @@ struct CueHold: View {
                 // 冷启动时等它落回云上（`CueOpening`）才举起来
                 .offset(y: landed || Motion.reduced ? 0 : Self.rise).opacity(landed ? 1 : 0)
                 .animation(Motion.travel ?? Motion.fade, value: landed)
-                .animation(Motion.travel, value: held.map(\.id))
                 .background { PullPast(edge: .top, pulled: above.pulled) }
             }
             .safeAreaPadding(.bottom, below)

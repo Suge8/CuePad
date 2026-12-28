@@ -17,7 +17,7 @@ extension Workspace {
 
     /// 照会话条上的次序（`SessionRailRows.ordered`）换到上一个、下一个，到头绕回；换在原来那一块里。
     func stepSession(by step: Int, focused: Column?) {
-        let order = SessionRailRows(services.sessionFeed.rail, pulse: pulse(of:), at: services.speech).ordered(in: catalog?.projects ?? [])
+        let order = railRows.ordered(in: lineup.projects ?? [])
         guard !order.isEmpty else { return say("侧栏里没有会话", tone: .plain(.session)) }
         let keyed = keyedSession(focused: focused)
         let at = keyed.flatMap { keyed in order.firstIndex { $0.session.id == keyed.route.id } }
@@ -33,7 +33,7 @@ extension Workspace {
 
     /// 等你的卡里排在此刻这个后面的那一个，到头绕回；此刻的不在里面时是第一个。
     func showNextWaiting(focused: Column?) {
-        let waiting = SessionRailRows(services.sessionFeed.rail, pulse: pulse(of:), at: services.speech).waiting
+        let waiting = railRows.waiting
         guard !waiting.isEmpty else { return say("没有等你的会话", tone: .plain(.session)) }
         let keyed = keyedSession(focused: focused)
         let at = keyed.flatMap { keyed in waiting.firstIndex { $0.session.id == keyed.route.id } }

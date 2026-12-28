@@ -29,7 +29,7 @@ struct WideRail: View {
             RailTopTools(sizes: sizes, floating: false)
             #endif
             RailHome()
-            RailSessions(data: workspace.lineup.rail, marked: marked, page: page) { session, opening in
+            RailSessions(marked: marked, page: page) { session, opening in
                 workspace.openSession(session.id, sessionID: session.sessionID, in: opening == .beside ? .aside : .main)
             }
             RailTools()

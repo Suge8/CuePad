@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 会话条里一张等你的卡离开时，收成一行、落到它的项目底下；一行停下来等你时，从那一行长成顶上的卡：看得出是同一件。
 /// 走的是盖在整条内容上面的一份（卡的样子淡成行的样子），真的那一行在原处排好、先藏着，落定了露出来：直接挪那一行的话，它被展开那一组的遮罩裁掉，也压在后面几行底下。
-/// 项目收着、那一行没排出来时落进项目那一行，淡掉。只有这件事此刻有光（`ChangeStage.lights`）才走：卡被删、归档，几十件一起变时照旧淡掉。
+/// 项目收着、那一行没排出来时落进项目那一行，淡掉。卡离开时只有这件事此刻有光（`ChangeStage.lights`）才走：被删、归档，几十件一起变时照旧淡掉。
 @Observable final class RailTrips {
     nonisolated static let space = "railTrips"
 
@@ -44,7 +44,7 @@ import SwiftUI
         }
     }
 
-    /// 到时就落下，不等动画系统说放完了：没画出来的动画它不说，真的那一处就一直藏着
+    /// 到时就落下，不等 `withAnimation` 的 completion：摆位一次接一次换时系统会漏报（macOS 27.3 实测），漏了真的那一处就一直藏着
     private func fly(_ trip: Trip) {
         landing[trip.id]?.cancel()
         flying[trip.id] = trip
@@ -118,7 +118,7 @@ private struct RailTripView: View {
 }
 
 /// 每一帧照落点此刻的框走：底下的几行这时也在让位。两份字与光都按起点、终点的大小排好，一路只平移、收口（`Closing`）：
-/// 跟着变大小的话，里面那几层（`StateGlow`、`SweepLayer`）每动一下就要整条重排，一帧里排好几遍。
+/// 跟着变大小的话，里面那几层（`StateGlow`、`GrainTide`）每动一下就要整条重排，一帧里排好几遍。
 private struct RailTripFrame: View, Animatable {
     let trip: RailTrips.Trip
     let trips: RailTrips

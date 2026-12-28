@@ -10,6 +10,8 @@ import SwiftUI
         var board = TaskBoard.empty
         var children: [UUID: RailProjectData] = [:]
         var projects: [Project]?
+        /// 工作中的件数
+        var moving = 0
         var pulses: [String: BoardPulse] = [:]
         var flight: CueFlight?
     }
@@ -20,6 +22,7 @@ import SwiftUI
     private(set) var children: [UUID: RailProjectData] = [:]
     /// nil 是还没读到
     private(set) var projects: [Project]?
+    private(set) var moving = 0
     private(set) var pulses: [String: BoardPulse] = [:]
     /// Cue 刚派出去的：新开的那一行与它同一次换上，光起飞时落点已经排好
     private(set) var flight: CueFlight?
@@ -33,7 +36,7 @@ import SwiftUI
     /// 一件事常分两三次写库，这台 Mac 上的又比库里早一点：攒这么久一起换，也就是一秒最多换十次
     fileprivate static let gather = Duration.milliseconds(100)
 
-    private var now: Frame { Frame(rail: rail, board: board, children: children, projects: projects, pulses: pulses, flight: flight) }
+    private var now: Frame { Frame(rail: rail, board: board, children: children, projects: projects, moving: moving, pulses: pulses, flight: flight) }
 
     func show(_ next: Frame, _ animation: Animation? = nil) {
         let now = now
@@ -48,6 +51,7 @@ import SwiftUI
             if next.rail != now.rail { rail = next.rail }
             if next.children != now.children { children = next.children }
             if next.projects != now.projects { projects = next.projects }
+            if next.moving != now.moving { moving = next.moving }
             if next.pulses != now.pulses { pulses = next.pulses }
             if next.flight != now.flight { flight = next.flight }
             let lifted = Self.jumped(from: now.advancing, to: next.advancing)
@@ -78,6 +82,7 @@ extension Lineup.Frame {
     init(_ workspace: Workspace) {
         let feed = workspace.services.sessionFeed
         (rail, board, children, projects, flight) = (feed.rail, feed.board, feed.children, workspace.catalog?.projects, feed.flight)
+        moving = workspace.cue.tally.moving
         let lists = children.values.flatMap { $0.list.pinned + $0.list.now + $0.list.ended }
         let cards = (board.todo + board.done).compactMap(\.agent) + board.advancing.compactMap(\.agent) + board.held.flatMap { $0.asks.map(\.agent) + $0.running }
         for agent in rail.waiting.map(\.agent) + rail.advancing + lists + cards where pulses[agent.state.sessionID] == nil {
@@ -92,12 +97,19 @@ extension Lineup.Frame {
 
 extension Workspace {
     func followLineup() async {
-        for await _ in Observations({ Lineup.Frame(self) }) {
-            try? await Task.sleep(for: Lineup.gather)
+        let (changes, change) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        // 不用 `Observations`：它每次变化先算一份交出来，攒完还得再算一份
+        func read() -> Lineup.Frame { withObservationTracking { Lineup.Frame(self) } onChange: { change.yield() } }
+        lineup.show(read())
+        for await _ in changes {
+            guard (try? await Task.sleep(for: Lineup.gather)) != nil else { return }
             // 头一回读到项目是补上内容，不是谁换了位
-            lineup.show(Lineup.Frame(self), lineup.projects == nil ? nil : Motion.travel)
+            lineup.show(read(), lineup.projects == nil ? nil : Motion.travel)
         }
     }
+
+    /// 会话条上此刻的各行，换会话的快捷键、答完后的下一件都照它的次序
+    var railRows: SessionRailRows { SessionRailRows(lineup.rail, pulse: shownPulse, at: services.speech) }
 
     /// 他按的那一下（展开一个项目、多看几条）当场就要有：不等攒
     func rearrange(_ change: (SessionFeed) -> Void, _ animation: Animation? = nil) {

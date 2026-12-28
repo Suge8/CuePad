@@ -264,7 +264,6 @@ private struct RailTaskHead: View {
             ZStack {
                 if let running { StateDot(shown: running.shown, side: SessionRailCell.mark).transition(Motion.pop) }
             }
-            .animation(Motion.fade, value: running == nil)
         } rest: {
             Text(verbatim: items[0].name.title).foregroundStyle(palette.ink).lineLimit(1).font(Typography.railChild)
             Spacer(minLength: Spacing.item)
