@@ -50,6 +50,36 @@ extension RealDshTests {
         }
     }
 
+    /// 按了停止，派出的子代理还在收拾，后台命令这时做完了，没等停好 CuePad 就退出了、进程没了：重开后照停止的规矩结清，那条通知不跟着下一句冒出来
+    @Test(arguments: [Unread.quit, .killed]) func aStopCutShortIsSettledWhenItComesBack(_ how: Unread) async throws {
+        try await withDshRig { rig in
+            var id = try await rig.open("token-cut-stop")
+            let session = try #require(rig.bridge.session(id: id))
+            defer { try? rig.release("child") }
+            let job = FakeReply.call("bash", ["command": "until [ -e job-released ]; do sleep 0.02; done", "description": "job", "run_in_background": true])
+            rig.fake.on("HAND-IT-OUT", .calls([.call("subagent", ["description": "Check", "prompt": "THE-CHILD"]), job]), .say("waiting"))
+            rig.fake.on("THE-CHILD", rig.slow("child"))
+            try await rig.say("HAND-IT-OUT", to: id)
+            try await eventually("说完了，子代理在干") { rig.has("child-began") && rig.replies(session).last == "waiting" }
+            let stopping = Task { try await rig.bridge.abort(id) }
+            try await eventually("子代理在收拾") { rig.has("child-ending") }
+            try rig.release("job")
+            try await eventually("后台命令做完了") { try rig.recorded(id, ["[status: completed"]) }
+            if how == .killed { try #require(kill(session.pid, SIGKILL) == 0) } else {
+                let quitting = Task { await rig.runtime.stop()() }
+                await quietPeriod(.milliseconds(100))
+                try rig.release("child")
+                await quitting.value
+                try rig.runtime.start()
+            }
+            _ = await stopping.result
+            id = try await rig.reopen(session)
+            try await rig.say("GO-ON", to: id)
+            try await rig.settled(id, replying: "GO-ON")
+            #expect(rig.asks.last?.prompt.contains("[status: completed") == false)
+        }
+    }
+
     /// 看过的不重来：连着说的两句它一起看了，正答着；或后台命令做完它自己看了结果，同一批里还有一条命令在跑，他按了别的命令。退出 CuePad、进程没了，
     /// 重开后他再说话，都不再交一遍；只按了命令，也不为看过的再问一次模型（dsh 0.3 起会收回那条做完的通知，曾又放回去）
     @Test(arguments: [false, true], [Unread.quit, .killed]) func whatItHasSeenIsNotReadAgain(_ looked: Bool, _ how: Unread) async throws {

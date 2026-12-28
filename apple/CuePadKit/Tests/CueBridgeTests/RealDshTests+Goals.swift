@@ -131,6 +131,33 @@ extension RealDshTests {
         }
     }
 
+    /// 他停掉的一句要等他再让它干活。后台命令做完它醒来，这时任务又改了、插进一句提醒，它自己定了目标往下做：不带上停掉的那句
+    /// （曾当成是他定的目标，把停掉的又交给了它）
+    @Test func aGoalItSetsItselfLeavesOutWhatYouStopped() async throws {
+        try await withDshRig { rig in
+            try rig.holdsEveryStep()
+            let id = try await rig.open("token-own-goal"), noticing = rig.fake.gate(), working = rig.fake.gate()
+            defer { for gate in [noticing, working] { gate.openForever() } }
+            rig.fake.on("START-JOB", .call("bash", ["command": "until [ -e job-released ]; do sleep 0.02; done", "description": "job", "run_in_background": true]), .say("waiting"))
+            rig.fake.on("[status: completed", .held(noticing, then: .say("NOTED")))
+            rig.fake.on("TASK-CHANGED", .call("create_goal", ["objective": "BY-ITSELF"]), .say("GOAL-SET"))
+            rig.fake.on("<goal_round>", .held(working, then: .say("LATE")))
+            try rig.release("step")
+            try await rig.say("START-JOB", to: id)
+            try await rig.settled(id, replying: "waiting")
+            try FileManager.default.removeItem(at: rig.work.appending(path: "step-released"))
+            try await rig.say("STOPPED-THIS", to: id)
+            try await rig.bridge.abort(id)
+            try rig.release("step")
+            try rig.release("job")
+            try await noticing.reached()
+            try await rig.bridge.remind("TASK-CHANGED", in: id)
+            noticing.openForever()
+            try await working.reached()
+            #expect(rig.asks.last?.said.joined().contains("STOPPED-THIS") == false)
+        }
+    }
+
     /// 目标头一步还没读到就出错了，后台命令这才做完：通知照样有人看（曾先取到作废的那一轮，白醒一次，结果没人看）
     @Test func aFailedGoalDoesNotHideWhatFinishesNext() async throws {
         try await withDshRig { rig in
