@@ -27,8 +27,11 @@ private struct DotColumn: View {
             row(Text(verbatim: "")) { side in Text(verbatim: "\(Int(side))").font(.system(size: 11)).foregroundStyle(palette.ink2) }
             ForEach(Self.statuses, id: \.1) { name, status in
                 let shown = SessionShown(status: status)
-                row(Text(verbatim: name).foregroundStyle(shown.labelTint(palette))) { side in
-                    StateDot(shown: shown, side: side).scaleEffect(Self.zoom)
+                HStack(spacing: 18) {
+                    row(Text(verbatim: name).foregroundStyle(shown.labelTint(palette))) { side in
+                        StateDot(shown: shown, side: side).scaleEffect(Self.zoom)
+                    }
+                    ForEach([AgentKind.pi, .claudeCode, .codex, .opencode, .grok], id: \.self) { AgentGrain(agent: $0, shown: shown, side: 17) }
                 }
             }
         }
