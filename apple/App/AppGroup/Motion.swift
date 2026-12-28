@@ -48,6 +48,8 @@ nonisolated enum Motion {
         static func offset(_ edge: HorizontalEdge) -> CGFloat { edge == .leading ? -distance : distance }
         /// 到位几成时露出几成：过半才露。来的与走的到位之和是一，所以任何一刻只露一页，字不叠成重影，中途反向也是。
         static func opacity(_ progress: CGFloat) -> CGFloat { max(0, 2 * progress - 1) }
+        /// 到位几成时占几成宽：露出来之前先让足。走的退干净之前也一直占满。
+        static func room(_ progress: CGFloat) -> CGFloat { min(1, 2 * progress) }
     }
 
     /// 手指拉着走到全程的几成、每秒还走几成时松手，落不落到那一头：照这股劲再走一小会儿过了半就落。

@@ -44,16 +44,7 @@ struct BoardLine: View {
         }
     }
 
-    private var word: some View {
-        Group {
-            if case .context(let meter) = pulse.word {
-                ContextFact(meter: meter)
-            } else if let shown = pulse.shown, !shown.isOffline {
-                Text(shown.label).foregroundStyle(pulse.speaks ? pulse.tint(palette) : palette.ink3)
-            }
-        }
-        .font(Typography.secondary)
-    }
+    private var word: some View { BoardWord(pulse: pulse, beside: true).font(Typography.secondary) }
 
     @ViewBuilder private var clock: some View {
         if let clock = pulse.shown?.clock { TimeSpent(clock: clock).font(Typography.secondary).fixedSize() }

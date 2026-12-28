@@ -26,7 +26,7 @@ import SwiftUI
     private(set) var pulses: [String: BoardPulse] = [:]
     /// Cue 刚派出去的：新开的那一行与它同一次换上，光起飞时落点已经排好
     private(set) var flight: CueFlight?
-    /// 这一次换了位的那几件，走在让路的上面
+    /// 这一次换了位的、从别的列来的那几件，走在让路的上面
     private(set) var movers: Set<TaskBoard.Flight> = []
     /// 项目换位：第几回、这一回整组换了位的是哪几个
     private(set) var projectMove: (turn: Int, projects: Set<UUID>) = (0, [])
@@ -54,7 +54,7 @@ import SwiftUI
             if next.moving != now.moving { moving = next.moving }
             if next.pulses != now.pulses { pulses = next.pulses }
             if next.flight != now.flight { flight = next.flight }
-            let lifted = Self.jumped(from: now.advancing, to: next.advancing)
+            let from = now.advancing, to = next.advancing, lifted = Self.jumped(from: from, to: to).union(Set(to).subtracting(from))
             if !lifted.isEmpty { movers = lifted }
             if !jumped.isEmpty { projectMove = (projectMove.turn + 1, jumped) }
         }
