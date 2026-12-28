@@ -32,6 +32,11 @@ class MainShellWindow: NSWindow, NSWindowDelegate {
         setFrame(frame, display: true, animate: true)
     }
 
+    /// 系统全屏时标题栏另成一扇不透明的窗，一直压在最顶那一排上：让它跟菜单栏一起收着，指针顶到屏幕上沿才出来。
+    func window(_ window: NSWindow, willUseFullScreenPresentationOptions proposed: NSApplication.PresentationOptions) -> NSApplication.PresentationOptions {
+        proposed.union([.autoHideMenuBar, .autoHideToolbar])
+    }
+
     func windowDidExitFullScreen(_ notification: Notification) {
         if restoresAfterFullScreen { restoreFrame() }
     }
