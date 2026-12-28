@@ -131,6 +131,31 @@ extension RealDshTests {
         }
     }
 
+    /// 目标的头一轮它还没读到就出错了、进程没了，他让它接着做：照样开始（曾和作废的那一轮排在一起，先取到作废的，dsh 就把目标又暂停了）
+    @Test(arguments: [Unread.failed, .killed]) func aGoalCutShortBeforeItBeganCanGoOn(_ how: Unread) async throws {
+        try await withDshRig { rig in
+            try rig.holdsEveryStep()
+            var id = try await rig.open("token-goal-goes-on")
+            let session = try #require(rig.bridge.session(id: id)), working = rig.fake.gate(), broken = rig.work.appending(path: "step-fails")
+            defer { working.openForever() }
+            rig.fake.on("<goal_round>", .held(working, then: .say("LATE")))
+            try await rig.say("/goal KEEP-AT-IT", to: id)
+            try await eventually("取走了头一轮，还没读") { try rig.recorded(id, ["<goal_round>", "\"turn/start\""]) }
+            if how == .killed {
+                try #require(kill(session.pid, SIGKILL) == 0)
+                id = try await rig.reopen(session)
+            } else {
+                try Data().write(to: broken)
+                try await eventually("出错了") { rig.bridge.session(id: id)?.errorMessage != nil }
+                try FileManager.default.removeItem(at: broken)
+            }
+            try rig.release("step")
+            try await rig.say("/goal resume", to: id)
+            try await working.reached()
+            #expect(rig.asks.count == 1 && rig.bridge.session(id: id)?.state.isWorking == true)
+        }
+    }
+
     /// 他停掉的一句要等他再让它干活。后台命令做完它醒来，这时任务又改了、插进一句提醒，它自己定了目标往下做：不带上停掉的那句
     /// （曾当成是他定的目标，把停掉的又交给了它）
     @Test func aGoalItSetsItselfLeavesOutWhatYouStopped() async throws {

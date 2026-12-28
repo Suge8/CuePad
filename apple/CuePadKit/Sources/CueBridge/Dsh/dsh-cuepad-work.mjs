@@ -142,20 +142,22 @@ export function inProgress(ctx, report) {
     book.follow(event);
     if (event.type === "turn/end") last = event.data.reason;
   });
-  /** 该它接着看的。定下了目标、还没开始的（`waits`），他的话等目标那一轮一起看。目标的那一轮不算：还要做的，dsh 自己会再排 */
-  const due = (waits) => book.left().filter(({ message, due }) => due === "now" && !goalRound(message) && !(waits && spoken(message))).map(({ message }) => message);
-  /** 让收件箱和账对上：该它接着看的按先来后到并到最前（排到下一轮的，dsh 一轮只取一句）；他的话还要等的先拿出来，谁把它叫醒都不带上；
-      停止时不要了的、目标停了还排着的那一轮，拿掉 */
-  const arrange = (waits = pursuing(ctx, main)) => {
-    const next = due(waits);
-    for (const { message, due } of book.left()) if (due === "never" || spoken(message) && !next.includes(message)) main.inbox.remove(message.id);
-    if (!pursuing(ctx, main)) for (const { id } of main.inbox.nextTurn.filter(goalRound)) main.inbox.remove(id);
-    if (next.every(({ id }, at) => main.inbox.nextStep[at]?.id === id)) return;
-    for (const { id } of next) main.inbox.remove(id);
-    main.inbox.splice("next-step", 0, 0, next);
-  };
-  // 歇下时对一遍（`atRest`）；他的话、目标的一轮进了收件箱，该一起看的放到它前面
-  ctx.on("agent/inbox/inserted", ({ agent, message }) => { if (agent === main && (his(message) || goalRound(message))) arrange(false); });
+  /** 该它接着看的。目标的那一轮不算：还要做的，dsh 自己会再排 */
+  const due = () => book.left().filter(({ message, due }) => due === "now" && !goalRound(message)).map(({ message }) => message);
+  // 不管谁叫醒它，醒来当场就取信。取之前让收件箱和账对上，之前收件箱里是什么都不要紧
+  ctx.on("agent/status", ({ agent, status }) => {
+    if (agent !== main || status !== "running") return;
+    const { inbox } = main, goal = pursuing(ctx, main);
+    // 目标停了、改了、又接着做，之前排着的那一轮作废。留着会先取到它，dsh 不认，又把新排的那一轮当成取消了
+    for (const { id, source } of inbox.nextTurn.filter(goalRound)) if (source.goalId !== goal?.id || source.revision !== goal.revision) inbox.remove(id);
+    // 目标定下了、它那一轮还没排进来，他的话等它来了一起看
+    const waits = goal && !inbox.nextTurn.some(goalRound), next = due().filter((message) => !(waits && spoken(message)));
+    // 停止时不要了的拿掉，他的话还要等的拿出来，该它看的按先来后到并到最前（排到下一轮的，dsh 一轮只取一句）
+    for (const { message, due } of book.left()) if (due === "never" || spoken(message) && !next.includes(message)) inbox.remove(message.id);
+    if (next.every(({ id }, at) => inbox.nextStep[at]?.id === id)) return;
+    for (const { id } of next) inbox.remove(id);
+    inbox.splice("next-step", 0, 0, next);
+  });
   /** 要叫醒它接着看的一句。出错了不自己重来：等他再说话、再办命令。目标还在往下做，等它那一轮一起看 */
   const owed = () => (last?.kind === "error" || pursuing(ctx, main) ? undefined : due().at(-1));
   ctx.on("goal/changed", ({ agent, change }) => {
@@ -208,7 +210,6 @@ export function inProgress(ctx, report) {
       // dsh-acp 报的步骤经它自己的队列写出，晚几个微任务：等它写完，上一段的不会落进下一段
       await new Promise(setImmediate);
     } while (main.status === "running");
-    arrange();
     return act?.();
   };
 
@@ -320,10 +321,10 @@ async function handedBack(ctx, agent) {
   return (subagents?.waitForTreeWork ?? subagents?.waitForChildren)?.call(subagents, agent);
 }
 
-/** 目标在自动一轮接一轮地做（`goal-round-driver`） */
+/** 在自动一轮接一轮做的目标（`goal-round-driver`） */
 function pursuing(ctx, agent) {
   const goal = ctx.get("goals")?.get(agent);
-  return goal?.phase === "active" && goal.activation === "armed";
+  return goal?.phase === "active" && goal.activation === "armed" ? goal : undefined;
 }
 
 /** 没做成（JSON-RPC 的 internal error，同 dsh-acp） */

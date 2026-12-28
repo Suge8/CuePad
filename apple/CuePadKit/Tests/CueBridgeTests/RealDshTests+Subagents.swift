@@ -201,5 +201,24 @@ extension RealDshTests {
             try await rig.settled(id, replying: "JOB-NOTED")
         }
     }
+
+    /// 后台命令做完，把歇着的它叫醒，它还没看到，他就按了命令：办完接着看，不留到他再开口
+    @Test func aCommandDoesNotPutOffWhatWokeIt() async throws {
+        try await withDshRig { rig in
+            try rig.holdsEveryStep()
+            try rig.release("step")
+            let id = try await rig.open("token-woken")
+            rig.fake.on("START-JOB", .call("bash", ["command": "until [ -e job-released ]; do sleep 0.02; done", "description": "job", "run_in_background": true]), .say("waiting"))
+            rig.fake.on("[status: completed", .say("NOTED"))
+            try await rig.say("START-JOB", to: id)
+            try await rig.settled(id, replying: "waiting")
+            try FileManager.default.removeItem(at: rig.work.appending(path: "step-released"))
+            try rig.release("job")
+            try await eventually("它醒了，还没看到") { rig.bridge.session(id: id)?.state.isWorking == true }
+            try await rig.say("/plan off", to: id)
+            try rig.release("step")
+            try await rig.settled(id, replying: "NOTED")
+        }
+    }
 }
 #endif
