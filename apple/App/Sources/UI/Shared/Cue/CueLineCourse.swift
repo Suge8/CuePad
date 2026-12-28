@@ -1,6 +1,6 @@
 import Foundation
 
-/// 会动的那只头像某一刻（`CACurrentMediaTime`）该是什么样：拍怎么一路换过来（`Leg`）加上正在做的反应。
+/// 会动的那只头像某一刻（按它自己的钟，`CueLineRigView.Host.now`）该是什么样：拍怎么一路换过来（`Leg`）加上正在做的反应。
 /// 换拍从此刻的样子起（中途再换也是），所以 `Leg` 一层套一层；动完了的那层收成常驻（`settled`）。
 /// 常驻那段的相位与 `CueLineRigView` 挂的循环同一个算法：从 since 那一刻起、从这拍静止的那一刻（`CueLine.still`）放。
 nonisolated struct CueLineCourse {

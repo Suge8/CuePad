@@ -75,7 +75,7 @@ struct LiveFigure: View {
     @State private var visible = true
     @State private var speaks = true
     @State private var pin: CGFloat = 0
-    @LoopsPlay private var plays
+    @LoopsPlay private var play
     @Environment(\.sendFlight) private var flight
 
     nonisolated enum Stage: Equatable {
@@ -160,10 +160,10 @@ struct LiveFigure: View {
             HStack(alignment: .center, spacing: Spacing.group) {
                 Color.clear.frame(width: FigureLayout.size, height: FigureLayout.size)
                     .overlay(alignment: .topLeading) {
-                        FigureCanvas(pose: pose, arrives: arrives, leaving: fading, running: plays && visible)
+                        FigureCanvas(pose: pose, arrives: arrives, leaving: fading, play: play == .going && !visible ? .paused : play)
                             .offset(x: -FigureLayout.origin.x, y: -FigureLayout.origin.y)
                     }
-                    .opacity(plays || !fading ? 1 : 0)
+                    .opacity(play == .going || !fading ? 1 : 0)
                     .animation(Motion.fade, value: fading)
                 FigureStatus(live: shown, since: shown.since ?? arrivedAt, helpers: helpers, onSky: onSky)
                     .opacity(fading || !speaks ? 0 : 1)

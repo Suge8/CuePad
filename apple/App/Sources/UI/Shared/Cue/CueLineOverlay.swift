@@ -84,9 +84,9 @@ nonisolated struct CueLineOverlay: @unchecked Sendable {
 
     /// 换掉上一段，从 `start` 那一刻放起
     @MainActor func play(_ paints: CueLineRigView.Paints, in host: CueLineRigView.Host) {
-        let overlay = host.overlay, begin = overlay.convertTime(start, from: nil)
+        let overlay = host.overlay
         func add(_ animation: CAKeyframeAnimation, _ key: String, to layer: CALayer) {
-            animation.beginTime = begin
+            animation.beginTime = start
             layer.add(animation, forKey: key)
         }
         overlay.sublayers = nil
