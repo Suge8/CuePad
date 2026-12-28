@@ -165,9 +165,8 @@ struct RailWaitCard: View, Equatable {
     }
 
     /// 底下给浪留的空，与浪自己多高
-    static let style = Int((try? String(contentsOfFile: "/tmp/railwave", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") ?? 1
-    private static let shore: CGFloat = [8, 10, 10, 2, 8][style]
-    private static let waves: CGFloat = [28, 40, 34, 58, 30][style]
+    private static let shore: CGFloat = 2
+    private static let waves: CGFloat = 58
 
     /// 卡上写的字与底下的浪，不带纸与点按：卡收成一行落下去的那一份（`RailTrips`）画的也是它。
     struct Face: View {
@@ -206,7 +205,7 @@ struct RailWaitCard: View, Equatable {
             }
             .padding(edge).padding(.bottom, RailWaitCard.shore)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .waves(first.shown, of: first.session.id, radius: Radius.card, depth: RailWaitCard.waves, style: RailWaitCard.style)
+            .waves(first.shown, of: first.session.id, radius: Radius.card, depth: RailWaitCard.waves, surges: true)
         }
     }
 }

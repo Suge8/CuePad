@@ -89,7 +89,7 @@ struct Wave {
     float moment;    // 秒
     uint words;
     float width;
-    uint style;
+    bool surge;      // 从右下角涌上来的一个浪头，不铺满底
 };
 
 static float hash(float2 p) {
@@ -149,28 +149,13 @@ kernel void wave(texture2d<float, access::write> out [[texture(0)]], constant Wa
                  uint2 gid [[thread_position_in_grid]]) {
     // 颗粒待在原地，动的是照在上面的光
     float2 cell = float2(gid), p = (cell + 0.5) / w.grain;
-    if (w.style == 4) { cell = floor(p / 2.0); p = (cell + 0.5) * 2.0; }
     // 浪矮下来时，脊的粗细与散开的那一截收得慢些：按比例收就细成一条线
     float t = w.moment, fine = sqrt(w.depth / 150.0);
     float y = p.y + 9.0 * fine * (noise(p / 38.0 + float2(-t * 0.25, t * 0.12)) - 0.5);
     float back = 2.3 * glow(y, w.depth * (0.70 - ridge(p.x + 60.0, t * 0.8, 2.4)), 30.0 * fine, 0.45);
     float front = 3.8 * glow(y, w.depth * (0.85 - ridge(p.x, t, 0.0)), 27.0 * fine, 0.5);
     float tone = max(back, front);
-    if (w.style == 1) {
-        // 极光：一根根光从底下立起来，高矮此起彼伏
-        float tall = 0.22 + 0.78 * smoothstep(0.25, 0.8, noise(float2(p.x / 42.0 - t * 0.22, t * 0.28)));
-        float streak = 0.55 + 0.9 * noise(float2(p.x / 6.0 + t * 0.35, t * 0.5));
-        float up = (w.depth - p.y) / (w.depth * tall);
-        tone = 4.0 * exp(-1.9 * up * up) * mix(1.0, streak, saturate(up * 1.6));
-    } else if (w.style == 2) {
-        // 只画浪脊：三道细线各起各的
-        tone = 0.0;
-        for (int k = 0; k < 3; k++) {
-            float at = w.depth * (0.80 - 0.17 * float(k)) - w.depth * 1.35 * ridge(p.x * 0.8 + float(k) * 37.0, t * (1.0 - 0.18 * float(k)), float(k) * 1.9);
-            float off = abs(p.y - at);
-            tone = max(tone, (4.0 - 0.75 * float(k)) * exp(-off * off / 3.4) + 1.1 * exp(-off / 5.0));
-        }
-    } else if (w.style == 3) {
+    if (w.surge) {
         // 一个浪头从右下角涌上来，左边是空的
         float reach = smoothstep(0.30, 1.0, p.x / w.width + 0.10 * sin(t * 0.6));
         float crest = w.depth * (1.06 - 0.78 * reach - 1.1 * ridge(p.x, t, 0.0) * reach);
