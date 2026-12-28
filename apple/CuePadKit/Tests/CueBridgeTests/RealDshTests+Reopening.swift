@@ -1,0 +1,130 @@
+#if os(macOS)
+import CueStore
+import CueTestSupport
+import Foundation
+import Testing
+@testable import CueBridge
+
+/// 退出了 CuePad、进程没了、升级了，再打开 dsh 的会话：没看过的都在，看过的不重来。
+extension RealDshTests {
+    /// 它手上这一步还没做完、或正按他说的压缩着，子代理交回了，任务改了的提醒也来了，都还排着，这时退出 CuePad、进程被杀掉：重开后和下一句一起看，
+    /// 中间按过命令、又睡过一觉也一样（曾被 dsh 退出时清空收件箱一起清掉）。是他按停止的，只留提醒，子代理交回的不要了，停完紧接着被杀掉也算数
+    @Test(arguments: [(Unread.quit, false), (.killed, false), (.stopped, false), (.quit, true), (.killed, true)])
+    func whatWasWaitingWhenItLeftIsReadWithYourNextWords(_ how: Unread, _ compacting: Bool) async throws {
+        try await withDshRig { rig in
+            var id = try await rig.open("token-left-waiting")
+            let session = try #require(rig.bridge.session(id: id)), child = rig.fake.gate(), busy = rig.fake.gate()
+            defer { for gate in [child, busy] { gate.openForever() } }
+            rig.fake.on("HAND-IT-OUT", .call("subagent", ["description": "Check", "prompt": "THE-CHILD"]), compacting ? .say("waiting") : .held(busy, then: .say("LATE")))
+            rig.fake.on("THE-CHILD", .held(child, then: .say("CHILD-REPORT")))
+            rig.onCompaction(.held(busy, then: .say("LATE")))
+            try await rig.say("HAND-IT-OUT " + String(repeating: "payload ", count: compacting ? 2_000 : 1), to: id)
+            if compacting {
+                try await eventually("说完了，在等子代理") { child.waiting == 1 && rig.replies(session).last == "waiting" }
+                try await rig.say("/compact", to: id)
+            }
+            try await eventually("它还在忙，子代理在干") { busy.waiting == 1 && child.waiting == 1 }
+            child.openForever()
+            try await eventually("子代理交回了") { try rig.recorded(id, ["CHILD-REPORT"]) }
+            if !compacting { try await rig.bridge.remind("TASK-CHANGED", in: id) }
+            if how == .stopped {
+                try await rig.bridge.abort(id)
+                #expect(try rig.recorded(id, ["command/done"]), "停好了就已经落盘")
+            }
+            let before = rig.asks.count
+            if how == .quit {
+                await rig.runtime.stop()()
+                try rig.runtime.start()
+            } else { try #require(kill(session.pid, SIGKILL) == 0) }
+            id = try await rig.reopen(session)
+            try await rig.say("/plan", to: id)
+            await quietPeriod(.milliseconds(300))
+            #expect(rig.asks.count == before, "退出时、他只按了命令时，都没让它接着做")
+            try await rig.bridge.end(id)
+            id = try await rig.reopen(session)
+            rig.fake.on("GO-ON", .say("GOING-ON"))
+            try await rig.say("GO-ON", to: id)
+            try await rig.settled(id, replying: "GOING-ON")
+            let asked = String(decoding: rig.asks.last?.body ?? Data(), as: UTF8.self)
+            #expect(asked.contains("CHILD-REPORT") == (how != .stopped) && asked.contains("TASK-CHANGED") == !compacting)
+        }
+    }
+
+    /// 看过的不重来：连着说的两句它一起看了，或后台命令做完它当场自己看了结果（dsh 0.3 起会收回那条通知），正答着就退出了 CuePad、进程没了。
+    /// 重开后他再说话，都不再交一遍
+    @Test(arguments: [false, true], [Unread.quit, .killed]) func whatItHasSeenIsNotReadAgain(_ looked: Bool, _ how: Unread) async throws {
+        try await withDshRig { rig in
+            try rig.holdsEveryStep()
+            var id = try await rig.open("token-seen")
+            let session = try #require(rig.bridge.session(id: id)), answering = rig.fake.gate()
+            defer { answering.openForever() }
+            for words in ["SECOND", "[status: completed"] { rig.fake.on(words, .held(answering, then: .say("LATE"))) }
+            rig.fake.on("START-JOB") { request in
+                switch request.step {
+                case 0: .call("bash", ["command": "true", "description": "job", "run_in_background": true])
+                case 1:
+                    .calls([
+                        .call("bash", ["command": "until [ -e noticed-released ]; do sleep 0.02; done", "description": "wait"]),
+                        .call("job_output", ["job_id": request.results[0].firstMatch(of: /bash-\w+/).map { String($0.output) } ?? ""]),
+                    ])
+                default: .held(answering, then: .say("LATE"))
+                }
+            }
+            for words in looked ? ["START-JOB"] : ["FIRST", "/plan SECOND"] { try await rig.say(words, to: id) }
+            try rig.release("step")
+            if looked {
+                try await eventually("做完的通知排着") { try rig.recorded(id, ["[status: completed"]) }
+                try rig.release("noticed")
+            }
+            try await answering.reached()
+            func notices() throws -> Int {
+                try String(contentsOf: try #require(session.sessionFile), encoding: .utf8).split(separator: "\n").count { $0.contains("user/message") && $0.contains("[status: completed") }
+            }
+            let noticed = try notices()
+            if how == .killed { try #require(kill(session.pid, SIGKILL) == 0) } else {
+                await rig.runtime.stop()()
+                try rig.runtime.start()
+            }
+            id = try await rig.reopen(session)
+            rig.fake.on("GO-ON", .say("GOING-ON"))
+            try await rig.say("GO-ON", to: id)
+            try await rig.settled(id, replying: "GOING-ON")
+            let last = try #require(rig.asks.last), said = last.said.joined(separator: "\n")
+            #expect(["FIRST", "SECOND", "START-JOB"].map { said.components(separatedBy: $0).count - 1 } == (looked ? [0, 0, 1] : [1, 1, 0]), "\(said)")
+            #expect(try notices() == noticed)
+        }
+    }
+
+    /// 旧版 CuePad 里他停掉、没读到的那句，升级后不翻出来；升级后头一件事就是定个目标，它派出的子代理交回的照样留着，退出也不丢
+    @Test func whatAnOlderVersionDroppedStaysDropped() async throws {
+        try await withDshRig { rig in
+            try rig.holdsEveryStep()
+            var id = try await rig.open("token-older")
+            let session = try #require(rig.bridge.session(id: id)), file = try #require(session.sessionFile), child = rig.fake.gate(), busy = rig.fake.gate()
+            defer { for gate in [child, busy] { gate.openForever() } }
+            try await rig.say("DROPPED-LONG-AGO", to: id)
+            try await rig.bridge.abort(id)
+            try await rig.bridge.end(id)
+            try await eventually("进程退了，都写完了") { kill(session.pid, 0) != 0 }
+            let log = try String(contentsOf: file, encoding: .utf8), older = log.replacing(#","cuepadDelivery":null"#, with: "")
+            try #require(older != log)
+            try Data(older.utf8).write(to: file)
+            id = try await rig.reopen(session)
+            try rig.release("step")
+            rig.fake.on("HAND-IT-OUT", .call("subagent", ["description": "Check", "prompt": "THE-CHILD"]), .held(busy, then: .say("LATE")))
+            rig.fake.on("THE-CHILD", .held(child, then: .say("CHILD-REPORT")))
+            try await rig.say("/goal HAND-IT-OUT", to: id)
+            try await eventually("它还在想，子代理在干") { busy.waiting == 1 && child.waiting == 1 }
+            child.openForever()
+            try await eventually("子代理交回了") { try rig.recorded(id, ["CHILD-REPORT"]) }
+            await rig.runtime.stop()()
+            try rig.runtime.start()
+            id = try await rig.reopen(session)
+            rig.fake.on("NEW-WORDS", .say("ANSWERED"))
+            try await rig.say("NEW-WORDS", to: id)
+            try await rig.settled(id, replying: "ANSWERED")
+            #expect(rig.asks.last?.prompt.contains("CHILD-REPORT") == true && !rig.asks.contains { $0.said.joined().contains("DROPPED-LONG-AGO") })
+        }
+    }
+}
+#endif

@@ -23,6 +23,8 @@ export const stopping = "cuepad-stop";
 
 /** 他说的，或命令替他说的（来源上记着投送 id，没有的记着 null）。插进在跑那一轮的（`cuepadNote`）不算 */
 const his = ({ source }) => source.cuepadDelivery !== undefined;
+/** 旧版 CuePad 交来的话没有记号 */
+const marked = (message) => his(message) || message.source.cuepadNote === true;
 
 /** 还没看到的账。停下、出错、退出、被杀掉时，它取走了还没看的 dsh 可能就丢了；会话记录里都有，照着一条条记。活着时听着记，重开时从头过一遍，
     走到的一样：会改变这本账的，记录里都得有（dsh 的计划模式也这样从记录里认自己的命令）。
@@ -30,64 +32,61 @@ const his = ({ source }) => source.cuepadDelivery !== undefined;
       他按了停止：CuePad 交来的（他的话、插进去的）等他再说话时一起看，别的不要了
       看到一半退出、被杀掉的：都等他再说话 */
 function unread() {
-  /** 收件箱里排着的；取走了、还没写进对话的，这一轮取走的（消息的 id） */
+  /** 收件箱里排着的；取走了、还没写进对话的，按先后；这一轮取走的（消息的 id） */
   const queues = { "next-step": [], "next-turn": [] }, taken = new Map(), batch = new Set();
-  /** 从收件箱清掉的。dsh 退出时也清空它：到重开都没看过、也没好好收过尾的，还算没看 */
-  const cleared = new Map();
+  /** 从收件箱清掉的，之后还没迈过步。交来的人自己收回一条，它照样往下做；dsh 退出时清空收件箱，就再没有下一步了 */
+  let cleared = [];
   /** 该它自己接着看的（id），别的等他再说话；按过的停止（命令的 id） */
   const owing = new Set(), stops = new Set();
   let ours = true, turning = false, compacting = false, failed = false;
-  /** 归这本账管的。目标的那一轮不管：还要做的，dsh 自己会再排。旧版 CuePad 交来的话没有记号：那时丢下的都了结了，不翻出来 */
+  /** 归这本账管的。目标的那一轮不管：还要做的，dsh 自己会再排。旧版 CuePad 开的那次进程里丢下的不管：都了结了，不翻出来 */
   const mine = (messages) => (ours ? messages.filter(({ source }) => source.kind !== "goal") : []);
   const waiting = () => [...queues["next-step"], ...queues["next-turn"]];
-  const queued = (id) => waiting().some((message) => message.id === id);
   const follow = ({ type, data }) => {
     switch (type) {
       case "turn/start":
         turning = true;
         batch.clear();
         break;
+      case "step/start":
+        cleared = [];
+        break;
       case "agent/inbox/spliced": {
         const gone = queues[data.target].splice(data.start, data.removedCount ?? 0, ...data.inserted);
-        for (const message of data.inserted) if (message.source.kind === "user") ours = his(message) || message.source.cuepadNote === true;
+        for (const message of data.inserted) if (message.source.kind === "user") ours = marked(message);
+        if (data.outcome === "canceled") cleared.push(...mine(gone));
+        else for (const message of mine(gone)) {
+          taken.set(message.id, message);
+          for (const ids of [batch, owing]) ids.add(message.id);
+        }
         for (const message of mine(data.inserted)) {
           // 在跑、在压缩时交到的，本来接着就会看。歇着时放进来、随下一句捎上的（计划模式的说明）不算
           if (turning || compacting) owing.add(message.id);
           if (his(message) && !taken.has(message.id)) for (const id of taken.keys()) owing.add(id);
         }
-        for (const message of mine(gone)) {
-          if (data.outcome === "canceled") cleared.set(message.id, message);
-          else {
-            taken.set(message.id, message);
-            for (const ids of [batch, owing]) ids.add(message.id);
-          }
-        }
         break;
       }
       case "user/message":
-        for (const kept of [taken, owing, cleared]) kept.delete(data.id);
+        taken.delete(data.id);
         break;
       case "turn/end":
         turning = false;
         failed = data.reason.kind === "error";
         if (["aborted", "error", "interrupted"].includes(data.reason.kind)) break;
-        // 好好收了尾，取走的却没写进对话、也没放回收件箱：别的插件拦下、收走了，不再给它看
-        for (const id of batch) if (!queued(id)) taken.delete(id);
-        cleared.clear();
+        // 好好收了尾，取走的却没写进对话：别的插件拦下、收走了，不再给它看；放回收件箱的还排着
+        for (const id of batch) taken.delete(id);
         break;
-      case "compaction/start":
-      case "compaction/end":
-        compacting = type === "compaction/start";
-        break;
-      // 重开了；上回做到一半的那一轮，dsh 先补一条 `turn/end`，压到一半的不补
+      // 重开了：上回做到一半的那一轮，dsh 先补一条 `turn/end`；办到一半的命令不补
       case "session/end-seed":
-        compacting = false;
-        for (const message of [...cleared.values(), ...waiting()]) if (owing.has(message.id)) taken.set(message.id, message);
+        for (const message of mine([...cleared, ...waiting()])) if (owing.has(message.id)) taken.set(message.id, message);
+        [ours, compacting] = [true, false];
         if (!failed) owing.clear();
         break;
-      // 停止：按下时、停好时各过一遍，停的这会儿交来的也不要
       case "command/run":
       case "command/done":
+        // 他按的压缩，从按下到办完；一轮里自己压缩的，本来就在跑
+        compacting = type === "command/run" && data.name === "compact";
+        // 停止：按下时、停好时各过一遍，停的这会儿交来的也不要
         if (data.name === stopping) stops.add(data.commandId);
         if (!stops.has(data.commandId)) break;
         owing.clear();
@@ -97,9 +96,9 @@ function unread() {
   };
   return {
     follow,
-    /** 该它自己接着看的：排在收件箱里的；取走了没看成的 */
-    due: () => waiting().filter(({ id }) => owing.has(id)),
-    lost: () => [...taken.values()].filter(({ id }) => owing.has(id) && !queued(id)),
+    /** 该它自己接着看的：排在收件箱里的；取走过、没看成的，按先后 */
+    waiting: () => waiting().filter(({ id }) => owing.has(id)),
+    taken: () => [...taken.values()].filter(({ id }) => owing.has(id)),
   };
 }
 
@@ -130,12 +129,17 @@ export function inProgress(ctx, report) {
     book.follow(event);
     if (event.type === "turn/end") last = event.data.reason;
   });
-  /** 取走了没看成的放回收件箱，排在最前 */
-  const putBack = () => main.inbox.splice("next-step", 0, 0, book.lost());
+  /** 取走过、没看成的按先后放回收件箱最前；已经这样排着的不动 */
+  const putBack = () => {
+    const back = book.taken();
+    if (back.every(({ id }, at) => main.inbox.nextStep[at]?.id === id)) return;
+    for (const { id } of back) main.inbox.remove(id);
+    main.inbox.splice("next-step", 0, 0, back);
+  };
   // 他又说话了（命令替他说的也是）：等着的放到这句前面，一起看
   ctx.on("agent/inbox/inserted", ({ agent, message }) => { if (agent === main && his(message)) putBack(); });
   /** 要叫醒它接着看的一句。出错了不自己重来：等他再说话、再办命令 */
-  const owed = () => (last?.kind === "error" ? undefined : book.due().at(-1));
+  const owed = () => (last?.kind === "error" ? undefined : book.waiting().at(-1));
   ctx.on("goal/changed", ({ agent, change }) => {
     if (agent === main) blocked = change.operation === "block" ? change.goal.blockedReason : undefined;
   });
