@@ -24,6 +24,12 @@ private struct DotColumn: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                ForEach([SessionShown.Status.asking, .awaitsReply], id: \.self) { status in
+                    StateGrain(shown: SessionShown(status: status), words: [CGRect(x: 20, y: 20, width: 84, height: 18), CGRect(x: 196, y: 20, width: 84, height: 18), CGRect(x: 20, y: 46, width: 128, height: 28)], radius: Radius.field)
+                        .frame(width: 300, height: 148)
+                }
+            }
             row(Text(verbatim: "")) { side in Text(verbatim: "\(Int(side))").font(.system(size: 11)).foregroundStyle(palette.ink2) }
             ForEach(Self.statuses, id: \.1) { name, status in
                 let shown = SessionShown(status: status)

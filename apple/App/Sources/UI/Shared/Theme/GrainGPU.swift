@@ -6,18 +6,27 @@ import SwiftUI
     static let shared = GrainGPU()
     nonisolated static let mostWords = 8
 
-    struct Job: Hashable {
-        let size: SIMD2<Float>
+    /// 大卡上的一张
+    struct Card: Hashable {
+        enum Kernel: String {
+            /// 会流的那道光：宽是卡的两倍，左右两半一样
+            case stream
+            /// 盖在上面的纸色，字的四周盖得实
+            case clearing
+        }
+
+        let kernel: Kernel
+        /// 卡有多少像素
+        let width: Int
+        let height: Int
         let scale: Float
-        /// 每一行字：中心与半宽高
+        /// 每一行字：中心与半宽高（点）
         let words: [SIMD4<Float>]
-        /// 从纸色到最浓，五档
+        /// 从纸色到最浓，五档；盖的那张只有纸色
         let ramp: [SIMD4<Float>]
-        /// 漂到哪几刻，各画一张
-        let moments: [Float]
     }
 
-    /// 图标里那一道漂一圈的各帧，拼成一张
+    /// 图标里那道亮光扫一圈的各帧，拼成一张
     struct Mark: Hashable {
         let brand: BrandMark
         /// 见方几个像素
@@ -37,10 +46,9 @@ import SwiftUI
         }
     }
 
-    private struct Uniforms {
-        var size: SIMD2<Float>
-        var scale, moment: Float
+    private struct CardUniforms {
         var width, height, words: UInt32
+        var scale: Float
     }
 
     private struct MarkUniforms {
@@ -53,31 +61,26 @@ import SwiftUI
     @ObservationIgnored private lazy var pipelines = Task { [device] in
         let library = try! await device.makeLibrary(source: Self.shader, options: nil)
         func pipeline(_ name: String) async -> MTLComputePipelineState { try! await device.makeComputePipelineState(function: library.makeFunction(name: name)!) }
-        return (card: await pipeline("grain"), mark: await pipeline("mark"))
+        return (stream: await pipeline("stream"), clearing: await pipeline("clearing"), mark: await pipeline("mark"))
     }
     /// 画好的图标，一列里同一家、同一种状态的共用
     private(set) var marks: [Mark: CGImage] = [:]
 
-    func render(_ job: Job) async -> [CGImage] {
-        let pipeline = await pipelines.value.card
-        let width = Int((job.size.x * job.scale).rounded()), height = Int((job.size.y * job.scale).rounded())
-        guard width > 0, height > 0 else { return [] }
-        let words = job.words + Array(repeating: .zero, count: Self.mostWords - job.words.count)
+    func render(_ card: Card) async -> CGImage {
+        let pipelines = await pipelines.value, width = card.kernel == .stream ? card.width * 2 : card.width
+        let words = card.words + Array(repeating: .zero, count: Self.mostWords - card.words.count)
+        let sheet = device.makeBuffer(length: width * card.height * 4, options: .storageModeShared)!
+        var uniforms = CardUniforms(width: UInt32(card.width), height: UInt32(card.height), words: UInt32(card.words.count), scale: card.scale)
         let commands = queue.makeCommandBuffer()!, encoder = commands.makeComputeCommandEncoder()!
-        encoder.setComputePipelineState(pipeline)
+        encoder.setComputePipelineState(card.kernel == .stream ? pipelines.stream : pipelines.clearing)
+        encoder.setBytes(&uniforms, length: MemoryLayout<CardUniforms>.stride, index: 0)
+        encoder.setBuffer(sheet, offset: 0, index: 1)
         encoder.setBytes(words, length: words.count * MemoryLayout<SIMD4<Float>>.stride, index: 2)
-        encoder.setBytes(job.ramp, length: job.ramp.count * MemoryLayout<SIMD4<Float>>.stride, index: 3)
-        let sheets = job.moments.map { moment in
-            let sheet = device.makeBuffer(length: width * height * 4, options: .storageModeShared)!
-            var uniforms = Uniforms(size: job.size, scale: job.scale, moment: moment, width: UInt32(width), height: UInt32(height), words: UInt32(job.words.count))
-            encoder.setBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
-            encoder.setBuffer(sheet, offset: 0, index: 1)
-            encoder.dispatchThreads(MTLSize(width: width, height: height, depth: 1), threadsPerThreadgroup: MTLSize(width: 16, height: 16, depth: 1))
-            return sheet
-        }
+        encoder.setBytes(card.ramp, length: card.ramp.count * MemoryLayout<SIMD4<Float>>.stride, index: 3)
+        encoder.dispatchThreads(MTLSize(width: width, height: card.height, depth: 1), threadsPerThreadgroup: MTLSize(width: 16, height: 16, depth: 1))
         encoder.endEncoding()
         await commands.finish()
-        return sheets.map { $0.image(width: width, height: height) }
+        return sheet.image(width: width, height: card.height)
     }
 
     func render(_ mark: Mark) async {
@@ -115,11 +118,9 @@ import SwiftUI
 #include <metal_stdlib>
 using namespace metal;
 
-struct Job {
-    float2 size;     // 卡的宽高（点）
-    float scale;     // 一点几像素
-    float moment;    // 漂到哪一刻
+struct Card {
     uint width, height, words;
+    float scale;     // 一点几像素
 };
 
 static float hash(float2 p) {
@@ -128,20 +129,16 @@ static float hash(float2 p) {
     return fract((q.x + q.y) * q.z);
 }
 
-static float noise(float2 p) {
+// 横向每 `turn` 格重复一次：那道光从右边流出去，接着从左边进来
+static float noise(float2 p, float turn) {
     float2 i = floor(p), f = fract(p);
     f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
-    return mix(mix(hash(i), hash(i + float2(1, 0)), f.x), mix(hash(i + float2(0, 1)), hash(i + 1.0), f.x), f.y);
+    float a = fmod(i.x, turn), b = fmod(i.x + 1.0, turn);
+    return mix(mix(hash(float2(a, i.y)), hash(float2(b, i.y)), f.x), mix(hash(float2(a, i.y + 1.0)), hash(float2(b, i.y + 1.0)), f.x), f.y);
 }
 
-static float drift(float2 p) {
-    float share = 0.5, sum = 0.0;
-    for (int k = 0; k < 3; k++) {
-        sum += share * noise(p);
-        p = float2x2(float2(1.6, 1.2), float2(-1.2, 1.6)) * p + 7.3;
-        share *= 0.4;
-    }
-    return sum / 0.78 - 0.5;
+static float drift(float2 p, float turn) {
+    return (0.5 * noise(p, turn) + 0.2 * noise(p * 2.0 + float2(0, 7.3), turn * 2.0) + 0.08 * noise(p * 4.0 + float2(0, 3.1), turn * 4.0)) / 0.78 - 0.5;
 }
 
 // 相邻两档颜色在 Oklab 里掺：在 sRGB 里掺，橙到红、黄绿到青绿的半道发灰
@@ -177,21 +174,27 @@ static float3 shade(constant float4 *ramp, float tone) {
     return unlab(mix(lab(ramp[step].rgb), lab(ramp[step + 1].rgb), fract(tone)));
 }
 
-kernel void grain(constant Job &j [[buffer(0)]], device uchar4 *out [[buffer(1)]], constant float4 *words [[buffer(2)]], constant float4 *ramp [[buffer(3)]],
-                  uint2 gid [[thread_position_in_grid]]) {
-    float2 p = (float2(gid) + 0.5) / j.scale;
-    float2 q = p + 26.0 * float2(drift(p / 95.0 + float2(2.3, j.moment)), drift(p / 95.0 + float2(9.0 - j.moment, 6.3)));
-    float x = q.x / j.size.x;
-    float middle = j.size.y * (1.03 - 0.34 * smoothstep(0.1, 1.05, x) + 0.05 * sin(x * 6.0 + j.moment * 1.5 + 2.3));
-    float off = (q.y - middle) / (30.0 + 26.0 * x);
-    float tone = 3.7 * (1.0 - (off < 0.0 ? -0.95 : 0.8) * off);
+kernel void stream(constant Card &c [[buffer(0)]], device uchar4 *out [[buffer(1)]], constant float4 *ramp [[buffer(3)]], uint2 gid [[thread_position_in_grid]]) {
+    uint2 at = uint2(gid.x % c.width, gid.y);
+    float2 size = float2(c.width, c.height) / c.scale, p = (float2(at) + 0.5) / c.scale;
+    float turn = max(2.0, round(size.x / 95.0));
+    float2 q = float2(p.x / size.x * turn, p.y / 95.0);
+    float y = p.y + 30.0 * drift(q, turn);
+    float along = p.x / size.x * 2.0 * M_PI_F, wave = 0.82 * sin(along - 2.7) + 0.18 * sin(along * 2.0 - 2.0);
+    float off = (y - size.y * (0.87 - 0.19 * wave)) / (31.0 + 11.0 * wave);
+    float tone = 3.7 * (1.0 - (off < 0.0 ? -0.95 : 0.52) * off);
+    tone += speck(at, c.scale) * (0.62 + 0.3 * smoothstep(0.0, 2.0, tone));
+    out[gid.y * c.width * 2 + gid.x] = uchar4(uchar3(round(shade(ramp, clamp(tone, 0.0, 3.9999)) * 255.0)), 255);
+}
 
+kernel void clearing(constant Card &c [[buffer(0)]], device uchar4 *out [[buffer(1)]], constant float4 *words [[buffer(2)]], constant float4 *paper [[buffer(3)]],
+                     uint2 gid [[thread_position_in_grid]]) {
+    float2 p = (float2(gid) + 0.5) / c.scale;
     float away = 1e3;
-    for (uint k = 0; k < j.words; k++) away = join(away, box(p, words[k]));
-    tone -= 2.9 * exp(-max(away, 0.0) / 17.0);
-
-    tone += speck(gid, j.scale) * (0.62 + 0.3 * smoothstep(0.0, 2.0, tone));
-    out[gid.y * j.width + gid.x] = uchar4(uchar3(round(shade(ramp, clamp(tone, 0.0, 3.9999)) * 255.0)), 255);
+    for (uint k = 0; k < c.words; k++) away = join(away, box(p, words[k]));
+    // 一粒粒地盖，不整片蒙一层半透的：浓的颜色透过薄薄一层纸色发灰
+    float cover = smoothstep(0.35, 0.65, 1.2 * exp(-max(away, 0.0) / 15.0) + 0.45 * speck(gid + 311, c.scale));
+    out[gid.y * c.width + gid.x] = uchar4(round(float4(paper[0].rgb, 1.0) * cover * 255.0));
 }
 
 struct Mark {
@@ -204,10 +207,10 @@ kernel void mark(constant Mark &m [[buffer(0)]], device uchar4 *out [[buffer(1)]
     uint2 at = gid % m.side, sheet = gid / m.side;
     uint index = gid.y * m.side * m.columns + gid.x;
     float2 p = (float2(at) + 0.5) / float(m.side);
-    // 停着的那一帧，那一道也在图标中间
-    float turn = (float(sheet.y * m.columns + sheet.x) / float(m.frames) + 0.1) * 2.0 * M_PI_F;
-    float off = p.y - (0.62 - 0.28 * p.x + 0.2 * sin(turn + p.x * 2.2));
-    float tone = 3.4 - abs(off) * (off < 0.0 ? 5.3 : 2.6) + speck(at, m.scale) * m.rough;
+    // 从左下往右上扫；停着的那一帧，亮的在左上角
+    float turn = float(sheet.y * m.columns + sheet.x) / float(m.frames), along = (p.x + 1.0 - p.y) * 0.5;
+    float sweep = 0.5 + 0.5 * cos(2.0 * M_PI_F * (along * 0.62 - turn - 0.12));
+    float tone = 2.8 - 2.5 * sweep * sweep * sweep + speck(at, m.scale) * m.rough;
     // 最淡的那档贴着页底色，图标的边会看不清
     out[index] = uchar4(round(float4(shade(ramp, clamp(tone, 0.5, 2.9999)), 1.0) * float(stencil[at.y * m.side + at.x])));
 }
