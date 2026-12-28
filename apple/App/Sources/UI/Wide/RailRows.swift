@@ -272,14 +272,32 @@ private struct RailGroupMoves: ViewModifier {
     @Environment(Workspace.self) private var workspace
 
     func body(content: Content) -> some View {
-        let moved = workspace.lineup.movedProjects, moves = moved.contains(project)
+        let move = workspace.lineup.projectMove, moves = move.projects.contains(project)
+        content.modifier(RailGroupTurn(turn: Double(move.turn), moves: moves)).zIndex(moves ? 1 : 0)
+    }
+}
+
+/// 淡下去、亮回来都由换位走到几成算出来，走到头就是原样。先变淡、走完再变回来的那版是两段动画，后一段打断前一段时偶尔丢掉，有一组就一直淡着。
+private struct RailGroupTurn: ViewModifier, Animatable {
+    /// 第几回换位，两回之间是走到几成
+    var turn: Double
+    let moves: Bool
+
+    var animatableData: Double {
+        get { turn }
+        set { turn = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let along = turn - turn.rounded(.down), away = max(0, min(along / 0.15, (1 - along) / 0.3, 1))
         content
             .background {
-                if moves { RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(.thickMaterial).padding(.horizontal, -RowMetrics.bleed).transition(.opacity) }
+                if moves, away > 0 {
+                    RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(.thickMaterial).padding(.horizontal, -RowMetrics.bleed).opacity(away).transition(.identity)
+                }
             }
             .geometryGroup()
-            .opacity(moves || moved.isEmpty ? 1 : 0.18)
-            .zIndex(moves ? 1 : 0)
+            .opacity(moves ? 1 : 1 - 0.82 * away)
     }
 }
 
