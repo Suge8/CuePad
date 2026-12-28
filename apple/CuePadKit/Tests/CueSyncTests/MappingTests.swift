@@ -108,14 +108,14 @@ import Testing
     #expect(pushedSend["targetKind"] as? String == "carrierPigeon")
   }
 
+  /// 新版写来的跳过、说一声；早已下线的类型在 iCloud 里还留着旧记录，更新了也补不上，跳过就是
   @Test func unknownRecordTypesAreSkippedAndReported() async throws {
-    let alien = CKRecord(recordType: "widgets", recordID: CKRecord.ID(recordName: UUID().uuidString.lowercased(), zoneID: testZone))
-    alien["size"] = 3 as Int64
+    let records = ["widgets", "tasks"].map { CKRecord(recordType: $0, recordID: CKRecord.ID(recordName: UUID().uuidString.lowercased(), zoneID: testZone)) }
 
-    try await rig.coordinator.pulled([alien], [(alien.recordID, "widgets")])
+    try await rig.coordinator.pulled(records, records.map { ($0.recordID, $0.recordType) })
 
     #expect(try RawDB(rig.fixture.url).count("syncRecords") == 0)
     let issues = await rig.coordinator.issues
-    #expect(issues.contains { $0.problem == .unknownType && $0.recordType == "widgets" })
+    #expect(issues.map(\.problem) == [.unknownType] && issues.map(\.recordType) == ["widgets"])
   }
 }

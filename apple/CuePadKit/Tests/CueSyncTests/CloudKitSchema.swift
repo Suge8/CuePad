@@ -25,24 +25,19 @@ enum CloudKitSchema {
     "piSessionStates": [("models", "ENCRYPTED STRING"), ("commands", "ENCRYPTED STRING")],
     "cueProfile": [("allows", "ENCRYPTED STRING")],
   ]
-  static let retiredTypes: [(name: String, fields: [(name: String, declaration: String)])] = [
-    ("cueRead", [("modifiedAt", "INT64")]),
-    ("tags", [("color", "STRING"), ("createdAt", "INT64"), ("modifiedAt", "INT64"), ("name", "ENCRYPTED STRING")]),
-    ("cardTags", [("cardID", "STRING"), ("createdAt", "INT64"), ("modifiedAt", "INT64"), ("tagID", "STRING")]),
-    (
-      "probes",
-      [
-        ("kind", "STRING"), ("modifiedAt", "INT64"), ("origin", "STRING"), ("peerAppliedAt", "INT64"),
-        ("peerFetchStartedAt", "INT64"), ("run", "STRING"), ("sentAt", "INT64"), ("seq", "INT64"),
-      ]
-    ),
-    (
-      "tasks",
-      [
-        ("content", "ENCRYPTED STRING"), ("projectID", "STRING"), ("sortKey", "STRING"), ("startedAt", "INT64"),
-        ("completedAt", "INT64"), ("piSessionID", "STRING"), ("createdAt", "INT64"), ("modifiedAt", "INT64"), ("parentID", "STRING"),
-      ]
-    ),
+  /// 有哪些、按什么次序写，看 `RecordMapper.retired`：少声明一个，生成的就与提交的对不上
+  static let retiredTypes: [String: [(name: String, declaration: String)]] = [
+    "cueRead": [("modifiedAt", "INT64")],
+    "tags": [("color", "STRING"), ("createdAt", "INT64"), ("modifiedAt", "INT64"), ("name", "ENCRYPTED STRING")],
+    "cardTags": [("cardID", "STRING"), ("createdAt", "INT64"), ("modifiedAt", "INT64"), ("tagID", "STRING")],
+    "probes": [
+      ("kind", "STRING"), ("modifiedAt", "INT64"), ("origin", "STRING"), ("peerAppliedAt", "INT64"),
+      ("peerFetchStartedAt", "INT64"), ("run", "STRING"), ("sentAt", "INT64"), ("seq", "INT64"),
+    ],
+    "tasks": [
+      ("content", "ENCRYPTED STRING"), ("projectID", "STRING"), ("sortKey", "STRING"), ("startedAt", "INT64"),
+      ("completedAt", "INT64"), ("piSessionID", "STRING"), ("createdAt", "INT64"), ("modifiedAt", "INT64"), ("parentID", "STRING"),
+    ],
   ]
 
   static func generate() async throws -> String {
@@ -71,8 +66,8 @@ enum CloudKitSchema {
     types.append(recordType(
       DiagnosticZone.recordType,
       [("\"___recordID\"", "REFERENCE QUERYABLE"), (DiagnosticZone.contentField, "ENCRYPTED BYTES"), (DiagnosticZone.nameField, "ENCRYPTED STRING")]))
-    for retired in retiredTypes {
-      types.append(recordType(retired.name, [("\"___recordID\"", "REFERENCE QUERYABLE")] + retired.fields))
+    for retired in RecordMapper.retired {
+      types.append(recordType(retired, [("\"___recordID\"", "REFERENCE QUERYABLE")] + retiredTypes[retired]!))
     }
     return "DEFINE SCHEMA\n\n" + types.joined(separator: "\n\n") + "\n"
   }
