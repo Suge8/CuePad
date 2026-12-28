@@ -35,6 +35,8 @@ final class RelayRun {
     private struct Held {
         weak var anchor: RelayAnchorView?
         var frame: CGRect
+        /// 原来认的那一处没了，退到这里的
+        var fell = false
     }
 
     private struct Rim {
@@ -147,11 +149,15 @@ final class RelayRun {
 
     private static func far(_ a: CGRect, _ b: CGRect) -> CGFloat { hypot(a.midX - b.midX, a.midY - b.midY) }
 
-    /// 认定的那一处此刻的框；它没了就换最近的，都没了停在最后看见它的地方
+    /// 认定的那一处此刻的框；它在路上没了就退到最近的一处，都没了、或光已经落下，停在最后看见它的地方。
+    /// 起飞时先认了项目、新开的那一行这才展开的，转去那一行；退下来的不转：别处还有一份时会横穿过去
     private func follow(_ held: Held, _ head: Head) -> Held {
-        let places = places(head)
-        let place = places.first { $0.anchor != nil && $0.anchor === held.anchor } ?? places.min { Self.far($0.frame, held.frame) < Self.far($1.frame, held.frame) }
-        return place.map { Held(anchor: $0.anchor, frame: $0.frame) } ?? held
+        func near(_ places: [Place]) -> Place? { places.min { Self.far($0.frame, held.frame) < Self.far($1.frame, held.frame) } }
+        let all = places(head), best = best(head)
+        let here = all.first { $0.anchor != nil && $0.anchor === held.anchor }
+        let stays = held.fell || best.contains { $0.anchor === held.anchor }
+        guard let next = here.map({ stays ? $0 : near(best) ?? $0 }) ?? (arrived ? nil : near(all)) else { return held }
+        return Held(anchor: next.anchor, frame: next.frame, fell: held.fell || here == nil)
     }
 
     private func gates(at now: CFTimeInterval) -> (exit: CGPoint, entry: CGPoint) {
