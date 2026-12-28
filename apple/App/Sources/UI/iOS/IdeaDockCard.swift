@@ -19,7 +19,7 @@ struct IdeaDockCard: View {
             head
             if let card, let editing {
                 CardTextField(card: card, editing: editing, theme: .inspiration(palette, horizontalInset: Spacing.block), editable: dock.open)
-                    .modifier(OpenHeight(height: dock.open ? editorHeight : 0))
+                    .frame(minHeight: 0, idealHeight: dock.open ? editorHeight : 0, maxHeight: editorHeight, alignment: .top)
                     .readerHidden(!dock.open)
             }
         }
@@ -72,24 +72,11 @@ struct IdeaDockCard: View {
         guard dock.open != open else { return }
         var next = dock
         next.open = open
-        withAnimation(Motion.nudge) { workspace.setDock(next) }
+        withAnimation(Motion.glide) { workspace.setDock(next) }
     }
 
     private func undock() {
         if workspace.ideaDock?.card == dock.card { workspace.setDock(nil) }
-    }
-}
-
-private struct OpenHeight: ViewModifier, Animatable {
-    var height: CGFloat
-
-    var animatableData: CGFloat {
-        get { height }
-        set { height = newValue }
-    }
-
-    func body(content: Content) -> some View {
-        content.frame(maxHeight: height, alignment: .top)
     }
 }
 #endif
