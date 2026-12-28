@@ -69,7 +69,8 @@ final class PendingReplies<ID: Hashable & Sendable, Reply: Sendable> {
 
     var isClosed: Bool { closed != nil }
 
-    func request(_ id: ID, send: () throws -> Void) async throws -> Reply {
+    /// `allowing`：这一条自己要等多久，没给就照这一组的。
+    func request(_ id: ID, allowing: Duration? = nil, send: () throws -> Void) async throws -> Reply {
         if let closed { throw closed }
         var timer: Task<Void, Never>?
         defer { timer?.cancel() }
@@ -82,7 +83,7 @@ final class PendingReplies<ID: Hashable & Sendable, Reply: Sendable> {
                     waiting.removeValue(forKey: id)?.resume(throwing: error)
                     return
                 }
-                guard let timeout else { return }
+                guard let timeout = allowing ?? timeout else { return }
                 let (deadline, error, timing) = (timing.now().addingTimeInterval(timeout.seconds), timeoutError, timing)
                 timer = Task { [weak self] in
                     guard (try? await timing.sleepUntil(deadline)) != nil else { return }

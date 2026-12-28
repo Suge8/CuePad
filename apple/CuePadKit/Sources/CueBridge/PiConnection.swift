@@ -56,23 +56,22 @@ final class PiConnection: SessionLink {
         connection.write(PiWire.upgrade)
     }
 
-    func canNameItself(_: Session.ID) -> Bool { true }
+    func writesLines(_: Session.ID) -> Bool { true }
 
-    func suggestName(from firstMessage: String, in _: Session.ID) async throws -> String {
-        let ack = try await request { try PiWire.titleCommand(id: $0, text: firstMessage) }
-        guard let title = ack.title.flatMap(SessionNameSuggestion.cleaned) else { throw BridgeError.rejected("failed: empty title") }
-        return title
+    func write(_ line: OneLiner, from text: String, in _: Session.ID) async throws -> String {
+        // 模型自己的时限由扩展掐（`timeoutMs`），这里多留一份收发的
+        try await request(allowing: line.budget + AgentTimeouts.ack) { try PiWire.lineCommand(id: $0, line, text: text) }.line ?? ""
     }
 
     func refreshQuota() async throws { _ = try await request { try PiWire.bare("quota", id: $0) } }
 
-    private func request(encode: (String) throws -> Data) async throws -> PiWire.Ack {
+    private func request(allowing: Duration? = nil, encode: (String) throws -> Data) async throws -> PiWire.Ack {
         guard let session else { throw BridgeError.sessionEnded }
         guard !session.upgrading else { throw BridgeError.upgradingExtension }
         nextCommand += 1
         let commandID = "c\(nextCommand)"
         let data = try encode(commandID)
-        let ack = try await replies.request(commandID) { connection.write(data) }
+        let ack = try await replies.request(commandID, allowing: allowing) { connection.write(data) }
         guard !ack.ok else { return ack }
         throw ack.error == "unknown_model" ? BridgeError.unknownModel(.pi) : BridgeError.rejected(ack.error ?? "unknown")
     }

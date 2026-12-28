@@ -8,7 +8,7 @@ import Testing
 extension RealPiTests {
     @Test func theSessionNamesItselfFromItsFirstMessageWithTheCheapestModelOfItsProvider() async throws {
         try await withRig { _, bridge, s in
-            #expect(bridge.canNameItself(s.id))
+            #expect(bridge.writesLines(s.id))
             try await bridge.send(SessionMessage(text: "帮我看看登录页为什么白屏"), to: s.id)
             try await eventually("第一句话上报") { bridge.sessions.first?.firstMessage != nil }
             let name = try await bridge.suggestName(for: s.id)
@@ -31,7 +31,7 @@ extension RealPiTests {
             if let expected {
                 #expect(try await bridge.suggestName(for: s.id) == expected)
             } else {
-                await #expect(throws: BridgeError.rejected("failed: empty title")) { try await bridge.suggestName(for: s.id) }
+                await #expect(throws: BridgeError.rejected("failed: empty line")) { try await bridge.suggestName(for: s.id) }
             }
         }
     }

@@ -21,7 +21,7 @@ struct BoardTaskCard: View {
         let pulse = advancing ? now : BoardPulse()
         framed {
             if line {
-                BoardLine(title: name.title, pinned: task.isPinned, pulse: pulse)
+                BoardLine(title: name.title, pinned: task.isPinned, pulse: pulse, said: note)
             } else {
                 card(pulse, next: next)
             }
@@ -105,7 +105,8 @@ struct BoardTaskCard: View {
     }
 
     private var note: String? {
-        item.agent.flatMap { SessionProgress.said(of: $0.state) }.flatMap { SessionProgress.line($0, after: name.title) } ?? SessionProgress.firstLine(task.rest)
+        let said = item.agent.flatMap { SessionProgress.said(of: $0.state) }.flatMap { SessionProgress.line($0, after: name.title) } ?? SessionProgress.firstLine(task.rest)
+        return said == name.step ? nil : said
     }
 
     private var finished: String? { column == .done ? task.completedAt.map { DateLabel.short($0) } : nil }

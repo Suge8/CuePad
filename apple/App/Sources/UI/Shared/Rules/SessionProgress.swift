@@ -28,7 +28,7 @@ nonisolated enum SessionProgress {
 
     static func said(of session: SessionState) -> String? {
         switch state(of: session) {
-        case .thinking, .tool, .compacting, .reviewing: firstLine(session.pendingPrompt)
+        case .thinking, .tool, .compacting, .reviewing: session.progress ?? firstLine(session.pendingPrompt)
         case .delegating: SubagentLine.of(session.runtimeSubagents) ?? firstLine(session.pendingPrompt)
         case .waitingForUser, .error, .settled, .ended, .interrupted, nil: line(of: session)
         }

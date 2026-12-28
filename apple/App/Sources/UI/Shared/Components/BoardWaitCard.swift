@@ -128,17 +128,14 @@ private struct BoardWaitAsk: View {
 
     private var line: AttributedString {
         let shown = workspace.shown(ask.agent)
-        var status = AttributedString(shown.label)
-        status.font = TaskMetrics.captionBold
-        status.foregroundColor = shown.labelTint(palette)
-        guard let question = ask.session.awaited?.line else { return status }
-        return status + AttributedString("  " + question)
+        return shown.sentence(ask.session.awaited?.line, tint: shown.labelTint(palette))
     }
 
     private static let lines = 2
 }
 
-/// 这件任务别的步骤还在跑：一行小字，步骤名在前，行尾是它此刻的状态（同进行中卡上的状态字）。
+/// 这件任务别的步骤还在跑：一行小字，步骤名在前，行尾是它此刻的状态（同进行中卡上的状态字）；窄得放不下时状态落到下一行。
+/// 没有自己的步骤名时不把任务名再写一遍，写它做到哪了（`BoardNow`）。
 private struct BoardWaitAside: View {
     let agent: SessionListItem
     @Environment(Workspace.self) private var workspace
@@ -146,11 +143,19 @@ private struct BoardWaitAside: View {
 
     var body: some View {
         let pulse = workspace.pulse(of: agent)
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
-            if let shown = pulse.shown { StateDot(shown: shown) }
-            Text(verbatim: Self.step(of: agent, at: workspace.services.speech)).foregroundStyle(palette.ink2)
-            Spacer(minLength: Spacing.item)
-            BoardWord(pulse: pulse).fixedSize()
+        Group {
+            if let step = agent.name(at: workspace.services.speech).step {
+                let name = Text(verbatim: step).foregroundStyle(palette.ink2), word = BoardWord(pulse: pulse).fixedSize()
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
+                    if let shown = pulse.shown { StateDot(shown: shown) }
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 0) { name; Spacer(minLength: Spacing.item); word }
+                        VStack(alignment: .leading, spacing: Spacing.hair) { name; word }
+                    }
+                }
+            } else {
+                BoardNow(pulse: pulse, said: SessionProgress.said(of: agent.state))
+            }
         }
         .font(TaskMetrics.caption)
         .lineLimit(1)

@@ -16,8 +16,9 @@ public protocol SessionLink: AnyObject {
     func retry(_ id: Session.ID) async throws
     func answer(_ answer: AnswerValue, to promptID: String, in id: Session.ID) async throws
     func configure(_ config: SessionConfig, in id: Session.ID) async throws
-    func canNameItself(_ id: Session.ID) -> Bool
-    func suggestName(from firstMessage: String, in id: Session.ID) async throws -> String
+    func writesLines(_ id: Session.ID) -> Bool
+    /// 回的是模型的原话，取哪一行、截多长只在 `OneLiner.cleaned`。
+    func write(_ line: OneLiner, from text: String, in id: Session.ID) async throws -> String
 }
 
 extension SessionLink {
@@ -29,7 +30,7 @@ extension SessionLink {
     public func retry(_ id: Session.ID) async throws { throw BridgeError.unsupported }
     public func answer(_ answer: AnswerValue, to promptID: String, in id: Session.ID) async throws { throw BridgeError.unsupported }
     public func configure(_ config: SessionConfig, in id: Session.ID) async throws { throw BridgeError.unsupported }
-    public func canNameItself(_ id: Session.ID) -> Bool { false }
-    public func suggestName(from firstMessage: String, in id: Session.ID) async throws -> String { throw BridgeError.unsupported }
+    public func writesLines(_ id: Session.ID) -> Bool { false }
+    public func write(_ line: OneLiner, from text: String, in id: Session.ID) async throws -> String { throw BridgeError.unsupported }
 }
 #endif

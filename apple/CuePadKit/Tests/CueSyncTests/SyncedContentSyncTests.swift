@@ -20,6 +20,7 @@ import Testing
         ALTER TABLE syncRecords DROP COLUMN syncedBody; ALTER TABLE syncRecords DROP COLUMN syncedPinned;
         DROP TRIGGER taskReadings_dropped; DROP TABLE taskReadings;
         DROP INDEX piSessionStates_calledBy; ALTER TABLE piSessionStates DROP COLUMN calledBy; ALTER TABLE piSessionStates DROP COLUMN wakeConfig;
+        ALTER TABLE piSessionStates DROP COLUMN progress;
         DROP TRIGGER piSessions_transcribed_broken; ALTER TABLE piSessions DROP COLUMN transcribed;
         CREATE TABLE cueSummaries (
           lo INTEGER NOT NULL, hi INTEGER NOT NULL, text TEXT NOT NULL, lineIDs TEXT NOT NULL, createdAt INTEGER NOT NULL, PRIMARY KEY (lo, hi)

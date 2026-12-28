@@ -188,7 +188,7 @@ enum PiWire {
         var id: String?
         var ok: Bool
         var error: String?
-        var title: String?
+        var line: String?
     }
 
     struct Bye: Decodable { var reason: String }
@@ -288,15 +288,17 @@ enum PiWire {
         try encodeLine(ConfigCommand(id: id, model: model, thinking: thinking?.rawValue, fast: fast, name: name))
     }
 
-    private struct TitleCommand: Encodable {
-        var t = "title"
+    private struct LineCommand: Encodable {
+        var t = "line"
         var id: String
-        var instructions = SessionNameSuggestion.instructions
+        var instructions: String
         var text: String
-        var timeoutMs = Int(SessionNameSuggestion.budget.seconds * 1000)
+        var timeoutMs: Int
     }
 
-    static func titleCommand(id: String, text: String) throws -> Data { try encodeLine(TitleCommand(id: id, text: text)) }
+    static func lineCommand(id: String, _ line: OneLiner, text: String) throws -> Data {
+        try encodeLine(LineCommand(id: id, instructions: line.instructions, text: text, timeoutMs: Int(line.budget.seconds * 1000)))
+    }
 
     private struct AnswerCommand<Value: Encodable>: Encodable {
         var t = "answer"

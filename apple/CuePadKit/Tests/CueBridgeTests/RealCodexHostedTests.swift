@@ -211,9 +211,9 @@ struct RealCodexHostedTests {
 
     @Test func aHostedSessionNamesItselfFromItsFirstMessageInATemporaryThread() async throws {
         try await withCodexRig { rig in
-            rig.model.onTitle { _ in .say(#"{"title":"Fix blank login page"}"#) }
+            rig.model.onTitle { _ in .say(#"{"line":"Fix blank login page"}"#) }
             let id = try await open(rig, "token-name")
-            #expect(rig.bridge.canNameItself(id))
+            #expect(rig.bridge.writesLines(id))
             try await rig.bridge.send(SessionMessage(text: "Fix the login page that renders blank after sign-in. Reply with OK only."), to: id)
             try await eventually("这一轮做完、第一句话上报") {
                 rig.bridge.session(id: id).map { $0.state == .settled && $0.firstMessage != nil && rig.replies($0).last != nil } == true
