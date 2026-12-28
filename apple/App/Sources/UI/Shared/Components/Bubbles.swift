@@ -37,7 +37,7 @@ struct UserBubble: View {
     static let foldedLines = 6
     static let widthFraction: CGFloat = 0.78
 
-    var id: UUID?
+    let id: UUID
     let stored: String
     let look: BubbleLook
     var trip = BubbleTrip.arrived
@@ -48,6 +48,7 @@ struct UserBubble: View {
     var actions: MessageActions?
     var acts = Acts.platform
     @Environment(\.sendFlight) private var flight
+    @Environment(\.chatFolds) private var folds
 
     var body: some View {
         let parts = BubbleParts(stored), text = parts.text, images = parts.images, skill = SkillCall.parse(text)
@@ -61,11 +62,11 @@ struct UserBubble: View {
                 if !text.isEmpty || images.isEmpty {
                     BubbleText(
                         id: id, text: skill?.line ?? text, look: look, trip: trip, fromCue: fromCue, caller: caller, foldedLines: Self.foldedLines,
-                        quote: quote)
+                        quote: quote, fold: folds!.bubbles[id] ?? ChatFolds.Bubble())
                     .tripMark(images.isEmpty && parts.files.isEmpty ? mark : .arrived, above: look.padding.bottom)
                     .flightLanding(plain && flight?.carries(id) == true ? flight : nil, look: look, opacity: trip.opacity)
                 }
-                if let skill, !skill.body.isEmpty { SkillBody(skill: skill) }
+                if let skill, !skill.body.isEmpty { SkillBody(id: id, skill: skill) }
                 if !images.isEmpty { ChatImages(hashes: images, trip: trip).tripMark(parts.files.isEmpty ? mark : .arrived, above: 0) }
                 if !parts.files.isEmpty { ChatFiles(files: parts.files, trip: trip).tripMark(mark, above: 0) }
             }
@@ -112,21 +113,23 @@ nonisolated struct BubbleParts {
 }
 
 private struct SkillBody: View {
+    let id: UUID
     let skill: SkillCall
     @Environment(\.palette) private var palette
-    @State private var open = false
+    @Environment(\.chatFolds) private var folds
 
     var body: some View {
-        Fold(open: $open) {
-            NoteLine(icon: .readFile, open: open) { Text("技能 \(skill.name) 的正文").foregroundStyle(palette.ink3) }
+        let open = folds!.open([id.uuidString], preset: false)
+        Fold(open: open) {
+            NoteLine(icon: .readFile, open: open.wrappedValue) { Text("技能 \(skill.name) 的正文").foregroundStyle(palette.ink3) }
         } content: {
-            if open { NoteThread { MarkdownText(source: skill.body).equatable() }.frame(maxWidth: .infinity, alignment: .leading) }
+            if open.wrappedValue { NoteThread { MarkdownText(source: skill.body).equatable() }.frame(maxWidth: .infinity, alignment: .leading) }
         }
     }
 }
 
 struct BubbleText: View {
-    var id: UUID?
+    let id: UUID
     let text: String
     let look: BubbleLook
     var trip = BubbleTrip.arrived
@@ -134,9 +137,10 @@ struct BubbleText: View {
     var caller: ChatCaller?
     var foldedLines: Int?
     var quote: BubbleQuote?
+    /// 从对话那一层记着的起，改了再记回去
+    @State var fold: ChatFolds.Bubble
     @Environment(\.palette) private var palette
-    @State private var open = false
-    @State private var truncated = false
+    @Environment(\.chatFolds) private var folds
 
     var body: some View {
         let shape = look.shape
@@ -145,13 +149,13 @@ struct BubbleText: View {
             VStack(alignment: .leading, spacing: Spacing.tight) {
                 if let caller { CallerLine(caller: caller) }
                 if let quote { QuoteLine(quote: quote) }
-                if truncated {
-                    RisingFold(open: $open, alignment: .trailing) {
-                        DisclosureChevron(open: open)
+                if fold.truncated {
+                    RisingFold(open: $fold.open, alignment: .trailing) {
+                        DisclosureChevron(open: fold.open)
                             .frame(width: Self.toggle, height: Self.toggle).pressFace(.circle)
                             .frame(maxWidth: Self.toggleWidth, alignment: .trailing).contentShape(.interaction, .rect)
                             .padding(.trailing, -Spacing.item).padding(.top, -Spacing.tight).padding(.bottom, -Spacing.item)
-                            .accessibilityLabel(open ? Text("收起") : Text("展开"))
+                            .accessibilityLabel(fold.open ? Text("收起") : Text("展开"))
                     } content: { unfolded in
                         words(unfolded: unfolded)
                     }
@@ -165,13 +169,14 @@ struct BubbleText: View {
             .overlay { BubbleEdge(id: id, shape: shape, trip: trip, fromCue: fromCue) }
             // 只补间深浅。整块挂 `animation(_:value:)` 的话连位置也补间：落进对话那一下上面的正好变了高，气泡就从旧位置滑过来
             .animation(Motion.fade) { $0.opacity(trip.opacity) }
+            .onChange(of: fold) { folds!.bubbles[id] = fold }
     }
 
     private func words(unfolded: Bool) -> some View {
         Paragraphs(mentioned, lineSpacing: Typography.readingLineSpacing, lineLimit: unfolded ? nil : foldedLines)
             .font(Typography.reading).foregroundStyle(palette.ink)
             .background(alignment: .topLeading) { if let foldedLines, !unfolded { truncationProbe(lineLimit: foldedLines) } }
-            .fadesEdge(.bottom, when: truncated && !open)
+            .fadesEdge(.bottom, when: fold.truncated && !fold.open)
     }
 
     /// 点名的几处（`@Codex`）加重
@@ -197,13 +202,13 @@ struct BubbleText: View {
             Paragraphs(verbatim: text, lineSpacing: Typography.readingLineSpacing, lineLimit: lineLimit + 1).font(Typography.reading).fixedSize(horizontal: false, vertical: true)
                 .frame(width: shown.size.width, alignment: .leading)
                 .hidden()
-                .onGeometryChange(for: Bool.self) { $0.size.height > folded + 1 } action: { truncated = $0 }
+                .onGeometryChange(for: Bool.self) { $0.size.height > folded + 1 } action: { fold.truncated = $0 }
         }
     }
 }
 
 private struct BubbleEdge: View {
-    let id: UUID?
+    let id: UUID
     let shape: UnevenRoundedRectangle
     let trip: BubbleTrip
     let fromCue: Bool
@@ -216,7 +221,7 @@ private struct BubbleEdge: View {
         } else {
             ZStack {
                 if let edge = fromCue ? palette.track : palette.bubbleEdge { shape.strokeBorder(edge) }
-                if let id, let lit = highlight[id] { shape.strokeBorder(palette.signature, lineWidth: 2).lights(lit) }
+                if let lit = highlight[id] { shape.strokeBorder(palette.signature, lineWidth: 2).lights(lit) }
             }
             .transition(.entry)
         }

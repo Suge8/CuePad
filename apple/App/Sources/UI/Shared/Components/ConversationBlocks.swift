@@ -9,7 +9,7 @@ struct RecapPreview: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Conversation.spacing) {
             Text(verbatim: String(localized: "最近一轮，完整对话还在同步")).font(Typography.caption).foregroundStyle(palette.ink3)
-            UserBubble(stored: prompt, look: .session)
+            UserBubble(id: session.id, stored: prompt, look: .session)
             if session.pendingPrompt == nil, let reply = session.lastReply { MarkdownText(source: reply) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -128,7 +128,7 @@ struct LiveRound: View {
     /// 对话最末是那一排操作时它已经占去的高
     let taken: CGFloat
     @State private var rosterOpen = DebugHooks.toolsOpen
-    @Environment(\.roundFolds) private var folds
+    @Environment(\.chatFolds) private var folds
 
     var body: some View {
         let open = session.pendingTools.flatMap { Chat.landed($0, in: messages.last { $0.role == .known(.pi) }) ? nil : $0 }

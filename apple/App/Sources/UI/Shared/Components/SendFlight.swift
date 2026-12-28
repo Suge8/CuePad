@@ -29,7 +29,7 @@ import SwiftUI
         trip = Trip(id: id, text: text, from: origin)
     }
 
-    func carries(_ said: UUID?) -> Bool { trip?.id == said && said != nil }
+    func carries(_ id: UUID) -> Bool { trip?.id == id }
 
     /// 落点压在输入框后面（对话没滚到最新）就不认：往下钻进输入框后面读不出去了哪。比的是输入框此刻的位置：键盘收起时它与对话一起往下挪。
     /// 认过之后又被压住（飞着时往回滚了）就不飞了，当场换成真的那颗。

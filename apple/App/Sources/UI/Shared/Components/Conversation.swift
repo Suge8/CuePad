@@ -20,7 +20,6 @@ struct Conversation: View, Equatable {
     @Environment(\.palette) private var palette
     @ScaledMetric(relativeTo: .footnote) private var noticeText = ComposerMetrics.noticeTextHeight
     @State private var opened: PreviewOpening?
-    @State private var roundFolds = RoundFolds()
     @State private var reveals = RevealLedger()
 
     var body: some View {
@@ -41,7 +40,6 @@ struct Conversation: View, Equatable {
             ending
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .environment(\.roundFolds, roundFolds)
         .reveals(reveals, newest: newest)
         #if os(iOS)
         .environment(\.inlineTextSelection, false)

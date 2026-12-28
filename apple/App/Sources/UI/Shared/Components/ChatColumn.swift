@@ -18,6 +18,7 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
     @State private var shown: ArraySlice<UUID>?
     @State private var highlight = ChatHighlight()
     @State private var column = UUID()
+    @State private var folds = ChatFolds()
     @State private var reading = ChatReading()
 
     /// 记下时的可见区可能还不是最终的（iPhone 冷启动时第一次排版的窗口只有图标那么大），按那时记的条数排，可见区长大的那一帧上面就空着。
@@ -60,6 +61,7 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
         }
         .environment(\.chatHighlight, highlight.lights)
         .environment(\.chatTarget, follow.target?.id)
+        .environment(\.chatFolds, folds)
         .environment(\.chatJump, ChatJump(column: column) { follow.seek($0) })
         .environment(\.chatStay, ChatStay(column: column) { follow.stay($0, $1) })
     }
