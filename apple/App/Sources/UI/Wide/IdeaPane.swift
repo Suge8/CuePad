@@ -26,7 +26,7 @@ struct IdeaPane: View {
             head
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(palette.desk)
+        .background(palette.desk.ignoresSafeArea())
         .modifier(InspirationSharePresentation(sharing: sharing, editing: editing))
         .ideaEditing(cardID, card: $card, editing: $editing, made: { editing in
             Task {
