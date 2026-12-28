@@ -141,6 +141,14 @@ struct SessionNoticeTests {
         #expect(try await alerts() == ["早停下的"], "他开的那一轮停下，当场提示")
         try await store.leaveToYou("早停下的")
         #expect(try await alerts().isEmpty, "Cue 之后留给他的还是那一停，不再提示一遍")
+
+        try await store.setTier(.full, of: "早停下的")
+        await nextMillisecond()
+        try await recorder.update(sessionID: "早停下的", state: .thinking, turnStartedAt: .now, turnOpener: TurnOpener(delivery: UUID(), cue: false))
+        try await recorder.update(sessionID: "早停下的", state: .waitingForUser, question: Question(promptID: "p", kind: .confirm, text: "继续？"))
+        #expect(try await alerts() == ["早停下的"], "他开的那一轮在问，当场提示")
+        try await store.leaveToYou("早停下的")
+        #expect(try await alerts().isEmpty, "Cue 之后留给他的还是那一问，不再提示一遍")
     }
 
     #if os(macOS)

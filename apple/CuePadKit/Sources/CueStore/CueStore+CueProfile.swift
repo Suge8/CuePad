@@ -49,8 +49,8 @@ extension CueStore {
   }
 
   public func cueAssignment() throws -> CueDuty {
-    let (tiers, stops) = try chosen()
-    return CueDuty(name: try cueProfile()?.name ?? CueProfile.defaultName, left: try cueState()?.left ?? [], tiers: tiers, stops: stops)
+    let (tiers, stops, takenBack) = try chosen()
+    return CueDuty(name: try cueProfile()?.name ?? CueProfile.defaultName, left: try cueState()?.left ?? [], tiers: tiers, stops: stops, takenBack: takenBack)
   }
 
   @discardableResult

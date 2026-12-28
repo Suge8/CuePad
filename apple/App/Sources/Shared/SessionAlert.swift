@@ -73,7 +73,7 @@ struct SessionAlertTracker {
         let known = stops, justHanded = CueDuty.handed(from: duty, to: cue)
         defer {
             seen = Dictionary(live.map { ($0.id, $0.state) }, uniquingKeysWith: { _, last in last })
-            for item in live where Self.allYours.leftToYou(item.state) || cue?.leftToYou(item.state) == true { stops[item.id] = item.state.stateSince }
+            for item in live where item.state.state == .known(.waitingForUser) || Self.allYours.leftToYou(item.state) || cue?.leftToYou(item.state) == true { stops[item.id] = item.state.stateSince }
             duty = cue
         }
         return live.compactMap { item -> SessionAlert? in
@@ -82,7 +82,7 @@ struct SessionAlertTracker {
             let pending = unanswered.removeValue(forKey: item.id).flatMap { $0.since == state.stateSince && $0.since >= active && state.state == .known(.settled) ? $0 : nil }
             guard let previous = seen[item.id] else { return nil }
             let handed = justHanded.contains { $0.holds(for: state) }, just = pending?.fresh ?? fresh(state, false)
-            if let cue, cue.leftToYou(state), (known[item.id] != state.stateSince && state.stateSince >= active) || (handed && duty?.leftToYou(state) != true) {
+            if let cue, cue.leftToYou(state), (known[item.id] != state.stateSince && state.stateSince >= active) || (handed && !state.waitsForYou(duty)) {
                 return SessionAlert(item, state.leftAlert, cue: cue, left: CueLeft(stopOf: state), handed: handed, fresh: handed ? fresh(state, true) : just)
             }
             let kind = pending == nil ? state.stateSince >= active ? state.alert(since: previous) : nil : .settled
