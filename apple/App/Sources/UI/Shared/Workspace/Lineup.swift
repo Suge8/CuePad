@@ -27,6 +27,7 @@ import SwiftUI
     private(set) var movers: Set<TaskBoard.Flight> = []
     /// 这一次整组换了位的项目，走完就空
     private(set) var movedProjects: Set<UUID> = []
+    @ObservationIgnored private var settling: Task<Void, Never>?
     /// 在眼前的各处看板换上新的一份（`BoardShowing`）：同在这一次里换，走之前记得下每张卡此刻在哪
     @ObservationIgnored var boards: [ObjectIdentifier: (TaskBoard) -> Void] = [:]
 
@@ -40,7 +41,7 @@ import SwiftUI
         guard next != now else { return }
         let old = now.projects?.map(\.id) ?? [], new = next.projects?.map(\.id) ?? []
         let jumped = animation == nil ? [] : Self.jumped(from: old, to: new)
-        withAnimation(animation, completionCriteria: .logicallyComplete) {
+        withAnimation(animation) {
             if next.board != now.board {
                 for board in boards.values { board(next.board) }
                 board = next.board
@@ -53,8 +54,13 @@ import SwiftUI
             let lifted = Self.jumped(from: now.advancing, to: next.advancing)
             if !lifted.isEmpty { movers = lifted }
             if !jumped.isEmpty { movedProjects = jumped }
-        } completion: { [weak self] in
-            if !jumped.isEmpty, self?.movedProjects == jumped { withAnimation(Motion.fade) { self?.movedProjects = [] } }
+        }
+        guard !jumped.isEmpty else { return }
+        // 不等动画系统说放完了：没画出来的动画它不说，让路的几组就一直淡着
+        settling?.cancel()
+        settling = Task { [weak self] in
+            guard (try? await Task.sleep(for: .seconds(Motion.Spring.travel.duration))) != nil else { return }
+            withAnimation(Motion.fade) { self?.movedProjects = [] }
         }
     }
 

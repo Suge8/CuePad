@@ -22,6 +22,7 @@ import SwiftUI
     private struct Held { weak var spot: Spot? }
 
     private(set) var flying: [UUID: Trip] = [:]
+    @ObservationIgnored private var landing: [UUID: Task<Void, Never>] = [:]
     /// 视图走了，它那一处自己就空了
     @ObservationIgnored private var held: [Place: Held] = [:]
 
@@ -31,7 +32,7 @@ import SwiftUI
 
     func left(_ cards: [SessionRailRows.WaitCard], lit: (UUID) -> Bool) {
         guard !Motion.reduced else { return }
-        for card in cards where lit(card.id) { if let from = frame(.card(card.id)) { flying[card.id] = Trip(card: card, from: from) } }
+        for card in cards where lit(card.id) { if let from = frame(.card(card.id)) { fly(Trip(card: card, from: from)) } }
     }
 
     func came(_ cards: [SessionRailRows.WaitCard]) {
@@ -39,11 +40,20 @@ import SwiftUI
         for card in cards {
             let project = card.items[0].session.projectID ?? Project.defaultID
             guard let from = frame(.row(card.id)).map(SessionRailCell.ground) ?? frame(.project(project)) else { continue }
-            flying[card.id] = Trip(card: card, from: from, rises: true)
+            fly(Trip(card: card, from: from, rises: true))
         }
     }
 
-    func land(_ trip: Trip) { flying[trip.id] = nil }
+    /// 到时就落下，不等动画系统说放完了：没画出来的动画它不说，真的那一处就一直藏着
+    private func fly(_ trip: Trip) {
+        landing[trip.id]?.cancel()
+        flying[trip.id] = trip
+        landing[trip.id] = Task { [weak self] in
+            guard (try? await Task.sleep(for: .seconds(Motion.Spring.travel.duration))) != nil else { return }
+            self?.flying[trip.id] = nil
+            self?.landing[trip.id] = nil
+        }
+    }
 }
 
 extension EnvironmentValues {
@@ -102,7 +112,7 @@ private struct RailTripView: View {
 
     var body: some View {
         RailTripFrame(trip: trip, trips: trips, along: along)
-            .onAppear { withAnimation(Motion.travel, completionCriteria: .logicallyComplete) { along = 1 } completion: { trips.land(trip) } }
+            .onAppear { withAnimation(Motion.travel) { along = 1 } }
             .allowsHitTesting(false).readerHidden(true)
     }
 }
