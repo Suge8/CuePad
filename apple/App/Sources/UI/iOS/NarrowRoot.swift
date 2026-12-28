@@ -88,10 +88,19 @@ struct NarrowRoot: View {
                 // 键盘起来时留在原处被它盖住，不跟着顶到键盘上方
                 .ignoresSafeArea(.keyboard, edges: .bottom)
         }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
+        .background {
+            // 键盘占没占着屏幕在排版里量（同 `FloatingReply`）：不让键盘的这一块比让键盘的那几格长出来，就是占着
+            Color.clear
+                .onGeometryChange(for: Bool.self) { room in
+                    room.bounds(of: .named(narrowTabsSpace)).map { $0.maxY < room.size.height } ?? false
+                } action: { keyboardUp = $0 }
+                .ignoresSafeArea(.keyboard, edges: .bottom)
+        }
+        .coordinateSpace(.named(narrowTabsSpace))
     }
 }
+
+nonisolated private let narrowTabsSpace = "NarrowRoot.tabs"
 
 /// 这几格留在原处，侧栏开着时糊开：右边空着的一条里它透上来，糊到认得出是哪一页、读不出字（清楚着是半截钮、半行字，乱）。
 /// 糊多少按拉出几成的平方走：幕还没盖过来的那大半程底下那一页近乎清楚，收回时幕一让开它就已经清了，不是最后才一下子变清。
