@@ -54,7 +54,7 @@ struct FloatingInput<Content: View>: View {
 
     private func dismiss() {
         // 先放下键盘再移走输入框：等它移走后才失去焦点的话，键盘在它淡出之后才开始下落
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        UIApplication.shared.dropKeyboard()
         close()
     }
 }

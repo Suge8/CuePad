@@ -237,7 +237,7 @@ struct CueMemorySheet: View {
         if let next { return (draft, cue.editing) = (next.text, next) }
         cue.editing = nil
         #if os(iOS)
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        UIApplication.shared.dropKeyboard()
         #endif
     }
 

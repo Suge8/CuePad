@@ -204,12 +204,13 @@ struct ReplyBar: View, Equatable {
     }
 
     private func didSend() {
-        #if os(iOS)
-        focused = false
-        #endif
         sentCount += 1
         services.settings.play(.send)
         sent()
+        #if os(iOS)
+        // 在记下发出之后：它当场重排，回复框几行收成一行让出的高要先留住（`ChatScroll.bottomPadding`），不然对话先掉下去这一截
+        UIApplication.shared.dropKeyboard()
+        #endif
     }
 
     private func notice(_ text: String, icon: Icon, ink: Color? = nil) -> some View {
