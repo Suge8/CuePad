@@ -43,7 +43,7 @@ struct ChatSegments<Item: Identifiable, Segment: View>: View where Item.ID == UU
         let shown = runs.filter { run in
             run.index == runs.count - 1 || onScreen.contains(run.id) || target.map(run.range.contains) == true
         }.map(\.index)
-        if from > 0 { EarlierRow(count: window.earlier, action: window.showEarlier) }
+        if from > 0 { EarlierRow(count: window.earlier, action: window.showEarlier).transition(.entry) }
         let laid = anchor?.laidRuns ?? [], firstLaid = runs.firstIndex { laid.contains($0.id) } ?? runs.count
         let blanks = anchor?.blanks(runs.map { ($0.id, items[$0.range].map(\.id)) }) ?? []
         ForEach(runs) { run in

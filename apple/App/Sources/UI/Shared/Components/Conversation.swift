@@ -167,7 +167,7 @@ private struct ChatSegment: View, Equatable {
         if entry.arrivesLate { return .arrival }
         return switch entry.role {
         case .pi: swapsInPlace ? .identity : .entry
-        case .outgoing, .machine: .entry
+        case .outgoing, .machine, .notice: .entry
         default: .identity
         }
     }
