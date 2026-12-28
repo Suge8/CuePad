@@ -47,19 +47,20 @@ struct RealDshTests {
         try await withDshRig { rig in
             let gate = rig.fake.gate()
             // 停下的那句没有回答，随后的话 dsh 与它并成同一条你的话（含“Take your time”）发给模型：只停第一次
-            rig.fake.on("Take your time", times: 1, .held(gate, then: .say("LATE")))
+            rig.fake.on("Take your time", times: 1, .stream(["HALF-A-SENTENCE"], until: gate))
+            @MainActor func speaking() -> String? { rig.bridge.slots.first?.draft?.text }
             let id = try await rig.runtime.open(in: rig.work, launchToken: "token-stop", name: nil, model: rig.model, thinking: nil)
             try await rig.bridge.send(SessionMessage(text: "Take your time"), to: id)
-            try await gate.reached()
-            #expect(rig.bridge.session(id: id)?.state.isWorking == true)
+            try await eventually("说到一半") { speaking() == "HALF-A-SENTENCE" && rig.bridge.session(id: id)?.state.isWorking == true }
 
             try await rig.bridge.abort(id)
+            #expect(speaking() == nil, "停下了，那半句不再像还在说")
             try await eventually("到模型的连接断了") { gate.waiting == 0 }
             try await eventually("会话歇下") { rig.bridge.session(id: id)?.state == .settled }
 
             try await rig.bridge.send(SessionMessage(text: "Reply with exactly the word NEXT."), to: id)
             try await rig.settled(id, replying: "NEXT")
-            #expect(rig.bridge.session(id: id).map { rig.replies($0) }?.contains { $0.contains("LATE") } == false, "停下的那一轮不该有回答")
+            #expect(try rig.messages(try #require(rig.bridge.session(id: id))).prefix(3).map(\.text) == ["Take your time", "HALF-A-SENTENCE", ChatNotice.stopped.rawValue])
         }
     }
 

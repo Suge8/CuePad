@@ -73,9 +73,7 @@ extension RealDshTests {
             switch how {
             case .failed:
                 try Data().write(to: broken)
-                try await eventually("出错了") { try rig.bridge.session(id: id)?.errorMessage != nil && rig.recorded(id, ["no luck today"]) }
-                let log = try String(contentsOf: try #require(session.sessionFile), encoding: .utf8)
-                #expect(log.components(separatedBy: "no luck today").count == 2, "不自己重来")
+                try await eventually("出错了") { rig.bridge.session(id: id)?.errorMessage != nil }
                 try FileManager.default.removeItem(at: broken)
             case .stopped: try await rig.bridge.abort(id)
             case .quit:
@@ -96,6 +94,8 @@ extension RealDshTests {
             }
             try await rig.settled(id, replying: how == .failed ? "NOT-READ-YET" : "GO-ON")
             #expect(rig.asks.count == 1 && rig.asks.first?.prompt.contains("NOT-READ-YET") == true)
+            let log = try String(contentsOf: try #require(session.sessionFile), encoding: .utf8)
+            #expect(log.components(separatedBy: "no luck today").count == (how == .failed ? 2 : 1), "不自己重来")
         }
     }
 
