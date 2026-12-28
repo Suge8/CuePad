@@ -7,6 +7,8 @@ public enum CueAuthor: String, Sendable, CaseIterable {
   case cue
   case note
   case round
+  /// 一条会话对 Cue 说的（`CueStore.tellCue`）。是哪条、要不要回话记在 `CueMessage.wake` 上：它就是为这个叫醒 Cue 的
+  case session
 }
 
 public struct CueMessage: Identifiable, Equatable, Sendable {
@@ -29,6 +31,11 @@ public struct CueMessage: Identifiable, Equatable, Sendable {
 
   public var alerts: Bool { author == .known(.cue) && urgent }
 
+  /// 会话对 Cue 说的那一条：哪条会话说的，问它（`asked`）还是告诉它（`told`）
+  public var heard: CueStir? {
+    if author == .known(.session), case .sessionActivity(let stirs)? = wake { stirs.first } else { nil }
+  }
+
   /// 写下它的那一刻。`createdAt` 是它在对话里排在哪，几台设备的钟差几秒时会往后挪（`CueStore.after`）：和钟比先后看这个。
   /// 之后补记来源（`associateCueReply`）只把 `modifiedAt` 往后推，两者里较早的就是写下的时候。
   public var writtenAt: Date { min(createdAt, modifiedAt) }
@@ -39,7 +46,7 @@ public struct CueMessage: Identifiable, Equatable, Sendable {
   }
 }
 
-/// tools 是一轮的经过，askShots 是做完的结果上挂的图（`CueMessage.shots`），wake 是 Cue 自己醒来的那一轮为什么醒。
+/// tools 是一轮的经过，askShots 是做完的结果上挂的图（`CueMessage.shots`），wake 是 Cue 自己醒来的那一轮为什么醒、会话说的那一条怎么叫醒它。
 extension CueMessage: Record {
   static let table = Table.cueMessages
   static let columns = RecordColumns<CueMessage>(

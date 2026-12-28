@@ -164,15 +164,16 @@ nonisolated enum Chat {
         let spoken: String
     }
 
-    static func counts(_ steps: some Collection<ChatMessage.Tools.Item>) -> [Count] {
+    static func counts(_ steps: some Collection<ChatMessage.Tools.Item>, cue: String) -> [Count] {
         func count(_ kind: ChatMessage.Tools.Kind) -> Int { steps.count { $0.kind == kind } }
-        let edits = count(.edit), commands = count(.command), reads = count(.read), searches = count(.search), others = count(.other)
+        let edits = count(.edit), commands = count(.command), reads = count(.read), searches = count(.search), others = count(.other), talks = count(.talk)
         return [
             Count(kind: .edit, count: edits, spoken: String(localized: "改了 \(edits) 个文件")),
             .init(kind: .command, count: commands, spoken: String(localized: "运行了 \(commands) 条命令")),
             .init(kind: .read, count: reads, spoken: String(localized: "读了 \(reads) 个文件")),
             .init(kind: .search, count: searches, spoken: String(localized: "搜索了 \(searches) 次")),
             .init(kind: .other, count: others, spoken: String(localized: "\(others) 次工具调用")),
+            .init(kind: .talk, count: talks, spoken: String(localized: "对 \(cue) 说了 \(talks) 句")),
         ].filter { $0.count > 0 }
     }
 

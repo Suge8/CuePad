@@ -10,7 +10,7 @@ import Foundation
 ///
 /// 转移（状态列 `WorkState` 由 Agent 报、`StateRecorder` 写）：
 /// - 开工：thinking/tool/delegating/reviewing/compacting → `.working`；在等你答 → `.asking`，Cue 值班且这题归它 → `.cueAsking`
-/// - 做完：settled → 留给你的（`awaitsReply`）`.awaitsReply`，Cue 值班其余 `.resting`，没读过 `.unread`，读过 `.idle`，还没说过话 `.fresh`
+/// - 做完：settled → 留给你的（`awaitsReply`）`.awaitsReply`，问了 Cue 在等回话 `.cueAsking`，在等别的会话的、Cue 值班其余的 `.resting`，没读过 `.unread`，读过 `.idle`，还没说过话 `.fresh`
 /// - 出错：error → `.failed`；进程中途死了：interrupted → `.interrupted`；会话收起：ended → `.ended`
 /// - 那台 Mac 的在线记录过期或换了开机：状态不再可信（`runtimeState` 读成未确认）→ `.unknown`，看得到那台不在线时 `.offline`；
 ///   同一次开机的那台再报到、或桥再认回这个进程 → 回到它报的状态。停下来等他的（`asksYou`、`awaitsReply`）不变：睡着的 Mac 上它不会自己走开，
@@ -111,7 +111,8 @@ extension SessionShown {
       let clock = delivery.map { phase == .inTransit(.unconfirmed) ? SessionClock.ago($0.createdAt) : .sent(since: $0.createdAt) }
       self.init(status: .delivery(phase), clock: clock, cue: cue, speaking: speaking)
     case nil where state == .known(.settled):
-      let rest: Status = yours ? .awaitsReply : duty?.shift == .on ? .resting : session.isUnread(marks, at: moment.now) ? .unread : .idle
+      let unread = session.isUnread(marks, at: moment.now), wait = duty?.wait(of: session)
+      let rest: Status = yours ? .awaitsReply : wait.map { $0 == .cue ? .cueAsking : .resting } ?? (duty?.shift == .on ? .resting : unread ? .unread : .idle)
       self.init(status: session.hasStarted ? rest : .fresh, clock: own, cue: cue, speaking: speaking, silent: session.saidNothing)
     case nil:
       self.init(status: asked, clock: own, cue: cue, speaking: speaking)

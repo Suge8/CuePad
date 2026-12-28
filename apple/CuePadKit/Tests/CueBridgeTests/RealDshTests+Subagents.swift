@@ -159,7 +159,7 @@ extension RealDshTests {
                 let saying = Task { try await rig.bridge.send(asked, to: id) }, commanding = Task { try await command() }
                 await quietPeriod(.milliseconds(150))
                 try #require(kill(pid, SIGCONT) == 0)
-                try await saying.value
+                _ = try await saying.value
                 try await commanding.value
                 try await child.reached()
             } else {

@@ -50,7 +50,8 @@ extension CueStore {
 
   public func cueAssignment() throws -> CueDuty {
     let (tiers, stops, takenBack) = try chosen()
-    return CueDuty(name: try cueProfile()?.name ?? CueProfile.defaultName, left: try cueState()?.left ?? [], tiers: tiers, stops: stops, takenBack: takenBack)
+    return CueDuty(
+      name: try cueProfile()?.name ?? CueProfile.defaultName, left: try cueState()?.left ?? [], asks: try cueAsks(), tiers: tiers, stops: stops, takenBack: takenBack)
   }
 
   @discardableResult
@@ -58,29 +59,37 @@ extension CueStore {
     try write {
       guard let session = try sessionState(sessionID) else { throw CueStoreError.notFound }
       guard session.state.known?.isStopped == true else { throw CueStoreError.notStopped(session.title) }
-      try putLeft([session])
+      try leave(session)
       return CueState.recordID
     }
   }
 
   public func takeBack(_ sessionID: String) throws -> Bool {
     try write {
-      guard let session = try sessionState(sessionID), try cueState()?.left.contains(where: { $0.holds(for: session) }) == true else { return false }
-      try putLeft([], removing: [sessionID])
+      let duty = try cueAssignment()
+      guard let session = try sessionState(sessionID), duty.leftByCue(session) else { return false }
+      let waits = duty.waiting(session).map { CueLeft.Wait(on: $0.on, seen: $0.seen, work: session.turnOpener?.delivery) }
+      try putLeft(waits.map { [CueLeft(sessionID: sessionID, since: stamp, waits: $0)] } ?? [], removing: [sessionID])
       try putMark(.takenBack(sessionID), at: stamp)
       return true
     }
   }
 
+  /// 这一停留给他看；它在等别的会话的照样等。`waiting` 为假是等到了、Cue 看过那个结果还没管，不再等：由他定。
+  func leave(_ session: SessionState, waiting: Bool = true) throws {
+    let waits = waiting ? try cueAssignment().waiting(session) : nil
+    if try putLeft([CueLeft(sessionID: session.sessionID, since: session.stateSince, waits: waits)]) { try reopenLast(in: session.sessionID) }
+  }
+
+  /// 换上这几条会话的，拿掉 `removing` 的，两样都不再算数的一起清掉。交回变没变。
   @discardableResult
-  func putLeft(_ sessions: [SessionState], removing: [String] = []) throws -> Bool {
+  func putLeft(_ given: [CueLeft], removing: [String] = []) throws -> Bool {
     let current = try cueState()
-    let replaced = Set(sessions.map(\.sessionID) + removing)
+    let replaced = Set(given.map(\.sessionID) + removing)
     let others = current?.left.filter { !replaced.contains($0.sessionID) } ?? []
     let live = try select(SessionState.self, where: "sessionID IN (SELECT value FROM json_each(?))", [JSONColumn.encode(others.map(\.sessionID))])
-    let left = others.filter { entry in live.contains(where: entry.holds) } + sessions.map(CueLeft.init(stopOf:))
+    let left = others.filter { entry in live.contains { entry.holds(for: $0) || entry.waiting($0) != nil } } + given
     guard Set(left) != Set(current?.left ?? []) else { return false }
-    for session in sessions { try reopenLast(in: session.sessionID) }
     let next = CueState(
       state: current?.state ?? .known(.settled), detail: current?.detail, step: current?.step, round: current?.round, context: current?.context,
       left: left, modifiedAt: stamp)

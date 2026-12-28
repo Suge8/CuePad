@@ -47,7 +47,7 @@ extension CueStore {
   }
 
   /// `leaf` 所在的任务里手上那一步：在跑、在等回答，或话正交过去。一件任务一次只有一条会话在做，它停下之前 Cue 不开下一步，
-  /// 也不把这一步另开一遍（定时又到点）：接着用它的会话会打断它，另开一个会和它在同一个文件夹里改。你自己点开始的不拦。
+  /// 也不把这一步另开一遍（定时又到点）：接着用它的会话，下一步就混进还没做完的这一步里；另开一个会和它在同一个文件夹里改。你自己点开始的不拦。
   private func stepInHand(of leaf: Card) throws -> Card? {
     guard let top = try find(Card.self, try topTask(of: leaf.id)) else { return nil }
     let steps = try leaves(of: top), unfinished = steps.filter { $0.completedAt == nil }

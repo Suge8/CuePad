@@ -174,29 +174,4 @@ struct SessionLifecycleTests {
     }
 }
 
-@Suite(.releasesLibraries)
-struct CueSendGuardTests {
-    private final class Peer: SessionLink {
-        var messages: [SessionMessage] = []
-        func send(_ message: SessionMessage, in _: Session.ID) async throws { messages.append(message) }
-    }
-
-    @Test func Cue的话只插进Cue开的那一轮() async throws {
-        let app = TestApp()
-        let live = Session(
-            id: "claude-peer", sessionID: "claude-session", agent: .claudeCode, sessionFile: nil, pid: 0, cwd: app.directory, state: .thinking, stateSince: .now)
-        let peer = Peer()
-        app.bridge.attach(live, via: peer)
-        let cue = SessionMessage(text: "顺便跑一遍 lint", deliveryID: UUID().uuidString, policy: .cue)
-        func opened(cue: Bool) { app.bridge.update(live.id) { $0.turnOpener = TurnOpener(delivery: UUID(), cue: cue) } }
-
-        await #expect(throws: BridgeError.rejected("unconfirmed_turn")) { try await app.bridge.send(cue, to: live.id) }
-        opened(cue: false)
-        await #expect(throws: BridgeError.rejected("user_turn")) { try await app.bridge.send(cue, to: live.id) }
-        opened(cue: true)
-        try await app.bridge.send(cue, to: live.id)
-        #expect(peer.messages.map(\.text) == ["顺便跑一遍 lint"])
-    }
-}
-
 #endif

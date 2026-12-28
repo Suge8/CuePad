@@ -185,7 +185,7 @@ final class OpenCodeBrain: HostedSession {
         struct File: Encodable { var uri: String }
         struct Metadata: Encodable { var cuepadDelivery: String }
         struct Prompt: Encodable { var text: String; var files: [File]; var metadata: Metadata; var delivery = "steer" }
-        let files = images.map { File(uri: "data:\($0.mimeType);base64,\($0.data.base64EncodedString())") }
+        let files = images.map { File(uri: $0.dataURL) }
         let prompt = Prompt(text: text, files: files, metadata: Metadata(cuepadDelivery: id.uuidString))
         try await client.call("POST", "/api/session/\(sessionID)/prompt", directory: directory, body: prompt)
     }

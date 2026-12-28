@@ -83,7 +83,7 @@ extension CueStore {
   func say(_ content: String, to session: SessionTarget, card: UUID?, host: String, cue: Bool, id: UUID = UUID()) throws -> DeliveryRequest {
     if cue {
       guard let state = session.state else { throw CueStoreError.sessionUnconfirmed(session.target.name) }
-      try checkCueCanSpeak(in: state)
+      try requireRuntime(state)
     }
     return try insertDelivery(content, to: session.target, on: session.host(or: host), mode: .send, card: card, origin: cue ? .cue : nil, id: id)
   }

@@ -37,7 +37,7 @@ extension SessionTaskTests {
         #expect(try await store.sessionItems(sessionIDs: ["old"])["old"]?.state == written)
     }
 
-    @Test func 会话消息按来源标注_他那一轮没完时Cue不插嘴() async throws {
+    @Test func 会话消息按来源标注() async throws {
         try await store.updateCueProfile {
             $0.hostID = "mac-b"
             $0.enabledAt = .now
@@ -47,7 +47,7 @@ extension SessionTaskTests {
         let recorder = try await rig.runtimeRecorder(on: services.hostID)
         try await recorder.update(sessionID: "s1", state: .settled, title: "修登录")
         let target = SendTarget(kind: .piSession, name: "修登录", ref: "s1")
-        let byCue = UUID(), byPad = UUID(), byCueLater = UUID()
+        let byCue = UUID(), byPad = UUID()
         try await store.recordSend("先跑测试", to: target, delivery: byCue, origin: .known(.cue))
         try await store.recordSend("别动登录页样式", to: target, delivery: byPad)
         func said(_ seq: Int64, _ text: String, _ delivery: UUID?) -> ChatMessage {
@@ -60,19 +60,8 @@ extension SessionTaskTests {
 
         let digest = try await SessionDigest.read(SessionState.recordID(sessionID: "s1"), sessionID: "s1", from: store)
         #expect(Chat.entries(digest.messages, previews: [], outgoing: [], origins: digest.origins, callers: [:], at: .always()).filter { $0.role == .user }.map(\.fromCue) == [true, false])
-        let cue = CueTools(store: store, wait: 0)
-        let peek = try #require(await cue.call("task", ["action": "peek", "task": task.id.uuidString]))
+        let peek = try #require(await CueTools(store: store, wait: 0).call("task", ["action": "peek", "task": task.id.uuidString]))
         #expect(peek.text.contains("你：先跑测试") && peek.text.contains("他：别动登录页样式"))
-
-        let refused = try #require(await cue.call("task", ["action": "say", "task": task.id.uuidString, "text": "注册页先别动"]))
-        #expect(refused.isError && refused.text.contains("他发起的一轮"))
-        #expect(try await store.deliveryRequests().isEmpty)
-
-        try await store.recordSend("再跑一遍", to: target, delivery: byCueLater, origin: .known(.cue))
-        try await store.writeTranscript(SessionTranscript(sessionID: "s1", messages: [said(5, "再跑一遍", byCueLater)], recap: Recap()))
-        try await recorder.update(sessionID: "s1", state: .thinking, turnOpener: TurnOpener(delivery: byCueLater, cue: true))
-        let interrupted = try #require(await cue.call("task", ["action": "say", "task": task.id.uuidString, "text": "只跑登录的"]))
-        #expect(!interrupted.isError && interrupted.text.contains("对「修登录」的会话说"))
     }
 
     @Test func 停下看会话的档_自己来的都不报_交给Cue全权的_他开的那一轮等他没接才报() async throws {
@@ -107,8 +96,6 @@ extension SessionTaskTests {
 
         let returned = "<firecode_master_event>\n子代理交回：测试全过\n</firecode_master_event>"
         var machine = try await open(.machine, returned)
-        let said = try #require(await CueTools(store: store, wait: 0).call("task", ["action": "say", "task": task.id.uuidString, "text": "顺便跑一遍 lint"]))
-        #expect(said.isError && said.text.contains("他发起的一轮"))
         #expect(try await settle(after: machine) == nil)
 
         let byCue = UUID()

@@ -31,7 +31,7 @@ final class CodexRPC {
 
     static func input(text: String, images: [MessageImage]) -> [JSONValue] {
         let text: [JSONValue] = text.isEmpty ? [] : [["type": "text", "text": .string(text), "text_elements": []]]
-        return text + images.map { ["type": "image", "url": .string("data:\($0.mimeType);base64,\($0.data.base64EncodedString())")] }
+        return text + images.map { ["type": "image", "url": .string($0.dataURL)] }
     }
 
     static func launch(

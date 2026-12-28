@@ -37,7 +37,7 @@ public enum CueView {
     return lines.joined(separator: "\n")
   }
 
-  static let header = "你和他最近的对话与你此前每一轮的经过（从早到晚，一条一行：#序号 时刻）。这只是最后一小段，更早的对话不在这里、往往比这多得多：他问起自己的事（说过的、做过的、有几次、一共多少、最近一次、他的情况与喜好），或要你推荐、出主意，先用 memory recall 查全再答；这里没有不等于没有。"
+  static let header = "你和他最近的对话、会话对你说的与你此前每一轮的经过（从早到晚，一条一行：#序号 时刻）。这只是最后一小段，更早的对话不在这里、往往比这多得多：他问起自己的事（说过的、做过的、有几次、一共多少、最近一次、他的情况与喜好），或要你推荐、出主意，先用 memory recall 查全再答；这里没有不等于没有。"
 
   private struct Entry {
     var at: Date
@@ -46,10 +46,21 @@ public enum CueView {
 
   private static func line(_ message: CueMessage, _ text: String) -> String? {
     switch message.author.known {
-    case .you: message.deliveredAt == nil ? nil : "他：" + whole(text)
-    case .cue: text.isEmpty ? nil : "你：" + text.clipped(yourLimit)
+    case .you: message.deliveredAt == nil ? nil : speaker(message) + "：" + whole(text)
+    case .cue, .session: text.isEmpty ? nil : speaker(message) + "：" + text.clipped(yourLimit)
     case .note, .round: round(message.tools)
     case nil: nil
+    }
+  }
+
+  static func speaker(_ message: CueMessage) -> String {
+    switch message.author.known {
+    case .you: "他"
+    case .session:
+      message.heard.flatMap { heard in
+        heard.session.map { "会话「\(message.place(session: $0)?.name ?? "")」（\($0.prefix(8))）\(heard.kind == .asked ? "问你" : "告诉你")" }
+      } ?? "会话"
+    case .cue, .note, .round, nil: "你"
     }
   }
 

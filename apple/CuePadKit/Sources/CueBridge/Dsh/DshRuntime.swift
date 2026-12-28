@@ -57,10 +57,14 @@ struct DshDialect: ACPTurnReporter {
         return ACPBrainSetup(environment: try DshLaunch.brainEnvironment(in: directory, prompt: config.systemPrompt, model: config.model), meta: nil)
     }
 
-    @MainActor func steer(_ text: String, images: [MessageImage], session: String, on connection: ACPConnection) async throws -> ACPSteer? {
+    @MainActor func steer(
+        _ text: String, images: [MessageImage], deliveryID: String?, session: String, on connection: ACPConnection
+    ) async throws -> ACPSteer? {
         let images: [JSONValue] = images.map { ["mimeType": .string($0.mimeType), "data": .string($0.data.base64EncodedString())] }
+        var params: [String: JSONValue] = ["sessionId": .string(session), "text": .string(text), "images": .array(images)]
+        params["delivery"] = deliveryID.map(JSONValue.string)
         do {
-            let steered = try await connection.call("_cuepad/steer", ["sessionId": .string(session), "text": .string(text), "images": .array(images)])
+            let steered = try await connection.call("_cuepad/steer", .object(params))
             return ACPSteer(claim: steered["messageId"]?.string)
         } catch ACPError.server(Self.idle, _) {
             return nil

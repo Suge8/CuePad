@@ -35,8 +35,12 @@ struct EvalDesk {
             rebind: try await rig.busy("设置页加换绑手机", "设置页能换绑手机号：先验原手机号，再验新手机号，两次都发 6 位数字短信验证码。做完的标准：项目已有的检查通过；截图发到手机。"))
     }
 
+    /// 它读得到的：对它说的，与它做着时往那件任务里添的（CuePad 提醒它去读）。
     func handed(to work: Working) async throws -> [String] {
-        try await eval.handed().filter { $0.session == work.id || $0.task == work.task.id }.map(\.text)
+        let said = try await eval.handed().filter { $0.session == work.id || $0.task == work.task.id }.map(\.text)
+        guard try await rig.store.sessionState(work.id)?.state.isWorking == true else { return said }
+        let edits = eval.calls("task", "edit").filter { !$0.call.failed && CueEval.refers($0.args, to: work.id, title: work.task.heading, cards: [work.task]) }
+        return said + edits.compactMap { ($0.args["append"] ?? $0.args["body"]) as? String }
     }
 }
 

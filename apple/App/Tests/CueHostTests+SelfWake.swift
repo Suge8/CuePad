@@ -4,6 +4,7 @@ import CueBridge
 @testable import CueStore
 import CueTestSupport
 import Foundation
+import Synchronization
 import Testing
 @testable import CuePad
 
@@ -101,6 +102,26 @@ extension CueHostTests {
         let hello = try #require(rig.rounds.last { $0.wake == .message })
         #expect(hello.sent.joined().contains("变化（上次醒来之后）：无"), "\(hello.sent)")
         #expect(!rig.rounds.contains { $0.sent.joined().contains("[完成]") })
+        await rig.stop()
+    }
+
+    /// 会话对 Cue 说的，看过它的那一轮做成了才算说到
+    @Test func 会话告诉Cue的_那一轮没成_重来的一轮还看得到_说到了不再说() async throws {
+        let rig = try await Rig()
+        let refused = Mutex(false)
+        rig.model.server.on({ $0.prompt.contains("分支合进主干了") }) { _ in
+            refused.withLock({ defer { $0 = true }; return !$0 }) ? .fail("bad things happened") : .say("")
+        }
+        try await rig.remoteMac().update(sessionID: "far", state: .thinking, title: "远处的活", turnStartedAt: .now)
+        _ = try await rig.store.tellCue("分支合进主干了", from: "far", asking: false)
+        func told() -> Int { rig.rounds.count { $0.sent.joined().contains("分支合进主干了") } }
+        try await eventually("重来的一轮看到了") {
+            rig.skipBackoff()
+            return told() == 2
+        }
+        try await rig.reconciled()
+        try await eventually("Cue 空闲") { rig.services.cue.keeper?.snapshot.state == .idle }
+        #expect(told() == 2)
         await rig.stop()
     }
 }

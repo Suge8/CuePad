@@ -93,7 +93,8 @@ struct RoundProcess: View {
         case .read: .looked
         case .search: .search
         case .said: .said
-        case .other, .talk, .start, .add, .done, .stop, .ask, .leave, .schedule: .tool
+        case .talk: .cue
+        case .other, .start, .add, .done, .stop, .ask, .leave, .schedule: .tool
         }
     }
 }
@@ -182,6 +183,7 @@ private struct BeatRow: View {
     let session: SessionState
     let message: UUID?
     let alone: Bool
+    @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @State private var open = false
 
@@ -202,7 +204,7 @@ private struct BeatRow: View {
                     }
                     .contentShape(.rect)
                 } else {
-                    let counts = Chat.counts(steps)
+                    let counts = Chat.counts(steps, cue: workspace.cue.name)
                     ToolRow(
                         icon: RoundProcess.icon(counts.first?.kind ?? .other), target: Text(Dotted(counts.map(\.spoken)).visible).font(Typography.caption), truncation: .tail
                     ) { ending(steps) }

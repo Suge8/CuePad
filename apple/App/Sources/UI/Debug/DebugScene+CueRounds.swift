@@ -42,6 +42,12 @@ extension DebugScene {
                 .init(kind: .other, target: line.text, name: line.text, memory: line.id),
                 step(.add, String(localized: "建任务「登录回调超时」", table: "Demo"), login), step(.start, String(localized: "开工「登录回调超时」", table: "Demo"), login)))
             _ = try await store.addCueMessage(.cue, text: String(localized: "好，我先让 auth 会话复现一下。", table: "Demo"))
+        case "relayed":
+            _ = try await store.tellCue(String(localized: "补丁合进主干了，投送队列的数据在 docs/queue.md", table: "Demo"), from: "cuepad", asking: false)
+            try await store.recordCueRound(nil, startedAt: .now, answersYou: false, tools: process(
+                step(.talk, String(localized: "对 docs 说：补丁合了，数据在 docs/queue.md，接着填", table: "Demo"), session: "docs")), wake: stirred(.told, "cuepad"))
+            _ = try await store.speak(String(localized: "补丁合了，数据在 docs/queue.md，接着填", table: "Demo"), to: "docs", host: "", cue: true)
+            try await store.mark(.cueRead)
         case "thinking":
             try await you(String(localized: "顺便看看登录回调那个超时", table: "Demo"))
             try await store.setDemoCueState(.thinking, context: context)

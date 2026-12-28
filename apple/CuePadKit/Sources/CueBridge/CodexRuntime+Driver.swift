@@ -76,6 +76,17 @@ final class CodexDriver {
         }
     }
 
+    /// 写进会话，不开新一轮：当场落盘，下一次请求模型就带上（0.172.0 实测）。`id` 原样留在会话文件里；要以 `msg_` 打头，
+    /// 它发给模型时也带着，OpenAI 只认这样的。
+    func mention(_ text: String, images: [MessageImage], id: String) async throws {
+        guard let rpc, let thread else { throw HostedSessionError.notRunning }
+        let said: [JSONValue] = [["type": "input_text", "text": .string(text)]]
+        let shown: [JSONValue] = images.map { ["type": "input_image", "image_url": .string($0.dataURL)] }
+        _ = try await rpc.call("thread/inject_items", [
+            "threadId": .string(thread), "items": [["type": "message", "role": "user", "id": .string(id), "content": .array(said + shown)]],
+        ])
+    }
+
     /// 停下在跑的这一轮，等它真的结束（它的 `turn/completed`）才回：0.167.0 的回应先于 `turn/completed` 到（实测），
     /// 这期间对这一轮再发 `turn/interrupt` Codex 不回（等满 `AgentTimeouts.reply`），发 `turn/start` 会碰上还没结束的这一轮。
     /// 所以一轮只停一次（`stopping`）：停下由驱动自己的任务做完（发请求、要补就补、等它结束），不随等它的调用方取消——取消的只是自己不再等，
@@ -166,7 +177,7 @@ final class CodexDriver {
         case "item/started" where turn != nil:
             guard let item = params["item"] else { return }
             if item["type"]?.string == "userMessage" {
-                if let sent = item["clientId"]?.string.flatMap(UUID.init(uuidString:)) { onEvent(.received(sent)) }
+                if let sent = item["clientId"]?.string.flatMap(CodexHistory.sent) { onEvent(.received(sent)) }
             } else if let tool = Self.tool(item) {
                 onEvent(.tool(id: item["id"]?.string ?? "", name: tool.name, arguments: String(decoding: tool.arguments.data, as: UTF8.self)))
             }

@@ -127,6 +127,9 @@ public struct SessionState: Identifiable, Equatable, Sendable {
     return answeredAt >= turnStartedAt
   }
 
+  /// 停稳了的那一刻：手上没活，歇下的回答也读到了。
+  var rested: Date? { state.known?.hasPendingWork == true || (state == .known(.settled) && !answered) ? nil : stateSince }
+
   /// 替叫它来的那条做完的一轮：回答归那一条，不推、不提醒，也不算他的新回复。停下来问他、出错、被打断照常报给他。
   var settledForCaller: Bool { servesCaller && state == .known(.settled) }
 

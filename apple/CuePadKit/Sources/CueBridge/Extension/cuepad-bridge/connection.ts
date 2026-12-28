@@ -193,6 +193,7 @@ async function runBuiltin(session: Session, builtin: BuiltinCommand, args: strin
 			finally {
 				session.command = null;
 				session.commit();
+				session.submitPending();
 			}
 		case "name": pi.setSessionName(args); return;
 		case "thinking":

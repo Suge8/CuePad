@@ -53,14 +53,13 @@ extension RealDshTests {
 
     enum Meanwhile: CaseIterable { case resting, workingForCue, compactingForYou }
 
-    /// 话、命令交出去了，这边没等到回应就不等了（超时、被取消），它照样会办：不管那会儿它在做什么，从交出那一刻起都是他的，Cue 插不进来
-    /// （曾算回 Cue 的：Cue 接着说的排在他的后面，一轮到就把他的停了）
+    /// 话、命令交出去了，这边没等到回应就不等了（超时、被取消），它照样会办：不管那会儿它在做什么，它回话之前 Cue 的不交
+    /// （曾算回 Cue 的：Cue 接着说的排在他的后面，一轮到就把他的停了）；开始办了就是他的，Cue 说的并进去
     @Test(arguments: Meanwhile.allCases) func whatItHasNotAnsweredYetIsAlreadyYours(_ meanwhile: Meanwhile) async throws {
         try await withDshRig { rig in
             let id = try await rig.open("token-unanswered"), pid = try #require(rig.bridge.session(id: id)).pid, earlier = rig.fake.gate(), busy = rig.fake.gate(), yours = UUID()
             defer { for gate in [earlier, busy] { gate.openForever() }; _ = kill(pid, SIGCONT) }
             func cue(_ text: String) -> SessionMessage { SessionMessage(text: text, deliveryID: UUID().uuidString, policy: .cue) }
-            func cutsIn() async { await #expect(throws: BridgeError.rejected(.userTurn)) { try await rig.bridge.send(cue("CUE-CUTS-IN"), to: id) } }
             rig.fake.on("CUE-FIRST", meanwhile == .workingForCue ? .held(earlier, then: .say("LATE")) : .say("CUE-DONE"))
             rig.onCompaction(.held(earlier, then: .say("SUMMARY")))
             rig.fake.on("YOUR-WORK", .held(busy, then: .say("DONE-FOR-YOU")))
@@ -77,13 +76,14 @@ extension RealDshTests {
             await quietPeriod(.milliseconds(150))
             saying.cancel()
             await #expect(throws: CancellationError.self) { try await saying.value }
-            await cutsIn()
+            await #expect(throws: BridgeError.rejected(.busy)) { try await rig.bridge.send(cue("CUE-CUTS-IN"), to: id) }
             try #require(kill(pid, SIGCONT) == 0)
             try await busy.reached()
             try await eventually("算他开的") { rig.bridge.session(id: id)?.turnOpener?.delivery == yours }
-            await cutsIn()
+            #expect(try await rig.bridge.send(cue("CUE-JOINS"), to: id) == .joined)
             busy.openForever()
-            try await rig.settled(id, replying: "DONE-FOR-YOU")
+            try await rig.settled(id, replying: "CUE-JOINS")
+            #expect(rig.bridge.session(id: id)?.turnOpener?.delivery == yours)
             #expect(!rig.asks.contains { String(decoding: $0.body, as: UTF8.self).contains("CUE-CUTS-IN") })
             try await rig.bridge.send(cue("CUE-AFTERWARDS"), to: id)
             try await rig.settled(id, replying: "CUE-AFTERWARDS")
@@ -123,7 +123,7 @@ extension RealDshTests {
             let saying = Task { try await rig.bridge.send(SessionMessage(text: "AND-THIS", deliveryID: yours.uuidString), to: id) }
             try await eventually("在收拾") { rig.has("job0-ending") }
             try rig.release("job0")
-            try await saying.value
+            _ = try await saying.value
             try await rig.settled(id, replying: "AND-THIS")
             try await eventually("歇下了") { log.settles == 1 }
             let details = log.changes.compactMap { change -> String? in

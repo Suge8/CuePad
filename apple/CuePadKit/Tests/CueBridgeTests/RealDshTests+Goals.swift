@@ -202,7 +202,7 @@ extension RealDshTests {
             first.openForever()
             try await eventually("看过第一份结果了") { replied("NOTED-A") }
             #expect(rig.bridge.session(id: id)?.turnOpener?.delivery == cue && rig.bridge.session(id: id)?.state.isWorking == true)
-            await #expect(throws: BridgeError.rejected(.userTurn)) { try await rig.bridge.send(SessionMessage(text: "CUE-CUTS-IN", deliveryID: UUID().uuidString, policy: .cue), to: id) }
+            await #expect(throws: BridgeError.rejected(.busy)) { try await rig.bridge.send(SessionMessage(text: "CUE-CUTS-IN", deliveryID: UUID().uuidString, policy: .cue), to: id) }
             if stops {
                 try await rig.bridge.abort(id)
                 #expect(rig.bridge.session(id: id)?.turnOpener?.delivery == cue && !rig.asks.contains { $0.prompt.contains("<goal_round>") })

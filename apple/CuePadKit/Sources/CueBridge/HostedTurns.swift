@@ -6,6 +6,8 @@ import Foundation
 /// 结束与出错只在这里改进 `facts`。
 /// - 在跑时说一句是换轮（`send`）：先停下这一轮（各家的 `stop` 只发出停止，收尾由这里等，至多 `AgentTimeouts.stop`），被停下的那一轮
 ///   收尾不报歇下，紧接着由这句开的一轮接上；停不下、被取消或交不出时才歇下。所以每句话只开一轮，两轮之间不会多一次"做完了"的提示。
+/// - Cue 说的不停它，并进在跑的这一轮（`join`）；还没读到这一轮就停下的，他下次开口时读到：多数家自己留着，停下就丢的、停下后会接着办它的，
+///   由那家改写成只记进会话的一句（`unread`、`forget`）。
 /// - 一句话的换轮到它交出为止；交出时上一轮已收尾、这句的开始还没到（OpenCode、Codex 的开始从事件流晚到），就到下一次开始为止。
 /// - 每一轮自己报的那家（dsh，`ACPTurnReporter`）不用先停：直接交出（`hand`），哪一句开始办了、让不让模型干活由它报（`began`）。
 /// - 停下（`abort`）结束所有换轮、取消还在停上一轮的，自己那一段不可取消；被要求停下的这一轮收尾不算出错（`stopping`，到下一轮开始为止）。
@@ -45,6 +47,15 @@ final class HostedTurns {
             onChange()
         }
     }
+    /// 并进了在跑那一轮、还没被收下的（`join`）
+    private struct Joined {
+        let order: Int
+        let message: SessionMessage
+        let opener: TurnOpener
+        /// 并进的那一轮何时开的
+        let turn: Date?
+    }
+    private var joining: [UUID: Joined] = [:]
     private var orders = 0
     private var tools: Set<String> = []
     /// 交出的那一轮报来了开始，或不会来了（停下、断开、重连后没在跑）
@@ -91,11 +102,45 @@ final class HostedTurns {
             orders += 1
             said = (orders, TurnOpener(delivery: UUID(), cue: false))
             updateOpener()
-        case .speaking, .context, .received, .exited:
+        case .received(let id):
+            guard let joined = joining.removeValue(forKey: id), joined.turn != facts.turnStartedAt else { break }
+            land(joined.order, joined.opener)
+            updateOpener()
+        case .speaking, .context, .exited:
             break
         }
         return true
     }
+
+    /// Cue 的话并进在跑的这一轮，不停它，开轮者不变；歇着交回 false，由它开新一轮（`send`）。`hand` 交回 false 是这家、这会儿并不进去；
+    /// 有一句正要接手的，这一轮马上就停，也不并。
+    /// 赶上这一轮收尾、Agent 拿它另开了一轮的（Claude Code、OpenCode），那一轮才是它开的；其间他又说了话的，仍是他开的（`received`）。
+    func join(_ message: SessionMessage, hand: () async throws -> Bool) async throws -> Bool {
+        guard message.policy == .cue, busy else { return false }
+        if running, !handingOver, unanswered.allSatisfy({ $0.opener == facts.turnOpener }) {
+            orders += 1
+            var handed = false
+            defer { if !handed, let opener = message.opener { joining[opener.delivery] = nil } }
+            if let opener = message.opener { joining[opener.delivery] = Joined(order: orders, message: message, opener: opener, turn: facts.turnStartedAt) }
+            handed = try await hand()
+            if handed { return true }
+        }
+        guard !busy else { throw BridgeError.rejected(.busy) }
+        return false
+    }
+
+    private var busy: Bool { phase != .idle || handingOver || !unanswered.isEmpty }
+
+    /// 以这句开新一轮时算谁开的：会话歇着等后台的活（子代理）做完，Cue 插的一句不换开轮者
+    func opener(of message: SessionMessage) -> TurnOpener? {
+        message.policy == .cue && facts.state.state.hasPendingWork ? nil : message.opener
+    }
+
+    /// 并进去还没被收下的几句
+    var unread: [SessionMessage] { joining.values.sorted { $0.order < $1.order }.map(\.message) }
+
+    /// 这句另记进会话，不用等它收下了
+    func forget(_ said: SessionMessage) { if let opener = said.opener { joining[opener.delivery] = nil } }
 
     private func finish() {
         let failure = stopping ? nil : failure
@@ -117,7 +162,7 @@ final class HostedTurns {
     /// 说成了的最晚那句，或别的还在交的更晚的一句（`claims`）。
     /// 停上一轮那一段可被 `abort` 取消；交出之后不取消：话已交出，取消会把收下的话误报成未确认。
     /// `opens`：交出就算说了一句。Agent 自己办的斜杠命令（/compact）、交出时不知道会不会让模型干活的给 false，模型干起活来报 `asked` 才算。
-    /// 它那一轮报来开始才返回：开始从事件流晚到的（OpenCode；Codex 的压缩），先返回的话紧跟着的一句还当会话歇着，Cue 的会打断他刚交出的，
+    /// 它那一轮报来开始才返回：开始从事件流晚到的（OpenCode；Codex 的压缩），先返回的话紧跟着的一句还当会话歇着，Cue 的另开一轮、打断他刚交出的，
     /// 他的停不下它、被 Codex 拒收。等不到开始也算交出了。
     func send(opener: TurnOpener?, opens: Bool, stop: @escaping @MainActor () async throws -> Void, deliver: () async throws -> Void) async throws {
         try await send(opener: opener, opens: opens, stop: stop) { handed in
@@ -296,6 +341,7 @@ final class HostedTurns {
 
     func closed() {
         phase = .idle
+        joining = [:]
         stopAwaitingStart()
         ends.happened()
     }

@@ -133,7 +133,7 @@ extension CueTools {
     date.formatted(.verbatim("\(month: .twoDigits)-\(day: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)", timeZone: .current, calendar: .current))
   }
 
-  private static func sessionHead(_ session: SessionState, now: Date, duty: CueDuty) -> String {
+  static func sessionHead(_ session: SessionState, now: Date, duty: CueDuty) -> String {
     var head = "\(agentName(session))会话「\(session.title)」\(CueEnvelope.state(session.state)) \(CueEnvelope.duration(now.timeIntervalSince(session.stateSince)))"
     if let note = CueEnvelope.leftNote(session, now: now, duty: duty) { head += " · " + note }
     if let question = session.question {

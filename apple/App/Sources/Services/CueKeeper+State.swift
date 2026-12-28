@@ -92,6 +92,8 @@ extension CueKeeper {
         var speaking: LiveDraft?
         let told: CueMarks
         var stops: [CueStop] = []
+        /// 信封里会话对 Cue 说的几句：这一轮做成了才算接过去（`CueStore.hear`）
+        var heard: [UUID] = []
         var replay = false
 
         var writesReply: Bool { answersYou || selfStarted == .enabled }
@@ -178,6 +180,5 @@ extension CueKeeper {
 
 extension CueWake {
     var fires: [CueFire] { if case .schedule(let fires) = self { fires } else { [] } }
-    nonisolated var isSessionActivity: Bool { if case .sessionActivity = self { true } else { false } }
 }
 #endif

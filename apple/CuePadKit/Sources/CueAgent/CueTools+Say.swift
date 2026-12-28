@@ -10,12 +10,14 @@ extension CueTools {
     let host = try await host()
     let config = try await config(args, of: target.session, host: host)
     let switched = config.map { "先换成 " + [$0.model.map { "\($0.provider)/\($0.id)" }, $0.thinking?.rawValue].compactMap { $0 }.joined(separator: " ") + "，再" } ?? ""
-    let text = try args.required("text")
+    let text = try args.required("text"), awaited = try await store.awaited(by: target.session)
     let request = try await store.speak(
       text, to: target.session, card: target.card, config: config, host: host, answering: try await answering(args, in: target.session), cue: true)
     var what = request.mode == .known(.answer) ? "\(switched)回答\(target.label)的提问" : "\(switched)对\(target.label)说"
     if case .option(let option)? = request.answer?.value, Self.saidMore(text, than: option) { what += "（按开头的选项「\(option)」作答，后面的话没送）" }
-    return try await spoken(request, what, tail: target.short, from: host)
+    let result = try await spoken(request, what, tail: target.short, from: host)
+    guard let awaited, request.mode == .known(.send) else { return result }
+    return Result(text: "\(result.text)\n它原来在等\(CueEnvelope.sessionName(awaited))，你说了这句就不等了；还要它等就再 \(TaskAction.wait.rawValue)。", isError: result.isError)
   }
 
   /// Cue 带回的是它看过的那一问的短标识（`Question.tag`）：正是会话此刻这一问就换成它的 `promptID`，

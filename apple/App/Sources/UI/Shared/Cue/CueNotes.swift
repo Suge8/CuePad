@@ -1,24 +1,27 @@
 import CueStore
 import Foundation
 
+/// 动静里的一行：Cue 自己醒来的一轮，或会话对 Cue 说的一句（`said`）。
 nonisolated struct CueNoteRound: Identifiable, Equatable, Sendable {
     let row: CueMessage
     let header: CueWakeHeader?
     let touches: [CueActivity.Touch]
 
     init(row: CueMessage, lines: [UUID: CueMemoryLine]) {
-        header = row.wake.map { CueWakeHeader($0, in: row, lines: lines) }
-        touches = CueActivity.touches(row.tools)
-        self.row = row
+        let touches = CueActivity.touches(row.tools)
+        header = row.wake.map { CueWakeHeader($0, in: row, touches: touches, lines: lines) }
+        (self.row, self.touches) = (row, touches)
     }
 
     var id: UUID { row.id }
     var date: Date { row.createdAt }
-    var isEmpty: Bool { header == nil && touches.isEmpty }
+    var said: String? { row.author == .known(.session) ? row.text : nil }
+    /// 传话的一来一回：会话对 Cue 说的那句，与 Cue 为它去说的，各占一行、不叠
+    var relays: Bool { said != nil || header.map { $0.wake.isSessionActivity && $0.places.allSatisfy { $0.kind == nil } } == true }
+    /// 为会话说的那句醒来、只看了看的一轮不占一行：那句自己已经在上面
+    var isEmpty: Bool { header.map { $0.wake.isSessionActivity && $0.places.isEmpty } ?? touches.isEmpty }
 
-    var outcome: CueActivity.Touch? {
-        touches.min { CueActivity.outcomeRank($0.kind) < CueActivity.outcomeRank($1.kind) }
-    }
+    var outcome: CueActivity.Touch? { CueActivity.outcome(of: touches) }
 }
 
 nonisolated struct CueNoteFold: Identifiable, Equatable, Sendable {
@@ -34,7 +37,7 @@ nonisolated struct CueNoteFold: Identifiable, Equatable, Sendable {
 
         init(_ round: CueNoteRound) {
             let places = round.header?.places ?? []
-            if places.count == 1, places[0].missed == nil {
+            if !round.relays, places.count == 1, places[0].missed == nil {
                 self = .place(places[0].target, places[0].kind, round.outcome?.kind, round.outcome?.name)
             } else if round.outcome == nil, round.header?.wake == .idle {
                 self = .idle
@@ -79,18 +82,23 @@ nonisolated struct CueWakeHeader: Equatable, Sendable {
     let wake: CueWake
     let places: [Place]
 
-    init(_ wake: CueWake, in row: CueMessage, lines: [UUID: CueMemoryLine]) {
+    init(_ wake: CueWake, in row: CueMessage, touches: [CueActivity.Touch], lines: [UUID: CueMemoryLine]) {
         self.wake = wake
         switch wake {
         case .sessionActivity(let stirs):
             var seen = Set<String>(), places: [Place] = []
-            for stir in stirs.reversed() where seen.insert(stir.session ?? stir.task?.uuidString ?? "").inserted {
+            for stir in stirs.reversed() where row.author == .known(.session) || !stir.kind.isSaid {
+                guard seen.insert(stir.session ?? stir.task?.uuidString ?? "").inserted else { continue }
                 if let id = stir.session {
                     places.append(Place(
                         title: row.name(session: id), kind: stir.kind, target: .session(SessionState.recordID(sessionID: id), sessionID: id)))
                 } else if let task = stir.task {
                     places.append(Place(title: row.name(task: task), kind: stir.kind, target: .task(task)))
                 }
+            }
+            // 会话说的那句自己占一行；为它醒来的一轮，要找的是 Cue 去了哪几处
+            if places.isEmpty, let done = CueActivity.outcome(of: touches)?.kind, done != .read {
+                places = touches.filter { $0.kind == done }.compactMap { touch in touch.target.map { Place(title: touch.name, target: $0) } }
             }
             self.places = places
         case .schedule(let fires):
@@ -125,8 +133,12 @@ extension CueChange.Kind {
         case .undelivered: .undelivered
         case .done: .complete
         case .stalled: .relayStalled
+        case .asked, .told: .said
         }
     }
+
+    /// 会话对 Cue 说的，不是它停下、出事了
+    nonisolated var isSaid: Bool { self == .asked || self == .told }
 
     func isUnresolved(_ status: SessionShown.Status, session: SessionState, since: Date) -> Bool {
         guard session.stateSince <= since else { return false }
@@ -136,7 +148,7 @@ extension CueChange.Kind {
         case .undelivered: if case .delivery(.failed) = status { true } else { false }
         case .stalled:
             session.stallsAt.map { $0 <= since } ?? false
-        case .settled, .done: false
+        case .settled, .done, .asked, .told: false
         }
     }
 }

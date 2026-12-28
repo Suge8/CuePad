@@ -24,15 +24,4 @@ extension CueStore {
       throw CueStoreError.sessionUnconfirmed(state.title)
     }
   }
-
-  func checkCueCanSpeak(in state: SessionState) throws {
-    try requireRuntime(state)
-    if state.state == .known(.ended) || state.state == .known(.interrupted) { return }
-    guard state.state.known?.hasPendingWork == true else { return }
-    switch state.turnOpener?.cue {
-    case true: return
-    case false: throw CueStoreError.cannotSpeakNow(state.title, "正在跑他发起的一轮，现在说会打断它")
-    case nil: throw CueStoreError.turnSourceUnconfirmed(state.title)
-    }
-  }
 }

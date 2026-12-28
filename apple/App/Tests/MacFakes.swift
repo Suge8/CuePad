@@ -157,10 +157,11 @@ final class PipedHostedAgent: AgentRuntime, SessionLink {
 
     func set(_ id: Session.ID, _ state: WorkState) { bridge.update(id) { $0.state = state } }
 
-    func send(_ message: SessionMessage, in id: Session.ID) async throws {
+    func send(_ message: SessionMessage, in id: Session.ID) async throws -> SendOutcome {
         if let refusal { throw BridgeError.refused(refusal) }
         messages.append(message)
         if let opener = message.opener { bridge.update(id) { $0.turnOpener = opener } }
+        return .opened
     }
     func command(_ line: String, opener: TurnOpener?, in id: Session.ID) async throws {
         if let refusal { throw BridgeError.refused(refusal) }
