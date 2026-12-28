@@ -42,8 +42,9 @@ export function takeCarried(sessionId: string): Carried | undefined {
 export class IdleExit {
 	private timer: ReturnType<typeof setTimeout> | undefined;
 
-	follow(phase: Phase) {
-		if (phase === "working" || phase === "waiting") {
+	/** `unread`：还有收下了、Pi 没读到的话，进程一退就丢 */
+	follow(phase: Phase, unread = false) {
+		if (unread || phase === "working" || phase === "waiting") {
 			this.cancel();
 		} else {
 			this.timer ??= setTimeout(() => process.kill(process.pid, "SIGTERM"), HOSTED_IDLE_SECONDS * 1000);

@@ -29,10 +29,10 @@ extension RealCodexHostedTests {
             #expect(current > stopped, "新一轮的开始 \(current) 应晚于停下 \(stopped)，被停下那一轮 \(old)")
             #expect(session.state.hasPendingWork && session.turnOpener?.cue == false)
 
-            await #expect(throws: BridgeError.rejected("user_turn")) { try await rig.bridge.send(cue("Reply with the single word CUE."), to: id) }
+            #expect(try await rig.bridge.send(cue("Reply with the single word CUE."), to: id) == .joined)
             second.open()
-            try await eventually("他开的这一轮答完") { rig.bridge.session(id: id)?.state == .settled && rig.replies(session).last == "NEXT" }
-            #expect(!rig.replies(session).contains("TOO LATE") && !rig.replies(session).contains("CUE"))
+            try await eventually("同一轮里接着答了 Cue 那句") { rig.bridge.session(id: id)?.state == .settled && rig.replies(session).last == "CUE" }
+            #expect(!rig.replies(session).contains("TOO LATE") && rig.bridge.session(id: id)?.turnOpener == session.turnOpener)
         }
     }
 

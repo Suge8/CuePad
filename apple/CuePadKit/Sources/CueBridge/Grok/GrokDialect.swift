@@ -11,7 +11,7 @@ import Foundation
 /// - 正忙时插话：`_x.ai/interject`（只收文字），下一次请求模型时并进这一轮；最后一次请求在飞时插进的，这一轮接着再请求一次收下它。
 ///   这一轮已经不再请求模型（如停止钩子在跑）时插话搁浅，收尾后它以搁浅的原话自己开一轮（`runningPromptId` 是 `interject-fallback-…`，
 ///   `runningText` 是原话，先于这一轮 `session/prompt` 的回应到；1.0.70 实测）。收下插话的那一刻不报（`_x.ai/session/interjection` 在受理时就发），
-///   所以只按搁浅认（`ACPSteer` 不带标识）；
+///   所以只按搁浅认（`ACPSteer` 不带标识）。插话在会话记录里也不带标识，Cue 说的一句认不出是谁说的，不这样交；
 /// - 斜杠命令也是一轮：/compact、/context 一个字不说就收尾，/session-info、/workflow 印的字带 `_meta.hostTurn`；/goal 先派子代理写计划
 ///   （`subagent_spawned`）、主会话随后才开口（1.0.92 实测）；
 /// - 图：握手不报能收图，实际收（`image_normalize`，太小的丢掉、太大的压缩）；
@@ -70,8 +70,10 @@ struct GrokDialect: ACPDialect {
             meta: ["agentProfile": profile, "yoloMode": true])
     }
 
-    @MainActor func steer(_ text: String, images: [MessageImage], session: String, on connection: ACPConnection) async throws -> ACPSteer? {
-        guard images.isEmpty else { return nil }
+    @MainActor func steer(
+        _ text: String, images: [MessageImage], deliveryID: String?, session: String, on connection: ACPConnection
+    ) async throws -> ACPSteer? {
+        guard images.isEmpty, deliveryID == nil else { return nil }
         try await connection.call("_x.ai/interject", ["sessionId": .string(session), "text": .string(text)])
         return ACPSteer()
     }

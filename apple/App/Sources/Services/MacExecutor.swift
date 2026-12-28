@@ -121,8 +121,9 @@ final class MacExecutor {
         guard try await store.mayBeginDelivery(request.id) else { return .failed(DeliveryPreparation.abandoned) }
         try Task.checkCancellation()
         let changed = try await store.claimTaskChange(of: session.sessionID, saying: request)
+        let handed: SendOutcome
         do {
-            try await bridge.send(
+            handed = try await bridge.send(
                 try DeliveryMessage.make(content, request: request, session: session, files: store.files, from: sender, changed: changed.cards, brief: brief), to: session.id)
         } catch {
             let refused = DeliveryRefusal.definitelyNotHanded(request.mode, error)
@@ -135,7 +136,8 @@ final class MacExecutor {
         } catch {
             reportIssue(AppServices.StartupIssue(String(localized: "已发出的消息与灵感关联失败"), error))
         }
-        guard !session.confirmsFromHistory else {
+        // 并进去的，Agent 收下就算送到：做完手上那一步才落进对话，那一步可能要跑很久
+        guard handed == .joined || !session.confirmsFromHistory else {
             return DeliveryConfirmation(store: store, bridge: bridge).pending(in: session)
         }
         await record(content, of: request, to: session.sendTarget)

@@ -4,13 +4,23 @@ import CueText
 import Foundation
 
 /// `final_answer` 是最后一段，结束这一轮：Codex 先报歇下、钩子返回后才写 `task_complete`，等它的话歇下时对话里还没有回答；没有回答就结束的轮由 `task_complete` 结束。
-/// `ImageView` 的条目只带路径（view_image 看的那个本机文件），读的时候从文件取。`response_item` 里同一条你的话没有 `client_id`，不读。
+/// `ImageView` 的条目只带路径（view_image 看的那个本机文件），读的时候从文件取。`response_item` 里同一条你的话没有 `client_id`，不读；
+/// 只读 CuePad 直接写进会话的那几句（`CodexDriver.mention`）：它们只有这一行，凭编号认（`itemPrefix`）。
 enum CodexHistory {
     /// CuePad 发出的话写进 `clientUserMessageId` 的前缀，后接投送请求的 UUID：终端里打的话 Codex 也给一个随机 UUID，靠前缀分开。
     static let clientIDPrefix = "cuepad-"
 
     static func clientID(for deliveryID: String?) -> String {
         deliveryID.map { clientIDPrefix + $0 } ?? UUID().uuidString
+    }
+
+    private static let itemPrefix = "msg_" + clientIDPrefix
+
+    static func itemID(for deliveryID: String?) -> String { "msg_" + clientID(for: deliveryID) }
+
+    /// 交出时给的标识是哪一句：会话的带前缀，大脑的不带
+    static func sent(_ clientID: String) -> UUID? {
+        UUID(uuidString: clientID.hasPrefix(clientIDPrefix) ? String(clientID.dropFirst(clientIDPrefix.count)) : clientID)
     }
 
     /// 全部会话共用一个：Codex 改名（`/rename`、`thread/name/set`）与终端界面自动起名都追加一行 `{id, thread_name}`，同一会话最后一行为准。
@@ -51,6 +61,13 @@ enum CodexHistory {
         case ("turn_context", _):
             if let model = line.payload.model { cp.model = ModelKey(provider: CodexModel.provider, id: model) }
             if let effort = line.payload.effort { cp.thinking = CodexModel.thinking(effort).rawValue }
+        case ("response_item", "message"):
+            guard let id = line.payload.id, id.hasPrefix(itemPrefix) else { return }
+            var said = transcript.said()
+            for part in line.payload.content?.parts ?? [] {
+                if let url = part.imageURL { try said.image(ToolImage.data(at: url)) } else { said.text(part.text) }
+            }
+            cp.said(said, History.Entry(id: id, seq: cp.seq, at: at), deliveryID: String(id.dropFirst(itemPrefix.count)), into: &transcript)
         case ("event_msg", "task_started"):
             cp.roundStarted(at: at)
         case ("event_msg", "turn_aborted"):
@@ -217,16 +234,24 @@ enum CodexHistory {
         var cwd: String?
         var parentThreadID: String?
         var item: Item?
+        var content: Parts?
         var startedAt: Double?
         var info: TokenInfo?
         var model: String?
         var effort: String?
 
         private enum CodingKeys: String, CodingKey {
-            case type, id, cwd, item, info, model, effort
+            case type, id, cwd, item, content, info, model, effort
             case parentThreadID = "parent_thread_id"
             case startedAt = "started_at_ms"
         }
+    }
+
+    /// 形状不认得时当没有，不连累整行。
+    private struct Parts: Decodable {
+        var parts: [Content]
+
+        init(from decoder: any Decoder) throws { parts = (try? decoder.singleValueContainer().decode([Content].self)) ?? [] }
     }
 
     /// 限额更新时也写一行 `token_count`，那时 `info` 为空。形状不认得时当没有，不连累整行。

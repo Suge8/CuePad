@@ -49,21 +49,24 @@ export function follow(session: Session): (() => void)[] {
 			// 交出到开轮之间（预检、Pi 查登录）别的扩展抢先开轮会认错：落成的消息不带来源，input 事件的 source 对各扩展都是
 			// extension、又早于展开，Pi 没有能精确区分的字段。
 			// 扩展先收到 message_end、Pi 再把同一个消息对象写进会话文件，所以 id 随消息落盘，对话（读会话文件）据此认出它
-			const said = session.landed(messageText(event.message));
-			if (!said) return;
+			const found = session.landed(messageText(event.message));
+			if (!found) return;
+			const { said, opens } = found;
+			if (said.id) Object.assign(event.message, { cuepadDelivery: said.id });
+			if (!opens) return;
 			if (said.id) {
-				Object.assign(event.message, { cuepadDelivery: said.id });
 				session.openRound({ delivery: said.id, cue: said.cue });
 				session.commit();
 			}
 			said.ack?.({ ok: true });
+			session.submitPending();
 		}),
 
 		// FireCode 交回子代理结果、审查交回发现时，它在等的在这之后、agent_start 之前就没了，从这里接上，连续处理才不会在交接处断开。
 		// 自己交出的话从 agent_start 起算：Pi 在 input 之后才查模型与登录，拒收了这里就会一直报工作中
 		pi.on("input", (event) => {
 			if (event.source !== "extension") session.openRound();
-			if (!session.starting.some((said) => said.text === event.text)) tracker.active = true;
+			if (!session.awaits(event.text)) tracker.active = true;
 			session.commit();
 		}),
 		pi.on("agent_start", () => {
@@ -78,7 +81,7 @@ export function follow(session: Session): (() => void)[] {
 			tracker.stopped = false;
 			session.commit();
 			draft.clear();
-			// agent_start 早于当前用户消息写入投影；下一轮事件循环重新核对，不能拿上一轮的标识授权打断。
+			session.joinHeld();
 			session.submitPending();
 		}),
 		pi.on("turn_start", (event) => {

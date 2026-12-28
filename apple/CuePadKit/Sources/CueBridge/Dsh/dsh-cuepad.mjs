@@ -15,7 +15,7 @@
 //     当场接手。开始办了、落了盘才回，那时已经报了 `_cuepad/turn`，`by` 原样带在里面；没收下（图存不进去）回错误，排着时被停下回错误码 -32002，
 //     在办的都照旧；开始办了却写不进会话记录的回错误码 -32003
 //   `_cuepad/stop`   {sessionId}：停下会话、它的目标与派出的子代理，都停了、落了盘才回
-//   `_cuepad/steer`  {sessionId, text, images?[{mimeType, data}]} → {messageId}：插进在跑的这一轮，下一步就读到，落了盘才回；插不进（歇着、正要换轮或
+//   `_cuepad/steer`  {sessionId, text, images?[{mimeType, data}], delivery?} → {messageId}：插进在跑的这一轮，下一步就读到，落了盘才回；插不进（歇着、正要换轮或
 //     停下）回错误码 -32001，该当一句话说。它被一轮收下（`agent/inbox/claimed`）时发通知 `_cuepad/claimed` {sessionId, messageId}：可能先于这个回应到
 //   `_cuepad/rename` {sessionId, name}
 // 插件发给 CuePad 的通知：
@@ -25,7 +25,7 @@
 //   `_cuepad/ask_user_question` {sessionId, questions}：`ask_user_question` 工具要你回答（dsh 的 `AskUserQuestionItem`，托管会话才插这个工具）；
 //   回 {answers} 交给它，回 {cancelled: true}（这一轮停下、没答就作废）这次提问失败。dsh 自己收回（停下这一轮）时不再等回应
 // CuePad 送进去的话都带投送请求 id（`delivery`，没有的是 null）：记在这句话的来源上（`source.cuepadDelivery`，dsh 自己的网页也这样记请求 id），
-// 会话文件里的 `user/message` 带着它（`DshHistory`）；插进在跑那一轮的记 `source.cuepadNote`。
+// 会话文件里的 `user/message` 带着它（`DshHistory`）；插进在跑那一轮、不是谁说的（没有 `delivery`）记 `source.cuepadNote`。
 // config.prompt：给了就是 Cue 的大脑，整份替换系统提示（文件路径，原样不插值）。
 // config.brief：托管会话的指引（`SessionBrief`），原样接在系统提示末尾（排在 dsh 自己的各段之后，它们止于 10200）。
 // 环境 CUEPAD_MODEL（`提供方/模型`）：新会话用它；没给用 acp profile 的缺省模型（`agent-default-model`，dsh-acp 自己写死的那个不用）。
@@ -184,9 +184,9 @@ function extensions(ctx, work, steered) {
       }
       return {};
     },
-    async steer({ sessionId, text, images = [] }) {
-      const target = agent(sessionId), message = await userMessage(ctx, text, images, { cuepadNote: true });
-      if (!work.steerable) throw failure("nothing to steer: say it instead", idle);
+    async steer({ sessionId, text, images = [], delivery }) {
+      const target = agent(sessionId), message = await userMessage(ctx, text, images, delivery ? { cuepadDelivery: delivery } : { cuepadNote: true });
+      if (!(delivery ? work.joinable : work.steerable)) throw failure("nothing to steer: say it instead", idle);
       steered.add(message.id);
       target.steer(message);
       await ctx.sessions.flush(target.session);

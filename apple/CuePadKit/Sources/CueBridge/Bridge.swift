@@ -109,26 +109,17 @@ public final class Bridge {
 extension Bridge {
     /// 受理即返回，不代表模型成功。
     /// 同一会话的 `send` 一次一句（`SessionGate`）；`abort` 不排队、还取消排着的发话；斜杠命令不排队（`/compact` 要等压完才确认，发话得能在它进行中打断它）。
-    public func send(_ message: SessionMessage, to id: Session.ID) async throws {
+    @discardableResult
+    public func send(_ message: SessionMessage, to id: Session.ID) async throws -> SendOutcome {
         try await turns.run(id) { try await deliver(message, to: id) }
     }
 
-    private func deliver(_ message: SessionMessage, to id: Session.ID) async throws {
+    private func deliver(_ message: SessionMessage, to id: Session.ID) async throws -> SendOutcome {
         try Task.checkCancellation()
         let link = try control(id, needs: message.images.isEmpty ? [] : .images)
         guard let peer = session(id: id) else { throw BridgeError.sessionEnded }
-        switch message.policy {
-        case .user: break
-        case .cue:
-            guard !peer.upgrading, peer.state != .ended, peer.state != .interrupted else { throw BridgeError.rejected(.unconfirmedTurn) }
-            if peer.occupied {
-                guard let owner = peer.owner else { throw BridgeError.rejected(.unconfirmedTurn) }
-                guard owner.cue else { throw BridgeError.rejected(.userTurn) }
-            }
-        case .caller:
-            guard !peer.occupied else { throw BridgeError.rejected(.helperBusy) }
-        }
-        do { try await link.send(message, in: id) }
+        guard message.policy != .caller || !peer.occupied else { throw BridgeError.rejected(.busy) }
+        do { return try await link.send(message, in: id) }
         catch BridgeError.upgradingExtension {
             throw BridgeError.operationStarted(ShownText(BridgeError.upgradingExtension))
         }

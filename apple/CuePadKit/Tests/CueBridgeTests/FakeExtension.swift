@@ -179,15 +179,19 @@ nonisolated final class FakeExtension: @unchecked Sendable {
         let opener = (json["t"] as? String == "send" ? json["deliveryId"] as? String : nil).map { delivery in
             try! JSONSerialization.data(withJSONObject: ["delivery": delivery, "cue": json["cue"] as? Bool ?? false])
         }
-        // 记下命令与换开轮者在同一次加锁里：用例看到收到这句就接着让它开轮，开轮时开轮者得已经换好
-        let state = shared.withLock { shared in
+        // 记下命令与换开轮者在同一次加锁里：用例看到收到这句就接着让它开轮，开轮时开轮者得已经换好。
+        // Cue 的话在忙时并进去，不换开轮者，回 `joined`（扩展的 `startRound`）
+        let (state, joins) = shared.withLock { shared in
             shared.commands.append((index, line))
-            guard let opener else { return nil as [String: Any]? }
+            guard let opener else { return (nil as [String: Any]?, false) }
+            let state = Self.object(shared.state)
+            if json["cue"] as? Bool == true, !["idle", "error"].contains(state["kind"] as? String) { return (nil, true) }
             shared.openerData = opener
-            return Self.object(shared.state)
+            return (state, false)
         }
         if let state { setState(state) }
-        let ack = (json["id"] as? String).flatMap { id in onCommand(index, json)?.merging(["t": "ack", "id": id]) { $1 } }
+        let answer: [String: Any] = joins ? ["t": "ack", "joined": true] : ["t": "ack"]
+        let ack = (json["id"] as? String).flatMap { id in onCommand(index, json)?.merging(answer.merging(["id": id]) { $1 }) { $1 } }
         if let ack, let conn = shared.withLock({ $0.connections[safe: index] }) { write(ack, to: conn) }
     }
 

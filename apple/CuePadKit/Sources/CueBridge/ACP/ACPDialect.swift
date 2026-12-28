@@ -10,7 +10,8 @@ protocol ACPDialect: Sendable {
     var connectsMCPLater: Bool { get }
     /// `session/prompt` 先进 Agent 自己的队列、跑起来时报 `ACPSignal.turnStarted`：报之前不插话（Grok 会把插话先跑成一轮，排到这句前面），等它报了再插
     var queuesPrompts: Bool { get }
-    @MainActor func steer(_ text: String, images: [MessageImage], session: String, on connection: ACPConnection) async throws -> ACPSteer?
+    /// 并进在跑的这一轮；这家、这会儿并不进去是 nil。`deliveryID`：谁说的一句，它的会话记录里要认得出，记不下的那家也是 nil
+    @MainActor func steer(_ text: String, images: [MessageImage], deliveryID: String?, session: String, on connection: ACPConnection) async throws -> ACPSteer?
     @MainActor func rename(_ name: String, session: String, cwd: URL, on connection: ACPConnection) async throws -> Bool
     func promptMeta(deliveryID: String?) -> JSONValue?
     func signals(_ method: String, _ params: JSONValue) -> [ACPSignal]
@@ -80,7 +81,9 @@ extension ACPDialect {
     var connectsMCPLater: Bool { false }
     var queuesPrompts: Bool { false }
 
-    @MainActor func steer(_ text: String, images: [MessageImage], session: String, on connection: ACPConnection) async throws -> ACPSteer? { nil }
+    @MainActor func steer(
+        _ text: String, images: [MessageImage], deliveryID: String?, session: String, on connection: ACPConnection
+    ) async throws -> ACPSteer? { nil }
 
     @MainActor func rename(_ name: String, session: String, cwd: URL, on connection: ACPConnection) async throws -> Bool { false }
 

@@ -89,7 +89,7 @@ extension RealClaudeHostTests {
             try await gate.reached()
             try await testbed.bridge.abort(id)
             try await eventually("停下") { testbed.bridge.session(id: id)?.state == .settled }
-            try await writing.value
+            _ = try await writing.value
             try await testbed.record(id)
             let log = ChangeLog(testbed.bridge)
 
