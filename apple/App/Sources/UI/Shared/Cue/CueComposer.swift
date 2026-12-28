@@ -260,7 +260,7 @@ struct CueComposer: View {
         sent()
         #if os(iOS)
         // 在记下发出之后，同 `ReplyBar`
-        UIApplication.shared.dropKeyboard()
+        $focused.drop()
         #endif
     }
 }

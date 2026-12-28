@@ -209,7 +209,7 @@ struct ReplyBar: View, Equatable {
         sent()
         #if os(iOS)
         // 在记下发出之后：它当场重排，回复框几行收成一行让出的高要先留住（`ChatScroll.bottomPadding`），不然对话先掉下去这一截
-        UIApplication.shared.dropKeyboard()
+        $focused.drop()
         #endif
     }
 
