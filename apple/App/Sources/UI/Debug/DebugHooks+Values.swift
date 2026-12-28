@@ -39,7 +39,6 @@ extension DebugHooks {
     }
 
     static var offerSetup: Bool { args.offerSetup }
-    static var followsExposure: Bool { args.exposure }
     static var liveActivity: Bool { args.liveActivity }
     static var notifications: Bool { args.notifications }
     static var demoMac: Bool { args.demoMac }
@@ -96,7 +95,6 @@ extension DebugHooks {
     static var selection: NSRange? { nil }
 
     static var offerSetup: Bool { false }
-    static var followsExposure: Bool { false }
     static var liveActivity: Bool { false }
     static var notifications: Bool { false }
     static var demoMac: Bool { false }

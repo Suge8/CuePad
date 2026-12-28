@@ -57,7 +57,6 @@ class MainShellWindow: NSWindow, NSWindowDelegate {
     }
 
     func parkWhileUnseen(_ services: AppServices) async {
-        guard !DebugHooks.scripted else { return }
         for await unseen in Observations({ services.viewer.unseen }) where isVisible {
             if unseen { park() } else { unpark() }
         }
@@ -101,7 +100,7 @@ class MainShellWindow: NSWindow, NSWindowDelegate {
 }
 extension NSWindow {
     func present(activating: Bool = false, overOthers: Bool = false) {
-        guard !DebugHooks.keepsBehind(self) else { return }
+        guard !DebugHooks.showsInactive(self) else { return }
         if activating { NSApp.activate() }
         makeKeyAndOrderFront(nil)
         if overOthers { orderFrontRegardless() }
