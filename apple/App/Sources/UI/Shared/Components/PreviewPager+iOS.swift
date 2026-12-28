@@ -102,7 +102,7 @@ private struct PreviewPager: View {
         .background { PreviewDismissGuard() }
         .background(palette.desk)
         .simultaneousGesture(TapGesture().onEnded {
-            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            UIApplication.shared.dropKeyboard()
         })
     }
 

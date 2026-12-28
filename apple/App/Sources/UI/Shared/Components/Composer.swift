@@ -101,10 +101,10 @@ struct Composer<Header: View, Tools: View, Send: View>: View {
 
     var body: some View {
         field
-        .animation(Motion.nudge, value: shrunk)
+        .animation(Motion.glide, value: shrunk)
         .onChange(of: focus.wrappedValue, initial: true) { _, now in
             // 一直展开时焦点不改形状，不起动画：Mac 会话页打开即聚焦，白跑的一段动画每帧都要 AppKit 重算整窗的跟踪区
-            if form == .open { focused = now } else { withAnimation(Motion.nudge) { focused = now } }
+            if form == .open { focused = now } else { withAnimation(Motion.glide) { focused = now } }
         }
         .animation(Motion.fade, value: suggestions.isEmpty)
         .onChange(of: draft.text) { highlighted = 0 }

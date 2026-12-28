@@ -18,6 +18,7 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
     @State private var shown: ArraySlice<UUID>?
     @State private var highlight = ChatHighlight()
     @State private var column = UUID()
+    @State private var folds = ChatFolds()
     @State private var reading = ChatReading()
 
     /// 记下时的可见区可能还不是最终的（iPhone 冷启动时第一次排版的窗口只有图标那么大），按那时记的条数排，可见区长大的那一帧上面就空着。
@@ -38,7 +39,7 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
         GeometryReader { proxy in
             let size = proxy.size, window = self.window(size), first = ids.count - window
             let margin = ChatLayout.margin(size.width, readingWidth: readingWidth, inset: inset)
-            ChatScroll(followKey: followKey, readingWidth: readingWidth, inset: inset, follow: $follow, holding: holding, below: below, reading: reading) {
+            ChatScroll(readingWidth: readingWidth, inset: inset, follow: $follow, holding: holding, below: below, reading: reading) {
                 content(ChatWindow(column: column, count: window, earlier: first > 0 ? paging.step(size, first) : 0) { showEarlier(size) })
                     .environment(\.chatMargin, margin)
             }
@@ -60,8 +61,9 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
         }
         .environment(\.chatHighlight, highlight.lights)
         .environment(\.chatTarget, follow.target?.id)
+        .environment(\.chatFolds, folds)
         .environment(\.chatJump, ChatJump(column: column) { follow.seek($0) })
-        .environment(\.chatStay, ChatStay(column: column, stay: { follow.stay($0, $1) }, grow: { follow.grow($0, $1) }, leave: { follow.leave($0) }))
+        .environment(\.chatStay, ChatStay(column: column) { follow.stay($0, $1) })
     }
 
     private func seek(_ target: ChatFollow.Target, size: CGSize) {

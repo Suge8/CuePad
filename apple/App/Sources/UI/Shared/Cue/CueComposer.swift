@@ -257,9 +257,10 @@ struct CueComposer: View {
     }
 
     private func finish() {
-        #if os(iOS)
-        focused = false
-        #endif
         sent()
+        #if os(iOS)
+        // 在记下发出之后，同 `ReplyBar`
+        $focused.drop()
+        #endif
     }
 }

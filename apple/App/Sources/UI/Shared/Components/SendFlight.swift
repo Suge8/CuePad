@@ -29,7 +29,7 @@ import SwiftUI
         trip = Trip(id: id, text: text, from: origin)
     }
 
-    func carries(_ said: UUID?) -> Bool { trip?.id == said && said != nil }
+    func carries(_ id: UUID) -> Bool { trip?.id == id }
 
     /// 落点压在输入框后面（对话没滚到最新）就不认：往下钻进输入框后面读不出去了哪。比的是输入框此刻的位置：键盘收起时它与对话一起往下挪。
     /// 认过之后又被压住（飞着时往回滚了）就不飞了，当场换成真的那颗。
@@ -136,9 +136,10 @@ private struct FlyingWords: View {
             .offset(x: spot.x - base.x, y: spot.y - base.y)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             // 落点是气泡排出来的那一次更新里报的，那一次重（整段对话多排一条、让出高度）：从那一刻起算的话，等它画上屏已经走掉一大截，
-            // 看着是字停了一下再一跳到位。等那一帧提交了再起飞；一帧里接连报的几个落点（对话还在定最新处）只认最后一个
+            // 看着是字停了一下再一跳到位。等那一帧画上屏再起飞，也等到了对的落点：对话排完才跟到新的底，头一次报的低了一截，
+            // 下一帧才改对。照头一次的飞，字先冲过头再弹回来
             .task(id: landing) {
-                if landing != nil { await NextFrame.wait() }
+                if landing != nil { await NextFrame.drawn() }
                 guard !Task.isCancelled else { return }
                 fly(to: landing)
             }
