@@ -29,9 +29,9 @@ extension View {
     }
 }
 
-private struct SpinGlyph: View {
+struct SpinGlyph: View {
     let icon: Icon
-    let spins: Bool
+    var spins = false
     @Environment(\.buttonHovered) private var hovered
 
     var body: some View {

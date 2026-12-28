@@ -46,7 +46,7 @@ struct NoticeCapsule: View {
         .lineLimit(4)
         .frame(minHeight: Self.height)
         .fixedSize(horizontal: false, vertical: true)
-        .glass(in: .rect(cornerRadius: Self.height / 2), interactive: notice.next != nil)
+        .glass(in: .rect(cornerRadius: Self.height / 2), interactive: notice.link != nil)
         .elevation(.panel)
         .onHover { hovering = $0 }
         #if os(macOS)
