@@ -165,9 +165,10 @@ public struct CueDuty: Equatable, Sendable {
   static let patience: TimeInterval = 15 * 60
 
   /// 这一停哪一刻起轮到 Cue：归它的当场就是，他自己在聊的那一轮先等他一阵；轮不到的是 nil。
+  /// 当场的不拿停下那一刻与钟比：会话那台的钟快一点，就成了还没停下，两头都不管它。
   func turn(of session: SessionState) -> Date? {
     guard session.state.known?.isStopped == true, handedOver(session) else { return nil }
-    return yourRound(session) ? session.stateSince + Self.patience : session.stateSince
+    return yourRound(session) ? session.stateSince + Self.patience : .distantPast
   }
 
   /// 轮到 Cue 了没有：它问的由 Cue 答，得先轮到它。

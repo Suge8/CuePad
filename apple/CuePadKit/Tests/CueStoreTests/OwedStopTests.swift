@@ -53,6 +53,12 @@ import Testing
     #expect(try await owed() == ["second"])
   }
 
+  @Test func 会话那台的钟快一点_归Cue的一问照样当场叫醒它() async throws {
+    _ = try await working()
+    try await asks("ahead", since: clock.now + 2)
+    #expect(try await owed() == ["ahead"])
+  }
+
   @Test func 回答没确认_它还在问_照样欠着() async throws {
     _ = try await working()
     try await asks("only", since: clock.now)
