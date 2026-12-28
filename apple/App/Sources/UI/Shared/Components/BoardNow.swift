@@ -33,9 +33,10 @@ struct BoardWord: View {
 
     var body: some View {
         if case .context(let meter) = pulse.word {
-            ContextFact(meter: meter)
+            ContextFact(meter: meter).gaugeSeat()
         } else if let shown = pulse.shown, !shown.isOffline {
             Text(shown.label).emphasis(.bold).foregroundStyle(pulse.tint(palette))
+                .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(Motion.yield)))
         }
     }
 }
@@ -60,8 +61,9 @@ struct BoardVitals: View {
                     Circle().stroke(palette.track, lineWidth: Self.stroke)
                         .overlay { Circle().trim(from: 0, to: meter.fraction).stroke(tint, style: StrokeStyle(lineWidth: Self.stroke, lineCap: .round)).rotationEffect(.degrees(-90)) }
                         .frame(width: Self.ring, height: Self.ring)
-                    Text(meter.percent).foregroundStyle(tint)
+                    Text(meter.percent).foregroundStyle(tint).counting(meter.used)
                 }
+                .gaugeSeat()
                 .help(meter.help.visible)
             }
             if let clock = pulse.shown?.clock { TimeSpent(clock: clock) }
@@ -76,5 +78,27 @@ struct TimeSpent: View {
 
     var body: some View {
         LiveText(style: clock.live(.span)) { [ink = palette.ink3] text in Text(text).foregroundStyle(ink) }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var gaugeCard: Namespace.ID?
+}
+
+private extension View {
+    func gaugeSeat() -> some View { modifier(GaugeSeat()) }
+}
+
+/// 一张卡里上下文只有一个读数：快满时它从底下那一行走到标题底下，不是这里没了、那里冒出来
+private struct GaugeSeat: ViewModifier {
+    @Environment(\.gaugeCard) private var card
+
+    func body(content: Content) -> some View {
+        if let card {
+            content.matchedGeometryEffect(id: "gauge", in: card, properties: .position)
+                .transition(.asymmetric(insertion: Motion.pop, removal: .opacity.animation(Motion.yield)))
+        } else {
+            content
+        }
     }
 }

@@ -6,8 +6,11 @@ import SwiftUI
 extension View {
     func changeLight(_ work: UUID?, radius: CGFloat) -> some View {
         overlay { ChangeLightSpot(work: work) { light, tint in
-            let sweep: Sweep = Motion.reduced ? .glow : .wash(reach: light.look.reach)
-            SweepLayer(sweep: sweep, color: tint, strength: light.look.strength, start: light.start, radius: radius)
+            if Motion.reduced {
+                SweepLayer(sweep: .glow, color: tint, strength: light.look.strength, start: light.start, radius: radius)
+            } else {
+                Tide(light: light, radius: radius)
+            }
         } }
     }
 
@@ -32,6 +35,14 @@ extension View {
     }
 }
 
+private struct Tide: View {
+    let light: ChangeStage.Light
+    let radius: CGFloat
+    @Environment(\.palette) private var palette
+
+    var body: some View { GrainTide(ramp: GrainLight.Ramp(light.look.tone.grain, palette), look: light.look, start: light.start, radius: radius) }
+}
+
 private struct ChangeLightSpot<Light: View>: View {
     let work: UUID?
     @ViewBuilder let draw: (ChangeStage.Light, Color) -> Light
@@ -49,6 +60,14 @@ private struct ChangeLightSpot<Light: View>: View {
 }
 
 extension StateMark.Light.Tone {
+    fileprivate var grain: CueNow.Tone {
+        switch self {
+        case .reply: .reply
+        case .asks: .asks
+        case .working: .moving
+        }
+    }
+
     fileprivate func tint(_ palette: Palette) -> Color {
         switch self {
         case .reply: palette.signal(.reply).fill

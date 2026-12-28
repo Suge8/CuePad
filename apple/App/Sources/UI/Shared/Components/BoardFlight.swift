@@ -149,6 +149,7 @@ private struct BoardFlight: ViewModifier {
             let held = moves.held.map { $0.id == id && $0.phase != .landing } ?? false
             content
                 .changeLight(work, radius: Radius.card)
+                .relaySpot(task: work, edge: .block(Radius.card))
                 .opacity(held ? 0 : 1)
                 .background { if held { BoardWell() } }
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView) } action: { moves.frames[id] = (lane, $0) }
@@ -208,7 +209,7 @@ nonisolated private struct BoardDrop: Transition {
 }
 
 extension View {
-    /// 看板画的是共用的那次读取（`SessionFeed.board`），不另读。`shown` 是页上画着的那一份：在眼前时新的一份连同换列的飞行一起换上
+    /// 看板画的是会话条与看板共用的那一份（`Lineup.board`），不另读。`shown` 是页上画着的那一份：在眼前时新的一份连同换列的飞行一起换上
     /// （换上之前 `BoardMoves.read` 记好谁从哪飞）；不在眼前时留着不动、页不跟着重画，回到眼前的那一下直接换成最新的，不重读、不飞：
     /// 离开期间的变化直接显示，同会话里离开期间到的字（`Reveal`）。
     func showingBoard(_ shown: Binding<TaskBoard?>) -> some View { modifier(BoardShowing(shown: shown)) }
@@ -216,21 +217,25 @@ extension View {
 
 private struct BoardShowing: ViewModifier {
     @Binding var shown: TaskBoard?
-    @Environment(AppServices.self) private var services
+    @Environment(Workspace.self) private var workspace
     @PageActive private var active
     @State private var moves = BoardMoves()
 
     func body(content: Content) -> some View {
         content
             .environment(\.boardMoves, moves)
-            .onChange(of: active, initial: true) {
-                guard active || shown == nil else { return }
-                withTransaction(\.disablesAnimations, true) { shown = services.sessionFeed.board }
-            }
-            .onChange(of: services.sessionFeed.board) { _, next in
-                guard active, let shown else { return }
-                moves.read(next, from: shown)
-                withAnimation(Motion.travel) { self.shown = next }
-            }
+            .onAppear(perform: attend)
+            .onChange(of: active, attend)
+            .onDisappear { workspace.lineup.boards[ObjectIdentifier(moves)] = nil }
+    }
+
+    private func attend() {
+        let lineup = workspace.lineup
+        lineup.boards[ObjectIdentifier(moves)] = active ? { next in
+            if let shown { moves.read(next, from: shown) }
+            shown = next
+        } : nil
+        guard active || shown == nil else { return }
+        withTransaction(\.disablesAnimations, true) { shown = lineup.board }
     }
 }

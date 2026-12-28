@@ -21,7 +21,7 @@ struct CueHold: View {
     @ScaledMetric(relativeTo: .title) private var tallest: CGFloat = 280
 
     var body: some View {
-        let board = services.sessionFeed.board, held = board.held, landed = CueOpening.shared.phase == .open
+        let board = workspace.lineup.board, held = board.held, landed = CueOpening.shared.phase == .open
         GeometryReader { room in
             // 手机横着拿时没有 Cue 站的地方：那一摞在它身前
             let stands = max(replyInset, ground.crown(room.safeAreaInsets.bottom, asleep: workspace.cue.asleep)), roomy = room.size.height - stands >= Self.lift + Self.least + CueDeck.edge

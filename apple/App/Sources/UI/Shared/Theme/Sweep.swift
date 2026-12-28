@@ -3,8 +3,6 @@ import SwiftUI
 
 /// 变化的那道光怎么走，都是网点（`Halftone`）：一格 `DotField.cell`，每格的亮度按那张抖动表量化成三档。
 nonisolated enum Sweep: Hashable, Sendable {
-    /// 从左沿漫过整张卡；`reach` 不到 1 的漫到那儿退回左沿
-    case wash(reach: Double)
     /// 整张亮一下、淡掉：减弱动态效果时
     case glow
     /// 落定：行首那颗记号散开一圈
@@ -14,7 +12,6 @@ nonisolated enum Sweep: Hashable, Sendable {
 
     var lasts: TimeInterval {
         switch self {
-        case .wash(let reach): reach < 1 ? 0.85 : 0.66
         case .glow: 0.9
         case .ring: 0.55
         case .swell: 1.05
@@ -75,30 +72,7 @@ nonisolated enum Sweep: Hashable, Sendable {
     /// 这一帧里每一行的光。只随列变的（潮头的形状）每帧算一次，不逐行重算。
     private func light(columns: Int, rows: Int, at p: Double) -> (Int) -> Row {
         let across = { (x: Int) in (Double(x) + 0.5) / Double(columns) }, middle = { (y: Int) in (Double(y) + 0.5) / Double(rows) * 2 - 1 }
-        func cells(_ from: Double, _ to: Double) -> Range<Int> {
-            let start = max(0, Int(from * Double(columns))), end = min(columns, Int((to * Double(columns)).rounded(.up)))
-            return start..<max(start, end)
-        }
         switch self {
-        case .wash(let reach) where reach < 1:
-            let front = reach * sin(.pi * pow(p, 0.7))
-            return { y in
-                let head = front * (1.05 - 0.35 * middle(y) * middle(y))
-                return Row(span: cells(0, head)) { x in
-                    let depth = across(x) / max(head, 0.001)
-                    return ((1 - depth) * 1.15, 0.22 * depth * depth * depth)
-                }
-            }
-        case .wash:
-            let front = -0.05 + 1.8 * (0.55 * Self.smooth(p) + 0.45 * p)
-            return { y in
-                let head = front - 0.13 * middle(y) * middle(y) + 0.05 * (DotField.noise(y / 3, 3) - 0.5)
-                return Row(span: cells(head - 1.1, head + 0.05)) { x in
-                    let behind = head - across(x)
-                    guard behind > 0 else { return DotField.noise(x, y) > 0.86 ? (0.5, 0) : nil }
-                    return (exp(-behind / 0.24) * 1.35, 0.55 * exp(-behind / 0.05))
-                }
-            }
         case .glow:
             return { _ in Row(span: 0..<columns) { x in (0.62 - 0.3 * across(x), 0) } }
         case .ring:

@@ -21,7 +21,7 @@ struct TaskNextMark: View {
         HStack(spacing: Spacing.glyph) {
             switch next {
             case .agent(let shown, let session):
-                StateDot(shown: shown, side: Self.dot).relaySpot(session: session.sessionID, row: .task)
+                StateDot(shown: shown, side: Self.dot).relaySpot(session: session.sessionID)
                 if shown.speaksOnTask { Text(shown.label).foregroundStyle(shown.labelTint(palette)) }
             case .start where primary:
                 Image(retry ? .retry : .start).font(Self.glyph).foregroundStyle(palette.onAction)

@@ -65,17 +65,25 @@ extension Workspace {
         #else
         let live = agent
         #endif
+        return derivedPulse(live)
+    }
+
+    func derivedPulse(_ live: SessionListItem) -> BoardPulse {
         let shown = shown(live)
         return BoardPulse(shown: shown, session: live.state, handoff: handoff(of: live.state, shown: shown))
     }
 
-    typealias Attention = (pinned: Bool, tier: BoardPulse.Tier, work: [TaskBoard.Work])
+    func byAttention(_ work: [TaskBoard.Work]) -> [BoardPulse.Attention] { BoardPulse.byAttention(work, pulse: shownPulse(of:)) }
+}
 
-    func byAttention(_ work: [TaskBoard.Work]) -> [Attention] {
-        let tiered = work.map { (work: $0, tier: pulse(of: $0.agent).steadyTier) }
+extension BoardPulse {
+    typealias Attention = (pinned: Bool, tier: Tier, work: [TaskBoard.Work])
+
+    @MainActor static func byAttention(_ work: [TaskBoard.Work], pulse: (SessionListItem?) -> BoardPulse) -> [Attention] {
+        let tiered = work.map { (work: $0, tier: pulse($0.agent).steadyTier) }
         return [true, false].flatMap { pinned -> [Attention] in
             let tiers = Dictionary(grouping: tiered.filter { $0.work.item.task.isPinned == pinned }, by: \.tier)
-            return BoardPulse.Tier.allCases.compactMap { tier in tiers[tier].map { (pinned, tier, $0.map(\.work)) } }
+            return Tier.allCases.compactMap { tier in tiers[tier].map { (pinned, tier, $0.map(\.work)) } }
         }
     }
 }

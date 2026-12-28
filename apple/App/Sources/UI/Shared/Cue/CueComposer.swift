@@ -82,7 +82,7 @@ struct CueComposer: View {
                 SendGlyph(act.glyph)
             }
             .disabled(act == .sending || act == .hangingUp)
-            .relayLaunch(launch, color: palette.signature)
+            .relayLaunch(launch)
             .fixedSize()
             #if os(macOS)
             .help(act.isCall ? Text(workspace.voiceStartBlock?.message ?? "和 Cue 通话") : Text("发送（\(ReplyShortcut.send.symbols)），按住存为灵感"))

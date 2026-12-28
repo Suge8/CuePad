@@ -4,7 +4,6 @@ import SwiftUI
 
 struct ProgressScreen: View {
     @Environment(Workspace.self) private var workspace
-    @Environment(AppServices.self) private var services
     @Environment(\.headInset) private var inset
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var shown: TaskBoard?
@@ -52,7 +51,7 @@ struct ProgressScreen: View {
     /// 手机横着拿：四列并排放得下。
     private var abreast: Bool { verticalSizeClass == .compact }
 
-    private var board: TaskBoard { shown ?? services.sessionFeed.board }
+    private var board: TaskBoard { shown ?? workspace.lineup.board }
 
     private var blank: Bool { board.isBlank }
 }
