@@ -80,6 +80,8 @@ extension ChatScroll {
         } else if (!reading.nearNewest && !next.deferred) || reading.floating > last.floating || (shrank && place.read > place.end) {
             toEnd(reader)
             settle(reader)
+        } else if place.past {
+            settle(reader, animated: false)
         }
     }
 }

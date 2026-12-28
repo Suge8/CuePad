@@ -27,12 +27,16 @@ nonisolated final class ChatOffset: Sendable {
 
         /// 跟过去之后离最新处够不够近，算贴着最新。只在这里判，只在最后取整一次
         var near: Bool { (newest - seen.minY - shift).rounded() <= ChatFollow.slack }
+        /// 越过了最新处，底下空着一截。两个数各自取整，差一点不算
+        var past: Bool { read - end > 1 }
     }
 
     /// 只在它变了时交给 `ChatScroll`，滚动时每帧不碰页面的状态；所以可见区自己的尺寸与位置（每帧都变）只记在 `Place`，不进这里。
     /// 系统一帧里连着交几次时丢掉第三次起的（推入页面、App 刚打开时要排好几遍）。系统挪走了偏移时越线变了照样会来（`nearNewest`）。
     struct Reading: Equatable {
         var nearNewest: Bool
+        /// 可见区的边分几趟才定下来（刚打开时），系统按前一趟放的位置就越过了：越过不多仍算贴着，不单报的话没人知道
+        var past: Bool
         var nearOldest: Bool
         var height: CGFloat
         var floating: CGFloat
@@ -52,6 +56,7 @@ nonisolated final class ChatOffset: Sendable {
     var end: CGFloat { now.end }
     var newest: CGFloat { now.newest }
     var near: Bool { now.near }
+    var past: Bool { now.past }
     var container: CGFloat { now.container }
 
     /// 露着 `seen` 这一片、内容高 `total`（其中浮着的那块占 `floating`）：记下来，报出读数
@@ -61,7 +66,7 @@ nonisolated final class ChatOffset: Sendable {
         now.shift = tracked.shift
         place.withLock { $0 = now }
         return Reading(
-            nearNewest: now.near, nearOldest: seen.minY + now.shift < seen.height, height: (total - floating).rounded(), floating: floating,
+            nearNewest: now.near, past: now.past, nearOldest: seen.minY + now.shift < seen.height, height: (total - floating).rounded(), floating: floating,
             anchor: tracked, sideways: seen.minX.rounded())
     }
 
