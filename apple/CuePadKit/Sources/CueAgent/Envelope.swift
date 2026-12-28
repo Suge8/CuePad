@@ -151,7 +151,8 @@ public enum CueEnvelope {
       case .done: "完成"
       case .stalled: "等子代理 \(Int(SessionState.stallAfter / 60)) 分钟没动静"
       }
-    var text = "[\(label)] \(where_(change))" + (change.tier.map { "（\(tierNote($0))）" } ?? "")
+    let his = [.settled, .waitingForUser].contains(change.kind) && !change.interrupted && change.session?.turnOpener?.cue == false
+    var text = "[\(label)\(his ? " · 他开的一轮" : "")] \(where_(change))" + (change.tier.map { "（\(tierNote($0))）" } ?? "")
     if change.kind == .waitingForUser, let question = change.session?.answerableQuestion {
       text += "：\(asked(question, 120))"
     } else if let detail = change.detail, !detail.isEmpty {

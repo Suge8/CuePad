@@ -103,8 +103,8 @@ struct SessionNoticeTests {
         try await store.recordMacPresence(host: "mac", bootID: TestBoot.id) { true }
     }
 
-    private func answered(_ session: String, by recorder: StateRecorder) async throws {
-        try await recorder.update(sessionID: session, state: .thinking, title: session, turnStartedAt: .now)
+    private func answered(_ session: String, by recorder: StateRecorder, opener: TurnOpener? = nil) async throws {
+        try await recorder.update(sessionID: session, state: .thinking, title: session, turnStartedAt: .now, turnOpener: opener)
         try await recorder.update(sessionID: session, state: .settled)
         try await store.writeTranscript(SessionTranscript(sessionID: session, messages: [], recap: Recap(lastPrompt: "修首页", lastReply: "修好了", answeredAt: .now)))
     }
@@ -135,6 +135,12 @@ struct SessionNoticeTests {
         #expect(try await alerts().isEmpty)
         try await store.leaveToYou("早停下的")
         #expect(try await alerts() == ["早停下的"], "Cue 亲手留给他的照常提示")
+
+        await nextMillisecond()
+        try await answered("早停下的", by: recorder, opener: TurnOpener(delivery: UUID(), cue: false))
+        #expect(try await alerts() == ["早停下的"], "他开的那一轮停下，当场提示")
+        try await store.leaveToYou("早停下的")
+        #expect(try await alerts().isEmpty, "Cue 之后留给他的还是那一停，不再提示一遍")
     }
 
     #if os(macOS)

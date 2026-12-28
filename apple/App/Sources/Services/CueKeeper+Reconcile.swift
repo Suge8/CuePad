@@ -82,6 +82,7 @@ extension CueKeeper {
             var deadlines: [Date] = []
             if let next = try await store.nextCueSchedule(after: now) { deadlines.append(next) }
             if let stall = try await store.nextCueStall(after: now) { deadlines.append(stall) }
+            if let lapse = try await store.nextCueLapse(after: now) { deadlines.append(lapse) }
 
             if stuck, let held = setback {
                 guard let at = held.retryAt, now >= at, held.wake != .message else {

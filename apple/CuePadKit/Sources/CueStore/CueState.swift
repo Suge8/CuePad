@@ -113,7 +113,7 @@ public struct CueDuty: Equatable, Sendable {
 
   public var name: String
   public var left: [CueLeft]
-  public var tiers: [String: CueTier]
+  public var tiers: [String: TierChoice]
   /// 他叫停过的活，按会话列着开活的那句（`Mark.stopped`）。
   public var stops: [String: Set<UUID?>]
   /// 值班的那台 Mac
@@ -121,7 +121,7 @@ public struct CueDuty: Equatable, Sendable {
   public var shift: Shift
 
   public init(
-    name: String, left: [CueLeft] = [], tiers: [String: CueTier] = [:], stops: [String: Set<UUID?>] = [:], host: String? = nil, shift: Shift = .on
+    name: String, left: [CueLeft] = [], tiers: [String: TierChoice] = [:], stops: [String: Set<UUID?>] = [:], host: String? = nil, shift: Shift = .on
   ) {
     self.name = name
     self.left = left
@@ -131,16 +131,39 @@ public struct CueDuty: Equatable, Sendable {
     self.shift = shift
   }
 
-  public func tier(of session: SessionState) -> CueTier { CueTier.of(session, chosen: tiers) }
+  public func tier(of session: SessionState) -> CueTier { tiers[session.sessionID]?.tier ?? .yours }
 
-  /// 这条会话此刻归不归 Cue（停下叫不叫醒它、问题由不由它答）：他叫停的归他，其余看他交给 Cue 到哪一步。
-  func covers(_ session: SessionState) -> Bool {
+  /// 一停下就归 Cue（叫醒它、问题由它答）：交给了它，也不是他自己在聊的那一轮。
+  func covers(_ session: SessionState) -> Bool { handedOver(session) && !yourRound(session) }
+
+  /// 他交给了 Cue：没叫停，档位也管此刻这一停。
+  func handedOver(_ session: SessionState) -> Bool {
     guard !stoppedByYou(session) else { return false }
     return switch tier(of: session) {
     case .yours: false
     case .push: session.state != .known(.waitingForUser)
     case .full: true
     }
+  }
+
+  /// 他亲口开的那一轮先归他：在跑时 Cue 插不进话（`checkCueCanSpeak`），做完了、在问的他等着看。
+  /// 出错、被打断不用他拿主意；开了这一轮之后他又选过档，是连它一起交了出去。
+  private func yourRound(_ session: SessionState) -> Bool {
+    guard session.turnOpener?.cue == false else { return false }
+    return switch session.state.known {
+    case .error, .interrupted: false
+    case .settled, .waitingForUser: tiers[session.sessionID].map { $0.at <= session.turnStartedAt ?? session.stateSince } ?? true
+    default: true
+    }
+  }
+
+  /// 他开的那一轮停下后这么久他没接，交给了 Cue 的就轮到它。
+  static let patience: TimeInterval = 15 * 60
+
+  /// 他手里的这一停哪一刻轮到 Cue；轮不到的是 nil。
+  func lapse(of session: SessionState) -> Date? {
+    guard session.state.known?.isStopped == true, handedOver(session), yourRound(session) else { return nil }
+    return session.stateSince + Self.patience
   }
 
   /// 它手上的活他叫停过，之后没人再对它说话。
@@ -160,10 +183,10 @@ public struct CueDuty: Equatable, Sendable {
     return inTime && covers(session) && !leftToYou(session)
   }
 
-  /// 怎么停都不会在他手里的：交给了 Cue，没留给他，他也没叫停过。列「等你」时按它先排掉，其余照 `leftToYou` 认。
+  /// 不是他开的那一轮，怎么停都不会在他手里的：交给了 Cue，没留给他，他也没叫停过。列「等你」时按它先排掉，其余照 `leftToYou` 认。
   var neverYours: [String] {
     let held = Set(left.map(\.sessionID)).union(stops.keys)
-    return tiers.filter { $0.value != .yours && !held.contains($0.key) }.map(\.key)
+    return tiers.filter { $0.value.tier != .yours && !held.contains($0.key) }.map(\.key)
   }
 
   /// 归他的停下了；歇下的要等回答读到，替叫它来的那条做完的不算。

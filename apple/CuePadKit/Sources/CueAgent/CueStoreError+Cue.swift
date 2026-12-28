@@ -14,7 +14,7 @@ extension CueStoreError {
     case .unknownModel(_, _, let choices):
       choices.count <= Self.choicesListed ? "能选的是 \(choices.joined(separator: "、"))，照抄其一" : "用 setup look agents 看能选的，照抄其一"
     case .cannotChangeModel: "用 \(TaskAction.start.rawValue) 带 fresh:true 和 model 开新会话"
-    case .cannotSpeakNow: "这一轮停下也归他，不会叫醒你；要他知道的 tell 他"
+    case .cannotSpeakNow: "这一轮停下也先归他，他一阵没接才会叫醒你；要他知道的 tell 他"
     case .macOffline: "别重试，等它开机；急的用 tell 告诉他"
     case .sessionUnconfirmed: "等它报了再说；要看它最后在做什么用 task \(TaskAction.peek.rawValue)"
     case .turnSourceUnconfirmed: "等它歇下（会叫醒你）再说"

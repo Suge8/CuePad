@@ -82,7 +82,7 @@ struct SessionAlertTracker {
             let pending = unanswered.removeValue(forKey: item.id).flatMap { $0.since == state.stateSince && $0.since >= active && state.state == .known(.settled) ? $0 : nil }
             guard let previous = seen[item.id] else { return nil }
             let handed = justHanded.contains { $0.holds(for: state) }, just = pending?.fresh ?? fresh(state, false)
-            if let cue, cue.leftToYou(state), (known[item.id] != state.stateSince && state.stateSince >= active) || (cue.tier(of: state) != .yours && handed) {
+            if let cue, cue.leftToYou(state), (known[item.id] != state.stateSince && state.stateSince >= active) || (handed && duty?.leftToYou(state) != true) {
                 return SessionAlert(item, state.leftAlert, cue: cue, left: CueLeft(stopOf: state), handed: handed, fresh: handed ? fresh(state, true) : just)
             }
             let kind = pending == nil ? state.stateSince >= active ? state.alert(since: previous) : nil : .settled
