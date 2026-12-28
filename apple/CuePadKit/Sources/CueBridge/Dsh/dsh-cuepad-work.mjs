@@ -23,19 +23,21 @@ export const stopping = "cuepad-stop";
 
 /** 他说的，或命令替他说的（来源上记着投送 id，没有的记着 null）。插进在跑那一轮的（`cuepadNote`）不算 */
 const his = ({ source }) => source.cuepadDelivery !== undefined;
+/** 他让它干活：说了话，定下目标、让目标接着做（dsh 排进来目标的那一轮）。之前没看到的都放到这前面，一起看 */
+const prompts = (message) => his(message) || message.source.kind === "goal";
 /** 旧版 CuePad 交来的话没有记号 */
 const marked = (message) => his(message) || message.source.cuepadNote === true;
 
 /** 还没看到的账。停下、出错、退出、被杀掉时，它取走了还没看的 dsh 可能就丢了；会话记录里都有，照着一条条记。活着时听着记，重开时从头过一遍，
     走到的一样：会改变这本账的，记录里都得有（dsh 的计划模式也这样从记录里认自己的命令）。
-      出错了的：他再说话、再办命令时看，歇久了睡过一觉也一样
-      他按了停止：CuePad 交来的（他的话、插进去的）等他再说话时一起看，别的不要了
-      看到一半退出、被杀掉的：不自己接着做，他再说话、定下目标时一起看 */
+      出错了的：他再办命令时就看，歇久了睡过一觉也一样
+      他按了停止：CuePad 交来的（他的话、插进去的）等他再让它干活时一起看，别的不要了
+      看到一半退出、被杀掉的：都等他再让它干活 */
 function unread() {
   /** 收件箱的两条队列里排着的（消息的 id） */
   const queues = { "next-step": [], "next-turn": [] };
   /** 没看到的每一句只有一份，按先来后到；排着时被换过内容的，是最新的。
-        due：`now` 该它自己接着看；`later` 等他再说话，歇着时放进来、随下一句捎上的（计划模式的说明）也是
+        due：`now` 该它自己接着看；`later` 等他再让它干活，歇着时放进来、随下一句捎上的（计划模式的说明）也是
         at：`taken` 这一轮取走了，还没写进对话；`withdrawn` 从收件箱拿掉了：交来的人收回的就此作罢（它自己看过后台命令的结果，dsh 就收回那条通知），
           挪个位子的随即又放进来 */
   const pending = new Map();
@@ -53,15 +55,15 @@ function unread() {
           const each = pending.get(id);
           if (!each) continue;
           if (data.outcome !== "canceled") Object.assign(each, { at: "taken", due: "now" });
-          // 等他再说话的不是谁收回的：停止时把收件箱清空了
+          // 等着他的不是谁收回的：停止时把收件箱清空了
           else if (each.due === "now") each.at = "withdrawn";
         }
         for (const message of data.inserted) {
           const { kind } = message.source, known = pending.get(message.id);
-          // 旧版 CuePad 开的那次进程里丢下的不记：都了结了，不翻出来。目标的那一轮也不记：还要做的，dsh 自己会再排
+          // 旧版 CuePad 开的那次进程里丢下的不记：都了结了，不翻出来
           if (kind === "user") ours = marked(message);
-          if (!ours || kind === "goal") continue;
-          if (his(message) && !known) for (const each of pending.values()) each.due = "now";
+          if (!ours) continue;
+          if (prompts(message) && !known) for (const each of pending.values()) each.due = "now";
           pending.set(message.id, { message, due: turning || compacting ? "now" : known?.due ?? "later" });
         }
         break;
@@ -100,8 +102,8 @@ function unread() {
         }
     }
   };
-  /** 该它自己接着看的 */
-  const due = () => [...pending.values()].filter((each) => each.due === "now" && each.at !== "withdrawn").map(({ message }) => message);
+  /** 该它自己接着看的。目标的那一轮不算：还要做的，dsh 自己会再排 */
+  const due = () => [...pending.values()].filter((each) => each.due === "now" && each.at !== "withdrawn").map(({ message }) => message).filter(({ source }) => source.kind !== "goal");
   return { follow, due };
 }
 
@@ -139,8 +141,8 @@ export function inProgress(ctx, report) {
     for (const { id } of back) main.inbox.remove(id);
     main.inbox.splice("next-step", 0, 0, back);
   };
-  // 他又说话了（命令替他说的也是）：等着的放到这句前面，一起看
-  ctx.on("agent/inbox/inserted", ({ agent, message }) => { if (agent === main && his(message)) putBack(); });
+  // 等着的放到这句前面
+  ctx.on("agent/inbox/inserted", ({ agent, message }) => { if (agent === main && prompts(message)) putBack(); });
   /** 要叫醒它接着看的一句。出错了不自己重来：等他再说话、再办命令 */
   const owed = () => (last?.kind === "error" ? undefined : book.due().at(-1));
   ctx.on("goal/changed", ({ agent, change }) => {

@@ -68,6 +68,33 @@ extension RealDshTests {
         }
     }
 
+    /// 它还没读到就退出了 CuePad、进程没了、被他停下，他接着定了目标：和目标一起看，先来的在前，图也在（曾先单独做旧的那句，还不知道新目标；
+    /// 曾把停掉的留到目标做完才冒出来）
+    @Test(arguments: [Unread.quit, .killed, .stopped]) func aGoalTakesUpWhatItHadNotRead(_ how: Unread) async throws {
+        try await withDshRig { rig in
+            try rig.holdsEveryStep()
+            var id = try await rig.open("token-goal-takes-up")
+            let session = try #require(rig.bridge.session(id: id)), working = rig.fake.gate()
+            defer { working.openForever() }
+            rig.fake.on("<goal_round>", .held(working, then: .say("LATE")))
+            try await rig.bridge.send(SessionMessage(text: "DO-IT", images: [MessageImage(mimeType: "image/png", data: redPNG)]), to: id)
+            try await rig.bridge.remind("TASK-CHANGED", in: id)
+            switch how {
+            case .stopped: try await rig.bridge.abort(id)
+            case .killed: try #require(kill(session.pid, SIGKILL) == 0)
+            default:
+                await rig.runtime.stop()()
+                try rig.runtime.start()
+            }
+            if how != .stopped { id = try await rig.reopen(session) }
+            try rig.release("step")
+            try await rig.say("/goal KEEP-AT-IT", to: id)
+            try await working.reached()
+            let asked = try #require(rig.asks.first)
+            #expect(rig.asks.count == 1 && asked.said.joined().contains(/DO-IT[\s\S]*TASK-CHANGED[\s\S]*KEEP-AT-IT/) && asked.images.count == 1, "\(rig.asks.map { $0.said.joined().suffix(300) })")
+        }
+    }
+
     /// Cue 派的两个子代理还在干时他定了目标，目标等着它们。第一个交回了，看它的结果还是 Cue 那句的活，但目标等着，Cue 插不进来。这时按停止，
     /// 目标没做过，还算 Cue 那句开的（曾一定下、曾看了一份结果就算目标开的）；都交回了，目标开始做，就算它开的
     @Test(arguments: [true, false]) func aGoalOpensTheTurnOnceItStarts(_ stops: Bool) async throws {
