@@ -27,11 +27,15 @@ final class DshRig {
     let model = ModelKey(provider: "deepseek-official", id: "deepseek-flash")
     var work: URL { root.appending(path: "work", directoryHint: .isDirectory) }
 
+    /// 登录同真人：钥匙存在它的目录里，不经环境给
     static func environment(_ fake: FakeModel, in root: URL) throws -> [String: String] {
-        try FileManager.default.createDirectory(at: root.appending(path: "home"), withIntermediateDirectories: true)
+        let dsh = root.appending(path: "dsh")
+        for directory in [root.appending(path: "home"), dsh] { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
+        let login = dsh.appending(path: ".credentials.yaml")
+        try Data("version: 1\nrefs:\n  DEEPSEEK_API_KEY: fake-key\n".utf8).write(to: login)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: login.path)
         return PinnedAgent.dsh.environment(home: root.appending(path: "home"), [
-            "DSH_HOME": root.appending(path: "dsh").path, "DEEPSEEK_API_KEY": "fake-key", "DEEPSEEK_BASE_URL": fake.baseURL,
-            "DEEPSEEK_SEARCH_BASE_URL": fake.baseURL, "DSH_TELEMETRY_DISABLED": "1",
+            "DSH_HOME": dsh.path, "DEEPSEEK_BASE_URL": fake.baseURL, "DEEPSEEK_SEARCH_BASE_URL": fake.baseURL, "DSH_TELEMETRY_DISABLED": "1",
         ])
     }
 

@@ -10,6 +10,15 @@ import Testing
 @MainActor
 @Suite(RealAgents.needs(.dsh), RealAgents.tiered, .timeLimit(.minutes(3)))
 struct RealDshTests {
+    /// 他在 dsh 里登录过：认得出能用、报得出模型（曾没等它读完存着的登录就问，一直显示没登录，一个会话都开不了）
+    @Test func aSavedLoginIsRecognised() async throws {
+        try await withDshRig { rig in
+            let integration = AgentIntegration(paths: rig.paths, locate: { PinnedAgent.dsh.locator })
+            let found = await integration.probe(.dsh, await integration.status(of: .dsh))
+            #expect(found.agent?.models.contains { $0.key == rig.model } == true, "\(found)")
+        }
+    }
+
     @Test func aMessageReachesTheModelAndItsAnswerComesBack() async throws {
         try await withDshRig { rig in
             let id = try await rig.runtime.open(in: rig.work, launchToken: "token-send", name: nil, model: rig.model, thinking: nil)

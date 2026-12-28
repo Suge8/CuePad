@@ -37,7 +37,8 @@ import { StringDecoder } from "node:string_decoder";
 import { failure, inProgress, internal, stopping } from "./dsh-cuepad-work.mjs";
 
 export const name = "cuepad";
-export const inject = ["agents", "sessions", "commands", "llm", "systemPrompt", "agentDefaultModel", "acpAppStartup"];
+// credentials 插件自己不用，提供方也不等它：没就绪就问有哪些模型，存在它文件里的登录还没读到，答的是一个都没有
+export const inject = ["agents", "sessions", "commands", "credentials", "llm", "systemPrompt", "agentDefaultModel", "acpAppStartup"];
 
 const prefix = "_cuepad/";
 const askPrefix = "cuepad-ask-";
