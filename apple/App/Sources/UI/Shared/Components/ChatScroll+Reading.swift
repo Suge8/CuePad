@@ -61,22 +61,18 @@ extension ChatScroll {
             return
         }
         // 新内容、正在说的话在下面长出来：跟到新的最新处，整段滑上去。
-        // 贴着最新却离最新处远了（系统挪的：栏的高度第一次加进内容边距时它把偏移放回顶上）、回复框长高了：直接补滚过去。在读数里补（布局定下来之后）。
+        // 贴着最新却离最新处远了（系统挪的：栏的高度第一次加进内容边距时它把偏移放回顶上；侧滑返回又放弃时键盘不带动画地回来）、回复框长高了：直接补滚过去。在读数里补（布局定下来之后）。
         // 回复框长高不等离远了才补：Mac 打开会话时回复框比占位高，读数已报在底、画面与点按却还停在原处，最后一行压在回复框下、选不中；
         // 内容或浮着的那块变矮（回复框上的问题卡答掉后让出的高一下收起、一格收起）、偏移已越过最新处时也补回去：iOS 的滚动区不一定自己退回来，
         // 底下空着一截，矮得多时整屏空白。只认变矮：发出一句的那一拍里有一次读数的可见区还没算上两行的输入框，
         // 按"越过了"补回的话对话先掉下去再滑上来
-        let shrank = taller < 0 || reading.floating < last.floating, viewShrank = before.map { place.container < $0.place.container } ?? false
+        let shrank = taller < 0 || reading.floating < last.floating
         if carried {
             if glides { lift.slide(by: rising) }
         } else if grown > 0 || grown == 0 && moved != 0, reading.nearNewest || place.end - place.read <= grown + ChatFollow.slack {
             // 填进留白的那一截，底下跟着收掉同样高。顶上空着的少了多少，正在读的就自己往上挪了多少
             let newest = place.newest - (grown - rising)
             lift.follow(to: newest, above: moved + max(0, -newest) - spare, rising: rising, glides: glides)
-        } else if Self.followsKeyboard, viewShrank, grown == 0 {
-            // 可见区从底下变矮、内容没变：键盘升起来了（系统先把它算进内容边距，键盘才开始升）。整段滑上去，
-            // 对话与键盘、回复框一起走；当下补滚的话整段对话先一下跳到终点，键盘与回复框还在半路
-            slide()
         } else if (!reading.nearNewest && !next.deferred) || reading.floating > last.floating || (shrank && place.read > place.end) {
             toEnd(reader)
             settle(reader)

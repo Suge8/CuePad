@@ -1,12 +1,6 @@
 import SwiftUI
 
 extension ChatScroll {
-    #if os(iOS)
-    static var followsKeyboard: Bool { true }
-    #else
-    static var followsKeyboard: Bool { false }
-    #endif
-
     func margin(_ width: CGFloat) -> CGFloat { ChatLayout.margin(width, readingWidth: readingWidth, inset: inset) }
 
     var pinned: Bool { follow.wrappedValue.pinned(holding: holding) }
