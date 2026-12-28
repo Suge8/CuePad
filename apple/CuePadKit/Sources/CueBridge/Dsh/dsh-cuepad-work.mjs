@@ -11,7 +11,7 @@
 //     两样都是接手：停下会话手上的与目标，子代理接着干；会话歇下了就开始新的一段，还没看到的（子代理交回的结果、上一句）和这句一起看。
 //     开始办了、落了盘才回；没写成、排着时被停下的抛错，在办的那一段照旧。回了它就一定会看，还没看到就断了的照 `unread` 的账接着看
 //   `stop()`：连子代理一起停，还没看到的、还排着的都不办了；都停了、落了盘才回
-//   `leave()`：进程要退出了，排着的不办了，之后什么都不再办
+//   `leave()`：进程要退出了，排着的不办了
 // 只用 dsh 核心的接口（名册、收件箱、命令、会话记录、取消、醒来与歇下、每步之前的钩子）；子代理模块的接口跟着版本改名、删减，等子代理交回那一处认不出就不等，
 // 不报错。会话记录只读不写：往对话里插一条不是 dsh 写的，它会认定整份记录坏了，再也打不开这个会话（系统提示没写下时就插进一句，实测如此）。
 
@@ -232,10 +232,10 @@ export function inProgress(ctx, report) {
     }
   };
 
-  /** 停下它手上的与目标，它派出的子代理接着干；还没看到的留着 */
-  const halt = (agent) => {
+  /** 停下它手上的与目标，它派出的子代理接着干；还没看到的留着，他按的停止才清 */
+  const halt = (agent, options = { keepInbox: true }) => {
     ctx.get("goals")?.disarm(agent);
-    agent.cancel({ kind: "user" }, { keepInbox: true });
+    agent.cancel({ kind: "user" }, options);
   };
 
   const takeOver = async (prepare, hand, by) => {
@@ -244,9 +244,8 @@ export function inProgress(ctx, report) {
     try {
       const ready = await prepare();
       place.holds = (agent) => agent === main;
-      halt(main);
       await place.turn;
-      // 排在前面的命令可能刚开了头：定下目标、开始压缩
+      // 轮到了才停：排在前面的命令可能刚开了头（定下目标、开始压缩）
       halt(main);
       await atRest(() => {
         if (place.stopped) throw new Error("stopped");
@@ -265,14 +264,13 @@ export function inProgress(ctx, report) {
     name: stopping,
     description: "Stop this session, its goal and its subagents.",
     async handler() {
-      const place = inLine(() => true), cancel = () => { for (const each of ctx.agents.list()) each.cancel({ kind: "user" }, { stopping }); };
+      const place = inLine(() => true);
       for (const each of line) each.stopped = true;
       try {
-        ctx.get("goals")?.disarm(main);
         // 停下的各给派它的留一句“被停下了”，停的这会儿做完的后台命令也交来结果：叫醒了它也迈不了步，清到没有谁再交来，不混进他的下一句。
         // 不占着它（`runMaintenance`）：dsh 的目标驱动器要等它醒过、又歇下，才当这些都看过了，不然再定目标一直不开始
         do {
-          cancel();
+          for (const each of ctx.agents.list()) halt(each, { stopping });
           await place.turn;
           await atRest();
         } while (await handedBack(ctx, main) || main.inbox.hasPending);
@@ -301,11 +299,7 @@ export function inProgress(ctx, report) {
       await ctx.commands.execute(main, `/${stopping}`, [], new AbortController().signal);
       await ctx.sessions.flush(main.session);
     },
-    leave() {
-      for (const each of line) each.stopped = true;
-      // 占着不走：dsh 收场时谁醒来都不迈步，在办的这一段也不再往下看
-      inLine(() => true);
-    },
+    leave() { for (const each of line) each.stopped = true; },
   };
 }
 
