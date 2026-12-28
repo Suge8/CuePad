@@ -11,8 +11,6 @@ extension TaskBoard.Column {
         }
     }
 
-    var titleWeight: Typography.Weight? { light ? .regular : nil }
-
     func countInk(_ palette: Palette) -> Color {
         switch self {
         case .advancing: palette.signature

@@ -23,6 +23,7 @@ struct NextWaitCard: View {
         Button(action: open) {
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
+                    StateDot(shown: item.shown)
                     Text(verbatim: item.name.title).font(Typography.bodyStrong).foregroundStyle(palette.ink).lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     HStack(spacing: Spacing.tight) {
@@ -35,7 +36,6 @@ struct NextWaitCard: View {
             }
             .padding(.horizontal, Spacing.block).padding(.vertical, Spacing.group)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background { StateGlow(shown: item.shown, radius: Radius.field) }
             .dockedPaper()
             .pressFace(.rect(cornerRadius: Radius.field))
         }

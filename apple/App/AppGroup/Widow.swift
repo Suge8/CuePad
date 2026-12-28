@@ -19,12 +19,13 @@ private nonisolated enum WholeWords {
         let words = NLTokenizer(unit: .word)
         words.string = text
         let found = words.tokens(for: text.startIndex..<text.endIndex)
-        // 单独一个字开头的一小句（「，等你定」）、单独一个字收尾的，那个字跟着旁边的词走：不孤零零挂在行尾、行首
+        // 一小句开头、结尾单独的一个字跟着旁边的词走（「，等你定」「（包子讲）」）：不孤零零挂在行尾、行首
         var kept: [Range<String.Index>] = []
-        for word in found {
+        for (index, word) in found.enumerated() {
             if let last = kept.last, last.upperBound == word.lowerBound {
                 let opens = text[last].count == 1 && kept.dropLast().last?.upperBound != last.lowerBound
-                if opens || word == found.last && text[word].count == 1 {
+                let closes = text[word].count == 1 && (index + 1 == found.count || found[index + 1].lowerBound != word.upperBound)
+                if opens || closes {
                     kept[kept.count - 1] = last.lowerBound..<word.upperBound
                     continue
                 }

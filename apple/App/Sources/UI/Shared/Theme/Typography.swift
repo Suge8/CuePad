@@ -59,8 +59,10 @@ enum Typography {
     static let quotaNumber = ui(28, .bold)
     static let quotaReading = ui(22, .bold)
     static let menuBarCount = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
-    /// 等你的卡上要你定的那一句（`BoardWaitCard`），放不下依次退到标题、正文。
+    /// 提问框里的问题（`AskHeading`）
     static let ask = ui(24, .bold)
+    /// 等你的卡上要你定的那一句（`BoardWaitCard`）：常规字重，卡上重的是那颗球
+    static let wait = ui(18)
     #else
     static let body = ui(.body)
     static let bodyBold = ui(.body, .bold)
@@ -108,8 +110,8 @@ enum Typography {
     static let gaugeNumber = Font.system(.body, design: .rounded, weight: .semibold).monospacedDigit()
     static let quotaNumber = ui(.title, .bold)
     static let quotaReading = ui(.title2, .bold)
-    /// 手机上一行十三个字，要你定的一句多半两行写完
-    static let ask = ui(.title, .bold, size: 24)
+    static let ask = ui(.title, .bold)
+    static let wait = ui(.title2)
     static let codeUIFont = UIFont.monospacedSystemFont(ofSize: UIFont.preferredFont(forTextStyle: .footnote).pointSize, weight: .regular)
     #endif
 

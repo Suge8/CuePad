@@ -252,7 +252,7 @@ private struct BoardPile: View {
                 Spacer(minLength: 0)
                 Chevron(.forward)
             }
-            .font(TaskMetrics.lineFont).emphasis(TaskBoard.Column.done.titleWeight).foregroundStyle(TaskBoard.Column.done.titleInk(palette))
+            .font(TaskMetrics.lineFont).emphasis(.regular).foregroundStyle(TaskBoard.Column.done.titleInk(palette))
             .padding(.vertical, BoardCardMetrics.compactPad)
             .boardCard()
             .background {

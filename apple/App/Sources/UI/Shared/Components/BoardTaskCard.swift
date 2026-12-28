@@ -25,7 +25,7 @@ struct BoardTaskCard: View {
         let pulse = advancing ? now : BoardPulse()
         framed {
             if line {
-                BoardLine(title: name.title, pinned: task.isPinned, pulse: pulse, said: note, finished: finished)
+                BoardLine(title: name.title, pinned: task.isPinned, pulse: pulse, said: note, project: project, finished: finished)
             } else {
                 card(pulse, next: next)
             }
@@ -40,8 +40,10 @@ struct BoardTaskCard: View {
         VStack(alignment: .leading, spacing: 0) {
             if column == .done, let shot = item.shot { shown(shot, hero: true).padding(.top, TaskMetrics.cardPadding) }
             VStack(alignment: .leading, spacing: BoardCardMetrics.footGap) {
-                head(ink: titleInk(resting: pulse.tier == .resting && advancing))
-                if advancing, pulse.speaks || pulse.shown?.isOffline == false || note != nil { BoardNow(pulse: pulse, said: note) }
+                VStack(alignment: .leading, spacing: Spacing.tight) {
+                    head(ink: titleInk(resting: pulse.tier == .resting && advancing))
+                    if advancing, pulse.speaks || pulse.shown?.isOffline == false || note != nil { BoardNow(pulse: pulse, said: note) }
+                }
                 BoardFoot(glyph: BoardCardMetrics.footGlyph) {
                     if let project { BoardProjectTag(project: project) } else { Color.clear.frame(width: 0) }
                     facts(pulse, next: next)
@@ -103,7 +105,7 @@ struct BoardTaskCard: View {
     }
 
     private func title(ink: Color) -> some View {
-        BoardCardTitle(name.title).emphasis(column.titleWeight)
+        BoardCardTitle(name.title).emphasis(.regular)
             .foregroundStyle(ink)
             .relaySpot(task: task.id)
     }

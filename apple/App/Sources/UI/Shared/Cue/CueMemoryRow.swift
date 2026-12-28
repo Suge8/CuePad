@@ -96,10 +96,10 @@ struct MemoryRow<Words: View>: View {
         .padding(.horizontal, -MemoryMetrics.bleed)
         .accessibilityLabel(Text(verbatim: line.text))
         .accessibilityValue(about.spoken)
-        .background {
+        .overlay(alignment: .leading) {
             if fresh {
-                GlowLayer(hues: palette.light(.moving), strength: 0.4, breathes: false, radius: MemoryMetrics.corner)
-                    .padding(.horizontal, -MemoryMetrics.bleed).transition(.opacity)
+                DotLayer(look: .lit, color: palette.signatureFill, plays: false)
+                    .frame(width: MemoryMetrics.margin / 2, height: MemoryMetrics.margin / 2).offset(x: -MemoryMetrics.margin * 0.75).transition(.opacity)
             }
         }
         #if os(macOS)

@@ -12,6 +12,7 @@ struct HelperCard: View {
         Button { if let session = call.session { workspace.openSession(session.id, sessionID: session.sessionID) } } label: {
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
+                    StateDot(shown: call.shown)
                     Text("\(call.agent.mark.image) \(call.agent.name)").font(Typography.bodyStrong).foregroundStyle(palette.ink)
                     Text(call.label).font(Typography.meta).foregroundStyle(call.shown.labelTint(palette)).contentTransition(.opacity)
                     Spacer(minLength: Spacing.item)
@@ -25,7 +26,6 @@ struct HelperCard: View {
                     .id(call.line).transition(.opacity)
             }
             .padding(.horizontal, Spacing.block).padding(.vertical, Spacing.group)
-            .background { StateGlow(shown: call.shown, radius: Radius.card) }
             .paper()
             .pressFace(.rect(cornerRadius: Radius.card))
         }

@@ -8,11 +8,12 @@ struct BoardNow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
+            if let shown = pulse.shown { StateDot(shown: shown) }
             if let handoff = pulse.handoff {
                 BoardWord(pulse: pulse).layoutPriority(1)
                 HandoffLine(handoff: handoff).foregroundStyle(palette.ink2)
             } else {
-                BoardSentence(pulse: pulse, said: said, bold: TaskMetrics.captionBold)
+                BoardSentence(pulse: pulse, said: said)
             }
         }
         .font(TaskMetrics.caption)
@@ -22,11 +23,10 @@ struct BoardNow: View {
     }
 }
 
-/// 此刻做到哪了的那一句，字号由外面给（状态字的粗体 `bold` 同一档）。在跑时扫过去的光已经说了在跑，不再写状态字、不画记号；要你管的、停着的，状态字在前，连成一段一起换行。
+/// 此刻做到哪了的那一句，字号由外面给。在跑时网点已经说了在跑，不再写状态字；要你管的、停着的，状态字在前，连成一段一起换行。
 struct BoardSentence: View {
     let pulse: BoardPulse
     let said: String?
-    let bold: Font
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -39,15 +39,14 @@ struct BoardSentence: View {
 
     private var text: AttributedString {
         guard let shown = pulse.shown, !shown.isOffline, pulse.speaks || !pulse.isRunning || said == nil else { return AttributedString(Widow.joined(said ?? "")) }
-        return shown.sentence(said, tint: pulse.tint(palette), bold: bold)
+        return shown.sentence(said, tint: pulse.tint(palette))
     }
 }
 
 extension SessionShown {
     /// 状态字后面接着那一句。
-    @MainActor func sentence(_ said: String?, tint: Color, bold: Font) -> AttributedString {
+    @MainActor func sentence(_ said: String?, tint: Color) -> AttributedString {
         var word = AttributedString(label)
-        word.font = bold
         word.foregroundColor = tint
         return said.map { word + AttributedString("  " + Widow.joined($0)) } ?? word
     }
@@ -59,7 +58,7 @@ struct BoardWord: View {
 
     var body: some View {
         if let shown = pulse.shown, !shown.isOffline {
-            Text(shown.label).emphasis(.bold).foregroundStyle(pulse.tint(palette))
+            Text(shown.label).foregroundStyle(pulse.tint(palette))
         }
     }
 }

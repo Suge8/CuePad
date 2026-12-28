@@ -70,7 +70,7 @@ struct BoardOverview: View {
     }
 
     private func line(_ item: TaskBoard.Item, _ column: TaskBoard.Column) -> some View {
-        BoardTaskCard(item: item, column: column, line: true, opened: .constant(nil))
+        BoardTaskCard(item: item, column: column, project: glyph(item.task.projectID), line: true, opened: .constant(nil))
     }
 
     private var waiting: some View {
@@ -112,17 +112,17 @@ struct BoardOverview: View {
 
     private func face(_ flight: TaskBoard.Flight) -> AnyView? {
         if let work = board.advancing.first(where: { $0.id == flight }) {
-            return AnyView(BoardTaskCard(item: work.item, column: .advancing, line: true, opened: .constant(nil)).paper())
+            return AnyView(line(work.item, .advancing).paper())
         }
         return board.held.first { $0.id == flight }.map { AnyView(wait($0)) }
     }
 
     private func wait(_ held: TaskBoard.Held) -> some View {
-        BoardWaitCard(
-            held: held, project: workspace.scopedProject == nil ? workspace.catalog?.project(held.project) : nil,
-            place: .overview(lead: held.id == board.held.first?.id)
-        )
+        BoardWaitCard(held: held, project: glyph(held.project), place: .overview(lead: held.id == board.held.first?.id))
     }
+
+    /// 只看一个项目时不写是哪个项目
+    private func glyph(_ project: UUID) -> Project? { workspace.scopedProject == nil ? workspace.catalog?.project(project) : nil }
 }
 
 private extension View {
@@ -142,16 +142,18 @@ private struct BoardHead: View {
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
 
+    private static let height: CGFloat = 32
+
     var body: some View {
         Button { workspace.push(.lane(column)) } label: {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-                Text(column.headline).font(Typography.title).foregroundStyle(palette.ink)
-                Text(count, format: .number).counting(count).font(Typography.bodyBold).foregroundStyle(column.countInk(palette))
+                Text(column.headline).foregroundStyle(palette.ink3)
+                Text(count, format: .number).counting(count).foregroundStyle(column.countInk(palette))
                 Spacer(minLength: Spacing.item)
-                if folds { Chevron(.forward).font(Typography.secondary).foregroundStyle(palette.ink3) }
+                if folds { Chevron(.forward).foregroundStyle(palette.ink3) }
             }
-            .lineLimit(1)
-            .frame(minHeight: ControlSize.target).contentShape(.rect)
+            .font(Typography.meta).lineLimit(1)
+            .frame(minHeight: Self.height, alignment: .center).contentShape(.rect.inset(by: (Self.height - ControlSize.target) / 2))
         }
         .buttonStyle(PressStyle(.inline))
         .allowsHitTesting(folds)
@@ -190,22 +192,21 @@ private struct BoardFold: View {
     @Environment(\.boardMoves) private var moves
 
     /// 字从哪起：图标那一格之后
-    static let text = Spacing.block + icon + Spacing.item
-    private static let icon: CGFloat = 20
+    static let text = Spacing.block + BoardLine.gutter
     private static let height: CGFloat = 52
 
     var body: some View {
         let count = board.count(column), title = column.headline, first = (column == .todo ? board.todo : board.done).first
         Button { workspace.push(.lane(column)) } label: {
-            HStack(spacing: Spacing.item) {
-                Image(column == .todo ? .task : .done).font(Glyph.control).foregroundStyle(column == .todo ? palette.ink3 : palette.replied).frame(width: Self.icon, alignment: .leading)
+            HStack(spacing: 0) {
+                Image(column == .todo ? .task : .done).font(Glyph.control).foregroundStyle(column == .todo ? palette.ink3 : palette.replied).frame(width: BoardLine.gutter, alignment: .leading)
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-                    Text(title).font(Typography.bodyBold).foregroundStyle(palette.ink).layoutPriority(1)
+                    Text(title).font(Typography.body).foregroundStyle(palette.ink).layoutPriority(1)
                     if let first { Text(verbatim: first.name(at: workspace.services.speech).title.textGlyphs).foregroundStyle(palette.ink3) }
                     Spacer(minLength: 0)
                     Text(count, format: .number).counting(count).foregroundStyle(palette.ink2)
                 }
-                Chevron(.forward).foregroundStyle(palette.ink3)
+                Chevron(.forward).foregroundStyle(palette.ink3).padding(.leading, Spacing.item)
             }
             .font(Typography.secondary).lineLimit(1)
             .padding(.horizontal, Spacing.block).frame(minHeight: Self.height)

@@ -1,8 +1,8 @@
 import CueStore
 import SwiftUI
 
-/// 等你的一件任务，一张卡，看板的列里、手机的总览里、Cue 举着的（`CueDeck`）同一种：要你定的那一句是主角，哪件任务、等了多久坐在底下的光上
-/// （`StateGlow`，最先等你的那一步是什么状态就是什么光）；状态不再写字，光的颜色说了，读屏照念。同一件里别的步骤也在问你的一步一块，块与块之间一道发丝线；
+/// 等你的一件任务，一张卡，看板的列里、手机的总览里、Cue 举着的（`CueDeck`）同一种：要你定的那一句在最上面，左下是哪件任务、哪个项目、哪家 Agent、等了多久，
+/// 右下角一颗像素球（`StateOrb`），最先等你的那一步是什么状态就是什么颜色；状态不再写字，读屏照念。同一件里别的步骤也在问你的一步一块，块与块之间一道发丝线；
 /// 还在跑的步骤写一行。点卡进最先等你的那一步，点其余的块进各自的会话；整张卡点得进去，不另画按钮。
 struct BoardWaitCard: View {
     let held: TaskBoard.Held
@@ -11,7 +11,7 @@ struct BoardWaitCard: View {
     @Environment(Workspace.self) private var workspace
 
     enum Place: Equatable {
-        /// 四列里等你的那一列；`lead`：排在最前的一张，那一句写得最大、光最亮
+        /// 四列里等你的那一列；`lead`：排在最前的一张，那一句写得最大、球最大
         case column(lead: Bool)
         /// 手机的总览
         case overview(lead: Bool)
@@ -79,7 +79,6 @@ struct BoardWaitCard: View {
     #endif
 }
 
-/// 从上到下：要你定的那一句，同一件里别的步骤，哪件任务、等了多久。
 private struct BoardWaitFace: View {
     let held: TaskBoard.Held
     let project: Project?
@@ -89,16 +88,22 @@ private struct BoardWaitFace: View {
     private var lead: Bool { place.leads }
     /// 列里的跟着旁边几列的卡，别处的大一档
     private var radius: CGFloat { place.isColumn ? lead ? Radius.sheet : Radius.card : lead ? Radius.field : Radius.sheet }
+    private var orb: StateOrb.Size {
+        guard lead else { return .whole }
+        return place.isColumn ? .rising(Self.columnBall, cell: Self.columnCell, corner: radius) : .rising(120, cell: 3, corner: radius)
+    }
 
     var body: some View {
-        let glow = StateGlow(shown: workspace.shown(held.asks[0].agent), radius: radius, strong: lead)
+        let sheet = Color.clear.overlay(alignment: .bottomTrailing) {
+            StateOrb(shown: workspace.shown(held.asks[0].agent), size: orb).padding([.bottom, .trailing], lead ? 0 : Self.inset)
+        }
         if place == .held {
             words.stacked(.words)
-                .background { Color.clear.background { glow }.paper(cornerRadius: radius, lifted: true).stacked(.sheet) }
+                .background { sheet.paper(cornerRadius: radius, lifted: true).stacked(.sheet) }
                 .contentShape(.rect(cornerRadius: radius))
         } else {
             words
-                .background { glow }
+                .background { sheet }
                 .paper(cornerRadius: radius)
                 .contentShape(.rect(cornerRadius: radius))
                 .rowContainer(RoundedRectangle(cornerRadius: radius), padding: Self.inset)
@@ -107,75 +112,75 @@ private struct BoardWaitFace: View {
         }
     }
 
+    /// 排在最前的一张，那一句占满一行、球在它底下；小的一张球就在字的右边。字不压在球上
     private var words: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: lead ? Spacing.group : Spacing.item) {
-                BoardWaitAsk(ask: held.asks[0], named: held.asks.count > 1, size: !lead ? .regular : place.isColumn ? .column : .lead)
+            BoardWaitAsk(ask: held.asks[0], named: held.asks.count > 1, lead: lead)
+                .padding(.trailing, lead ? 0 : clear)
+            VStack(alignment: .leading, spacing: Spacing.item) {
                 if place != .held { others }
             }
-            Spacer(minLength: !lead ? Spacing.glyph : place != .held && holdsMore ? Spacing.block : Self.air)
-            BoardWaitFoot(held: held, project: project)
+            .padding(.trailing, clear)
+            Spacer(minLength: lead ? max(Spacing.block, orb.height + Spacing.group - Self.footing) : Spacing.item)
+            BoardWaitFoot(held: held, project: project, stacks: lead).padding(.trailing, clear)
         }
-        .padding(.horizontal, Self.inset).padding(.top, lead ? Self.crown : Spacing.group).padding(.bottom, lead ? Self.inset : Spacing.group)
+        .padding(.horizontal, Self.inset).padding(.top, lead ? Self.inset : Spacing.group).padding(.bottom, lead ? Self.inset : Spacing.group)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var holdsMore: Bool { held.asks.count > 1 || !held.running.isEmpty }
+    /// 球占掉的那一截（从字的右边算起）
+    private var clear: CGFloat { orb.width + Spacing.group - (lead ? Self.inset : 0) }
 
     @ViewBuilder private var others: some View {
         ForEach(held.asks.dropFirst()) { ask in
-            BoardRule()
-            BoardLink(to: ask.session, role: .part) { BoardWaitAsk(ask: ask, named: true, size: .regular) }
+            BoardRule().padding(.top, Spacing.item)
+            BoardLink(to: ask.session, role: .part) { BoardWaitAsk(ask: ask, named: true, lead: false) }
         }
         ForEach(held.running, id: \.state.sessionID) { agent in
             BoardLink(to: agent.state, role: .part) { BoardWaitAside(agent: agent) }
+                .padding(.top, Spacing.item)
         }
     }
 
     private static let inset = Spacing.block
+    /// 球旁边那两行字连卡的下边距多高
+    private static let footing: CGFloat = 52
+    /// 看板列里的一颗多大、一格多大：iPad 的列窄，球小、格子跟着细
     #if os(iOS)
-    private static let crown: CGFloat = 20
-    /// 那一句与底下那一行之间空多少：光在这一截里化开
-    private static let air: CGFloat = 44
+    private static let (columnBall, columnCell): (CGFloat, CGFloat) = (72, 2)
     #else
-    private static let crown = Spacing.block
-    private static let air: CGFloat = 28
+    private static let (columnBall, columnCell): (CGFloat, CGFloat) = (108, 3)
     #endif
 }
 
 /// 在问你的一步问的那一句；出了事、没有话的，状态字就是那一句。一件里几步都在问时，底下写是哪一步（`named`）。
 private struct BoardWaitAsk: View {
-    enum Size { case regular, column, lead }
-
     let ask: TaskBoard.Held.Ask
     let named: Bool
-    let size: Size
+    let lead: Bool
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.hair) {
-            switch size {
-            case .regular: line(Typography.bodyStrong, lines: 2)
-            case .column: tight(TaskMetrics.ask, lines: 5)
-            // 高是给定的（Cue 举着的那张）时，放不下就退一档
-            case .lead: ViewThatFits(in: .vertical) { tight(Typography.ask, lines: 3); tight(Typography.title, lines: 3); line(Typography.bodyStrong, lines: 2) }
+            if lead {
+                // 高是给定的（Cue 举着的那张）时，放不下就退一档
+                ViewThatFits(in: .vertical) { line(Typography.wait, lines: 5); line(Typography.body, lines: 3) }
+            } else {
+                line(Typography.bodyStrong, lines: 3)
             }
             if named, let step = ask.agent.name(at: workspace.services.speech).step {
-                Text(verbatim: step).font(TaskMetrics.head).foregroundStyle(palette.ink2).lineLimit(1)
+                Text(verbatim: step).font(Typography.meta).foregroundStyle(palette.ink3).lineLimit(1)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
     }
 
-    /// 圆体自己的行高给大字松了：几行散开，读不成一句
-    private func tight(_ font: Font, lines: Int) -> some View { line(font, lines: lines).lineHeight(.multiple(factor: 1.3)) }
-
     /// 截的是末行的开头：要你定什么多半在句尾
     private func line(_ font: Font, lines: Int) -> some View {
         let shown = workspace.shown(ask.agent), asked = ask.session.awaited?.line
-        return Text(wholeWords: asked ?? shown.label).font(font)
+        return Text(wholeWords: asked ?? shown.label).font(font).emphasis(.regular)
             .lineLimit(lines).truncationMode(.head).multilineTextAlignment(.leading)
             .foregroundStyle(asked == nil ? shown.labelTint(palette) : palette.ink)
     }
@@ -193,7 +198,7 @@ private struct BoardWaitAside: View {
             if let shown = pulse.shown { StateDot(shown: shown) }
             Text(verbatim: step ?? SessionProgress.said(of: agent.state) ?? pulse.shown?.label ?? "").foregroundStyle(palette.ink2)
         }
-        .font(TaskMetrics.head)
+        .font(Typography.meta)
         .lineLimit(1)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
@@ -218,42 +223,60 @@ struct MacOffMark: View {
     }
 }
 
-/// 坐在光上的一行：哪件任务（前面是它的项目），行尾等了多久。一行放不下时（iPad 的窄列、辅助字号）名字独占一行。
+/// 哪件任务；哪个项目、哪家 Agent、等了多久。排在最前的一张两行（`stacks`），别的一行，放不下时（iPad 的窄列、辅助字号）也是两行。
 private struct BoardWaitFoot: View {
     let held: TaskBoard.Held
     let project: Project?
+    let stacks: Bool
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
-                name
-                Spacer(minLength: Spacing.item)
-                clock
+        Group {
+            if stacks {
+                stacked
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    // 名字放不下时截短它；短得认不出了才分两行
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.item) { name.frame(idealWidth: Self.legible, alignment: .leading); facts.layoutPriority(1) }
+                    stacked
+                }
             }
-            VStack(alignment: .leading, spacing: 0) { name; clock }
         }
-        .font(TaskMetrics.head).foregroundStyle(palette.ink2).lineLimit(1)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private static let legible: CGFloat = 88
+
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: Spacing.hair) { name; facts }
     }
 
     private var name: some View {
         let name = held.agent.name(at: workspace.services.speech)
         return HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
             if held.item.task.isPinned { BoardPin() }
-            // 不用项目自己的颜色：橙图标在橙光上、蓝图标在绿光上都发脏
-            if let project { Image(ProjectGlyph.icon(project)).font(Glyph.project(TaskMetrics.cardGlyph)) }
             Text(verbatim: Dotted(name.title.textGlyphs, held.asks.count > 1 ? nil : name.step).visible)
         }
+        .font(stacks ? Typography.secondary : Typography.meta).foregroundStyle(palette.ink2)
     }
 
-    private var clock: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.glyph) {
+    private var facts: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
+            if let project {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
+                    ProjectGlyph(project: project, size: TaskMetrics.cardGlyph).padding(.horizontal, -ProjectGlyph.margin / 2)
+                    if stacks { Text(project.shownName) }
+                }
+            }
+            AgentMark(session: held.session, font: Typography.meta, named: false).fixedSize()
             MacOffMark(session: held.session)
-            if answered { Text("回答已写好") } else { LiveText(style: SessionClock.waiting(since: held.session.stateSince).live(.span)) }
+            Group {
+                if answered { Text("回答已写好") } else { LiveText(style: SessionClock.waiting(since: held.session.stateSince).live(.span)) }
+            }
+            .fixedSize()
         }
-        .fixedSize()
+        .font(Typography.meta).foregroundStyle(palette.ink3)
     }
 
     /// 它的 Mac 没开，回答先写好了，醒了就去发
