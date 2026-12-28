@@ -9,6 +9,10 @@ public struct CueChange: Equatable, Sendable {
     case undelivered
     case done
     case stalled
+    /// 会话问 Cue，停下来等它回话（`CueDuty.Wait`）
+    case asked
+    /// 会话告诉 Cue 一件事，不等回话
+    case told
   }
 
   public var kind: Kind
@@ -21,25 +25,47 @@ public struct CueChange: Equatable, Sendable {
   public var recap: Recap?
   public var interrupted = false
   public var tier: CueTier?
+  /// 要 Cue 给去处的那一停；问过它、这一停却归他的空着
   public var stop: CueStop?
+  /// 它对 Cue 说的：告诉它的这一句，或停下前问它、它还没接过去的
+  public var heard: [CueHeard] = []
+  /// 它停着等的那条会话又停下了（`CueStore.wait`）
+  public var arrival: CueArrival?
   /// Cue 自己交代出去、没办成的那条请求。
   public var request: UUID?
 }
 
-/// 会话停下的一停。一次等回答里会接连问几句（`stateSince` 不变），每一问各是一停。
+/// 等的那条会话怎么了。
+public enum CueArrival: Equatable, Sendable {
+  case stopped(SessionState)
+  /// 记录已经不在
+  case gone
+}
+
+/// 会话停下的一停。一次等回答里会接连问几句（`stateSince` 不变），每一问各是一停；它等的那条每停下一次，也各是一停（`arrived`）。
 public struct CueStop: Hashable, Sendable {
   let session: String
   let since: Date
   let prompt: String?
+  let arrived: Date?
 }
 
 extension SessionState {
   static let leftStops: [WorkState] = [.settled, .error, .interrupted]
 
-  var stop: CueStop { CueStop(session: sessionID, since: stateSince, prompt: state == .known(.waitingForUser) ? question?.promptID : nil) }
+  func stop(after arrival: CueArrival?) -> CueStop {
+    let arrived: Date? =
+      switch arrival {
+      case .stopped(let awaited): awaited.stateSince
+      case .gone: .distantPast
+      case nil: nil
+      }
+    return CueStop(session: sessionID, since: stateSince, prompt: state == .known(.waitingForUser) ? question?.promptID : nil, arrived: arrived)
+  }
 }
 
-/// 告诉过 Cue 的变化到哪为止：没送到的话与做完的一步按写入序号，没动静的子代理按会话逐条记到哪一次停住（`stallsAt`）。Cue 自己做完的一步不算变化（`CueStore.finishTask`）。会话停下的不在内，它欠不欠去处另看事实（`CueStore.owedStops`）。
+/// 告诉过 Cue 的变化到哪为止：没送到的话与做完的一步按写入序号，没动静的子代理按会话逐条记到哪一次停住（`stallsAt`）。Cue 自己做完的一步不算变化（`CueStore.finishTask`）。
+/// 会话停下的不在内，它欠不欠去处另看事实（`CueStore.owed`）；会话对 Cue 说的也不在内，接没接过去记在那句话上（`CueStore.hear`）。
 public struct CueMarks: Codable, Equatable, Sendable {
   public var writes: Int
   public var stalls: [String: Date]

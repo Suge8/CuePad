@@ -42,10 +42,10 @@ struct SessionAlert: Equatable, Identifiable {
 }
 
 extension CueDuty {
-    /// 这一次 Cue 亲手新留给他的。原来没值班的不算：值班起来时名单上的是早先留的
+    /// 这一次 Cue 亲手新留给他的，按哪一停认。原来没值班的不算：值班起来时名单上的是早先留的
     nonisolated static func handed(from old: CueDuty?, to new: CueDuty?) -> [CueLeft] {
         guard let old, let new else { return [] }
-        return new.left.filter { !old.left.contains($0) }
+        return new.left.filter { left in !old.left.contains { ($0.sessionID, $0.since) == (left.sessionID, left.since) } }
     }
 }
 

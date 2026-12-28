@@ -40,7 +40,8 @@ extension CueKeeper {
         guard try await hand(sent, images: images, id: sending, delivering: delivering) else { return false }
         var turn = Turn(
             answersYou: wake == .message || !shift.taken.isEmpty, round: beginRound(wake, sent: [sent], at: now),
-            selfStarted: wake == .message ? nil : wake, delivered: shift.taken, told: news.told, stops: wake.isSessionActivity ? changes.compactMap(\.stop) : [])
+            selfStarted: wake == .message ? nil : wake, delivered: shift.taken, told: news.told, stops: wake.isSessionActivity ? changes.compactMap(\.stop) : [],
+            heard: changes.flatMap(\.heard).map(\.id))
         Self.log.notice("Cue 醒来：\(String(describing: wake).prefix(60), privacy: .public)，回复写成 \(turn.author.rawValue, privacy: .public)")
         if !turn.answersYou {
             do {

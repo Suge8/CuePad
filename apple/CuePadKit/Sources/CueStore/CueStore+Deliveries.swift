@@ -37,6 +37,7 @@ extension CueStore {
         Speech.trip(given, at: .always(at: timing.now())).awaitingResult { return given }
     }
     let now = stamp
+    if origin == .cue, mode == .send, let session = target.ref, target.kind == .known(.piSession) { try putLeft([], removing: [session]) }
     if card == nil, let session = target.ref, target.kind == .known(.piSession), DeliveryMode.toSession.contains(mode) {
       // 只记他自己说的（没有来源）：Cue 的话不让一条事已交走的会话自成一件事（`departure`）
       if origin == nil { try putMark(.spokenTo(session), at: now) }

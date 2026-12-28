@@ -109,10 +109,11 @@ private struct CueNoteLine: View {
     /// 动的不是名字那一处时写明是 Cue 动了哪一处：两个名字挨着，像是前一个会话去动了后一个。
     private func words(_ places: [CueWakeHeader.Place]) -> (cause: Text?, detail: Text?) {
         let place = places.count == 1 ? places[0] : nil
-        let here = touched(places) == nil ? nil : round.outcome
-        let event = place?.missed.map(ScheduleText.missed) ?? place?.kind.flatMap { Self.saysIt(here, $0) ? nil : Self.event($0) }
+        let stop = touched(places)?.kind, here = touched(places) == nil ? nil : round.outcome
+        let event = round.said.map { CueFormat.plainText($0).split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+            ?? place?.missed.map(ScheduleText.missed) ?? place?.kind.flatMap { Self.saysIt(here, $0) ? nil : Self.event($0) }
         let did = round.outcome.map { outcome in
-            let words = here.map(Self.outcome) ?? String(localized: "\(workspace.cue.name)：\(CueActivity.line(outcome))")
+            let words = here.map { Self.outcome($0, of: stop) } ?? String(localized: "\(workspace.cue.name)：\(CueActivity.line(outcome))")
             let line = Text(verbatim: fold.rounds.count > 1 ? "\(words) ×\(fold.rounds.count)" : words).emphasis(.bold).foregroundStyle(Self.ink(outcome.kind, palette))
             return here != nil && places.count > 1 ? Text("\(line)  \(Text(verbatim: Self.more(places)))") : line
         }
@@ -161,15 +162,16 @@ private struct CueNoteLine: View {
         return Image(round.header?.wake.icon ?? .wakeActivity)
     }
 
-    private static func outcome(_ touch: CueActivity.Touch) -> String {
+    /// `stop`：它是停在这一处叫醒 Cue 的，对它说话就是让它继续；不是的只是给它捎了句话
+    private static func outcome(_ touch: CueActivity.Touch, of stop: CueChange.Kind?) -> String {
         switch touch.kind {
         case .done: String(localized: "已完成")
-        case .talk: String(localized: "已让它继续")
+        case .talk where stop != nil: String(localized: "已让它继续")
         default: touch.verb ?? touch.name
         }
     }
 
-    private static func event(_ kind: CueChange.Kind) -> String {
+    private static func event(_ kind: CueChange.Kind) -> String? {
         switch kind {
         case .settled: String(localized: "已停止")
         case .waitingForUser: String(localized: "等待回答")
@@ -177,6 +179,7 @@ private struct CueNoteLine: View {
         case .undelivered: String(localized: "消息未送达")
         case .done: String(localized: "已完成")
         case .stalled: String(localized: "子代理无响应")
+        case .asked, .told: nil
         }
     }
 }

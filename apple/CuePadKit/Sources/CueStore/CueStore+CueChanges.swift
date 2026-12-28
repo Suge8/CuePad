@@ -20,7 +20,7 @@ extension CueStore {
     let duty = try cueAssignment()
     func seq(_ card: Card) -> Int { cardSeqs[card.id.uuidString.lowercased()] ?? 0 }
     func stall(_ session: SessionState, seq: Int, task: Card?, leaf: Card?) throws {
-      guard let at = session.stallsAt, at <= now, duty.covers(session), try wrappedUp([session]).isEmpty else { return }
+      guard let at = session.stallsAt, at <= now, duty.covers(session), try wrappedUp([session.sessionID]).isEmpty else { return }
       let running = session.subagents.filter(\.isRunning).map { $0.action.isEmpty ? $0.name : "\($0.name)：\($0.action)" }
       let stalled = CueChange(
         kind: .stalled, task: task, leaf: leaf, session: session, at: at, seq: seq, detail: running.joined(separator: "；"), recap: session.recap,
@@ -34,12 +34,15 @@ extension CueStore {
       let done = CueChange(kind: .done, task: task, leaf: leaf, at: at, seq: seq(leaf), recap: leaf.piSessionID.flatMap { sessions[$0] }?.recap)
       if !marks.includes(done) { changes.append(done) }
     }
-    let owed = Set(try owedStops(Array(sessions.values), at: now).map(\.sessionID))
+    let owed = try owed(Array(sessions.values), at: now)
     for session in sessions.values.sorted(by: { $0.sessionID < $1.sessionID }) {
       guard let written = sessionSeqs[session.sessionID] else { continue }
       let owner = owners[session.sessionID]
       try stall(session, seq: written, task: owner?.task, leaf: owner?.leaf)
-      if owed.contains(session.sessionID) { changes.append(stopped(session, seq: written, task: owner?.task, leaf: owner?.leaf, tier: duty.tier(of: session))) }
+      guard let owed = owed[session.sessionID] else { continue }
+      // 等的那条停下才叫醒 Cue：新不新看那条
+      let awaited = if case .stopped(let other)? = owed.arrival { try writeSeqs(of: .piSessionStates, "sessionID", [other.sessionID])[other.sessionID] } else { Int?.none }
+      changes.append(stopped(session, owed, seq: max(written, awaited ?? 0), task: owner?.task, leaf: owner?.leaf, duty))
     }
     let failed = try selectWritten(
       DeliveryRequest.self, where: "origin = '\(DeliveryOrigin.cue.rawValue)' AND status = '\(DeliveryStatus.failed.rawValue)' AND cueToldAt IS NULL AND writeSeq > ?",
@@ -57,6 +60,7 @@ extension CueStore {
           detail: spoken ? reason : "\(Self.action(request.mode))：\(reason)", recap: session?.recap, request: request.id))
       }
     }
+    changes += try cueTold(duty)
     return CueChanges(changes: changes.sorted { $0.at < $1.at }, told: told)
   }
 
@@ -77,16 +81,17 @@ extension CueStore {
     })
   }
 
-  private func stopped(_ session: SessionState, seq: Int, task: Card?, leaf: Card?, tier: CueTier) -> CueChange {
+  private func stopped(_ session: SessionState, _ owed: CueOwed, seq: Int, task: Card?, leaf: Card?, _ duty: CueDuty) -> CueChange {
     let (kind, detail): (CueChange.Kind, String?) =
       switch session.state.known {
       case .waitingForUser: (.waitingForUser, session.question?.text ?? session.detail)
       case .error: (.failed, session.detail)
-      default: (.settled, nil)
+      default: (owed.stop == nil || duty.wait(of: session) == .cue ? .asked : .settled, nil)
       }
     return CueChange(
       kind: kind, task: task, leaf: leaf, session: session, at: session.stateSince, seq: seq,
-      detail: detail, recap: session.recap, interrupted: session.state == .known(.interrupted), tier: tier, stop: session.stop)
+      detail: detail, recap: session.recap, interrupted: session.state == .known(.interrupted), tier: duty.tier(of: session), stop: owed.stop,
+      heard: owed.heard, arrival: owed.arrival)
   }
 
   private func tierSeqs() throws -> [String: Int] {
@@ -143,7 +148,7 @@ extension CueStore {
       uniquingKeysWith: { first, _ in first })
   }
 
-  private func selectWritten<R: Record>(
+  func selectWritten<R: Record>(
     _ type: R.Type, where condition: String, _ arguments: [any SQLBindable], orderBy: String
   ) throws -> [(R, Int)] {
     try db.untracked(.syncRecords) {

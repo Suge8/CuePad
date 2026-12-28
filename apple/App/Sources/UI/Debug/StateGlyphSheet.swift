@@ -54,6 +54,8 @@ struct StateGlyphSheet: View {
         case .undelivered: "没送到"
         case .done: "做完"
         case .stalled: "子代理卡住了"
+        case .asked: "问 Cue"
+        case .told: "告诉 Cue"
         }
     }
 

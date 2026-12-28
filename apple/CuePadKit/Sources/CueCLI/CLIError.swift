@@ -41,6 +41,8 @@ extension CLIError {
       self = .invalid(Self.message(rejection))
     case let refusal as CallRefusal:
       self = .invalid(Self.message(refusal))
+    case let refusal as TellRefusal:
+      self = .invalid(Self.message(refusal))
     default:
       self = CLIError(kind: .store, message: "\(error)")
     }
@@ -57,6 +59,15 @@ extension CLIError {
     case .busy(let agent): "\(agent.name) is still on your last request: run this again without the text to wait for its answer; not sent"
     case .occupied(let agent): "\(agent.name) is on something else right now, probably talking with the user directly; not sent. Run the same command again in a minute"
     case .neverCalled(let agent): "you haven't called \(agent.name) with this ticket yet: add what you want it to do"
+    }
+  }
+
+  private static func message(_ refusal: TellRefusal) -> String {
+    switch refusal {
+    case .off: "Cue is off, so nobody can pass this on; not sent. Tell the user in your reply"
+    case .unknownSession: "this session isn't open in CuePad, so Cue couldn't answer it; not sent. Tell the user in your reply"
+    case .helping: "another session called you in, so your answer goes to it; not sent. Say what you need in your answer, and that session asks Cue"
+    case .tooLong(let limit): "over \(limit) characters; not sent. Say it in a few sentences, put the details in a file and give its path"
     }
   }
 

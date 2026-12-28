@@ -210,7 +210,7 @@ extension CueKeeper {
                     worked[settings.runtime.rawValue] = settings.model
                     progress.worked = worked
                 }
-                await markTold(finished.round)
+                await markTold(finished)
                 progress.marks = finished.told
                 save()
             }
@@ -284,15 +284,16 @@ extension CueKeeper {
             reply: reply, as: turn.author, context: shift?.context, answeredRequests: answered ? turn.delivered : [])
     }
 
-    private func markTold(_ round: CueRound) async {
-        let told = round.calls.filter(\.failed).compactMap { call -> UUID? in
+    private func markTold(_ turn: Turn) async {
+        let failed = turn.round.calls.filter(\.failed).compactMap { call -> UUID? in
             guard let receipt = CueToolReceipt(result: call.result ?? ""), receipt.kind == .request else { return nil }
             return receipt.id
         }
         do {
-            try await store.markCueTold(told)
+            try await store.markCueTold(failed)
+            try await store.hear(turn.heard, his: turn.answersYou)
         } catch {
-            Self.log.error("Cue 记下已知道的失败没写成，下一轮会再报一次：\(error.localizedDescription, privacy: .public)")
+            Self.log.error("Cue 记下已知道的变化没写成，下一轮会再报一次：\(error.localizedDescription, privacy: .public)")
         }
     }
 

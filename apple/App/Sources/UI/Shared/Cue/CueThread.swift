@@ -131,8 +131,8 @@ nonisolated struct CueThread: Equatable, Sendable {
                 }
                 let task = message.taskID.flatMap { shown.insert($0).inserted ? $0 : nil }
                 rows.append(.cue(message, task: task))
-            case .note:
-                guard message.text.isEmpty else { continue }
+            case .note where !message.text.isEmpty: continue
+            case .note, .session:
                 var group: [CueNoteRound] = []
                 if case .notes(let open) = rows.last {
                     group = open

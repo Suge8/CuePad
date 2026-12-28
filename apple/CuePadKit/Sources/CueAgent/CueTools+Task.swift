@@ -44,6 +44,15 @@ extension CueTools {
     case .stop:
       let target = try await speaker(args)
       return try await stopped(try await store.stopSession(target.session, host: try await host(), cue: true), target)
+    case .wait:
+      _ = try await host()
+      let target = try await speaker(args), other = try await references.session(args.required("on"))
+      let (awaited, asked) = try await store.wait(target.session, on: other.sessionID)
+      let reply = awaited.lastReply.map { " · 最近回复：\(CueEnvelope.clip($0, Self.latestSaidLimit))" } ?? ""
+      return .ok(
+        "\(target.label)先等着：不用对它说一声，它等的这条再停下时带着结果叫醒你；交回里还有要他定的，再 \(TaskAction.leave.rawValue)。（\(target.short)）\n"
+          + "等的是（\(awaited.shortID)）\(Self.sessionHead(awaited, now: store.timing.now(), duty: try await store.cueAssignment()))\(reply)"
+          + asked.map { "\n它问过你的，算有着落了：\(CueEnvelope.clip($0, Self.latestSaidLimit))" }.joined())
     case .leave:
       _ = try await host()
       let target = try await speaker(args)

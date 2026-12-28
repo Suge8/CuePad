@@ -144,19 +144,28 @@ public enum CueEnvelope {
   private static func change(_ change: CueChange, reply: Bool) -> String {
     let label: String =
       switch change.kind {
-      case .settled: change.interrupted ? state(.known(.interrupted)) : "歇下"
+      case .settled: change.interrupted ? state(.known(.interrupted)) : change.arrival == nil ? "歇下" : "它等的停下了"
       case .waitingForUser: "等回答"
       case .failed: "出错"
       case .undelivered: "发送失败"
       case .done: "完成"
       case .stalled: "等子代理 \(Int(SessionState.stallAfter / 60)) 分钟没动静"
+      case .asked: change.stop == nil ? "问过你，这一停归他" : "问你，在等你回话"
+      case .told: "告诉你"
       }
     let his = [.settled, .waitingForUser].contains(change.kind) && !change.interrupted && change.session?.turnOpener?.cue == false
     var text = "[\(label)\(his ? " · 他开的一轮" : "")] \(where_(change))" + (change.tier.map { "（\(tierNote($0))）" } ?? "")
     if change.kind == .waitingForUser, let question = change.session?.answerableQuestion {
       text += "：\(asked(question, 120))"
+    } else if case .stopped(let awaited)? = change.arrival {
+      text += "：\(sessionName(awaited))\(state(awaited.state))" + (awaited.lastReply.map { " · 回复：\(clip($0, 160))" } ?? "")
+    } else if change.arrival == .gone {
+      text += "：那条会话已经不在了"
     } else if let detail = change.detail, !detail.isEmpty {
       text += "：\(clip(detail, 120))"
+    }
+    if !change.heard.isEmpty {
+      text += ([.asked, .told].contains(change.kind) ? "：" : "；停下前问你：") + change.heard.map { clip($0.text, Int.max) }.joined(separator: "；")
     }
     if reply, let reply = change.recap?.lastReply, !reply.isEmpty { text += " · 回复：\(clip(reply, 160))" }
     return text
@@ -191,11 +200,14 @@ public enum CueEnvelope {
     return parts.joined(separator: " · ")
   }
 
-  /// 停在他手里、还没轮到 Cue 的写明白，它才不去推。
+  /// 停在他手里、还没轮到 Cue 的写明白，它才不去推；在等 Cue 回话的、等别的会话的每次都写，它才不会忘。
   static func leftNote(_ session: SessionState, now: Date, duty: CueDuty) -> String? {
     if duty.stoppedByYou(session) { return "他叫停的，等他回" }
-    guard session.waitsForYou(duty), !duty.owes(session, at: now) else { return nil }
-    return session.state == .known(.waitingForUser) ? "在问他" : "新回复"
+    if duty.wait(of: session) == .cue { return "问了你，在等你回话" }
+    var notes: [String] = []
+    if session.waitsForYou(duty), !duty.owes(session, at: now) { notes.append(session.state == .known(.waitingForUser) ? "在问他" : "新回复") }
+    if let wait = duty.waiting(session) { notes.append("你让它等会话（\(wait.on.prefix(8))）") }
+    return notes.isEmpty ? nil : notes.joined(separator: " · ")
   }
 
   static func tierNote(_ tier: CueTier) -> String {
@@ -219,8 +231,8 @@ public enum CueEnvelope {
 
   private static func recent(_ session: SessionState) -> String? {
     if session.state == .known(.waitingForUser), let question = session.question { return asked(question, 80) }
-    if session.state.isWorking, let detail = session.detail { return detail }
-    return session.pendingPrompt.map { "在处理：\($0)" }
+    guard session.state.isWorking else { return nil }
+    return session.detail ?? session.pendingPrompt.map { "在处理：\($0)" }
   }
 
   static func state(_ state: Open<WorkState>) -> String {

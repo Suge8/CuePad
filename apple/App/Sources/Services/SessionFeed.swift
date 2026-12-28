@@ -101,11 +101,11 @@ final class SessionFeed {
             from store: isolated CueStore, endedOn host: String? = nil, since: Date = .now, widget: Bool = false, children: ChildrenAsk = ChildrenAsk(at: .always())
         ) throws -> Page {
             let items = try store.sessionPage(.current).items
-            let tally = try store.cueTally(), done = try store.tasksDoneByDay()
+            let tally = try store.cueTally(), done = try store.tasksDoneByDay(), cue = try store.cueDuty()
             return Page(
                 items: items, total: try store.sessionCount(),
                 ended: try host.map { try store.endedSessions(on: $0, since: since, limit: SessionFeed.endedWindow) } ?? [],
-                cue: try store.cueDuty(), handoffs: try store.handoffs(items.map(\.state)), relays: try CueFlight.Facts.read(from: store),
+                cue: cue, handoffs: try store.handoffs(items.map(\.state), cue), relays: try CueFlight.Facts.read(from: store),
                 rail: try SessionRailData.read(from: store, tally: tally), board: try TaskBoard.read(from: store, tally: tally, done: done),
                 cueRead: try CueFeed.Read.read(from: store, widget: widget, tally: tally, done: done), marks: try store.sessionMarks(),
                 children: try Children.read(children, from: store))

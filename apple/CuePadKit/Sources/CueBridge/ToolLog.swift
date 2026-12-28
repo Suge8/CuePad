@@ -148,10 +148,12 @@ struct ToolArguments: Decodable {
 private extension Tools.Item {
     init(tool name: String, _ arguments: ToolArguments, cwd: String?) {
         let file = arguments.path.map { Self.relative($0, to: cwd) }
-        let kind = Tools.Kind(tool: name)
+        let line = arguments.command.flatMap(Self.told), toCue = arguments.command.flatMap(Self.toCue)
+        let kind = toCue == nil ? Tools.Kind(tool: name) : .talk
         let target: String = switch kind {
         case .edit, .read: file ?? name
-        case .command: arguments.command.flatMap(Self.told) ?? name
+        case .command: line ?? name
+        case .talk: toCue ?? name
         case .search: arguments.pattern ?? file ?? name
         default: name
         }
@@ -164,6 +166,16 @@ private extension Tools.Item {
         guard let line = command.split(whereSeparator: \.isNewline).lazy.map({ $0.trimmingCharacters(in: .whitespaces) }).first(where: { !$0.isEmpty }) else { return nil }
         let run = line.replacing(/^(?:(?:cd\s+(?:"[^"]*"|'[^']*'|[^\s;&\\"'`()]+)\s*(?:&&|;)|[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|[^\s;&\\"'`()]*)(?:\s*(?:&&|;)|\s))\s*)+/, with: "")
         return run.isEmpty || run.hasPrefix("#") ? line : run
+    }
+
+    /// `cuepad cue ask '…'`：它对 Cue 说的话，不算一条命令；写那句话的头一行，后面接着的命令不带上
+    private static func toCue(_ command: String) -> String? {
+        let verb = /(?:^|[;&\n])\s*(?:'[^'\n]*\/|[^\s']*\/)?cuepad'?\s+cue\s+(?:ask|tell)\s+(?:("\$\(cat\s+<<)[^\n]*\n)?/
+        guard let found = command.firstMatch(of: verb) else { return nil }
+        let line = command[found.range.upperBound...].prefix { !$0.isNewline }
+        if found.1 != nil { return String(line) }
+        guard let said = line.prefixMatch(of: /'((?:[^']|'\\'')+)|"((?:[^"\\]|\\.)+)|([^-'"&;|][^&;|]*)/)?.output else { return nil }
+        return (said.1 ?? said.2 ?? said.3)?.replacing("'\\''", with: "'").trimmingCharacters(in: .whitespaces)
     }
 
     private static func relative(_ path: String, to cwd: String?) -> String {
