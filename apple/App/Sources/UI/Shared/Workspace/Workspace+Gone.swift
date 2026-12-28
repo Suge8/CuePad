@@ -36,7 +36,7 @@ extension Workspace {
                 for id in ids where trashed[id] == nil { leave(.card(id)) }
                 if let task = openTask?.task, trashed[task] == true {
                     leave(.card(task))
-                    say("这条任务在另一台设备上删除了", link: .trash)
+                    say("这条任务在另一台设备上删除了", tone: .plain(.trash), next: .go(.trash))
                 }
             }
         } catch is CancellationError {

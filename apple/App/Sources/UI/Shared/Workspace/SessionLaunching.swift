@@ -173,7 +173,7 @@ extension View {
 extension Workspace {
     /// 开会话的那台 Mac 上没有能用的 Agent：只这一句提示（不再在卡上另写一遍），这台 Mac 上带一个去接入的钮（打开接入面板）。
     func sayNoAgent(on agents: MacAgents) {
-        say(Dotted(noAgent(on: agents)), tone: .gone, action: agents.hostID == localHost ? connectAgents : nil)
+        say(Dotted(noAgent(on: agents)), tone: .needsYou(.gone), next: agents.hostID == localHost ? connectAgents.map(Notice.Next.act) : nil)
     }
 
     func noAgent(on agents: MacAgents) -> String {
@@ -184,7 +184,7 @@ extension Workspace {
     /// 这台 Mac 上打开接入面板；手机上没有（接入在 Mac 上做）
     var connectAgents: NoticeAction? {
         #if os(macOS)
-        NoticeAction(title: String(localized: "接入")) { $0.showsSetup = true }
+        NoticeAction(title: String(localized: "接入"), icon: .connect) { $0.showsSetup = true }
         #else
         nil
         #endif

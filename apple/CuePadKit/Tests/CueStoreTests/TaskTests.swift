@@ -65,7 +65,7 @@ import Testing
     let doneStep = try await store.createTask("已复现", under: open.id)
     try await store.setStatus(doneStep.id, .done)
 
-    #expect(try await store.archiveCompletedTasks() == 1)
+    #expect(try await store.archiveCompletedTasks().count == 1)
     for id in [done.id, sub.id, prompt.id] { #expect(try await card(id).archivedAt != nil) }
     for id in [open.id, doneStep.id] { #expect(try await card(id).archivedAt == nil) }
     try await store.unarchive(done.id)

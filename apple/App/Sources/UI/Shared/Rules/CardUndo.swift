@@ -26,15 +26,20 @@ extension CueStore {
         }
     }
 
-    func completing(_ id: UUID) async throws -> (status: TaskStatus, undo: Undo?, stays: Bool) {
+    func completing(_ id: UUID) async throws -> Undo? {
         let done = try card(id)?.completedAt != nil
-        let (status, stays) = try completeTask(id, stoppingBusy: true)
-        guard !done, status == .done, let time = try card(id)?.completedAt else { return (status, nil, stays) }
-        return (status, { try await self.uncompleteTask(id, completedAt: time) }, stays)
+        let status = try completeTask(id, stoppingBusy: true)
+        guard !done, status == .done, let time = try card(id)?.completedAt else { return nil }
+        return { try await self.uncompleteTask(id, completedAt: time) }
     }
 
     func trashing(_ ids: [UUID]) async throws -> Undo {
         undoing(try trashCards(ids, stoppingBusy: true))
+    }
+
+    func archivingCompleted(in project: UUID?) async throws -> (count: Int, undo: Undo) {
+        let changes = try archiveCompletedTasks(in: project)
+        return (changes.count, undoing(changes))
     }
 
     private nonisolated func undoing(_ change: CardChange?) -> Undo { undoing(change.map { [$0] } ?? []) }

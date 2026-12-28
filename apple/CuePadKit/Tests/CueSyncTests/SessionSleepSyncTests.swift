@@ -26,7 +26,7 @@ import Testing
     try await devices.sync()
     try await executor.start()
 
-    _ = try await phone.store.completeTask(task, stoppingBusy: true)
+    try await phone.store.completeTask(task, stoppingBusy: true)
     #expect(try await phone.store.deliveryRequests().filter { $0.mode == .known(.end) }.isEmpty, "手机只改卡")
     try await devices.push(phone)
     try await devices.pull(mac)
@@ -139,7 +139,7 @@ import Testing
     try await recorder.update(sessionID: "s1", state: .thinking)
     let named = try await phone.store.createTask("修登录页")
     try await phone.store.bindSession("s1", to: named.id)
-    _ = try await phone.store.completeTask(named.id, stoppingBusy: false)
+    try await phone.store.completeTask(named.id, stoppingBusy: false)
     try await devices.push(phone)
     try await devices.pull(mac)
     let ends = { try await self.mac.store.deliveryRequests().filter { $0.mode == .known(.end) && $0.target.ref == "s1" } }

@@ -37,6 +37,8 @@ enum InkSymbols {
         "cue.chevron.down",
         "cue.chevron.left",
         "cue.done.pre",
+        "cue.undo",
+        "cue.plug",
         "cue.reopen",
         "cue.restore",
         "cue.clock",

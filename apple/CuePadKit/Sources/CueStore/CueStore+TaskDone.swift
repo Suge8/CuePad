@@ -25,32 +25,21 @@ extension CueStore {
     guard remaining == 0 else { throw CueStoreError.stepsRemaining(remaining) }
   }
 
+  /// `stoppingBusy`：他在界面上点完成。随它休眠的会话由宿主收（规则 A）；其中正在干活的，他在"Agent 还在做这件事"那一问里确认过，当场点名结束。
   @discardableResult
-  public func completeTask(_ id: UUID) throws -> TaskStatus {
+  public func completeTask(_ id: UUID, stoppingBusy: Bool = false) throws -> TaskStatus {
     try write {
       guard let card = try find(Card.self, id) else { throw CueStoreError.notFound }
       guard let current = card.status else { throw CueStoreError.notATask }
-      guard current != .done else { return .done }
-      return try applyStatus(id, .done)
-    }
-  }
-
-  /// 他在界面上点完成：随它休眠的会话由宿主收（规则 A）；其中正在干活的，他在"Agent 还在做这件事"那一问里确认过，当场点名结束。
-  /// `stays`：这件事绑着的会话里有还在用的（手上还有别的事），完成后不休眠。
-  public func completeTask(_ id: UUID, stoppingBusy: Bool) throws -> (status: TaskStatus, stays: Bool) {
-    try write {
-      guard let card = try find(Card.self, id) else { throw CueStoreError.notFound }
-      guard let current = card.status else { throw CueStoreError.notATask }
-      let bound = try sessionsBound(to: id)
-      let freed = try sessionsFreed(byCompleting: id)
+      let freed = stoppingBusy ? try sessionsFreed(byCompleting: id) : []
       let status = current == .done ? .done : try applyStatus(id, .done)
-      guard status == .done else { return (status, false) }
-      for session in freed where stoppingBusy && session.state.isWorking {
+      guard status == .done else { return status }
+      for session in freed where session.state.isWorking {
         _ = try requestControl(
           .end, of: SendTarget(kind: .piSession, name: session.title, ref: session.sessionID), on: session.hostID, cue: false,
           content: DeliveryRequest.EndKind.explicit.stored)
       }
-      return (status, bound.contains { session in !freed.contains { $0.sessionID == session.sessionID } })
+      return status
     }
   }
 

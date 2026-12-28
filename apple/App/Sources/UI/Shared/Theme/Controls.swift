@@ -179,12 +179,16 @@ struct ControlSurface: ViewModifier {
                 .contentShape(.interaction, .rect)
         case .glass:
             content
-                .font(Typography.secondaryBold)
+                .font(size.font).emphasis(.bold)
                 .foregroundStyle(ink)
-                .padding(.horizontal, ControlSize.compact.padding)
-                .frame(height: ControlMetrics.height)
+                .padding(.horizontal, min(size.padding, ControlSize.compact.padding))
+                .frame(height: size.height)
                 .pressFace(.capsule)
                 .glass(in: .capsule, interactive: true)
+                #if os(iOS)
+                .frame(minHeight: ControlSize.target)
+                .contentShape(.interaction, .rect)
+                #endif
         default:
             content
                 .font(size.font).emphasis(.bold)

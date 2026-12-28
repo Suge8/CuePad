@@ -6,7 +6,7 @@ from .shared import box, moved, ring, smooth
 
 NAMES = (
     "settings", "sidebar.right", "clear", "sweep", "chevron.up", "chevron.right", "chevron.down", "chevron.left",
-    "done.pre", "reopen", "restore", "clock", "indent", "outdent", "link", "folder.remove", "pin", "unpin",
+    "done.pre", "undo", "plug", "reopen", "restore", "clock", "indent", "outdent", "link", "folder.remove", "pin", "unpin",
     "conflict", "deck", "share", "pencil", "write", "choose", "puzzle", "tick", "plane.done",
     "arrow.up", "arrow.down", "ring.down", "ring.stop", "ring.play", "ring.plus", "badge.down",
     "hand", "mac", "photo", "photos", "annotate", "window.play", "doc.blank", "wrench",
@@ -63,6 +63,15 @@ def centerlines(name):
         line((-2.4,-0.4),(-6.6,3.8)); line((0.4,2.4),(-3.8,6.6))
     elif name == "done.pre":
         circle(0,0,10)
+    elif name == "undo":
+        # 撤销：往左折回的箭头；重试是转圈的箭头，两样不混
+        opened.append(poly([(-9,-4),(4,-4)]) + arcs((4,2),6,-90,180) + poly([(4,8),(-3,8)]))
+        line((-4,-9),(-9,-4),(-4,1))
+    elif name == "plug":
+        # 接入：两根插脚、插头、一截线
+        line((-4,-10),(-4,-5)); line((4,-10),(4,-5))
+        closed.append(poly([(-8,-5),(8,-5),(8,2),(4,6),(-4,6),(-8,2)],[1.6,1.6,2.5,2.5,2.5,2.5],True))
+        line((0,6),(0,11))
     elif name in ("reopen","restore"):
         opened.append(arcs((0,1),8,-150,285))
         line((-8,-7),(-8,-2),(-3,-2))

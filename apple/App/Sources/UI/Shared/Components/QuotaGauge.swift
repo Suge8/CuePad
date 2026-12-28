@@ -176,6 +176,7 @@ private struct QuotaName: View {
     let meter: QuotaMeter
     let inUse: Bool
     @Environment(\.palette) private var palette
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         let tone = inUse ? palette.ink : palette.ink3
@@ -186,10 +187,7 @@ private struct QuotaName: View {
                 HStack(spacing: Spacing.tight) {
                     Text(verbatim: meter.product).font(Typography.bodyBold).foregroundStyle(tone)
                     if let url = meter.usageURL {
-                        Link(destination: url) { Label("管理额度", icon: .external).labelStyle(.iconOnly) }
-                            .font(Glyph.small).foregroundStyle(palette.ink3)
-                            .buttonStyle(PressStyle(.mark))
-                            .help(Text("管理额度"))
+                        RescueDisc(icon: .external, title: "管理额度") { openURL(url) }
                     }
                 }
                 second.font(Typography.caption).foregroundStyle(palette.ink3)
