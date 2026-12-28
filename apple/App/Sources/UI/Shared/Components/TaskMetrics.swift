@@ -8,9 +8,10 @@ enum TaskMetrics {
     static let chipTarget: CGFloat = 44
     static let titleRing: CGFloat = 24
     static let lineFont = Typography.body
-    /// 等你的卡头一行：状态与任务名
+    /// 等你的卡底下那一行：哪件任务、等了多久
     static let head = Typography.secondary
-    static let headBold = Typography.secondaryBold
+    /// 看板列里排在最前的那张上要你定的一句：iPad 的列窄，照手机总览的字号一行只有五个字
+    static let ask = Typography.title
     static let stepFont = Typography.secondary
     static let ring: CGFloat = 24
     static let stepRing: CGFloat = 16
@@ -28,7 +29,7 @@ enum TaskMetrics {
     static let titleRing: CGFloat = 20
     static let lineFont = Typography.bodyBold
     static let head = Typography.secondary
-    static let headBold = Typography.secondaryBold
+    static let ask = Typography.ask
     static let stepFont = Typography.secondary
     static let ring: CGFloat = 17
     static let stepRing: CGFloat = 13
@@ -58,8 +59,6 @@ enum BoardCardMetrics {
     #endif
     static var footGlyph: CGFloat { TaskMetrics.cardGlyph + ProjectGlyph.margin }
     static let compactPad: CGFloat = 10
-    /// 等你的卡左沿那道光（`StateGlow`）多宽，字从它里面起
-    static let glow: CGFloat = 30
     nonisolated static func lines(_ typeSize: DynamicTypeSize) -> Int { typeSize.isAccessibilitySize ? 3 : 2 }
     static let tagMax: CGFloat = 104
 }

@@ -137,6 +137,20 @@ struct Palette {
     }
 
 
+    /// 一片光由近到远的三个颜色（`StateGlow`）：只在一个色系里越远越浅，不往别的色相偏：橙化成粉、绿化成青的，是一眼看得出的模板渐变
+    typealias Light = [Color]
+
+    func light(_ tone: CueNow.Tone) -> Light {
+        let hues: [UInt32] = switch tone {
+        case .asks: [0xFF9A3D, 0xFFAA5E, 0xFFC78F]
+        case .reply, .done: [0x43C98F, 0x6AD6A6, 0xA3E8C8]
+        case .failed: [0xF0567F, 0xF5809E, 0xFAB3C4]
+        case .moving: [0x4A72E8, 0x7D9BF0, 0xB4C6F8]
+        case .quiet: [0xA9ACB8, 0xBDBFC9, 0xD6D7DD]
+        }
+        return hues.map { Color(hex: $0).opacity(dark ? 0.55 : 1) }
+    }
+
     var waiting: Color {
         switch (dark, firm) {
         case (false, false): Color(hex: 0xBE420B)

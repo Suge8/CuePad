@@ -1,6 +1,10 @@
 import CueStore
 import SwiftUI
 
+extension TaskBoard.Item {
+    func name(at moment: Speech.Moment) -> TaskName { task.name(step: leaf, session: agent?.sessionTitle(at: moment), launch: launch) }
+}
+
 struct BoardTaskCard: View {
     let item: TaskBoard.Item
     let column: TaskBoard.Column
@@ -12,7 +16,7 @@ struct BoardTaskCard: View {
     @Environment(\.palette) private var palette
 
     private var task: Card { item.task }
-    private var name: TaskName { task.name(step: item.leaf, session: item.agent?.sessionTitle(at: workspace.services.speech), launch: item.launch) }
+    private var name: TaskName { item.name(at: workspace.services.speech) }
     private var advancing: Bool { column == .advancing }
 
     var body: some View {

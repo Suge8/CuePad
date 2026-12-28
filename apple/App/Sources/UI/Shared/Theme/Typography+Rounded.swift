@@ -15,9 +15,10 @@ extension Typography {
         return face.monospacedDigit()
     }
     #else
-    static func ui(_ style: Font.TextStyle, _ weight: Weight = .regular) -> Font {
+    /// `size`：两档系统样式之间的字号，照 `style` 跟着动态字体
+    static func ui(_ style: Font.TextStyle, _ weight: Weight = .regular, size: CGFloat? = nil) -> Font {
         let face: Font = RoundedFace.ready
-            ? .custom(RoundedFace.name, size: RoundedFace.size(style), relativeTo: style).weight(weight.font)
+            ? .custom(RoundedFace.name, size: size ?? RoundedFace.size(style), relativeTo: style).weight(weight.font)
             : .system(style, design: .rounded, weight: weight.font)
         return face.monospacedDigit()
     }

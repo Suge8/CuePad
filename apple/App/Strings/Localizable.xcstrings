@@ -7333,22 +7333,6 @@
         }
       }
     },
-    "先写回答" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Draft answer"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "先写回答"
-          }
-        }
-      }
-    },
     "先在 Mac 上打开 CuePad" : {
       "localizations" : {
         "en" : {

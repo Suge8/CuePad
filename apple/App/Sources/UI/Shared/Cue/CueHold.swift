@@ -77,7 +77,7 @@ struct CueHold: View {
     private static let rise: CGFloat = 80
     /// 离页头的名牌多远
     private static let lift = Spacing.part
-    /// 名字一行、那句话一行、去处一颗
+    /// 那句话一行、名字一行
     private static let least: CGFloat = 132
 }
 
@@ -107,7 +107,7 @@ private struct CueDeck: View {
         ScrollView(.horizontal) {
             DeckRow(front: front, most: most) {
                 ForEach(Array(held.enumerated()), id: \.element.id) { index, item in
-                    BoardWaitCard(held: item, place: .held)
+                    BoardWaitCard(held: item, project: workspace.catalog?.project(item.project), place: .held)
                         .frame(maxWidth: Self.widest)
                         .padding(.horizontal, Spacing.panel)
                         .containerRelativeFrame(.horizontal)

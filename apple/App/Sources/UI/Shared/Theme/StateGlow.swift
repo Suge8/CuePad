@@ -1,134 +1,81 @@
 import CueStore
 import SwiftUI
 
-/// 等你的卡左沿透进来的光：这条会话此刻状态的颜色，一粒粒从卡沿往里散开，散到字起笔的地方为止（`reach`）。
-/// 与状态的网点小样（`StateDot`）同一套画法、同一份样子（`DotLook`）：在问你的呼吸，出错与被打断是碎的颗粒，有新回复的亮着不动。
-/// 垫在卡的内容底下，卡上不再另画状态记号。
+/// 等你的卡从左下角底下升起来的一片光：这条会话此刻状态的颜色，近处亮、往上往右化开，像天边刚亮。垫在卡的内容底下，哪件任务、等了多久坐在光上。
+/// 在问你的一呼一吸，别的亮着不动。
+/// 否决过：左沿一条往里散的网点（被说不好看：圆角把它切得发毛，字又得为它让出一条沿）；光在正中（对称的一团，像现成的模板）；整张卡涂色。
 struct StateGlow: View {
     let shown: SessionShown
-    let reach: CGFloat
     let radius: CGFloat
-    /// 占住一大块的卡（`BoardWaitGreat`）：整条沿都亮、亮得实，不往上下两头收
-    var wide = false
+    /// 排在最前、占住一大块的一张
+    var strong = false
     @Environment(\.palette) private var palette
 
     var body: some View {
-        GlowLayer(look: shown.status.look, color: shown.glow(palette), plays: Motion.loops, radius: radius, wide: wide)
-            .frame(width: reach).frame(maxWidth: .infinity, alignment: .leading)
+        GlowLayer(hues: shown.light(palette), strength: strong ? 1 : 0.6, breathes: shown.status.look == .breath && Motion.loops, radius: radius)
             .readerHidden(true)
     }
 }
 
 extension SessionShown {
-    /// 一片光要的是鲜亮的那一档：`tint` 是给小字读的，浅底上压得深，铺开了发暗。
-    func glow(_ palette: Palette) -> Color {
+    fileprivate func light(_ palette: Palette) -> Palette.Light {
         switch status {
-        case .asking: palette.signal(.asks).fill
-        case .unread, .awaitsReply: palette.signal(.reply).fill
-        default: tint(palette)
+        case .asking: palette.light(.asks)
+        case .unread, .awaitsReply: palette.light(.reply)
+        case .failed, .delivery(.failed): palette.light(.failed)
+        case .working, .delivery, .cueAsking: palette.light(.moving)
+        case .idle, .resting, .fresh, .interrupted, .unknown, .offline, .ended: palette.light(.quiet)
         }
     }
 }
 
-/// 两张静止的图叠着：底下一层一直在，上面一层只有在呼吸的才有，动的是它的不透明度，由渲染服务放（理由同 `LoopLayer`）。
-/// 圆角外的格子不画，不用裁切：裁切要多一趟离屏。
+/// 一层系统的渐变，由渲染服务画：卡变宽变高只改框，不重画。
 struct GlowLayer {
-    let look: DotLook
-    let color: Color
-    let plays: Bool
+    let hues: Palette.Light
+    let strength: Double
+    let breathes: Bool
     let radius: CGFloat
-    var wide = false
-
-    private struct Light: Equatable {
-        /// 光源处多亮、照到 `reach` 的几成
-        var power: Double, far: Double
-        var grainy = false
-        /// 往上下两头收掉几成
-        var narrows = 0.8
-    }
-
-    private static func ground(_ look: DotLook, wide: Bool) -> Light {
-        if wide { return Light(power: look == .breath ? 1 : 1.3, far: look == .breath ? 0.85 : 1, grainy: look == .grain, narrows: 0.12) }
-        return switch look {
-        case .breath: Light(power: 0.62, far: 0.72)
-        case .grain: Light(power: 1.5, far: 0.9, grainy: true)
-        case .tide, .lit: Light(power: 1.15, far: 0.9)
-        case .still, .dark: Light(power: 0.6, far: 0.8)
-        }
-    }
-
-    private static func breath(wide: Bool) -> Light { Light(power: 1.45, far: 1, narrows: wide ? 0.12 : 0.8) }
-    private static let levels: [Float] = [0, 0.38, 1]
-
-    /// 光源在左沿外、卡的半高处：近处一片亮，往里、往上下两头散成一粒粒
-    private static func draw(_ light: Light, color: Color.Resolved, columns: Int, rows: Int, radius: CGFloat, pixels: Int) -> CGImage {
-        DotField.paint(columns: columns, rows: rows, pixels: pixels, color: color, levels: levels) { x, y in
-            guard within(x, min(y, rows - 1 - y), radius: radius) else { return nil }
-            let off = abs((Double(y) + 0.5) / Double(rows) * 2 - 1), depth = (Double(x) + 0.5) / (Double(columns) * light.far * (1 - light.narrows * pow(off, 2.2)))
-            guard depth < 1 else { return nil }
-            let bright = light.power * pow(1 - depth, 1.35) * (light.grainy ? 0.3 + 1.35 * DotField.noise(x, y) : 1)
-            let level = DotField.level(bright, x, y)
-            return level > 0 ? level : nil
-        }
-    }
-
-    /// 这一格整个在圆角里（`y` 从近的那一头数）
-    private static func within(_ x: Int, _ y: Int, radius: CGFloat) -> Bool {
-        let dx = radius - CGFloat(x) * DotField.cell, dy = radius - CGFloat(y) * DotField.cell
-        return dx <= 0 || dy <= 0 || dx * dx + dy * dy <= radius * radius
-    }
 
     final class Host: LoopHost {
-        private let ground = CALayer(), lit = CALayer()
-        private var glow: (look: DotLook, color: Color.Resolved, plays: Bool, radius: CGFloat, wide: Bool)?
-        /// 图是按多少格画的；换了样子、颜色要重画时是 nil
-        private var drawn: (columns: Int, rows: Int)?
+        private let light = CAGradientLayer()
+        private var shown: (hues: [Color.Resolved], strength: Double, breathes: Bool)?
+
+        /// 光源在哪、照多远（按卡的宽高算）：在卡底下、偏左
+        private static let source = CGPoint(x: 0.14, y: 1.16), reach = CGSize(width: 1, height: 0.8)
+        private static let stops: [(at: Double, alpha: Double)] = [(0, 0.95), (0.3, 0.6), (0.6, 0.28), (1, 0)]
 
         override init(in activity: PageActivity?) {
             super.init(in: activity)
-            for layer in [ground, lit] {
-                layer.magnificationFilter = .nearest
-                layer.minificationFilter = .nearest
-                root.addSublayer(layer)
-            }
+            light.type = .radial
+            light.startPoint = Self.source
+            light.endPoint = CGPoint(x: Self.source.x + Self.reach.width, y: Self.source.y + Self.reach.height)
+            light.locations = Self.stops.map { NSNumber(value: $0.at) }
+            light.cornerCurve = .continuous
+            light.masksToBounds = true
+            root.addSublayer(light)
         }
 
         required init?(coder: NSCoder) { fatalError() }
 
-        func show(_ look: DotLook, color: Color.Resolved, plays: Bool, radius: CGFloat, wide: Bool) {
-            if let glow, glow == (look, color, plays, radius, wide) { return }
-            if let glow, (glow.look, glow.color) != (look, color) {
-                for layer in [ground, lit] {
-                    let fade = CATransition()
-                    fade.type = .fade
-                    fade.duration = Motion.Fade.duration
-                    fade.timingFunction = Motion.Fade.timing
-                    layer.add(fade, forKey: kCATransition)
-                }
-            }
-            glow = (look, color, plays, radius, wide)
-            drawn = nil
-            setNeedsLayout()
+        func show(_ hues: [Color.Resolved], strength: Double, breathes: Bool, radius: CGFloat) {
+            light.cornerRadius = radius
+            if let shown, shown == (hues, strength, breathes) { return }
+            CATransaction.begin()
+            CATransaction.setDisableActions(shown == nil)
+            CATransaction.setAnimationDuration(Motion.Fade.duration)
+            CATransaction.setAnimationTimingFunction(Motion.Fade.timing)
+            light.colors = zip(hues + [hues[hues.count - 1]], Self.stops).map { $0.cgColor.copy(alpha: $1.alpha * strength * Double($0.opacity)) as Any }
+            CATransaction.commit()
+            shown = (hues, strength, breathes)
+            light.removeAnimation(forKey: "loop")
+            if breathes { LoopLayer.Host.loop("opacity", every: DotLook.breath.cycle.period, frameRate: 15, on: light) { 0.62 + 0.38 * LoopLayer.Host.breath($0) } }
         }
 
         override func place() {
-            guard let glow, bounds.width > 0, bounds.height > 0 else { return }
-            let columns = Int(bounds.width / DotField.cell), rows = Int(bounds.height / DotField.cell), pixels = Int(DotField.cell * displayScale)
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            defer { CATransaction.commit() }
-            let size = CGSize(width: CGFloat(columns) * DotField.cell, height: CGFloat(rows) * DotField.cell)
-            let top = ((bounds.height - size.height) / 2 * displayScale).rounded() / displayScale
-            for layer in [ground, lit] { layer.frame = CGRect(origin: CGPoint(x: 0, y: top), size: size) }
-            if let drawn, drawn == (columns, rows) { return }
-            drawn = (columns, rows)
-            let breathes = glow.look == .breath
-            ground.contents = GlowLayer.draw(GlowLayer.ground(glow.look, wide: glow.wide), color: glow.color, columns: columns, rows: rows, radius: glow.radius, pixels: pixels)
-            lit.contents = breathes ? GlowLayer.draw(GlowLayer.breath(wide: glow.wide), color: glow.color, columns: columns, rows: rows, radius: glow.radius, pixels: pixels) : nil
-            lit.opacity = 0.6
-            lit.removeAnimation(forKey: "loop")
-            guard breathes, glow.plays else { return }
-            LoopLayer.Host.loop("opacity", every: glow.look.cycle.period, frameRate: 15, on: lit) { 0.1 + 0.9 * LoopLayer.Host.breath($0) }
+            light.frame = bounds
+            CATransaction.commit()
         }
     }
 }
@@ -136,11 +83,11 @@ struct GlowLayer {
 #if os(iOS)
 extension GlowLayer: UIViewRepresentable {
     func makeUIView(context: Context) -> Host { Host(in: context.environment.pageActivity) }
-    func updateUIView(_ host: Host, context: Context) { host.show(look, color: color.resolve(in: context.environment), plays: plays, radius: radius, wide: wide) }
+    func updateUIView(_ host: Host, context: Context) { host.show(hues.map { $0.resolve(in: context.environment) }, strength: strength, breathes: breathes, radius: radius) }
 }
 #else
 extension GlowLayer: NSViewRepresentable {
     func makeNSView(context: Context) -> Host { Host(in: context.environment.pageActivity) }
-    func updateNSView(_ host: Host, context: Context) { host.show(look, color: color.resolve(in: context.environment), plays: plays, radius: radius, wide: wide) }
+    func updateNSView(_ host: Host, context: Context) { host.show(hues.map { $0.resolve(in: context.environment) }, strength: strength, breathes: breathes, radius: radius) }
 }
 #endif

@@ -2,7 +2,6 @@ import CueStore
 import SwiftUI
 
 extension View {
-    /// `lit`：卡沿透出这条会话此刻状态的光（等你的卡，`StateGlow`），字往里让
     func boardCard() -> some View {
         padding(.horizontal, TaskMetrics.cardPadding)
             .frame(maxWidth: .infinity, alignment: .leading)

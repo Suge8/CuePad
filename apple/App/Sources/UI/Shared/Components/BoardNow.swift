@@ -8,7 +8,6 @@ struct BoardNow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
-            if let shown = pulse.shown { StateDot(shown: shown) }
             if let handoff = pulse.handoff {
                 BoardWord(pulse: pulse).layoutPriority(1)
                 HandoffLine(handoff: handoff).foregroundStyle(palette.ink2)
@@ -23,7 +22,7 @@ struct BoardNow: View {
     }
 }
 
-/// 此刻做到哪了的那一句，字号由外面给（状态字的粗体 `bold` 同一档）。在跑时网点已经说了在跑，不再写状态字；要你管的、停着的，状态字在前，连成一段一起换行。
+/// 此刻做到哪了的那一句，字号由外面给（状态字的粗体 `bold` 同一档）。在跑时扫过去的光已经说了在跑，不再写状态字、不画记号；要你管的、停着的，状态字在前，连成一段一起换行。
 struct BoardSentence: View {
     let pulse: BoardPulse
     let said: String?
