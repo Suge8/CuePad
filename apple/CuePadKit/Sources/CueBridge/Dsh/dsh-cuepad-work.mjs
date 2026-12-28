@@ -165,7 +165,7 @@ export function inProgress(ctx, report) {
   ctx.on("agent/pre-step", async ({ agent, messages }, next) => {
     if ([...line].some(({ holds }) => holds(agent))) {
       // 当成又停了一次，取走的还留着；只拦不停，是不许它看，dsh 就丢掉了
-      agent.cancel({ kind: "user" }, { keepInbox: true });
+      halt(agent);
       return { kind: "reject" };
     }
     if (!run) start(() => {}); // 没有谁在办，自己醒来了
@@ -234,10 +234,10 @@ export function inProgress(ctx, report) {
     }
   };
 
-  /** 停下会话手上的与目标，子代理接着干；还没看到的留着 */
-  const halt = () => {
-    ctx.get("goals")?.disarm(main);
-    main.cancel({ kind: "user" }, { keepInbox: true });
+  /** 停下它手上的与目标，它派出的子代理接着干；还没看到的留着 */
+  const halt = (agent) => {
+    ctx.get("goals")?.disarm(agent);
+    agent.cancel({ kind: "user" }, { keepInbox: true });
   };
 
   const takeOver = async (prepare, hand, by) => {
@@ -246,10 +246,10 @@ export function inProgress(ctx, report) {
     try {
       const ready = await prepare();
       place.holds = (agent) => agent === main;
-      halt();
+      halt(main);
       await place.turn;
       // 排在前面的命令可能刚开了头：定下目标、开始压缩
-      halt();
+      halt(main);
       await atRest(() => {
         if (place.stopped) throw new Error("stopped");
         place.leave();
