@@ -58,10 +58,10 @@ struct TaskFlowTests {
         try await #require(workspace.notice?.action).run(workspace)
         #expect(try await store.card(task.id)?.status == .inProgress)
         try await workspace.complete(task.id)
-        try await workspace.archive(task.id)
         #else
-        try await #require(workspace.notice?.action).run(workspace)
+        #expect(workspace.notice?.action == nil)
         #endif
+        try await workspace.archive(task.id)
         #expect(try await store.card(task.id)?.archivedAt != nil)
     }
 

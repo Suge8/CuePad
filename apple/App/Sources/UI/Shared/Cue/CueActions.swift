@@ -53,7 +53,7 @@ extension Workspace {
         let store = services.store
         attempt {
             try await store.forgetCueLine(id)
-            self.say("已忘记", action: .undo("忘记记忆") { try await store.restoreCueLines([id]) })
+            self.say("已忘记", tone: .plain(.trash), next: .undo("忘记记忆") { try await store.restoreCueLines([id]) })
         }
     }
 

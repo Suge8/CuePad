@@ -251,10 +251,9 @@ private struct HeaderPiece: ViewModifier {
     func body(content: Content) -> some View {
         let piece = content.dynamicTypeSize(...FloatingHeaderLayout.largestType).frame(height: FloatingHeaderLayout.height)
         Group {
-            if grown { piece } else { piece.glass(in: .capsule) }
+            if grown { piece } else { piece.opacity(givesWay ? 0 : 1).glass(in: .capsule, drawn: !givesWay) }
         }
         .contentShape(.capsule)
-        .opacity(givesWay && !grown ? 0 : 1)
     }
 }
 

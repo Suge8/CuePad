@@ -47,7 +47,7 @@ extension Workspace {
         state.select(.cue)
         state.dock = IdeaDock(card: card)
         navigation = .narrow(state)
-        say("选一个会话", tone: .pick, action: NoticeAction(title: String(localized: "取消")) { $0.setDock(nil) })
+        say("选一个会话", tone: .pick, next: .act(NoticeAction(title: String(localized: "取消"), icon: .close) { $0.setDock(nil) }))
     }
 
     func setDock(_ dock: IdeaDock?) {

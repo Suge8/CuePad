@@ -103,7 +103,7 @@ struct ScheduleEditor: View {
                     .foregroundStyle(palette.ink2).lineLimit(1)
                 Spacer(minLength: Spacing.item)
                 if let end {
-                    Button("取消定时", action: end).buttonStyle(PressStyle(.inline)).foregroundStyle(palette.failure)
+                    Button("取消定时", role: .destructive, action: end).buttonStyle(ControlButtonStyle(size: .inline))
                 }
             }
             .font(BubbleMetrics.meta)

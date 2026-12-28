@@ -34,7 +34,7 @@ launch：冷启动到首屏。从种子克隆的库（没给 CUEPAD_PERF_SEED �
   量 exec 成 CuePad 起到进 main、主窗口上屏、首屏内容出来、能交互的墙钟毫秒，与到那一刻主线程、整个进程的指令（百万）和主线程 CPU 毫秒（LaunchBench.swift）。
   墙钟随机器忙闲变，每行带当时的 1 分钟负载；前后对比用 xc.sh perf ab，以主线程的指令数为准。
 scroll：长对话里往上翻（ChatScrollBench.swift，`-CuePadBench chatscroll`）：演示库的长对话（`-CuePadLongChatMessages <条数>`，默认 600），
-  窗口在屏幕外、按 direct 驱动滚；每组手势一行，前后对比看主线程指令（mainM）。
+  按 direct 驱动滚；每组手势一行，前后对比看主线程指令（mainM）。
 """
 import json
 import os
@@ -125,7 +125,7 @@ def scroll(app, derived, runs, extra):
     for run in range(1, runs + 1):
         fresh(library, SEED)
         proc = mac(app, library, [*([] if SEED else ["-CuePadDemo", "YES", "-CuePadLongChat", "YES"]), "-CuePadBench", "chatscroll", "-CuePadScene", "session",
-                                  "-CuePadSession", "marathon", "-CuePadWindowSize", "1440x900", "-CuePadOffscreen", "YES", *extra], stdout=subprocess.PIPE)
+                                  "-CuePadSession", "marathon", "-CuePadWindowSize", "1440x900", *extra], stdout=subprocess.PIPE)
         status, lines = relay(proc, None)
         found = [json.loads(l[11:]) | {"load": round(os.getloadavg()[0])} for l in lines if l.startswith("CHATSCROLL ")]
         if status or not found:

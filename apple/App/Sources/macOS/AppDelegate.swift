@@ -204,7 +204,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     private func makeMainWindow(_ services: AppServices, workspace: Workspace) -> MainShellWindow {
         WindowFactory.main(content: MainRoot(workspace: workspace).environment(services)) { window in
-            if DebugHooks.placesOffscreen(window) { return }
+            if DebugHooks.sizes(window) { return }
             mainFrameKeeper = WindowFrameKeeper(window: window, name: "main", settings: services.settings)
         }
     }

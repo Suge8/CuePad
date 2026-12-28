@@ -15,7 +15,7 @@ extension CueStore {
       var answer: Answer?
       if let state = session.state, let question = try stillAsked(answering, in: state), let promptID = question.promptID, let kind = question.kind.known {
         if cue {
-          guard try cueAssignment().covers(state) else { throw CueStoreError.questionIsHis(state.title) }
+          guard try cueAssignment().reaches(state, at: stamp) else { throw CueStoreError.questionIsHis(state.title) }
           try requireRuntime(state)
         }
         let value = CueFormat.plainText(content).trimmingCharacters(in: .whitespacesAndNewlines)

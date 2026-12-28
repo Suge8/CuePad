@@ -40,7 +40,7 @@ struct RescueDisc: View {
     }
 
     static func glyph(_ icon: Icon, _ title: LocalizedStringResource) -> some View {
-        Label(title, icon: icon).labelStyle(.iconOnly).font(font).frame(width: TaskNextMark.disc).help(Text(title))
+        Label { Text(title) } icon: { SpinGlyph(icon: icon) }.labelStyle(.iconOnly).font(font).frame(width: TaskNextMark.disc).help(Text(title))
     }
 
     private static let reach = (TaskNextMark.target - TaskNextMark.disc) / 2

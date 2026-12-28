@@ -33,6 +33,7 @@ CuePad 的构建、测试、截图、测量、发布只走这里（Agent 绕开�
                                                   把几张图拼成一张对照图，一次读完：每张先裁（像素，从左上角算）、按列数排开、下面写文件名；片子逐帧排开看动效（sheet.swift）
     ios、ipad 的 shot、rec、run 认 -CuePadLandscape YES：起实例前把模拟器横过来（设备的物理朝向，devicectl），这一张拍完转回竖屏（app_sim.py 的 orient）
   xc.sh run  <mac|ios|ipad> [-- 启动参数…]          起着给 scripts/ui.py 操作（目标 mac、sim）；实例 5 分钟后自己退出（CUEPAD_RUN_SECONDS 改）。
+    Mac 的窗口用户看不见（截图、录屏、点按照常），要给人看加 -CuePadOnTop YES
     iOS 的模拟器由后台看守租着，别的检出领不到，直到实例退出、到时或 stop
     预览里看、点这份 Mac 实例：CUEPAD_SCREEN_PORT=<口> xc.sh run mac …，再 cuepad live <口>
     验声音：隔离实例默认不出声，加 -sounds YES 才放（或在它的设置里打开“音效”）

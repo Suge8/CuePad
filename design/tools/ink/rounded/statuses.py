@@ -101,7 +101,7 @@ def centerlines(name):
         line((-10,0),(-4,0)); line((1,-9),(9,-9)); line((5,-9),(5,9)); line((1,9),(9,9))
     elif name == "agent": pass
     elif name == "reload":
-        opened.append(arcs((0,0),8.5,-10,300))
+        opened.append(arcs((0,1),8,-30,-285)); line((8,-7),(8,-2),(3,-2))
     elif name.startswith("cloud"):
         closed.append(cloud())
         mark = name.partition(".")[2]
@@ -148,7 +148,7 @@ def fills(name,w):
 
 
 def layers(name,w,ink):
-    if name in ("reload","cloud.sync"):
+    if name == "cloud.sync":
         path = centerlines(name)[0][0]
         # 箭头是一条连通轮廓，不把相交的杆/弧/箭镞分别反转后挖孔。
         ink = [arrow(path,w*G,(2.7*G,2.2*G))] + ink[1:]

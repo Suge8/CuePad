@@ -44,9 +44,9 @@ extension Workspace {
 
     @discardableResult private func launch(_ url: URL) async -> Bool {
         guard await !apps.open(url) else { return true }
-        say("需要安装网易 UU 远程", tone: .gone, action: NoticeAction(title: String(localized: "打开 App Store")) {
+        say("需要安装网易 UU 远程", tone: .needsYou(.gone), next: .act(NoticeAction(title: String(localized: "打开 App Store"), icon: .external) {
             _ = await $0.apps.open(MacRemote.appStore)
-        })
+        }))
         return false
     }
 
@@ -65,8 +65,8 @@ extension Workspace {
         guard let failure = MacRemote.controlFailure(reason) else { return }
         if reason == "device_not_found", let host { services.settings.remoteDevices[host] = nil }
         let rebind = host.flatMap { host in
-            failure.rebind ? NoticeAction(title: String(localized: "重新选择")) { await $0.rebindMac(host) } : nil
+            failure.rebind ? NoticeAction(title: String(localized: "重新选择"), icon: .renew) { await $0.rebindMac(host) } : nil
         }
-        say(Dotted(failure.message), tone: .failure, action: rebind)
+        say(Dotted(failure.message), tone: .failure, next: rebind.map(Notice.Next.act))
     }
 }

@@ -98,22 +98,8 @@ struct ProjectScreen: View {
         return PaneSegment(
             items: [.init(value: Pane.work, title: "内容"), .init(value: .sessions, title: "会话", badge: live)],
             selection: pane) { pane = $0 }
-            .frame(height: FloatingHeaderLayout.height - PaneMetrics.inset * 2)
             .padding(PaneMetrics.inset)
-            .glass(in: .capsule, interactive: true)
-            .fixedSize()
-            .dynamicTypeSize(...FloatingHeaderLayout.largestType)
-            .modifier(YieldsToNotice())
-    }
-
-    private struct YieldsToNotice: ViewModifier {
-        @Environment(Workspace.self) private var workspace
-
-        func body(content: Content) -> some View {
-            let hidden = workspace.noticeOnHead
-            content.opacity(hidden ? 0 : 1).allowsHitTesting(!hidden).readerHidden(hidden)
-                .animation(NoticeBanner.giveWay(hidden), value: hidden)
-        }
+            .headerPiece()
     }
 
     private func name(_ project: Project) -> some View {

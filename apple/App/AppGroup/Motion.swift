@@ -122,6 +122,12 @@ extension Motion {
         static let wait: Duration = .seconds(1)
     }
 
+    /// 钮上转圈的图形：指上去先朝要转的方向偏一点。重试点了在原处转完一圈，走到 `beat` 已过九成，提示这时才收；撤销的箭头不在原处转，直接滚回句首（`NoticeMark`）。
+    nonisolated enum Spin {
+        static let lean = 24.0
+        static let beat: Duration = .milliseconds(280)
+    }
+
     nonisolated enum Write {
         static let delay: Duration = .milliseconds(300)
         static let stroke = Animation.easeOut(duration: 0.45)

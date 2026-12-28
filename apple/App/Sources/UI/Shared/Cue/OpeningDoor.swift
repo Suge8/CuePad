@@ -94,7 +94,6 @@ struct OpeningDoor {
     private static let zoom: CGFloat = 0.05
     private static let lift: CGFloat = 70
 
-    let bounds: CGRect
     let start: CGRect
     let up: CGFloat
     let landing: Landing?

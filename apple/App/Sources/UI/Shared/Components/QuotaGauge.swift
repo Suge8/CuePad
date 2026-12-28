@@ -183,15 +183,7 @@ private struct QuotaName: View {
             Provider(id: meter.provider).mark?.image.font(Glyph.row).foregroundStyle(tone)
                 .frame(width: QuotaRowMetrics.mark)
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: Spacing.tight) {
-                    Text(verbatim: meter.product).font(Typography.bodyBold).foregroundStyle(tone)
-                    if let url = meter.usageURL {
-                        Link(destination: url) { Label("管理额度", icon: .external).labelStyle(.iconOnly) }
-                            .font(Glyph.small).foregroundStyle(palette.ink3)
-                            .buttonStyle(PressStyle(.mark))
-                            .help(Text("管理额度"))
-                    }
-                }
+                Text(verbatim: meter.product).font(Typography.bodyBold).foregroundStyle(tone)
                 second.font(Typography.caption).foregroundStyle(palette.ink3)
             }
         }
@@ -218,7 +210,7 @@ private struct QuotaName: View {
     }
 }
 
-/// 只有余额或自定义读数的号：不画墨块，读数直接写在右边
+/// 没有墨块可画的号：读数直接写在右边；读不到、只能去网页上看的，右边是去那里的钮
 private struct QuotaReadingRow: View {
     let meter: QuotaMeter
     let inUse: Bool
@@ -239,6 +231,7 @@ private struct QuotaReadingRow: View {
                         Self.reading(value).font(Typography.quotaReading).foregroundStyle(palette.ink)
                     }
                 }
+                if let url = meter.usageURL { Link("管理额度", destination: url).buttonStyle(ControlButtonStyle(size: .inline)) }
             }
             .padding(.trailing, QuotaRowMetrics.inset)
         }

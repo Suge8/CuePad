@@ -19,7 +19,7 @@ struct NoticeView: View {
                         .allowsHitTesting(notice.takesHits)
                         .transition(.opacity)
                 }
-                NoticeSlot(place: .head(fills: false)).padding(.horizontal, Spacing.page).frame(height: Chrome.band)
+                NoticeSlot(place: .head).padding(.horizontal, Spacing.page).frame(height: Chrome.band)
             }
             .frame(width: width, alignment: .top)
             .padding(.top, sizes.margin)

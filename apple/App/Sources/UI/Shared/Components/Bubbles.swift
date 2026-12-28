@@ -30,7 +30,6 @@ enum BubbleLook: Equatable {
     }
 
     var statusSpacing: CGFloat { self == .session ? 6 : 2 }
-    var statusInset: CGFloat { self == .session ? 0 : CueBubble.padding.trailing }
 }
 
 struct UserBubble: View {
