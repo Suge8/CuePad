@@ -45,8 +45,7 @@ struct UserBubble: View {
     var caller: ChatCaller?
     var marksTransit = true
     var quote: BubbleQuote?
-    var actions: MessageActions?
-    var acts = Acts.platform
+    var menu: MessageActions?
     @Environment(\.sendFlight) private var flight
     @Environment(\.chatFolds) private var folds
 
@@ -73,11 +72,8 @@ struct UserBubble: View {
             #if os(iOS)
             .contentShape(.contextMenuPreview, look.shape)
             #endif
-            .contextMenu { if acts == .menu, let actions { actions } }
+            .contextMenu { menu }
         }
-        #if os(macOS)
-        .gapBar(acts == .bar ? actions : nil)
-        #endif
         .transition(.arrival)
     }
 }
@@ -236,7 +232,10 @@ struct AnswerBubble: View {
     var actions: MessageActions?
 
     var body: some View {
-        UserBubble(id: id, stored: answer, look: look, quote: quote, actions: actions)
+        UserBubble(id: id, stored: answer, look: look, quote: quote, menu: Acts.platform == .menu ? actions : nil)
+            #if os(macOS)
+            .gapBar(actions)
+            #endif
     }
 }
 

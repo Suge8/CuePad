@@ -34,7 +34,7 @@ struct SpeechBubble: View {
         VStack(alignment: .trailing, spacing: look.statusSpacing) {
             UserBubble(
                 id: id, stored: text, look: look, trip: shown, fromCue: fromCue, caller: caller, marksTransit: marksTransit,
-                actions: acts == .menu ? actions(trip) : nil, acts: acts)
+                menu: acts == .menu ? actions(trip) : nil)
             if let underway, let trip { status(underway, trip) }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
