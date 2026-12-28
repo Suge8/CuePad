@@ -19,6 +19,7 @@ extension AppServices {
             switch change {
             case .appeared(let session):
                 namer.consider(session)
+                progress.consider(session)
                 Task { [bridge, store] in await bridge.alignTitle(of: session.id, store: store) }
             case .stateChanged(let session, _), .infoChanged(let session):
                 namer.consider(session)

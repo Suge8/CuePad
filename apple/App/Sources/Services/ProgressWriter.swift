@@ -42,7 +42,10 @@ final class ProgressWriter {
         do {
             guard let session = try await store.sessionState(sessionID), session.state.isWorking, session.calledBy == nil,
                   let material = OneLiner.material(session, language: AppLanguage.name) else { return }
+            // 应用重开前写过这一轮：记不得是几时写的，当刚写过
+            let written = asked[sessionID]?.began != began && session.progress != nil
             asked[sessionID] = (began, store.timing.now())
+            guard !written else { return }
             guard let line = await line(from: material, in: id) ?? said(in: session) else { return }
             try await store.writeProgress(line, of: sessionID, began: began)
         } catch {

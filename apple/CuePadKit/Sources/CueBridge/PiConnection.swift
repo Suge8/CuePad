@@ -56,7 +56,7 @@ final class PiConnection: SessionLink {
         connection.write(PiWire.upgrade)
     }
 
-    func writesLines(_: Session.ID) -> Bool { true }
+    func writesLines(_: Session.ID) -> Bool { extensionVersion >= PiWire.linesExtension }
 
     func write(_ line: OneLiner, from text: String, in _: Session.ID) async throws -> String {
         // 模型自己的时限由扩展掐（`timeoutMs`），这里多留一份收发的
