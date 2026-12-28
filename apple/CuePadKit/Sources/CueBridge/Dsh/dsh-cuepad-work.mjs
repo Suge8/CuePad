@@ -15,7 +15,6 @@
 // 只用 dsh 核心的接口（名册、收件箱、命令、会话记录、取消、醒来与歇下、每步之前的钩子）；子代理模块的接口跟着版本改名、删减，等子代理交回那一处认不出就不等，
 // 不报错。会话记录只读不写：往对话里插一条不是 dsh 写的，它会认定整份记录坏了，再也打不开这个会话（系统提示没写下时就插进一句，实测如此）。
 
-const cancelled = { stopReason: "cancelled" };
 /** 排着时他按了停止，没有办（`DshDialect.dropped`）；开始办了，会话记录却写不进去（`DshDialect.unsaved`） */
 const dropped = -32002, unsaved = -32003;
 /** 停止是一条 dsh 命令（不列给他）：办过哪条命令 dsh 都记着，重开后也认得他停过。`DshHistory` 也认它 */
@@ -187,10 +186,9 @@ export function inProgress(ctx, report) {
     mine.asks = !by || main.status === "running";
     report(main, { running: true, by, asks: mine.asks });
     // 没料到的错也报出去：没接住的会让整个 dsh 进程退出
-    rest(mine).catch((error) => end(mine, { error }));
+    rest(mine).catch((error) => { if (run === mine) end({ error }); });
   };
-  const end = (mine, outcome) => {
-    if (run !== mine) return;
+  const end = (outcome) => {
     run = undefined;
     report(main, { running: false, ...outcome });
   };
@@ -228,7 +226,7 @@ export function inProgress(ctx, report) {
         continue;
       }
       if (await handedBack(ctx, main) || busy() || owed()?.id !== message?.id) continue;
-      if (!pursuing(ctx, main)) return end(mine, worked.status === "rejected" ? { error: worked.reason } : outcome());
+      if (!pursuing(ctx, main)) return end(worked.status === "rejected" ? { error: worked.reason } : outcome());
       // 两轮之间歇着，目标还在自动往下做：等下一轮开始
       await changed.promise;
     }
@@ -279,14 +277,13 @@ export function inProgress(ctx, report) {
           await atRest();
         } while (await handedBack(ctx, main) || main.inbox.hasPending);
       } finally { place.leave(); }
-      if (run) end(run, cancelled);
+      if (run) end({ stopReason: "cancelled" });
       return { kind: "success" };
     },
   });
 
   return {
     open(agent) {
-      if (run) end(run, cancelled);
       main = agent;
       // 它的收件箱只在他按停止时清空。dsh 断开连接、收场时也取消它、一并清空，没看的就没了：留着，重开后还排着，和进程被杀掉一个样
       const { cancel } = agent;

@@ -37,7 +37,8 @@ import { StringDecoder } from "node:string_decoder";
 import { failure, inProgress, internal, stopping } from "./dsh-cuepad-work.mjs";
 
 export const name = "cuepad";
-export const inject = ["agents", "sessions", "commands", "llm", "systemPrompt", "agentDefaultModel", "acpAppStartup"];
+// credentials 插件自己不用，提供方也不等它：没就绪就问有哪些模型，存在它文件里的登录还没读到，答的是一个都没有
+export const inject = ["agents", "sessions", "commands", "credentials", "llm", "systemPrompt", "agentDefaultModel", "acpAppStartup"];
 
 const prefix = "_cuepad/";
 const askPrefix = "cuepad-ask-";
@@ -109,7 +110,7 @@ export async function apply(ctx, config = {}) {
   const methods = extensions(ctx, work, steered);
   const toAgent = (message) => {
     const { method, id, params = {} } = message;
-    if (typeof method === "string" && method.startsWith(prefix)) return answer(message, call(methods[method.slice(prefix.length)], message), send);
+    if (method?.startsWith(prefix)) return answer(id, methods[method.slice(prefix.length)](params), send);
     // 插件自己发出的请求的回应不交给 dsh-acp（已收回的提问也是）
     if (method === undefined && String(id).startsWith(askPrefix)) {
       const asked = asking.get(id);
@@ -145,10 +146,7 @@ export async function apply(ctx, config = {}) {
     while ((end = buffer.indexOf("\n")) >= 0) {
       const line = buffer.slice(0, end);
       buffer = buffer.slice(end + 1);
-      if (line.trim() === "") continue;
-      let message;
-      try { message = JSON.parse(line); } catch { continue; }
-      toAgent(message);
+      toAgent(JSON.parse(line));
     }
   });
   process.stdin.on("end", () => {
@@ -227,15 +225,10 @@ async function userMessage(ctx, text, images, mark) {
   return Object.freeze({ id: randomUUID(), role: "user", content, source: { kind: "user", ...mark } });
 }
 
-/** 插件自己答的请求（通知不回） */
-function answer(message, result, send) {
-  const reply = (body) => { if ("id" in message) send({ jsonrpc: "2.0", id: message.id, ...body }); };
+/** 插件自己答的请求 */
+function answer(id, result, send) {
+  const reply = (body) => send({ jsonrpc: "2.0", id, ...body });
   result.then((result) => reply({ result }), (error) => reply({ error: { code: error?.code ?? internal, message: String(error?.message ?? error) } }));
-}
-
-async function call(method, message) {
-  if (!method) throw failure(`"Method not found": ${message.method}`, -32601);
-  return method(message.params ?? {});
 }
 
 /** `_cuepad/steer` 插不进（`DshDialect.idle`） */
