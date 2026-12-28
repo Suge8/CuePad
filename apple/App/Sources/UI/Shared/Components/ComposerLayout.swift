@@ -135,7 +135,9 @@ extension View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Spacing.group).padding(.vertical, ComposerMetrics.noticePadding)
                     .glass(in: .rect(cornerRadius: Radius.card))
-                    .allowsHitTesting(false)
+                    #if os(macOS)
+                    .partOfPanel()
+                    #endif
             }
         }
     }

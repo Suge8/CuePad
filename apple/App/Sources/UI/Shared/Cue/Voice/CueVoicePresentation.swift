@@ -25,6 +25,14 @@ enum VoiceAction: Equatable {
     case recover(VoiceRequestReference)
     case repeatReply(UUID)
 
+    var icon: Icon? {
+        switch self {
+        case .start: .call
+        case .microphoneSettings: .settings
+        default: nil
+        }
+    }
+
     var title: LocalizedStringResource {
         switch self {
         case .start: "重新接通"

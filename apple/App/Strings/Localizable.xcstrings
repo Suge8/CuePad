@@ -12566,22 +12566,6 @@
         }
       }
     },
-    "已完成。会话仍在使用，未休眠" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Done. The session is still in use, so it stays awake."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已完成。会话仍在使用，未休眠"
-          }
-        }
-      }
-    },
     "已展开" : {
       "localizations" : {
         "en" : {
@@ -17978,22 +17962,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未送达 Cue"
-          }
-        }
-      }
-    },
-    "未送达，" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not delivered. "
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未送达，"
           }
         }
       }

@@ -24,27 +24,21 @@ struct SpeechBubble: View {
         VStack(alignment: .trailing, spacing: look.statusSpacing) {
             UserBubble(id: said.id, stored: said.content, look: look, trip: shown, fromCue: fromCue, caller: caller, marksTransit: marksTransit, said: said.id, actions: acts == .menu ? actions(trip) : nil, acts: acts)
             if case .preparing(let reason) = trip {
-                placed { palette in
-                    VStack(alignment: .trailing, spacing: Spacing.tight) {
-                        Text(verbatim: reason)
-                        Button("撤回", action: remove).buttonStyle(PressStyle(.inline))
-                    }
-                    .font(Typography.caption).foregroundStyle(palette.ink3)
-                }
+                line(reason) { $0.ink3 }
+                button(String(localized: "撤回"), action: remove)
             } else if let reason = trip.unconfirmedReason {
-                placed { palette in
-                    VStack(alignment: .trailing, spacing: Spacing.tight) {
-                        Text(verbatim: reason)
-                        Button("重发…") { confirmingAgain = true }.buttonStyle(PressStyle(.inline))
-                    }
-                    .font(Typography.caption).foregroundStyle(palette.ink3)
-                }
+                line(reason) { $0.ink3 }
+                button(String(localized: "重发…")) { confirmingAgain = true }
             } else if case .failed(let undelivered) = shown {
-                placed { failedLine(undelivered, $0) }
+                line(undelivered.reason) { $0.failure }.alwaysSelectable()
+                button(String(localized: "重发"), action: undelivered.resend)
             } else if trip == .sending, !services.speech.reaches(said.host) {
-                placed { heldLine(services.syncing.state.status, $0) }
+                // 同步不通、到不了 Mac：这句停在“发送中”不会自己失败，说清为什么、怎么办。没开 iCloud 的给一个去设置的钮
+                let status = services.syncing.state.status
+                line(SyncSummary(status).held) { $0.ink2 }
+                if status == .noAccount { button(SyncSummary.settingsTitle) { openURL(SyncSummary.settings) } }
             } else if trip.inTransit, case .cue(_, let host?) = said, services.speech.knowsAsleep(host) {
-                placed { held(String(localized: "那台 Mac 离线，消息会在它上线后自动送达"), $0) }
+                line(String(localized: "那台 Mac 离线，消息会在它上线后自动送达")) { $0.ink2 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -69,44 +63,25 @@ struct SpeechBubble: View {
         }
     }
 
-    /// 气泡下面那几行：会话页挨着气泡的右沿；Cue 页写在天上（`OnSky`），颜色照天上那一套
-    @ViewBuilder private func placed(@ViewBuilder _ line: @escaping (Palette) -> some View) -> some View {
-        if look == .session { line(palette).padding(.trailing, look.statusInset) } else { OnSky(content: line) }
-    }
-
-    /// 同步不通、到不了 Mac：这句停在“发送中”不会自己失败，说清为什么、怎么办。没开 iCloud 的给一个去设置的钮。
-    private func heldLine(_ status: SyncStatus, _ palette: Palette) -> some View {
-        VStack(alignment: .trailing, spacing: Spacing.tight) {
-            held(SyncSummary(status).held, palette)
-            if status == .noAccount {
-                Button(SyncSummary.settingsTitle) { openURL(SyncSummary.settings) }.emphasis(.bold).buttonStyle(PressStyle(.inline))
-            }
+    /// 气泡下面说它怎么了的那一句：会话页挨着气泡的右沿；Cue 页写在天上（`OnSky`），颜色照天上那一套。
+    private func line(_ text: String, color: @escaping (Palette) -> Color) -> some View {
+        Group {
+            if look == .session { written(text, color(palette)) } else { OnSky { written(text, color($0)) } }
         }
     }
 
-    private func held(_ line: String, _ palette: Palette) -> some View {
-        Text(verbatim: line)
+    private func written(_ text: String, _ color: Color) -> some View {
+        Text(verbatim: text)
             .multilineTextAlignment(.trailing)
             .fixedSize(horizontal: false, vertical: true)
-            .font(Typography.caption).foregroundStyle(palette.ink2)
+            .font(Typography.caption).foregroundStyle(color)
     }
 
-    private func failedLine(_ undelivered: Undelivered, _ palette: Palette) -> some View {
-        VStack(alignment: .trailing, spacing: Spacing.tight) {
-            Text(verbatim: undelivered.reason)
-                .multilineTextAlignment(.trailing)
-                .fixedSize(horizontal: false, vertical: true)
-                .alwaysSelectable()
-            HStack(spacing: 0) {
-                Text("未送达，")
-                Button(String(localized: "重发"), action: undelivered.resend)
-                    .emphasis(.bold)
-                    .buttonStyle(PressStyle(.inline))
-                    .contentShape(.rect.inset(by: -14))
-            }
+    /// 那一句底下的钮有自己的底，不写在天上：天上是一颗玻璃，同 Cue 开口时给的那几颗。
+    private func button(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(ControlButtonStyle(kind: look == .session ? .secondary : .glass, size: .inline))
         }
-        .font(Typography.caption).foregroundStyle(palette.failure)
-    }
 
     private func resend() { workspace.resend(said, restoringInto: box) }
     private func remove() { workspace.remove(said) }

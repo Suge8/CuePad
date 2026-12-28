@@ -30,8 +30,7 @@ struct GrowPanel<Head: View, Panel: View>: View {
             .frame(maxWidth: open ? .infinity : nil)
             .clipShape(shape)
             // 玻璃挂在内容本身上（不挂在一块空的背景上）：页顶那一排的玻璃容器把容器里挂在空背景上的玻璃合成到字上面
-            .glass(in: shape, depth: open ? .thick : .thin)
-            .opacity(givesWay && !open ? 0 : 1)
+            .glass(in: shape, depth: open ? .thick : .thin, drawn: open || !givesWay)
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(open ? .isModal : [])
             .accessibilityAction(.escape) { $open.grow(to: false) }

@@ -79,10 +79,10 @@ private struct TrashedChip: View {
     var body: some View {
         HStack(spacing: Spacing.item) {
             Label("另一台设备删除了这条", icon: .trash).labelStyle(.titleAndIcon).foregroundStyle(palette.ink2)
-            Button("恢复") { workspace.restoreCard(card) }.emphasis(.bold).buttonStyle(PressStyle(.inline))
+            DiscButton(title: String(localized: "恢复"), icon: .restore) { workspace.restoreCard(card) }
         }
         .font(Typography.secondaryBold)
-        .padding(.horizontal, Spacing.inset)
+        .padding(.leading, Spacing.inset).padding(.trailing, DiscButton.inset(in: FloatingGlyph.face))
         .frame(height: FloatingGlyph.face)
         .glass(in: .capsule)
         .padding((FloatingGlyph.size - FloatingGlyph.face) / 2)

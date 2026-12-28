@@ -26,7 +26,7 @@ final class CardEditing {
         cardID = card.id
         let unsaved = workspace.unsavedBodies[card.id]
         if let found = unsaved, let base = found.base, card.body != base {
-            workspace.say(Dotted(String(localized: "内容已在别处修改，未保存的文字加在了末尾")), tone: .failure)
+            workspace.say(Dotted(String(localized: "内容已在别处修改，未保存的文字加在了末尾")), tone: .needsYou(.conflict))
         }
         initialText = Self.initialText(card, titled: titled, unsaved: unsaved)
         text = initialText

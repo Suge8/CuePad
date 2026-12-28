@@ -31,7 +31,7 @@ private struct InPlacePanel: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background { AreaMark { [host, token] in host.areas[token] = Weak(value: $0) } }
+            .background { AreaMark { [host, token] in host.mark($0, in: token) } }
             .onChange(of: isPresented, initial: true) { _, open in
                 host.show(token, style: .bubble(.unanchored), content: PanelContent(), close: ClosePanel(run: close), open: open, inPlace: true)
             }
@@ -59,7 +59,8 @@ final class PanelHost {
     @ObservationIgnored fileprivate weak var window: NSWindow?
     /// 模态浮层弹出前的焦点，收起后交还（同系统 sheet）；弹出时先让窗口交出焦点，打字不会落进下面的编辑器。
     @ObservationIgnored private var responders: [UUID: Weak<NSResponder>] = [:]
-    @ObservationIgnored fileprivate var areas: [UUID: Weak<NSView>] = [:]
+    /// 每一层占着的几块：主体一块，浮在主体外面的（`partOfPanel`）各一块。按在这些外面才算点了外面
+    @ObservationIgnored private var areas: [UUID: [Weak<NSView>]] = [:]
     @ObservationIgnored private var monitor: Any?
 
     func show(_ id: UUID, style: PanelStyle, content: PanelContent, close: ClosePanel, open: Bool = true, inPlace: Bool = false) {
@@ -71,6 +72,10 @@ final class PanelHost {
             return
         }
         if open { opened(entry) } else { shown.append(entry) }
+    }
+
+    fileprivate func mark(_ view: NSView, in id: UUID) {
+        areas[id] = (areas[id] ?? []).filter { $0.value != nil } + [Weak(value: view)]
     }
 
     private func opened(_ entry: Shown) {
@@ -138,7 +143,7 @@ final class PanelHost {
             if NSApp.mainMenu?.performKeyEquivalent(with: event) != true { _ = (window.firstResponder as? NSView)?.performKeyEquivalent(with: event) }
             return true
         }
-        if areas[top.id]?.contains(event) == true { return false }
+        if areas[top.id]?.contains(where: { $0.contains(event) }) == true { return false }
         top.close()
         return top.modal
     }
@@ -193,6 +198,20 @@ extension Weak<NSView> {
     func contains(_ event: NSEvent) -> Bool {
         guard let value else { return false }
         return value.bounds.contains(value.convert(event.locationInWindow, from: nil))
+    }
+}
+
+extension View {
+    /// 浮在浮层主体外面、仍是它一部分的（输入框上沿的提示）：点它不算点在外面。
+    func partOfPanel() -> some View { modifier(PanelPart()) }
+}
+
+private struct PanelPart: ViewModifier {
+    @Environment(PanelHost.self) private var host: PanelHost?
+    @Environment(\.panelLayer) private var layer
+
+    func body(content: Content) -> some View {
+        content.background { if let host, let layer { AreaMark { host.mark($0, in: layer) } } }
     }
 }
 
@@ -380,7 +399,7 @@ private struct PanelLayer: View {
         top: Chrome.band, leading: BubblePlacement.margin, bottom: BubblePlacement.margin, trailing: BubblePlacement.margin)
 
     private func area(_ id: UUID) -> some View {
-        AreaMark { [host] in host.areas[id] = Weak(value: $0) }
+        AreaMark { [host] in host.mark($0, in: id) }
     }
 }
 #endif

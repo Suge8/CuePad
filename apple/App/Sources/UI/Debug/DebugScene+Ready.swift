@@ -37,9 +37,12 @@ extension DebugScene {
         guard let text = args.driveOpts.notice else { return }
         await Task.wait(for: .seconds(5))
         if text == "noagent" {
-            return workspace.say(Dotted(String(localized: "还没有能用的 Agent")), tone: .gone, action: .init(title: String(localized: "接入")) { _ in })
+            return workspace.say(Dotted(String(localized: "还没有能用的 Agent")), tone: .needsYou(.gone), next: .act(.init(title: String(localized: "接入"), icon: .connect) { _ in }))
         }
-        workspace.say(Dotted(text), status: .unread, link: .progress, action: .undo("归档") {})
+        if text == "stopped" {
+            return workspace.say(Dotted(String(localized: "这台 Mac 已停止接收手机与 iPad 的消息")), tone: .failure, next: .act(.init(title: String(localized: "重试"), icon: .retry) { _ in }))
+        }
+        workspace.say(Dotted(text), tone: .plain(.archive), next: .undo("归档") {})
     }
 
     /// 就绪文件：脚本起的实例都带（`CUEPAD_SHOT_READY`，见 app.py），App 也据此认出是脚本起的（`DebugHooks.scripted`）。

@@ -17,7 +17,7 @@ extension Workspace {
     private func created(_ card: Card, requested project: UUID) async -> Card {
         if card.projectID != project {
             await reconcileCurrentProject()
-            say("原项目已不存在或在回收站，已放到默认项目", tone: .failure)
+            say("原项目已不存在或在回收站，已放到默认项目", tone: .plain(.folder))
         }
         return card
     }
@@ -25,19 +25,18 @@ extension Workspace {
     func complete(_ id: UUID) async throws {
         let store = services.store, stage = services.stage
         stage.press(id, .done)
-        let undo: Undo?, stays: Bool
-        do { (_, undo, stays) = try await store.completing(id) } catch { stage.drop(id); throw error }
+        let undo: Undo?
+        do { undo = try await store.completing(id) } catch { stage.drop(id); throw error }
         // 没有可撤的就是这一下没做成什么：别处已经做完了
         guard let undo else { return stage.drop(id) }
         stage.land(.done) { (try? await store.card(id))?.status == .done }
         // 光、声、触感按下时都给过了，提示不另响
-        let done: LocalizedStringResource = stays ? "已完成。会话仍在使用，未休眠" : "已完成"
         #if os(macOS)
         undoable("完成", undo)
-        say(done, action: NoticeAction(title: String(localized: "归档")) { try await $0.archive(id) }, quiet: true)
+        say("已完成", quiet: true)
         #else
         // 触屏没有 ⌘Z：点错了在提示上撤
-        say(done, action: .undo("完成", undo), quiet: true)
+        say("已完成", next: .undo("完成", undo), quiet: true)
         #endif
     }
 
@@ -71,13 +70,13 @@ extension Workspace {
         let undo = try await store.merging(idea, into: task)
         leave(.card(idea))
         let title = try await store.card(task)?.title ?? ""
-        say("已接到「\(title.textGlyphs)」的正文后面", action: .undo("合并", undo))
+        say("已接到「\(title.textGlyphs)」的正文后面", next: .undo("合并", undo))
     }
 
     func newTask(fromIdea idea: UUID) async throws {
         let (task, undo) = try await services.store.spawning(idea)
         leave(.card(idea))
-        say("已新建任务「\(task.title.textGlyphs)」", action: .undo("新建任务", undo))
+        say("已新建任务「\(task.title.textGlyphs)」", next: .undo("新建任务", undo))
     }
 
     func leaveEditing(_ id: UUID, flush: Autosave?) {
@@ -99,8 +98,8 @@ extension Workspace {
     func enter(task id: UUID) {
         let store = services.store
         attempt {
-            guard let card = try await store.card(id), card.deletedAt == nil else { return self.say("这件任务已删除", tone: .gone) }
-            guard card.archivedAt == nil else { return self.say("这件任务已归档", tone: .gone) }
+            guard let card = try await store.card(id), card.deletedAt == nil else { return self.say("这件任务已删除", tone: .plain(.trash)) }
+            guard card.archivedAt == nil else { return self.say("这件任务已归档", tone: .plain(.archive)) }
             self.enter(card, session: try await store.boardItems([card]).first?.session)
         }
     }
@@ -143,7 +142,7 @@ extension Workspace {
         let store = services.store
         let change = try await store.archive(id)
         leave(.card(id))
-        say("已归档", action: .undo("归档") { try await store.undo(change) })
+        say("已归档", tone: .plain(.archive), next: .undo("归档") { try await store.undo(change) })
     }
 
     func trash(_ id: UUID) async throws { try await trash([id]) }
@@ -163,12 +162,12 @@ extension Workspace {
         // 卡从墙上拿走时收不到鼠标移出：不再算停在它上面（⌘⌫ 删的是鼠标停着的那张）
         ids.forEach { presses.hover($0, inside: false) }
         #endif
-        say(ids.count > 1 ? "已删除 \(ids.count) 条" : "已删除", action: .undo("删除", undo))
+        say(ids.count > 1 ? "已删除 \(ids.count) 条" : "已删除", tone: .plain(.trash), next: .undo("删除", undo))
     }
 
     func archiveCompletedTasks() async throws {
-        let count = try await services.store.archiveCompletedTasks(in: scopedProject)
-        if count > 0 { say("已归档 \(count) 项任务") }
+        let (count, undo) = try await services.store.archivingCompleted(in: scopedProject)
+        if count > 0 { say("已归档 \(count) 项任务", tone: .plain(.archive), next: .undo("归档", undo)) }
     }
 
     /// `says`：按下的那颗钮自己就地说了复制好了的，不再另出提示

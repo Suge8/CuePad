@@ -7,45 +7,50 @@ import SwiftUI
 final class Workspace {
     struct Notice: Identifiable, Equatable {
         let id = UUID()
-        var text: Dotted
-        var tone: Tone
-        var status: SessionShown.Status?
-        var link: Route?
-        var action: NoticeAction?
+        let text: Dotted
+        var tone = Tone.done
+        var next: Next?
         var sound: Sound?
         /// 声与触感已经在别处给过了：状态的变化照轻重表给（`StateMark`）
         var quiet = false
+        /// 他点了上面的钮，结果还没回来：提示在原处等着，结果接着写在它身上
+        var acted: ContinuousClock.Instant?
 
         var isError: Bool { tone == .failure }
-        var takesHits: Bool { link != nil || action != nil || isError }
+        var takesHits: Bool { next != nil || isError }
+        var link: Route? { if case .go(let route) = next { route } else { nil } }
+        var action: NoticeAction? { if case .act(let action) = next { action } else { nil } }
 
+        /// 一条提示至多一个去处：点整条过去，或者点行尾的钮做一件事。
+        enum Next: Equatable {
+            case go(Route)
+            case act(NoticeAction)
+
+            static func undo(_ what: LocalizedStringResource, _ run: @escaping Undo) -> Self {
+                .act(NoticeAction(title: String(localized: "撤销"), icon: .undo, undoes: String(localized: what)) { _ in try await run() })
+            }
+        }
+
+        /// 这一条说的是哪一类事，前面的图形与它的颜色都由此定；字一律是墨色。
         enum Tone: Equatable {
             case done
-            case gone
-            case paused
+            /// 只是告诉他一声，或东西收走了
+            case plain(Icon)
+            /// 等他处理
+            case needsYou(Icon)
             case failure
+            case session(SessionShown.Status)
             case pick
-
-            var icon: Icon {
-                switch self {
-                case .done: .done
-                case .pick: .session
-                case .gone: .gone
-                case .paused: .syncPaused
-                case .failure: .failure
-                }
-            }
         }
     }
 
     struct NoticeAction: Equatable {
         let token = NSObject()
         let title: String
+        /// 没有认得出的图形时钮上写字
+        var icon: Icon?
         var undoes: String?
         let run: @MainActor (Workspace) async throws -> Void
-        static func undo(_ what: LocalizedStringResource, _ run: @escaping Undo) -> Self {
-            Self(title: String(localized: "撤销"), undoes: String(localized: what)) { _ in try await run() }
-        }
         static func == (lhs: NoticeAction, rhs: NoticeAction) -> Bool { lhs.token === rhs.token }
     }
 
@@ -350,18 +355,18 @@ final class Workspace {
     private func followFilesQuota() async {
         var was = false
         for await over in Observations({ self.services.syncing.state.filesOverQuota }) {
-            if over, !was { say(Dotted(FileStatus.overQuota), tone: .paused) }
+            if over, !was { say(Dotted(FileStatus.overQuota), tone: .needsYou(.syncPaused)) }
             was = over
         }
     }
 
-    /// 你在等它干活的那几块停了（`StartupIssue.stopsWork`）：诊断里列着之外，在提示里说一次，点开是设置（诊断那一组）；能再起的带"重试"。
+    /// 你在等它干活的那几块停了（`StartupIssue.stopsWork`）：诊断里列着之外，在提示里说一次：能再起的带"重试"，不能的点开是设置（诊断那一组）。
     private func followStoppedWork() async {
         var told = Set<UUID>()
         for await issues in Observations({ self.services.startupIssues }) {
             for issue in issues where issue.stopsWork && told.insert(issue.id).inserted {
-                let retry = issue.restart.map { _ in NoticeAction(title: String(localized: "重试")) { $0.services.restart(issue) } }
-                say(Dotted(issue.text), tone: .failure, link: .settings, action: retry)
+                let retry = issue.restart.map { _ in NoticeAction(title: String(localized: "重试"), icon: .retry) { $0.services.restart(issue) } }
+                say(Dotted(issue.text), tone: .failure, next: retry.map(Notice.Next.act) ?? .go(.settings))
             }
         }
     }
