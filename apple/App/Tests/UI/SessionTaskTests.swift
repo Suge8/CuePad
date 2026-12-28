@@ -33,7 +33,7 @@ struct SessionTaskTests {
         let empty = try await TaskBoard.read(from: store)
         #expect(empty.todo.isEmpty && empty.advancing.map(\.id) == [.task(own.id)])
         let envelope = CueEnvelope.render(try await CueEnvelope.read(
-            from: store, wake: .idle, changes: [], now: .now, host: TestApp.hostID, language: nil, retrying: nil, related: []))
+            from: store, wake: .idle, changes: [], now: .now, host: TestApp.hostID, language: "中文", retrying: nil, related: []))
         #expect(envelope.contains("在做 1 件：\n- 修登录（\(own.id.shortID)）"), "没起名的任务写会话的名字")
 
         let cue = CueTools(store: store, wait: 0)

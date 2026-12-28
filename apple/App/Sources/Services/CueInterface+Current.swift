@@ -17,11 +17,7 @@ extension CueInterface {
         ])
     }
 
-    func writing(after said: String?) -> String? {
-        let code = said.flatMap(Self.language(of:)) ?? (terms.isEmpty ? "zh" : nil)
-        guard let code else { return language }
-        return code.hasPrefix("zh") ? nil : Self.name(of: code)
-    }
+    func writing(after said: String?) -> String { said.flatMap(Self.language(of:)).map(Self.name(of:)) ?? language }
 
     /// 说不准为 nil（用界面语言）。识别器常把夹着英文词的中文认成别的语言（实测"用 Claude Code 修 bug"认成英文，
     /// 夹着项目名与文件名的一句认成加泰罗尼亚语），短句也乱认（"ok"认成波兰语、"hi"认成加泰罗尼亚语），Cue 就用那种语言回他。
