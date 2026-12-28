@@ -178,22 +178,35 @@ extension RealDshTests {
         }
     }
 
-    /// 先来的先看：这句它还没读，任务改了的提醒来了，他又按了带话的命令，中间进程没了也一样（曾把提醒排到原来那句前面）
-    @Test(arguments: [false, true]) func whatCameFirstIsReadFirst(_ killed: Bool) async throws {
+    /// 先来的先看：他按的带话的命令它还没读，任务改了的提醒来了，他又说了一句，中间进程没了也一样（曾把提醒排到原来那句前面）。来的是后台命令
+    /// 做完的通知，随后又按了停止：两句和下一句一起看，图与投送 id 都在（曾把命令替他说的那句换回没记投送 id 的旧样子，之后说的连图一起不声不响没了）
+    @Test(arguments: [(false, false), (true, false), (true, true)]) func whatCameFirstIsReadFirst(_ killed: Bool, _ stopped: Bool) async throws {
         try await withDshRig { rig in
             try rig.holdsEveryStep()
             var id = try await rig.open("token-order")
-            let session = try #require(rig.bridge.session(id: id))
-            try await rig.say("DO-IT", to: id)
-            try await rig.bridge.remind("TASK-CHANGED", in: id)
+            let session = try #require(rig.bridge.session(id: id)), first = UUID(), second = UUID()
+            rig.fake.on("START-JOB", .call("bash", ["command": "until [ -e job-released ]; do sleep 0.02; done", "description": "job", "run_in_background": true]), .say("waiting"))
+            try rig.release("step")
+            try await rig.say("START-JOB", to: id)
+            try await rig.settled(id, replying: "waiting")
+            try FileManager.default.removeItem(at: rig.work.appending(path: "step-released"))
+            try await rig.bridge.send(SessionMessage(text: "/plan DO-IT", deliveryID: first.uuidString), to: id)
+            if stopped {
+                try rig.release("job")
+                try await eventually("后台命令做完了") { try rig.recorded(id, ["[status: completed"]) }
+            } else { try await rig.bridge.remind("TASK-CHANGED", in: id) }
             if killed {
                 try #require(kill(session.pid, SIGKILL) == 0)
                 id = try await rig.reopen(session)
             }
-            try await rig.say("/plan AND-THIS", to: id)
+            try await rig.bridge.send(SessionMessage(text: "AND-THIS", images: [MessageImage(mimeType: "image/png", data: redPNG)], deliveryID: second.uuidString), to: id)
+            if stopped { try await rig.bridge.abort(id) }
             try rig.release("step")
-            try await rig.settled(id, replying: "AND-THIS")
-            #expect(rig.asks.last?.said.joined().contains(/DO-IT[\s\S]*TASK-CHANGED[\s\S]*AND-THIS/) == true)
+            if stopped { try await rig.say("GO-ON", to: id) }
+            try await rig.settled(id, replying: stopped ? "GO-ON" : "AND-THIS")
+            let asked = try #require(rig.asks.last), inOrder = stopped ? /DO-IT[\s\S]*AND-THIS[\s\S]*GO-ON/ : /DO-IT[\s\S]*TASK-CHANGED[\s\S]*AND-THIS/
+            #expect(asked.said.joined().contains(inOrder) && asked.images.count == 1, "\(asked.said) \(asked.images.count)")
+            #expect(try rig.messages(session).compactMap(\.deliveryID) == [first, second])
         }
     }
 
