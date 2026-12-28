@@ -195,10 +195,11 @@ enum DebugHooks {
     typealias MainWindowClass = MainShellWindow
     #endif
 
-    /// 进到 `main`：先查用户在不在才许借前台（`DebugForeground`），再从这里量冷启动（`-CuePadBench launch`，`LaunchBench`）。
+    /// 进到 `main`：先查用户在不在才许借前台（`DebugForeground`），定下窗口待在哪（`DebugDesktop`），再从这里量冷启动（`-CuePadBench launch`，`LaunchBench`）。
     static func launching() {
         #if DEBUG
         DebugForeground.requireUserAway()
+        DebugDesktop.open()
         LaunchBench.start()
         #endif
     }
@@ -225,19 +226,19 @@ enum DebugHooks {
         #endif
     }
 
-    /// 本机构建（DEBUG 条件，含 perf 的 Release）的窗口不管谁起的都在后台：排在所有窗口最后，不抢前台和键盘、不盖住正在用的窗口，按窗口截图照样截得到；
-    /// 非占前台不可的只经 `DebugForeground` 借，人要看的用 `-CuePadOnTop YES`。摆好了返回 true（`NSWindow.present` 就不再到前台）。
+    /// `xc.sh` 编的包（含 perf 的 Release）不激活、不抢键盘，摆好了返回 true（`NSWindow.present` 就不再到前台）：待在自己的桌面（`DebugDesktop`），给人看的（`-CuePadOnTop YES`）排在最前。
     static func keepsBehind(_ window: NSWindow) -> Bool {
         #if DEBUG
-        if DebugScene.args.layoutOpts.onTop { window.orderFrontRegardless() } else { window.orderBack(nil) }
         LaunchBench.present(window)
+        guard DebugDesktop.isBackground else { return false }
+        if DebugScene.args.layoutOpts.onTop { window.orderFrontRegardless() } else { window.orderBack(nil) }
         return true
         #else
         false
         #endif
     }
 
-    /// 窗口在人眼前、接着键盘：App 在前台且它是 key。本机构建一律在后台（`keepsBehind`），`-CuePadActsFront YES` 时当它在前台
+    /// 窗口在人眼前、接着键盘：App 在前台且它是 key。脚本起的一律在后台（`keepsBehind`），`-CuePadActsFront YES` 时当它在前台
     static func inFront(_ window: NSWindow) -> Bool {
         #if DEBUG
         if args.driveOpts.actsFront { return true }
@@ -254,11 +255,12 @@ enum DebugHooks {
         #endif
     }
 
-    /// `-CuePadOffscreen`：主窗口放到所有屏幕之外、不记位置，返回 true；否则什么都不做。
-    static func placesOffscreen(_ window: NSWindow) -> Bool {
+    /// `-CuePadWindowSize`：主窗口按它摆在正中、不记位置，返回 true；没给就什么都不做。
+    static func sizes(_ window: NSWindow) -> Bool {
         #if DEBUG
-        guard DebugScene.offscreen else { return false }
-        DebugScene.placeOffscreen(window)
+        guard let size = DebugScene.windowSize else { return false }
+        window.setContentSize(size)
+        window.center()
         return true
         #else
         false

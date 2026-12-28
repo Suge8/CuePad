@@ -100,26 +100,12 @@ extension DebugScene {
     }
 
     static var mainWindow: NSWindow? { NSApp.windows.first { $0 is DebugWindow } }
-
-    static func resizeWindow() {
-        guard let size = windowSize, let window = mainWindow else { return }
-        window.setContentSize(size)
-        if offscreen { placeOffscreen(window) } else { window.center() }
-    }
-
-    static var offscreen: Bool { args.layoutOpts.offscreen }
-
-    /// 放到所有屏幕的左下方之外。要在窗口第一次显示之前调用，否则会先在屏幕中央闪一下。
-    static func placeOffscreen(_ window: NSWindow) {
-        let screens = NSScreen.screens.map(\.frame).reduce(CGRect.null) { $0.union($1) }
-        window.setFrameOrigin(NSPoint(x: screens.minX - window.frame.width - 1000, y: screens.minY - window.frame.height - 1000))
-    }
 }
 
-/// Debug 构建的主窗口：`-CuePadOffscreen` 时不让系统把窗口夹回屏幕内（默认会留一截在屏幕边上）。
+/// Debug 构建的主窗口：`-CuePadWindowSize` 给多大就多大，不让系统上屏时把它夹进屏幕（截整页的长图比屏幕高）。
 final class DebugWindow: MainShellWindow {
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
-        DebugScene.offscreen ? frameRect : super.constrainFrameRect(frameRect, to: screen)
+        DebugScene.windowSize == nil ? super.constrainFrameRect(frameRect, to: screen) : frameRect
     }
 }
 

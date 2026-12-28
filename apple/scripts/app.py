@@ -20,8 +20,8 @@
    看守或调用方自己被 KILL、来不及收时，实例发现父进程没了也会正常退出（DebugHooks.exitsWithParent）。
 4. 不靠固定等待：Debug 构建摆好画面后写就绪文件（CUEPAD_SHOT_READY，DebugScene.signalReady），这里用 kqueue 等它出现或 App 退出。
    这里起的实例都带它（exec 没给就用本检出那一份），App 据此认出是脚本起的（DebugHooks.scripted），测试宿主不带。
-   本机构建一律在后台跑、不抢前台（DebugHooks.present）；不进程序坞是包里声明的（xc.sh 的 LSUIElement）。
-   给了 -CuePadForeground YES 的实例要占前台时写 FRONT，front_keeper 经系统事件把它拉到前台（App 自己 activate 会被系统忽略）。
+   Mac 实例的窗口用户看不见，也不抢前台（DebugDesktop.swift）；不进程序坞是包里声明的（xc.sh 的 LSUIElement）。
+   给了 -CuePadForeground YES 的待在用户的桌面，要占前台时写 FRONT，front_keeper 经系统事件把它拉到前台（App 自己 activate 会被系统忽略）。
 5. Mac 截图、录屏按窗口拍（wincap.swift，尺寸对不上就失败）；启动参数没给窗口尺寸时用 WINDOW。
    看守在时让显示器醒着（caffeinate -d -u -w 看守的 PID）：显示器睡着时画面不就绪（各会话曾各自 caffeinate -u）。
 iOS、iPadOS：模拟器里本就隔离，同一台上再 launch 就换掉旧的；一批只装一次包、设一次状态栏，状态栏固定成 9:41、满格满电，每张做完 terminate。

@@ -106,6 +106,9 @@ extension DebugScene {
             await NextFrame.wait()
             if !holds.isEmpty || !unsettled.isEmpty || animating { moved = .now }
         }
+        #if os(macOS)
+        if let mainWindow { DebugDesktop.requireHidden(mainWindow) }
+        #endif
         isReady = true
         FileManager.default.createFile(atPath: path, contents: shotSize.map { Data($0.utf8) })
         freezeIfAsked()
