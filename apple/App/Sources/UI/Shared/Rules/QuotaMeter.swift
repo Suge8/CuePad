@@ -168,7 +168,8 @@ nonisolated struct QuotaMeter: Equatable {
     }
 
     var isCertain: Bool { status == nil }
-    var readingOnly: Bool { windows.isEmpty && (balance != nil || !values.isEmpty) }
+    /// 没有墨块可画：只有余额、自定义读数，或读不到、要去网页上看的
+    var readingOnly: Bool { windows.isEmpty && (balance != nil || !values.isEmpty || usageURL != nil) }
     var isRoomy: Bool { isCertain && balance == nil && values.isEmpty && !windows.isEmpty && windows.allSatisfy { $0.level == .roomy } }
 
     var menuTitle: Dotted { Dotted([account] + [balance].compactMap { $0 } + (message.map { [$0] } ?? windows.map { String(localized: "\($0.name)剩 \($0.percent)") })) }
