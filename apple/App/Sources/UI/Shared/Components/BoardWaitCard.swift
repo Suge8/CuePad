@@ -150,7 +150,7 @@ private struct BoardWaitAside: View {
             if let shown = pulse.shown { StateDot(shown: shown) }
             Text(verbatim: Self.step(of: agent, at: workspace.services.speech)).foregroundStyle(palette.ink2)
             Spacer(minLength: Spacing.item)
-            BoardWord(pulse: pulse).fixedSize()
+            BoardWord(pulse: pulse, alignment: .trailingFirstTextBaseline).fixedSize()
         }
         .font(TaskMetrics.caption)
         .lineLimit(1)

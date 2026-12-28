@@ -325,13 +325,20 @@ struct SessionRailReadout: View {
     let item: SessionRailRows.Item
     @Environment(\.palette) private var palette
 
+    private var shows: String {
+        switch item.pulse.word {
+        case .state(let shown): shown.label
+        case .context: "context"
+        case nil: "time"
+        }
+    }
+
     var body: some View {
-        // 几样读数叠在同一个右端换
-        ZStack(alignment: .trailing) {
+        TurnCell(shows: shows, alignment: .trailing) {
             switch item.pulse.word {
-            case .state(let shown): Text(shown.label).emphasis(.bold).foregroundStyle(shown.labelTint(palette)).transition(Motion.pop)
-            case .context(let meter): ContextFact(meter: meter).transition(Motion.pop)
-            case nil: SessionRailTime(item: item).transition(.opacity)
+            case .state(let shown): Text(shown.label).emphasis(.bold).foregroundStyle(shown.labelTint(palette))
+            case .context(let meter): ContextFact(meter: meter)
+            case nil: SessionRailTime(item: item)
             }
         }
         .font(Typography.railNote)
