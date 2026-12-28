@@ -112,10 +112,9 @@ struct BoardColumn: View {
                 DottedLines(off).font(Typography.meta).foregroundStyle(palette.ink3).frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Spacing.tight).transition(.opacity)
             }
-            let leading = board.held.first { workspace.shown($0.asks[0].agent).status.look == .breath }?.id
             ForEach(board.held) { held in
                 let session = held.session.sessionID
-                waitFace(held, leads: held.id == leading).boardFlight(held.id).benchSpot(held.id)
+                waitFace(held).boardFlight(held.id).benchSpot(held.id)
                     .boardDraggable(.task(held.item.id), flight: held.id, session: session)
             }
             if board.count(.waiting) == 0 { empty("没有等你的事") }
@@ -137,8 +136,8 @@ struct BoardColumn: View {
         BoardTaskCard(item: item, column: column, project: glyph(item.project), opened: $opened).boardDim(project: item.task.projectID)
     }
 
-    private func waitFace(_ held: TaskBoard.Held, leads: Bool) -> some View {
-        BoardWaitCard(held: held, project: glyph(workspace.catalog?.project(held.project)), leads: leads)
+    private func waitFace(_ held: TaskBoard.Held) -> some View {
+        BoardWaitCard(held: held, project: glyph(workspace.catalog?.project(held.project)))
     }
 
     private func face(_ flight: TaskBoard.Flight) -> AnyView? {
@@ -146,7 +145,7 @@ struct BoardColumn: View {
         if let work = board.advancing.first(where: { $0.id == flight }) {
             return AnyView(taskFace(work.item, in: .advancing))
         }
-        return board.held.first { $0.id == flight }.map { AnyView(waitFace($0, leads: false)) }
+        return board.held.first { $0.id == flight }.map { AnyView(waitFace($0)) }
     }
 
     private func glyph(_ project: Project?) -> Project? { workspace.scopedProject == nil ? project : nil }

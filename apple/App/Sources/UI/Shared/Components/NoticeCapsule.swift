@@ -169,7 +169,7 @@ private struct NoticeRow: View {
         let label = HStack(spacing: Spacing.glyph) {
             Label { Text(unwidowed: notice.text).contentTransition(.opacity) } icon: {
                 Group {
-                    if let status = notice.status { StateDot(shown: SessionShown(status: status)) } else { Image(notice.tone.icon).readerHidden(true) }
+                    if let status = notice.status { StateSign(shown: SessionShown(status: status)) } else { Image(notice.tone.icon).readerHidden(true) }
                 }
                 .scaleEffect(landed || Motion.reduced ? 1 : 0.6).opacity(landed ? 1 : 0)
             }

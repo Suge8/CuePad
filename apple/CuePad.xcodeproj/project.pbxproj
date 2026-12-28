@@ -156,9 +156,9 @@
 				CueLine.swift,
 				CueLineFace.swift,
 				CueNowViews.swift,
-				DotField.swift,
 				Halftone.swift,
 				Motion.swift,
+				StateSymbol.swift,
 				UsageLevel.swift,
 			);
 			target = C1000000000000000000000A /* CuePadShare */;

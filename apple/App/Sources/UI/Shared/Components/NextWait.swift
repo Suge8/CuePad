@@ -19,7 +19,8 @@ struct NextWaitCard: View {
     let open: () -> Void
     @Environment(\.palette) private var palette
 
-    private static let reach = Spacing.block + Spacing.item
+    private static let shore: CGFloat = 12
+    private static let waves: CGFloat = 44
 
     var body: some View {
         Button(action: open) {
@@ -35,9 +36,9 @@ struct NextWaitCard: View {
                 }
                 if let ask = item.ask { Text(verbatim: ask).font(Typography.secondary).foregroundStyle(palette.ink2).lineLimit(1).truncationMode(.middle) }
             }
-            .padding(.leading, Self.reach).padding(.trailing, Spacing.block).padding(.vertical, Spacing.group)
+            .padding(.horizontal, Spacing.block).padding(.vertical, Spacing.group).padding(.bottom, Self.shore)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background { StateGlow(shown: item.shown, reach: Self.reach, radius: Radius.field) }
+            .waves(item.shown, of: item.session.id, radius: Radius.field, depth: Self.waves)
             .dockedPaper()
             .pressFace(.rect(cornerRadius: Radius.field))
         }

@@ -1,14 +1,14 @@
 import MetalKit
 import SwiftUI
 
-/// 细颗粒的画法，全 App 一份：等你的大卡底下的浪（`StateGrain`）、Agent 图标里那一道（`AgentGrain`）。着色器第一次用时在运行时编（同 `DitherGPU`）。
+/// 细颗粒的画法，全 App 一份：等你的卡底下的浪（`WaveSea`）、图标里那一道（`AgentGrain`、`StateSign`）。着色器第一次用时在运行时编（同 `DitherGPU`）。
 @Observable final class GrainGPU {
     static let shared = GrainGPU()
     nonisolated static let mostWords = 8
 
     /// 图标里那道亮光扫一圈的各帧，拼成一张
     struct Mark: Hashable {
-        let brand: BrandMark
+        let shape: GrainShape
         /// 见方几个像素
         let side: Int
         let scale: Float
@@ -36,16 +36,12 @@ import SwiftUI
     @ObservationIgnored private lazy var library = Task { [device] in try! await device.makeLibrary(source: Self.shader, options: nil) }
     @ObservationIgnored private lazy var icon = Task { [device] in try! await device.makeComputePipelineState(function: library.value.makeFunction(name: "mark")!) }
     /// 浪的那一条，编好之前是 nil（`warm`）
-    private(set) var wave: MTLRenderPipelineState?
-    static let format = MTLPixelFormat.bgra8Unorm
+    private(set) var wave: MTLComputePipelineState?
 
     func warm() async {
-        let library = await library.value, descriptor = MTLRenderPipelineDescriptor()
-        descriptor.vertexFunction = library.makeFunction(name: "sheet")
-        descriptor.fragmentFunction = library.makeFunction(name: "wave")
-        descriptor.colorAttachments[0].pixelFormat = Self.format
-        let made = try! await device.makeRenderPipelineState(descriptor: descriptor)
-        if wave == nil { wave = made }
+        guard wave == nil else { return }
+        let library = await library.value
+        wave = try! await device.makeComputePipelineState(function: library.makeFunction(name: "wave")!)
     }
 
     /// 画好的图标，一列里同一家、同一种状态的共用
@@ -72,7 +68,7 @@ import SwiftUI
 
     /// 图标的形状：每个像素盖住几成
     private static func stencil(_ mark: Mark) -> [UInt8] {
-        let side = mark.side, renderer = ImageRenderer(content: mark.brand.image.resizable().scaledToFit().foregroundStyle(.black).frame(width: CGFloat(side), height: CGFloat(side)))
+        let side = mark.side, renderer = ImageRenderer(content: mark.shape.image.resizable().scaledToFit().foregroundStyle(.black).frame(width: CGFloat(side), height: CGFloat(side)))
         renderer.scale = 1
         var cover = [UInt8](repeating: 0, count: side * side)
         cover.withUnsafeMutableBytes { bytes in
@@ -87,8 +83,8 @@ import SwiftUI
 using namespace metal;
 
 struct Wave {
-    float2 size;     // 卡的宽高（点）
-    float depth;     // 浪占底下多高（点）
+    uint2 origin;    // 画在共用的那张图里哪一块
+    float depth;     // 浪多高（点），也就是这一块多高
     float grain;     // 一点几粒
     float moment;    // 秒
     uint words;
@@ -135,8 +131,6 @@ static float3 shade(constant float4 *ramp, float tone) {
     return unlab(mix(lab(ramp[step].rgb), lab(ramp[step + 1].rgb), fract(tone)));
 }
 
-vertex float4 sheet(uint id [[vertex_id]]) { return float4(float2(id & 1, id >> 1) * 4.0 - 1.0, 0.0, 1.0); }
-
 // 一道浪的脊抬起多高（占浪高几成）：长短不一的几列波，快慢、方向各不同，叠起来形状一直在变，不是一张图在平移
 static float ridge(float x, float t, float phase) {
     float lift = 0.105 * sin(x / 46.0 - t * 1.25 + phase) + 0.05 * sin(x / 25.0 + t * 0.9 + phase * 2.3) + 0.045 * sin(x / 88.0 - t * 0.55 - phase);
@@ -149,12 +143,13 @@ static float glow(float y, float ridge, float reach, float rest) {
     return off < 0.0 ? 1.0 + 0.95 * off : max(1.0 - 0.8 * off, rest);
 }
 
-fragment float4 wave(float4 position [[position]], constant Wave &w [[buffer(0)]], constant float4 *words [[buffer(1)]], constant float4 *ramp [[buffer(2)]]) {
+kernel void wave(texture2d<float, access::write> out [[texture(0)]], constant Wave &w [[buffer(0)]], constant float4 *words [[buffer(1)]], constant float4 *ramp [[buffer(2)]],
+                 uint2 gid [[thread_position_in_grid]]) {
     // 颗粒待在原地，动的是照在上面的光
-    float2 cell = floor(position.xy), p = (cell + 0.5) / w.grain;
+    float2 cell = float2(gid), p = (cell + 0.5) / w.grain;
     // 浪矮下来时，脊的粗细与散开的那一截收得慢些：按比例收就细成一条线
     float t = w.moment, fine = sqrt(w.depth / 150.0);
-    float y = p.y - (w.size.y - w.depth) + 9.0 * fine * (noise(p / 38.0 + float2(-t * 0.25, t * 0.12)) - 0.5);
+    float y = p.y + 9.0 * fine * (noise(p / 38.0 + float2(-t * 0.25, t * 0.12)) - 0.5);
     float back = 2.3 * glow(y, w.depth * (0.70 - ridge(p.x + 60.0, t * 0.8, 2.4)), 30.0 * fine, 0.45);
     float front = 3.8 * glow(y, w.depth * (0.85 - ridge(p.x, t, 0.0)), 27.0 * fine, 0.5);
     float tone = max(back, front);
@@ -164,7 +159,8 @@ fragment float4 wave(float4 position [[position]], constant Wave &w [[buffer(0)]
     tone -= 3.1 * exp(-max(away, 0.0) / (15.0 * fine));
 
     tone += speck(cell) * (0.62 + 0.3 * smoothstep(0.0, 2.0, tone));
-    return float4(shade(ramp, clamp(tone, 0.0, 3.9999)), 1.0);
+    // 最淡的一档往下是越来越透：卡垫的是纸还是霜都合得上
+    out.write(float4(shade(ramp, clamp(tone - 1.0, 0.0, 2.9999)), 1.0) * saturate(tone), gid + w.origin);
 }
 
 struct Mark {
@@ -180,9 +176,9 @@ kernel void mark(constant Mark &m [[buffer(0)]], device uchar4 *out [[buffer(1)]
     // 从左下往右上扫；停着的那一帧，亮的在左上角
     float turn = float(sheet.y * m.columns + sheet.x) / float(m.frames), along = (p.x + 1.0 - p.y) * 0.5;
     float sweep = 0.5 + 0.5 * cos(2.0 * M_PI_F * (along * 0.62 - turn - 0.12));
-    float tone = 2.8 - 2.5 * sweep * sweep * sweep + speck(floor(float2(at) / max(1.0, round(m.scale * 0.5)))) * m.rough;
-    // 最淡的那档贴着页底色，图标的边会看不清
-    out[index] = uchar4(round(float4(shade(ramp, clamp(tone, 0.5, 2.9999)), 1.0) * float(stencil[at.y * m.side + at.x])));
+    float tone = 2.8 - 1.7 * sweep * sweep * sweep + speck(floor(float2(at) / max(1.0, round(m.scale * 0.5)))) * m.rough;
+    // 淡的那几档贴着底色（侧栏的底比纸暗，更近），细笔画会断成看不见的一截
+    out[index] = uchar4(round(float4(shade(ramp, clamp(tone, 1.1, 2.9999)), 1.0) * float(stencil[at.y * m.side + at.x])));
 }
 """#
 }

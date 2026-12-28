@@ -57,7 +57,7 @@ struct RailProjectRow: View, Equatable {
                 Spacer(minLength: Spacing.item)
                 if running > 0 {
                     HStack(spacing: Spacing.glyph) {
-                        StateDot(shown: SessionShown(status: .working(.thinking)), side: Glyph.railMark)
+                        StateSign(shown: SessionShown(status: .working(.thinking)), side: Glyph.railMark + 4)
                         Text(running, format: .number).font(Typography.railNote).foregroundStyle(palette.ink3)
                     }
                     .opacity(RailInput.touch || !hovering ? 1 : 0)
@@ -263,7 +263,7 @@ private struct RailTaskHead: View {
         RailLine(leadWidth: SessionRailCell.mark) {
             let running = items.first { $0.wait == nil && $0.pulse.isRunning }
             ZStack {
-                if let running { StateDot(shown: running.shown, side: SessionRailCell.mark).transition(Motion.pop) }
+                if let running { AgentGrain(agent: running.session.agent, shown: running.shown, side: SessionRailCell.mark).transition(Motion.pop) }
             }
             .animation(Motion.fade, value: running == nil)
         } rest: {

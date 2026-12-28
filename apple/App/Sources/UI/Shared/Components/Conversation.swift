@@ -305,7 +305,7 @@ struct EndedNote: View {
     var body: some View {
         let shown = SessionShown(status: .ended)
         HStack(spacing: Spacing.tight) {
-            StateDot(shown: shown, side: 10)
+            StateSign(shown: shown, side: 12)
             Text(shown.label).foregroundStyle(shown.labelTint(palette))
         }
     }
@@ -318,7 +318,7 @@ struct SessionShownLabel: View {
     var body: some View {
         HStack(spacing: Spacing.tight) {
             #if os(iOS)
-            StateDot(shown: shown, side: 10)
+            StateSign(shown: shown, side: 12)
             #endif
             Text(shown.label).emphasis(shown.needsYou ? .bold : nil).foregroundStyle(shown.labelTint(palette))
                 .contentTransition(.opacity)

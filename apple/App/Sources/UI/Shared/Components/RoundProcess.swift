@@ -283,7 +283,7 @@ struct ToolRow<Status: View>: View {
         HStack(alignment: .firstTextBaseline, spacing: Note.spacing) {
             Group {
                 if running {
-                    StateDot(shown: SessionShown(status: .working(.tool)), side: 10)
+                    StateSign(shown: SessionShown(status: .working(.tool)), side: 12)
                 } else {
                     Image(icon).font(Typography.caption2).foregroundStyle(palette.ink3).readerHidden(true)
                 }

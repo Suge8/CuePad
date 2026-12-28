@@ -63,7 +63,7 @@ private struct LaunchStrip: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        BubbleStrip(mark: kind.mark.image) {
+        BubbleStrip(mark: kind.mark.image.font(.system(size: BubbleMetrics.brand)).foregroundStyle(palette.ink2)) {
             HStack(spacing: Spacing.glyph) {
                 Spinner(.small)
                 Text("正在新建 \(kind.name) 会话…").font(BubbleMetrics.strong).foregroundStyle(palette.ink).lineLimit(1)
@@ -98,12 +98,9 @@ private struct AgentStrip: View {
     }
 
     private func strip(_ look: TaskAgentLook, shown: SessionShown, session: SessionState) -> some View {
-        BubbleStrip(mark: session.agent.known?.mark.image ?? Image(.terminal), markLabel: session.agentMark) {
+        BubbleStrip(mark: AgentGrain(agent: session.agent, shown: shown, side: BubbleMetrics.brand).relaySpot(session: session.sessionID, row: .task), markLabel: session.agentMark) {
             VStack(alignment: .leading, spacing: Spacing.hair) {
-                HStack(spacing: Spacing.glyph) {
-                    StateDot(shown: shown, side: BubbleMetrics.dot).relaySpot(session: session.sessionID, row: .task)
-                    Text(look.title).font(BubbleMetrics.strong).foregroundStyle(palette.ink).lineLimit(1)
-                }
+                Text(look.title).font(BubbleMetrics.strong).foregroundStyle(palette.ink).lineLimit(1)
                 if let handoff = workspace.handoff(of: session, shown: shown) {
                     HandoffLine(handoff: handoff).font(BubbleMetrics.meta).foregroundStyle(palette.ink2)
                 } else if let note = look.note {
@@ -116,16 +113,15 @@ private struct AgentStrip: View {
     }
 }
 
-private struct BubbleStrip<Content: View, Trailing: View>: View {
-    let mark: Image
+private struct BubbleStrip<Mark: View, Content: View, Trailing: View>: View {
+    let mark: Mark
     var markLabel: String?
     @ViewBuilder let content: Content
     @ViewBuilder let trailing: Trailing
-    @Environment(\.palette) private var palette
 
     var body: some View {
         HStack(spacing: BubbleMetrics.gap) {
-            mark.font(.system(size: BubbleMetrics.brand)).foregroundStyle(palette.ink2)
+            mark
                 .frame(width: BubbleMetrics.markSlot)
                 .accessibilityLabel(markLabel ?? "")
             content

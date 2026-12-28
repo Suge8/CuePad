@@ -9,8 +9,6 @@ struct BoardWaitCard: View {
     let held: TaskBoard.Held
     var project: Project?
     var great = false
-    /// 一列里只有最前面那张在问你的起浪，别的停着
-    var leads = true
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
@@ -23,7 +21,7 @@ struct BoardWaitCard: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, BoardCardMetrics.pad).padding(.bottom, BoardCardMetrics.shore)
                 .padding(.horizontal, TaskMetrics.cardPadding)
-                .waves(workspace.shown(held.asks[0].agent), of: held.session.id, radius: Radius.card, depth: BoardCardMetrics.waves, moves: leads)
+                .waves(workspace.shown(held.asks[0].agent), of: held.session.id, radius: Radius.card, depth: BoardCardMetrics.waves)
                 .paper(cornerRadius: Radius.card).contentShape(.rect(cornerRadius: Radius.card))
                 .rowContainer(RoundedRectangle(cornerRadius: Radius.card), padding: TaskMetrics.cardPadding)
             }

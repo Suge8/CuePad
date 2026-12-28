@@ -8,13 +8,12 @@ struct HelperCard: View {
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
 
-    private static let reach = Spacing.block + Spacing.item
-
     var body: some View {
         Button { if let session = call.session { workspace.openSession(session.id, sessionID: session.sessionID) } } label: {
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-                    Text("\(call.agent.mark.image) \(call.agent.name)").font(Typography.bodyStrong).foregroundStyle(palette.ink)
+                    AgentGrain(agent: .known(call.agent), shown: call.shown)
+                    Text(call.agent.name).font(Typography.bodyStrong).foregroundStyle(palette.ink)
                     Text(call.label).font(Typography.meta).foregroundStyle(call.shown.labelTint(palette)).contentTransition(.opacity)
                     Spacer(minLength: Spacing.item)
                     clock.font(Typography.meta).foregroundStyle(palette.ink3)
@@ -26,8 +25,7 @@ struct HelperCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .id(call.line).transition(.opacity)
             }
-            .padding(.leading, Self.reach).padding(.trailing, Spacing.block).padding(.vertical, Spacing.group)
-            .background { StateGlow(shown: call.shown, reach: Self.reach, radius: Radius.card) }
+            .padding(.horizontal, Spacing.block).padding(.vertical, Spacing.group)
             .paper()
             .pressFace(.rect(cornerRadius: Radius.card))
         }

@@ -110,7 +110,7 @@ struct Callout<Accessory: View>: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: Spacing.group) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-                StateDot(shown: SessionShown(status: status))
+                StateSign(shown: SessionShown(status: status))
                 Text(verbatim: text).foregroundStyle(palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .alwaysSelectable()

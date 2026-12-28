@@ -27,7 +27,7 @@ struct AgentDot: View {
 
     var body: some View {
         if workspace.isLaunching(card, in: agents) {
-            StateDot(shown: SessionShown(status: .delivery(.inTransit(.waking))), side: Self.side)
+            StateSign(shown: SessionShown(status: .delivery(.inTransit(.waking))), side: Self.side)
                 .relaySpot(task: card)
                 .frame(width: 28, height: 28)
                 .accessibilityElement(children: .ignore)
@@ -37,14 +37,14 @@ struct AgentDot: View {
             let shown = workspace.shown(item), name = item.name(at: workspace.services.speech).title
             #if os(iOS)
             Button { workspace.openSession(item.state.id, sessionID: item.state.sessionID) } label: {
-                StateDot(shown: shown, side: Self.side).relaySpot(session: item.state.sessionID, row: .task)
+                AgentGrain(agent: item.state.agent, shown: shown, side: Self.side).relaySpot(session: item.state.sessionID, row: .task)
                     .frame(width: ControlSize.target, height: ControlSize.target).contentShape(.rect)
             }
             .buttonStyle(PressStyle(.inline))
             .accessibilityLabel("\(name) \(shown.presence)")
             .accessibilityHint("打开 Agent 会话")
             #else
-            StateDot(shown: shown, side: Self.side)
+            AgentGrain(agent: item.state.agent, shown: shown, side: Self.side)
                 .relaySpot(session: item.state.sessionID, row: .task)
                 .padding(Spacing.tight).pressFace(.circle)
                 .sessionLink(item.state.sessionID, press: .control)

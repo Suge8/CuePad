@@ -27,8 +27,13 @@ private struct DotColumn: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
                 ForEach([SessionShown.Status.asking, .awaitsReply], id: \.self) { status in
-                    StateGrain(shown: SessionShown(status: status), words: [CGRect(x: 20, y: 20, width: 84, height: 18), CGRect(x: 196, y: 20, width: 84, height: 18), CGRect(x: 20, y: 46, width: 128, height: 28)], radius: Radius.field, card: Self.card)
-                        .frame(width: 300, height: 148)
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("旧记忆怎么处理？").font(.system(size: 22)).foregroundStyle(palette.ink)
+                        Spacer()
+                        Text("8 分钟").font(.system(size: 13)).foregroundStyle(palette.ink3)
+                    }
+                    .padding(20).frame(width: 300, height: 148, alignment: .top)
+                    .waves(SessionShown(status: status), of: Self.card, radius: Radius.field)
                 }
             }
             row(Text(verbatim: "")) { side in Text(verbatim: "\(Int(side))").font(.system(size: 11)).foregroundStyle(palette.ink2) }
@@ -36,7 +41,7 @@ private struct DotColumn: View {
                 let shown = SessionShown(status: status)
                 HStack(spacing: 18) {
                     row(Text(verbatim: name).foregroundStyle(shown.labelTint(palette))) { side in
-                        StateDot(shown: shown, side: side).scaleEffect(Self.zoom)
+                        StateSign(shown: shown, side: side * Self.zoom)
                     }
                     ForEach([AgentKind.pi, .claudeCode, .codex, .opencode, .grok], id: \.self) { AgentGrain(agent: .known($0), shown: shown, side: 17) }
                 }

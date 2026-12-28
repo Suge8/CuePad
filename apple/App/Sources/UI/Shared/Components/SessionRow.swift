@@ -19,12 +19,12 @@ struct SessionRow: View {
         var name: Font
         var line: Font
         var meta: Font
-        var dot: CGFloat
+        var mark: CGFloat
         var spacing: CGFloat
         var card = false
 
-        static let page = Style(name: Typography.bodyStrong, line: Typography.secondary, meta: Typography.meta, dot: 18, spacing: Spacing.tight, card: true)
-        static let compact = Style(name: Typography.body, line: Typography.meta, meta: Typography.meta, dot: 10, spacing: 1)
+        static let page = Style(name: Typography.bodyStrong, line: Typography.secondary, meta: Typography.meta, mark: 18, spacing: Spacing.tight, card: true)
+        static let compact = Style(name: Typography.body, line: Typography.meta, meta: Typography.meta, mark: 13, spacing: 1)
     }
 
     var body: some View {
@@ -44,7 +44,7 @@ struct SessionRow: View {
 
     private func card(shown: SessionShown, facts: RowFacts) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-            if !ended { StateDot(shown: shown, side: style.dot, announces: shown.isQuiet).relaySpot(session: session.sessionID) }
+            if !ended { AgentGrain(agent: session.agent, shown: shown, side: style.mark, announces: shown.isQuiet).relaySpot(session: session.sessionID) }
             VStack(alignment: .leading, spacing: style.spacing) {
                 headline(shown: shown)
                 MetaLine(spacing: Spacing.item, gap: 0) {
@@ -86,7 +86,7 @@ struct SessionRow: View {
 
     private func compact(shown: SessionShown, facts: RowFacts) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-            StateDot(shown: shown, side: style.dot, announces: shown.isQuiet).relaySpot(session: session.sessionID)
+            AgentGrain(agent: session.agent, shown: shown, side: style.mark, announces: shown.isQuiet).relaySpot(session: session.sessionID)
             VStack(alignment: .leading, spacing: style.spacing) {
                 headline(shown: shown)
                 MetaLine(alignment: .center, spacing: Spacing.item, gap: 0) {
@@ -124,7 +124,7 @@ struct SessionRow: View {
                 Text(name: Text(Highlight.matches(name.title, highlight)), step: name.step, font: style.meta, ink: palette.ink3)
                     .font(style.name).emphasis(shown.isNewReply ? .bold : nil)
                     .foregroundStyle(style.card && ended ? palette.ink2 : palette.ink).lineLimit(1)
-                if session.agentMark != nil { AgentMark(session: session, font: style.meta, named: false).fixedSize() }
+                if ended, style.card { AgentMark(session: session, font: style.meta, named: false).fixedSize() }
             }
         } meta: {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.glyph) {
@@ -156,7 +156,7 @@ struct SessionRow: View {
 extension SessionRow: Equatable {
     static func == (a: Self, b: Self) -> Bool {
         a.session == b.session && a.project == b.project && a.talk == b.talk && a.end == b.end && a.rename == b.rename && a.task == b.task
-            && a.undelivered == b.undelivered && a.style.card == b.style.card && a.style.dot == b.style.dot
+            && a.undelivered == b.undelivered && a.style.card == b.style.card && a.style.mark == b.style.mark
     }
 }
 

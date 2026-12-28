@@ -1,7 +1,7 @@
 import QuartzCore
 import SwiftUI
 
-/// 放一张画好的细颗粒（`GrainGPU`）。会动的一圈都在这张图里，动的只是取哪一块，由渲染服务放，App 进程不参与（理由同 `DotLayer`）。
+/// 放一张画好的细颗粒（`GrainGPU`）。会动的一圈都在这张图里，动的只是取哪一块，由渲染服务放，App 进程不参与。
 struct GrainLayer {
     enum Reel: Hashable {
         case still
@@ -54,11 +54,14 @@ struct GrainLayer {
             CATransaction.setDisableActions(true)
             defer { CATransaction.commit() }
             if view.image !== image {
-                let fade = CATransition()
-                fade.type = .fade
-                fade.duration = Motion.Fade.duration
-                fade.timingFunction = Motion.Fade.timing
-                sheet.add(fade, forKey: kCATransition)
+                // 页藏着时层的时间停着，淡不完，也没人看
+                if root.speed > 0 {
+                    let fade = CATransition()
+                    fade.type = .fade
+                    fade.duration = Motion.Fade.duration
+                    fade.timingFunction = Motion.Fade.timing
+                    sheet.add(fade, forKey: kCATransition)
+                }
                 sheet.contents = view.image
                 image = view.image
             }

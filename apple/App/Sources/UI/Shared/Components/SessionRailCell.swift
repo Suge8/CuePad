@@ -71,7 +71,7 @@ struct SessionRailCell: View, Equatable {
 
         var body: some View {
             RailLine(leadWidth: SessionRailCell.mark) {
-                if !bare { StateDot(shown: item.shown, side: SessionRailCell.mark).changeRing(item.task?.id) }
+                if !bare { AgentGrain(agent: item.session.agent, shown: item.shown, side: SessionRailCell.mark).changeRing(item.task?.id) }
             } rest: {
                 Text(verbatim: item.title(step: step))
                     .emphasis(selected ? .bold : nil)
@@ -88,8 +88,8 @@ struct SessionRailCell: View, Equatable {
 }
 
 /// 会话条顶上等你的一张卡（`SessionRailRows.waitCards`）：一件任务一张。第一行是任务名与等了多久，下面每个在等你的步骤一行，
-/// 写它问你的那句（`line`）；步骤名在悬停提示与读屏里。最先等你的那一步是什么状态，卡沿就透什么光（`StateGlow`），不另画状态记号。
-///整张卡点进最先等你的那一步，其余各行点进各自的会话；同看板等你列的卡（`BoardWaitCard`）一套分法，
+/// 写它问你的那句（`line`）；步骤名在悬停提示与读屏里。最先等你的那一步是什么状态，底下就起什么颜色的浪，不另画状态记号。
+/// 整张卡点进最先等你的那一步，其余各行点进各自的会话；同看板等你列的卡（`BoardWaitCard`）一套分法，
 /// 看板放得下，那里步骤名与问的那句都写。
 struct RailWaitCard: View, Equatable {
     let items: [SessionRailRows.Item]
@@ -148,7 +148,7 @@ struct RailWaitCard: View, Equatable {
     fileprivate static func outset(_ afloat: Bool) -> CGFloat { afloat ? RowMetrics.bleed : 0 }
     fileprivate static func inset(_ afloat: Bool) -> CGFloat { afloat ? 0 : Spacing.item }
     /// 名字那一行的左端、半高处从卡的左上角往里多远（浮着的那一条里；会话条都是浮着的）
-    static let titleSpot = CGPoint(x: Chrome.icon + Spacing.item + RowMetrics.bleed, y: RowMetrics.bleed + RowMetrics.height / 4)
+    static let titleSpot = CGPoint(x: RowMetrics.bleed, y: RowMetrics.bleed + RowMetrics.height / 4)
 
     private var card: some View {
         let edge = Self.inset(afloat) + Self.outset(afloat)
@@ -163,7 +163,11 @@ struct RailWaitCard: View, Equatable {
             .padding(.horizontal, -Self.outset(afloat))
     }
 
-    /// 卡上写的字与左沿那道光，不带纸与点按：卡收成一行落下去的那一份（`RailTrips`）画的也是它。
+    /// 底下给浪留的空，与浪自己多高
+    private static let shore: CGFloat = 16
+    private static let waves: CGFloat = 46
+
+    /// 卡上写的字与底下的浪，不带纸与点按：卡收成一行落下去的那一份（`RailTrips`）画的也是它。
     struct Face: View {
         let items: [SessionRailRows.Item]
         let selected: Bool
@@ -176,9 +180,7 @@ struct RailWaitCard: View, Equatable {
 
         var body: some View {
             let first = items[0], project = workspace.catalog?.project(first.session.projectID ?? Project.defaultID)
-            let inset = RailWaitCard.inset(afloat), edge = inset + RailWaitCard.outset(afloat)
-            // 卡外各行放图标的那一列，卡里是那道光（`StateGlow`）；字与卡外各行的字从同一条线起（`RailLine`）
-            let lead = Chrome.icon + Spacing.item - inset
+            let edge = RailWaitCard.inset(afloat) + RailWaitCard.outset(afloat)
             VStack(alignment: .leading, spacing: Spacing.tight) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                     Text(verbatim: first.name.title)
@@ -187,6 +189,7 @@ struct RailWaitCard: View, Equatable {
                     Spacer(minLength: 0)
                     HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
                         MacOffMark(session: first.session)
+                        AgentMark(session: first.session, font: Typography.railNote, named: false)
                         SessionRailTime(item: first).font(Typography.railNote).fixedSize()
                     }
                     .opacity(yields ? 0 : 1)
@@ -199,10 +202,9 @@ struct RailWaitCard: View, Equatable {
                     #endif
                 }
             }
-            .padding(.leading, lead)
-            .padding(edge)
+            .padding(edge).padding(.bottom, RailWaitCard.shore)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background { StateGlow(shown: first.shown, reach: lead + edge, radius: Radius.card) }
+            .waves(first.shown, of: first.session.id, radius: Radius.card, depth: RailWaitCard.waves)
         }
     }
 }
@@ -219,7 +221,8 @@ private struct RailAskLine: View {
             if leads, let project { ProjectGlyph(project: project, size: Glyph.railCard).padding(.horizontal, -ProjectGlyph.margin / 2) }
             Text(verbatim: line).foregroundStyle(palette.ink3).multilineTextAlignment(.leading)
             Spacer(minLength: Spacing.item)
-            if let agent = item.session.agent.known { agent.mark.image.font(Glyph.row).foregroundStyle(palette.ink2).readerHidden(true) }
+            // 头一件的在时间旁边
+            if !leads { AgentMark(session: item.session, font: Typography.railNote, named: false).readerHidden(true) }
         }
         .font(Typography.railNote)
         .lineLimit(2).truncationMode(.head)

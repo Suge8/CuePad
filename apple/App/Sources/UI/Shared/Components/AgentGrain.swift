@@ -3,21 +3,52 @@ import SwiftUI
 
 /// 一条会话此刻的状态填在它那家 Agent 的图标里：图标说谁在做，里面的细颗粒说做得怎样（颜色是 `SessionShown.tone`）。
 /// 在跑、在问你的，一道亮光从左下往右上扫过去，在问你的扫得慢；别的不动，出错的颗粒更碎。
-/// 认不出是哪家的（别的设备上更新的版本才有的）没有图标可填，画状态点。
+/// 认不出是哪家的（别的设备上更新的版本才有的）没有图标可填，画状态自己的图形（`StateSign`）。
 struct AgentGrain: View {
     let agent: Open<AgentKind>
     let shown: SessionShown
     var side: CGFloat = 15
+    var announces = false
 
-    var body: some View {
-        if let kind = agent.known { Filled(mark: kind.mark, shown: shown, side: side) } else { StateDot(shown: shown, side: side) }
+    var body: some View { GrainMark(shape: agent.known.map { .brand($0.mark) } ?? .state(shown.status.symbol), shown: shown, side: side, announces: announces) }
+}
+
+/// 不属于哪一家、或说不出是哪家时（几件在跑、一步工具、一条提示）的状态记号：这个状态自己的图形，同样填细颗粒。
+struct StateSign: View {
+    let shown: SessionShown
+    var side: CGFloat = 14
+    var announces = false
+
+    var body: some View { GrainMark(shape: .state(shown.status.symbol), shown: shown, side: side, announces: announces) }
+}
+
+nonisolated enum GrainShape: Hashable {
+    case brand(BrandMark), state(StateSymbol)
+
+    var image: Image {
+        switch self {
+        case .brand(let mark): mark.image
+        case .state(let symbol): symbol.image
+        }
     }
 }
 
-private struct Filled: View {
-    let mark: BrandMark
+private nonisolated extension SessionShown.Status {
+    /// 图标里那道亮光几秒扫一遍；不动的是 nil
+    var sweep: Double? {
+        switch symbol {
+        case .running: 2.4
+        case .waiting: 3.6
+        default: nil
+        }
+    }
+}
+
+private struct GrainMark: View {
+    let shape: GrainShape
     let shown: SessionShown
     let side: CGFloat
+    let announces: Bool
     @Environment(\.palette) private var palette
     @Environment(\.displayScale) private var scale
     @ScaledMetric private var type: CGFloat = 1
@@ -25,23 +56,24 @@ private struct Filled: View {
     private nonisolated static let midline = 0.36
 
     var body: some View {
-        let box = side * type, look = shown.status.look, sheet = sheet(box)
-        GrainLayer(image: GrainGPU.shared.marks[sheet], reel: look.cycle.frames > 1 ? .grid(rows: sheet.rows, columns: sheet.columns, period: look.cycle.period) : .still, plays: Motion.loops)
+        let box = side * type, sheet = sheet(box)
+        let mark = GrainLayer(image: GrainGPU.shared.marks[sheet], reel: shown.status.sweep.map { .grid(rows: sheet.rows, columns: sheet.columns, period: $0) } ?? .still, plays: Motion.loops)
             .frame(width: box, height: box)
             .debugSettling(GrainGPU.shared.marks[sheet] == nil)
             // 换一份就换一个视图起任务，不用 task(id:)，理由同 `DitherImage`
             .background {
                 Color.clear.task { await GrainGPU.shared.render(sheet) }.id(sheet)
             }
-            .readerHidden(true)
-            // 图标的中心放在旁边那一行字的中线上，同 `StateDot`
+        // 只给读屏：每行一个悬停提示会让整页每行都挂一块跟踪区，滚动时跟着重算
+        Group { if announces { mark.iconLabel(shown.presence) } else { mark.readerHidden(true) } }
+            // 旁边是字时按第一行对齐：它没有基线，把中心放在那一行字的中线上，中线离基线约是字高的四成
             .alignmentGuide(.firstTextBaseline) { [box] in $0[VerticalAlignment.center] + box * Self.midline }
     }
 
     private func sheet(_ box: CGFloat) -> GrainGPU.Mark {
-        let moves = shown.status.look.cycle.frames > 1
+        let moves = shown.status.sweep != nil
         return GrainGPU.Mark(
-            brand: mark, side: Int((box * scale).rounded()), scale: Float(scale), ramp: GrainGPU.ramp(palette.grain(shown.tone)),
-            rows: moves ? 6 : 1, columns: moves ? 8 : 1, rough: shown.status.look == .grain)
+            shape: shape, side: Int((box * scale).rounded()), scale: Float(scale), ramp: GrainGPU.ramp(palette.grain(shown.tone)),
+            rows: moves ? 6 : 1, columns: moves ? 8 : 1, rough: [.failure, .undelivered, .stop].contains(shown.status.symbol))
     }
 }
