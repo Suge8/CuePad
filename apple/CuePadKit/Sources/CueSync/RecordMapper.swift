@@ -5,6 +5,9 @@ import Foundation
 enum RecordMapper {
   static let fileKey = "file"
 
+  /// 已下线的类型：iCloud 里还留着旧记录，整份重拉时照样送来。字段声明在 `CloudKitSchema.retiredTypes`
+  static let retired = ["cueRead", "tags", "cardTags", "probes", "tasks"]
+
   static func table(named recordType: String) -> Table? {
     Table(rawValue: recordType).flatMap { Table.synced.contains($0) ? $0 : nil }
   }

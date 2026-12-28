@@ -6,7 +6,7 @@ import os
 extension SyncCoordinator {
   func applyFetched(_ modifications: [CKRecord], _ deletions: [(id: CKRecord.ID, recordType: String)]) async throws {
     var changes: [RemoteChange] = []
-    for record in modifications where record.recordType != PeerFloor.recordType {
+    for record in modifications where record.recordType != PeerFloor.recordType && !RecordMapper.retired.contains(record.recordType) {
       guard let row = RecordMapper.row(from: record) else {
         report(.unknownType, kind: .incoming, recordType: record.recordType, recordName: record.recordID.recordName)
         continue
@@ -14,7 +14,7 @@ extension SyncCoordinator {
       if row.table == .deliveryRequests { traceArrival(of: record, row) }
       changes.append(.save(row, systemFields: RecordMapper.encodeSystemFields(record), serverAt: record.creationDate))
     }
-    for (id, recordType) in deletions {
+    for (id, recordType) in deletions where !RecordMapper.retired.contains(recordType) {
       guard let table = RecordMapper.table(named: recordType) else {
         report(.unknownType, kind: .incoming, recordType: recordType, recordName: id.recordName)
         continue
