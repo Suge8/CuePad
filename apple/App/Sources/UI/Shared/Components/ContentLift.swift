@@ -21,30 +21,20 @@ import SwiftUI
     func follow(to y: CGFloat, above: CGFloat = 0, rising: CGFloat = 0, glides: Bool) {
         guard let window, let shown else { return }
         let y = max(0, y) - top, drawn = (window.presentation() ?? window).bounds.minY
-        let driven = window.animationKeys()?.contains { $0.hasPrefix("bounds") } ?? false, way = driven ? rising : y - drawn - told - above
+        let driven = window.animationKeys()?.contains { $0.hasPrefix("bounds") } ?? false, way = driven ? rising : y - drawn - mark.told - above
         if abs(shown.minY - y) > 0.5 { stand(at: y) }
-        told = y - drawn
-        if glides { slide(by: way) } else { mark?.anchorPointZ += 1 }
+        mark.told = y - drawn
+        if glides { slide(by: way) } else { mark.jump() }
     }
 
-    /// 这一帧里由这里挪了多少（`place`），怎么过去都已经安排好：一帧里接连来几次，后一次只管自己的。系统挪的不在内。
-    /// 记在垫底那一层的 `zPosition` 上（它什么都不画，前后不影响谁）：和滚动位置一起提交，减去屏上画着的那次就是这一帧的，不用另外认哪一帧。
-    private var told: CGFloat {
-        get { mark.map { $0.zPosition - ($0.presentation() ?? $0).zPosition } ?? 0 }
-        set { if let mark { mark.zPosition = (mark.presentation() ?? mark).zPosition + newValue } }
-    }
-    private var mark: CALayer? { probe.flatMap(layer) }
-
-    /// 这一帧里直接归过位（`follow` 不滑的那种），或它还没画出来过：和屏上画着的不连着了，这一帧里再来的也直接放好。
-    /// 刚打开时一帧里要排好几遍（补上更早的、回复框换成真的），拿屏上画着的去减就是整屏从底下滑上来。认这一帧同 `told`
-    private var jumped: Bool { mark.map { $0.presentation()?.anchorPointZ != $0.anchorPointZ } ?? false }
+    private var mark: Mark { Mark(layer: probe.flatMap(layer)) }
 
     /// 贴着最新、内容在末尾长出来时整段从原处滑上去。
     /// 留在原处的那几块（`Unlifted`：在跑时的角色）在同一次提交里加一段反着的：两段都由渲染端按同一个时钟走，每一帧正好抵掉。
     /// 否决的方案：那一块用 SwiftUI 的动画反着挪——它按主线程这次更新开始的时刻起算，整段上滑按提交的时刻起算，新的一条到的那一拍主线程正忙，
     /// 两条曲线错开几十毫秒，那一块先被带下去一截再回来。
     func slide(by height: CGFloat) {
-        guard height != 0, !jumped, !Motion.reduced, let content, let shown else { return }
+        guard height != 0, !mark.jumped, !carried, !Motion.reduced, let content, let shown else { return }
         let duration = Motion.Glide.duration(screens: abs(height) / shown.height)
         for (view, height) in [(content, height)] + still.allObjects.map({ ($0, -height) }) { trail(height, over: duration, in: view, as: .slide) }
     }
@@ -222,6 +212,9 @@ import SwiftUI
     /// 只管去某一处的那种。末尾长出来的（`slide`）等他拖起来才停：出字时它几乎一直在走，按一下就停的话点什么都点不着，不知不觉也不再跟着最新。
     private lazy var finger = Finger(on: self)
 
+    /// 此刻就在系统的动画里（键盘升降的那次更新）：这次更新里放过去的、排出来的都由它带着走，再添一段就叠了两遍，整段先往回掉一个键盘那么高
+    private var carried: Bool { UIView.inheritedAnimationDuration > 0 }
+
     /// 露着的那一片在内容里的位置，连同页头、回复框底下的
     private var shown: CGRect? { scrollView?.bounds }
     private var window: CALayer? { scrollView?.layer }
@@ -237,7 +230,7 @@ import SwiftUI
 
     private func place(at offset: CGFloat) {
         guard let scrollView else { return }
-        told += offset - scrollView.contentOffset.y
+        mark.told += offset - scrollView.contentOffset.y
         scrollView.contentOffset.y = offset
     }
 
@@ -262,6 +255,7 @@ import SwiftUI
     private var content: UIView? { sequence(first: probe, next: \.?.superview).first { $0?.superview is UIScrollView } ?? nil }
     #else
     private var content: NSView? { probe?.enclosingScrollView?.documentView }
+    private var carried: Bool { false }
 
     /// 露着的那一片在内容里的位置，连同页头底下的
     private var shown: CGRect? { probe?.enclosingScrollView?.contentView.bounds }
@@ -280,7 +274,7 @@ import SwiftUI
         guard let scroll = probe?.enclosingScrollView else { return }
         let y = pixel(offset)
         owed = nil
-        told += y - scroll.contentView.bounds.minY
+        mark.told += y - scroll.contentView.bounds.minY
         scroll.contentView.scroll(to: NSPoint(x: scroll.contentView.bounds.minX, y: y))
         scroll.reflectScrolledClipView(scroll.contentView)
     }
