@@ -24,8 +24,8 @@ nonisolated enum Glyph {
     static let railCard: CGFloat = 13
     static let railTool = Font.system(size: 18)
     #else
-    static let railMark: CGFloat = 12
-    static let railProject: CGFloat = 13
+    static let railMark: CGFloat = 14
+    static let railProject: CGFloat = 14
     static let railCard: CGFloat = 11
     static let railTool = control
     #endif

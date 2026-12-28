@@ -69,7 +69,7 @@ struct RailTools: View {
         }
         .padding(.leading, RailTool.lead)
         // 额度那颗自己两侧各有一档内边距：让出它，数字的右沿与上面各行的对齐
-        .padding(.trailing, RowMetrics.bleed - Spacing.item)
+        .padding(.trailing, RowMetrics.bleed - Spacing.item + Chrome.railEdge)
         .frame(height: Chrome.control)
         #if os(iOS)
         .dynamicTypeSize(...FloatingHeaderLayout.largestType)

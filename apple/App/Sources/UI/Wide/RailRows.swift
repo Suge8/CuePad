@@ -14,6 +14,7 @@ struct RailLine<Lead: View, Rest: View>: View {
             HStack(spacing: Spacing.glyph) { rest }
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.trailing, Chrome.railEdge)
         .frame(height: height)
         .contentShape(.rect)
     }
@@ -64,7 +65,8 @@ struct RailHome: View {
         HStack(spacing: Spacing.item) {
             tile(Text(verbatim: cue.name), selected: workspace.cueVisible) { workspace.toggleCue() } content: {
                 CueAvatar(cue.beat, size: .card, plate: false, cue: cue).relaySpot(cue: workspace.cueVisible ? nil : .entry)
-                    .cornerDot { CueDot() }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(alignment: .topTrailing) { CueDot().padding(Spacing.group + Spacing.hair) }
             }
             tile(Text("进展"), selected: workspace.shownPane == .progress) { workspace.selectPane(.progress) } content: {
                 Image(.task).font(Glyph.at(Self.glyph)).foregroundStyle(palette.signature)
@@ -94,7 +96,7 @@ struct RailHome: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private static let height: CGFloat = 88
+    private static let height: CGFloat = 76
     private static let glyph: CGFloat = 30
 }
 
@@ -156,7 +158,7 @@ struct RailSessions: View, Equatable {
         let cap = waitingCap.flatMap { cards.count > $0 + 1 ? $0 : nil }
         let motion = Motion.nudge
         ScrollView {
-            VStack(spacing: Chrome.groupGap) {
+            VStack(spacing: Spacing.block) {
                 if !rows.waiting.isEmpty {
                     // 浮着的那一条里卡没有投影，挨得近了连成一片
                     VStack(spacing: afloat ? Spacing.item : Spacing.tight) {
@@ -297,6 +299,6 @@ private struct RailHeadInset: ViewModifier {
     @Environment(\.afloat) private var afloat
 
     func body(content: Content) -> some View {
-        content.padding(.leading, afloat ? (Chrome.icon - Glyph.railProject) / 2 : 0)
+        content.padding(.horizontal, afloat ? Chrome.railEdge : 0)
     }
 }

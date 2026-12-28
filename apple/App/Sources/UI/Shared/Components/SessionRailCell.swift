@@ -146,12 +146,13 @@ struct RailWaitCard: View, Equatable {
     /// 浮着的那一条里卡的两边伸到与选中行的底同宽（`RowMetrics.bleed`）：没有板托着，卡比它底下那行的底窄一圈像没对齐。
     /// 伸出去的那一圈就是卡的内边距，行尾与卡外各行同列；会话条的板上卡不伸。
     fileprivate static func outset(_ afloat: Bool) -> CGFloat { afloat ? RowMetrics.bleed : 0 }
+    static let edge = RowMetrics.bleed + Chrome.railEdge
     fileprivate static func inset(_ afloat: Bool) -> CGFloat { afloat ? 0 : Spacing.item }
     /// 名字那一行的左端、半高处从卡的左上角往里多远（浮着的那一条里；会话条都是浮着的）
-    static let titleSpot = CGPoint(x: RowMetrics.bleed, y: RowMetrics.bleed + RowMetrics.height / 4)
+    static let titleSpot = CGPoint(x: edge, y: edge + RowMetrics.height / 4)
 
     private var card: some View {
-        let edge = Self.inset(afloat) + Self.outset(afloat)
+        let edge = Self.edge
         return Face(items: items, selected: selected, yields: finishing != nil, open: open)
             .rowContainer(RoundedRectangle(cornerRadius: Radius.card, style: .continuous), padding: edge)
             .modifier(CardSurface(afloat: afloat))
@@ -164,8 +165,9 @@ struct RailWaitCard: View, Equatable {
     }
 
     /// 底下给浪留的空，与浪自己多高
-    private static let shore: CGFloat = 16
-    private static let waves: CGFloat = 46
+    static let style = Int((try? String(contentsOfFile: "/tmp/railwave", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") ?? 1
+    private static let shore: CGFloat = [8, 10, 10, 2, 8][style]
+    private static let waves: CGFloat = [28, 40, 34, 58, 30][style]
 
     /// 卡上写的字与底下的浪，不带纸与点按：卡收成一行落下去的那一份（`RailTrips`）画的也是它。
     struct Face: View {
@@ -180,7 +182,7 @@ struct RailWaitCard: View, Equatable {
 
         var body: some View {
             let first = items[0], project = workspace.catalog?.project(first.session.projectID ?? Project.defaultID)
-            let edge = RailWaitCard.inset(afloat) + RailWaitCard.outset(afloat)
+            let edge = RailWaitCard.edge
             VStack(alignment: .leading, spacing: Spacing.tight) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                     Text(verbatim: first.name.title)
@@ -204,7 +206,7 @@ struct RailWaitCard: View, Equatable {
             }
             .padding(edge).padding(.bottom, RailWaitCard.shore)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .waves(first.shown, of: first.session.id, radius: Radius.card, depth: RailWaitCard.waves)
+            .waves(first.shown, of: first.session.id, radius: Radius.card, depth: RailWaitCard.waves, style: RailWaitCard.style)
         }
     }
 }
@@ -219,17 +221,20 @@ private struct RailAskLine: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
             if leads, let project { ProjectGlyph(project: project, size: Glyph.railCard).padding(.horizontal, -ProjectGlyph.margin / 2) }
-            Text(verbatim: line).foregroundStyle(palette.ink3).multilineTextAlignment(.leading)
+            Text(line).foregroundStyle(palette.ink3).multilineTextAlignment(.leading)
             Spacer(minLength: Spacing.item)
             // 头一件的在时间旁边
             if !leads { AgentMark(session: item.session, font: Typography.railNote, named: false).readerHidden(true) }
         }
         .font(Typography.railNote)
-        .lineLimit(2).truncationMode(.head)
+        .lineLimit(1).truncationMode(.tail)
     }
 
-    /// 一步那一行：它问你的那句（放不下截的是末行的开头：等你定什么多半在句尾）；没有话可写时（出错、中断）写步骤名，再没有写项目名，行不空着。
-    private var line: String { item.ask ?? item.name.step ?? project?.shownName ?? "" }
+    /// 只写一样东西：它等你什么。问了你的、有新回复的写那句话；没有话的（出错、被打断）写出了什么事，同看板。
+    /// 写不出就退到项目名的那版，一列里有的是问题、有的是「默认」，被问“怎么样设计才合理”；是哪个项目只由图标说。
+    private var line: AttributedString {
+        item.ask.map { AttributedString($0) } ?? item.shown.sentence(leads ? nil : item.name.step, tint: item.shown.labelTint(palette), bold: Typography.railHead)
+    }
 }
 
 /// 等你的卡里第二件起的那一行：点它进自己的会话，悬停、按下的底只在这一行。

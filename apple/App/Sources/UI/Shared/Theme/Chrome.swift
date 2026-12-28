@@ -19,6 +19,8 @@ enum Chrome {
     static let rail: CGFloat = 256
     static let icon: CGFloat = 20
     static var row: CGFloat { RowMetrics.height }
+    /// 会话条里字与图形的两条竖线离行的两头多远：项目图标在它那一列里居中，两边各空出来的一截。标题、卡里的字、行尾的数都落在这两条线上
+    static var railEdge: CGFloat { (icon - Glyph.railProject) / 2 }
     static let groupHeader: CGFloat = 28
     static let pad = Spacing.tight
     static let groupGap = Spacing.group

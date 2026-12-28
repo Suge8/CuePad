@@ -44,8 +44,10 @@ struct Palette {
         let whole = depth == .thick || highContrast ? 0.88 : dark ? 0.82 : 0.66
         return paperLit.opacity(1 - pow(1 - whole, 1 / Double(coats)))
     }
-    var veilGlass: Color { desk.opacity(dark ? 0.72 : 0.6) }
-    /// 蒙在糊开的天上的薄雾（`SkyHaze`）：比手机侧栏那层（`veilGlass`）薄，窗口里要认得出还是那片天。
+    /// 侧栏底下糊开的天有多亮（Oklab 的明度，0 黑 1 白）：不管哪一段天、哪张图，都收进这一段，只留它的色相与深浅起伏。
+    /// 字的颜色是照这一段定的，淡墨与带色的数压在哪儿都够 4.5:1。只蒙一层固定厚薄的雾时，浅色外观的夜里淡墨 3.5:1、「等你」的橙 1.9:1。
+    var haze: SIMD2<Float> { dark ? [0.14, highContrast ? 0.3 : 0.4] : [highContrast ? 0.93 : 0.885, 0.955] }
+    /// iPad 状态栏那一条、外观小样里蒙在天上的薄雾
     var skyVeil: Color { desk.opacity(highContrast ? 0.75 : dark ? 0.4 : 0.52) }
 
 

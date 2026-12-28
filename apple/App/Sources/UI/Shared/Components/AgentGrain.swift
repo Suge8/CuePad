@@ -50,6 +50,7 @@ private struct GrainMark: View {
     let side: CGFloat
     let announces: Bool
     @Environment(\.palette) private var palette
+    @Environment(\.afloat) private var afloat
     @Environment(\.displayScale) private var scale
     @ScaledMetric private var type: CGFloat = 1
 
@@ -70,10 +71,18 @@ private struct GrainMark: View {
             .alignmentGuide(.firstTextBaseline) { [box] in $0[VerticalAlignment.center] + box * Self.midline }
     }
 
+    /// 侧栏直接压在天上，浅色的天比纸暗得多：淡的两档融进去看不见，换成往墨里压的两档
+    private var ramp: [Color] {
+        let ramp = palette.grain(shown.tone)
+        guard afloat, !palette.dark else { return ramp }
+        let deep = ramp[3].mix(with: palette.ink, by: shown.tone == .quiet ? 0.4 : 0)
+        return [ramp[2], deep, deep.mix(with: palette.ink, by: 0.08), deep.mix(with: palette.ink, by: 0.22)]
+    }
+
     private func sheet(_ box: CGFloat) -> GrainGPU.Mark {
         let moves = shown.status.sweep != nil
         return GrainGPU.Mark(
-            shape: shape, side: Int((box * scale).rounded()), scale: Float(scale), ramp: GrainGPU.ramp(palette.grain(shown.tone)),
+            shape: shape, side: Int((box * scale).rounded()), scale: Float(scale), ramp: GrainGPU.ramp(ramp),
             rows: moves ? 6 : 1, columns: moves ? 8 : 1, rough: [.failure, .undelivered, .stop].contains(shown.status.symbol))
     }
 }

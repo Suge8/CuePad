@@ -42,9 +42,9 @@ struct BoardNow: View {
 
 extension SessionShown {
     /// 状态字后面接着那一句，连成一段一起换行。
-    @MainActor func sentence(_ said: String?, tint: Color) -> AttributedString {
+    @MainActor func sentence(_ said: String?, tint: Color, bold: Font = TaskMetrics.captionBold) -> AttributedString {
         var word = AttributedString(label)
-        word.font = TaskMetrics.captionBold
+        word.font = bold
         word.foregroundColor = tint
         return said.map { word + AttributedString("  " + $0) } ?? word
     }

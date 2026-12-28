@@ -57,7 +57,7 @@ struct RailProjectRow: View, Equatable {
                 Spacer(minLength: Spacing.item)
                 if running > 0 {
                     HStack(spacing: Spacing.glyph) {
-                        StateSign(shown: SessionShown(status: .working(.thinking)), side: Glyph.railMark + 4)
+                        StateSign(shown: SessionShown(status: .working(.thinking)), side: Glyph.railMark)
                         Text(running, format: .number).font(Typography.railNote).foregroundStyle(palette.ink3)
                     }
                     .opacity(RailInput.touch || !hovering ? 1 : 0)
