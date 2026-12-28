@@ -88,6 +88,7 @@ using namespace metal;
 
 struct Wave {
     float2 size;     // 卡的宽高（点）
+    float depth;     // 浪占底下多高（点）
     float grain;     // 一点几粒
     float moment;    // 秒
     uint words;
@@ -136,10 +137,10 @@ static float3 shade(constant float4 *ramp, float tone) {
 
 vertex float4 sheet(uint id [[vertex_id]]) { return float4(float2(id & 1, id >> 1) * 4.0 - 1.0, 0.0, 1.0); }
 
-// 一道浪的脊在多高（点，从上沿数）：长短不一的几列波，快慢、方向各不同，叠起来形状一直在变，不是一张图在平移
-static float ridge(float x, float t, float height, float phase) {
+// 一道浪的脊抬起多高（占浪高几成）：长短不一的几列波，快慢、方向各不同，叠起来形状一直在变，不是一张图在平移
+static float ridge(float x, float t, float phase) {
     float lift = 0.105 * sin(x / 46.0 - t * 1.25 + phase) + 0.05 * sin(x / 25.0 + t * 0.9 + phase * 2.3) + 0.045 * sin(x / 88.0 - t * 0.55 - phase);
-    return height * lift * (0.85 + 0.35 * sin(t * 0.7 + phase + x / 120.0));
+    return lift * (0.85 + 0.35 * sin(t * 0.7 + phase + x / 120.0));
 }
 
 // 贴着脊最浓，脊上面很快散进纸色，脊底下留着一片淡的
@@ -151,15 +152,16 @@ static float glow(float y, float ridge, float reach, float rest) {
 fragment float4 wave(float4 position [[position]], constant Wave &w [[buffer(0)]], constant float4 *words [[buffer(1)]], constant float4 *ramp [[buffer(2)]]) {
     // 颗粒待在原地，动的是照在上面的光
     float2 cell = floor(position.xy), p = (cell + 0.5) / w.grain;
-    // 卡再高，浪也贴着底，不跟着拉高
-    float t = w.moment, high = min(w.size.y, 160.0), y = p.y - (w.size.y - high) + 9.0 * (noise(p / 38.0 + float2(-t * 0.25, t * 0.12)) - 0.5);
-    float back = 2.3 * glow(y, high * 0.70 - ridge(p.x + 60.0, t * 0.8, high, 2.4), 30.0, 0.45);
-    float front = 3.8 * glow(y, high * 0.85 - ridge(p.x, t, high, 0.0), 27.0, 0.5);
+    // 浪矮下来时，脊的粗细与散开的那一截收得慢些：按比例收就细成一条线
+    float t = w.moment, fine = sqrt(w.depth / 150.0);
+    float y = p.y - (w.size.y - w.depth) + 9.0 * fine * (noise(p / 38.0 + float2(-t * 0.25, t * 0.12)) - 0.5);
+    float back = 2.3 * glow(y, w.depth * (0.70 - ridge(p.x + 60.0, t * 0.8, 2.4)), 30.0 * fine, 0.45);
+    float front = 3.8 * glow(y, w.depth * (0.85 - ridge(p.x, t, 0.0)), 27.0 * fine, 0.5);
     float tone = max(back, front);
 
     float away = 1e3;
     for (uint k = 0; k < w.words; k++) away = join(away, box(p, words[k]));
-    tone -= 3.1 * exp(-max(away, 0.0) / 15.0);
+    tone -= 3.1 * exp(-max(away, 0.0) / (15.0 * fine));
 
     tone += speck(cell) * (0.62 + 0.3 * smoothstep(0.0, 2.0, tone));
     return float4(shade(ramp, clamp(tone, 0.0, 3.9999)), 1.0);

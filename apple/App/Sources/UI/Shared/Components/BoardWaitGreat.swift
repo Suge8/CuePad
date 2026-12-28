@@ -28,12 +28,7 @@ struct BoardWaitGreat: View {
                     .background { Color.clear.paper(cornerRadius: Radius.field, lifted: true).stacked(.sheet) }
             } else {
                 words(shown).padding(.horizontal, Spacing.panel)
-                    .backgroundPreferenceValue(Text.LayoutKey.self) { texts in
-                        GeometryReader { card in
-                            StateGrain(shown: shown, words: texts.flatMap { text in text.layout.map { $0.typographicBounds.rect.offsetBy(card[text.origin]) } }, radius: Radius.field)
-                        }
-                    }
-                    .paper(cornerRadius: Radius.field)
+                    .waves(shown, of: ask.session.id, radius: Radius.field).paper(cornerRadius: Radius.field)
             }
         }
         .contentShape(.rect(cornerRadius: Radius.field))
@@ -78,8 +73,4 @@ struct BoardWaitGreat: View {
         .lineSpacing(Typography.lineSpacing)
         .multilineTextAlignment(.leading)
     }
-}
-
-private extension CGRect {
-    func offsetBy(_ origin: CGPoint) -> CGRect { offsetBy(dx: origin.x, dy: origin.y).integral }
 }

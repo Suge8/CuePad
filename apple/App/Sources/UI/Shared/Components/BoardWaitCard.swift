@@ -2,13 +2,15 @@ import CueStore
 import SwiftUI
 
 /// 等你列一件任务一张卡（`TaskBoard.Held`）：标题是任务名，它在问你的每一步一块（步骤名、问的那句），块与块之间一道发丝线；
-/// 别的步骤还在跑时，最后一块写一行"那一步 · 在做什么"。最先等你的那一步是什么状态，卡沿就透什么光（`StateGlow`），
-/// 状态不另写字：卡沿的颜色与它在这一列已经说了，读屏照念；没有话可写的（出错、中断）写状态。点卡进最先等你的那一步，点其余的块进各自的会话。
+/// 别的步骤还在跑时，最后一块写一行"那一步 · 在做什么"。最先等你的那一步是什么状态，底下就起什么颜色的浪（`StateGrain`），
+/// 状态不另写字：浪的颜色与它在这一列已经说了，读屏照念；没有话可写的（出错、中断）写状态。点卡进最先等你的那一步，点其余的块进各自的会话。
 /// `great`：占住一大块时（总览里横着翻的、Cue 举着的）只写最先等你的那一步（`BoardWaitGreat`），整张卡是一颗钮。
 struct BoardWaitCard: View {
     let held: TaskBoard.Held
     var project: Project?
     var great = false
+    /// 一列里只有最前面那张在问你的起浪，别的停着
+    var leads = true
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
@@ -16,13 +18,13 @@ struct BoardWaitCard: View {
             if great {
                 BoardWaitGreat(ask: held.asks[0], since: held.session.stateSince)
             } else {
-                VStack(alignment: .leading, spacing: BoardCardMetrics.footGap) {
-                    BoardWaitFace(held: held)
-                    BoardWaitFoot(held: held, project: project)
-                }
+                BoardWaitFace(held: held, project: project)
                 // 列量完高又照那个高提一次，竖排把它平分给几块：要两行的那句只分到一行、截掉开头，卡底下空出一截
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.vertical, BoardCardMetrics.pad).boardCard(lit: workspace.shown(held.asks[0].agent))
+                .padding(.vertical, BoardCardMetrics.pad).padding(.bottom, BoardCardMetrics.shore)
+                .padding(.horizontal, TaskMetrics.cardPadding)
+                .waves(workspace.shown(held.asks[0].agent), of: held.session.id, radius: Radius.card, depth: BoardCardMetrics.waves, moves: leads)
+                .paper(cornerRadius: Radius.card).contentShape(.rect(cornerRadius: Radius.card))
                 .rowContainer(RoundedRectangle(cornerRadius: Radius.card), padding: TaskMetrics.cardPadding)
             }
         }
@@ -75,12 +77,24 @@ struct BoardWaitCard: View {
     #endif
 }
 
+/// 够宽时右边一列对齐：上面是哪家 Agent、等了多久，下面是哪个项目，左边的字到它跟前换行；
+/// 窄了（iPad 并排的几列）标题会被挤得只剩几个字，时间与项目落到最底下一行。
 private struct BoardWaitFace: View {
     let held: TaskBoard.Held
+    let project: Project?
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
+    @ScaledMetric(relativeTo: .footnote) private var roomy = BoardCardMetrics.roomy
 
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            arranged(beside: true).frame(minWidth: roomy, idealWidth: roomy, maxWidth: .infinity, alignment: .leading)
+            arranged(beside: false).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .contentShape(.rect)
+    }
+
+    private func arranged(beside: Bool) -> some View {
         VStack(alignment: .leading, spacing: BoardCardMetrics.footGap) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
@@ -88,11 +102,18 @@ private struct BoardWaitFace: View {
                     BoardCardTitle(held.agent.name(at: workspace.services.speech).title).foregroundStyle(palette.ink)
                 }
                 .font(Typography.bodyStrong).emphasis(.regular).frame(maxWidth: .infinity, alignment: .leading)
-                AgentMark(session: held.session, font: TaskMetrics.caption, named: false)
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.glyph) {
+                    AgentMark(session: held.session, font: TaskMetrics.caption, named: false)
+                    if beside { waited }
+                }
+                .fixedSize()
             }
             ForEach(Array(held.asks.enumerated()), id: \.element.id) { index, ask in
                 if index == 0 {
-                    BoardWaitAsk(ask: ask)
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
+                        BoardWaitAsk(ask: ask)
+                        if beside, let project { BoardProjectTag(project: project).fixedSize() }
+                    }
                 } else {
                     BoardRule()
                     BoardLink(to: ask.session, role: .part) { BoardWaitAsk(ask: ask) }
@@ -104,9 +125,21 @@ private struct BoardWaitFace: View {
                     BoardLink(to: agent.state, role: .part) { BoardWaitAside(agent: agent) }
                 }
             }
+            if !beside {
+                BoardFoot(glyph: BoardCardMetrics.footGlyph) {
+                    if let project { BoardProjectTag(project: project) } else { Color.clear.frame(width: 0) }
+                    waited.fixedSize().frame(maxWidth: .infinity, alignment: .trailing)
+                }
+                .boardFootHeight(BoardCardMetrics.vitals)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(.rect)
+    }
+
+    private var waited: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.glyph) {
+            MacOffMark(session: held.session)
+            TimeSpent(clock: .waiting(since: held.session.stateSince)).font(TaskMetrics.caption).lineLimit(1)
+        }
     }
 }
 
@@ -132,7 +165,7 @@ private struct BoardWaitAsk: View {
         return shown.sentence(nil, tint: shown.labelTint(palette))
     }
 
-    private static let lines = 2
+    private static let lines = 3
 }
 
 /// 这件任务别的步骤还在跑：一行小字，步骤名在前，行尾是它此刻的状态（同进行中卡上的状态字）；窄得放不下时状态落到下一行。
@@ -148,14 +181,17 @@ private struct BoardWaitAside: View {
             if let step = agent.name(at: workspace.services.speech).step {
                 let name = Text(verbatim: step).foregroundStyle(palette.ink2), word = BoardWord(pulse: pulse).fixedSize()
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
-                    if let shown = pulse.shown { StateDot(shown: shown) }
+                    if let shown = pulse.shown { AgentGrain(agent: agent.state.agent, shown: shown, side: 13) }
                     ViewThatFits(in: .horizontal) {
                         HStack(alignment: .firstTextBaseline, spacing: 0) { name; Spacer(minLength: Spacing.item); word }
                         VStack(alignment: .leading, spacing: Spacing.hair) { name; word }
                     }
                 }
             } else {
-                BoardNow(pulse: pulse, said: SessionProgress.said(of: agent.state))
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
+                    if let shown = pulse.shown { AgentGrain(agent: agent.state.agent, shown: shown, side: 13) }
+                    BoardNow(pulse: pulse, said: SessionProgress.said(of: agent.state))
+                }
             }
         }
         .font(TaskMetrics.caption)
@@ -180,23 +216,5 @@ struct MacOffMark: View {
         if let off = MacUnreachable(session, at: services.speech) {
             Image(.mac).font(Glyph.small).foregroundStyle(palette.ink3).iconLabel(off.title).transition(.opacity)
         }
-    }
-}
-
-private struct BoardWaitFoot: View {
-    let held: TaskBoard.Held
-    let project: Project?
-
-    var body: some View {
-        BoardFoot(glyph: BoardCardMetrics.footGlyph) {
-            if let project { BoardProjectTag(project: project) } else { Color.clear.frame(width: 0) }
-            HStack(spacing: Spacing.glyph) {
-                MacOffMark(session: held.session)
-                TimeSpent(clock: .waiting(since: held.session.stateSince)).lineLimit(1).fixedSize()
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
-        }
-        .font(TaskMetrics.caption)
-        .boardFootHeight(BoardCardMetrics.vitals)
     }
 }

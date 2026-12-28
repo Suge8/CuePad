@@ -17,10 +17,8 @@ struct BoardLine: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-            if let shown = pulse.shown, let agent = pulse.session?.agent.known {
-                AgentGrain(agent: agent, shown: shown, side: Self.mark)
-            } else if let shown = pulse.shown {
-                StateDot(shown: shown, side: Self.mark)
+            if let shown = pulse.shown, let session = pulse.session {
+                AgentGrain(agent: session.agent, shown: shown, side: Self.mark)
             } else {
                 Color.clear.frame(width: Self.mark, height: 1)
             }
@@ -31,7 +29,7 @@ struct BoardLine: View {
                     Spacer(minLength: Spacing.tight)
                     if let clock = pulse.shown?.clock { TimeSpent(clock: clock).font(Typography.secondary).fixedSize() }
                 }
-                if told { BoardNow(pulse: pulse, said: said, marked: false) }
+                if told { BoardNow(pulse: pulse, said: said, lines: 1) }
             }
             .padding(.vertical, Spacing.tight)
         }

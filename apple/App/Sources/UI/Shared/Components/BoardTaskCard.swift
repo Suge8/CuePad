@@ -36,7 +36,7 @@ struct BoardTaskCard: View {
         VStack(alignment: .leading, spacing: 0) {
             if column == .done, let shot = item.shot { shown(shot, hero: true).padding(.top, TaskMetrics.cardPadding) }
             VStack(alignment: .leading, spacing: BoardCardMetrics.footGap) {
-                head(ink: titleInk(resting: pulse.tier == .resting && advancing))
+                head(pulse, ink: titleInk(resting: pulse.tier == .resting && advancing))
                 if advancing, pulse.speaks || pulse.shown?.isOffline == false || note != nil { BoardNow(pulse: pulse, said: note) }
                 BoardFoot(glyph: BoardCardMetrics.footGlyph) {
                     if let project { BoardProjectTag(project: project) } else { Color.clear.frame(width: 0) }
@@ -50,9 +50,10 @@ struct BoardTaskCard: View {
         .boardRescue(advancing ? item.agent?.state : nil)
     }
 
-    /// 在跑的标题大一档，说到哪了在它底下单独一块（`BoardNow`）；待办、做完的收紧，那一句跟着标题。
-    private func head(ink: Color) -> some View {
+    /// 在跑的标题大一档，前面是填着状态的 Agent 图标（`AgentGrain`），说到哪了在它底下单独一块（`BoardNow`）；待办、做完的收紧，那一句跟着标题，图标在行尾。
+    private func head(_ pulse: BoardPulse, ink: Color) -> some View {
         HStack(alignment: advancing ? .firstTextBaseline : .top, spacing: Spacing.item) {
+            if let shown = pulse.shown, let session = pulse.session { AgentGrain(agent: session.agent, shown: shown) }
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
                     if task.isPinned { BoardPin() }
@@ -65,7 +66,7 @@ struct BoardTaskCard: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let session = item.agent?.state { AgentMark(session: session, font: TaskMetrics.caption, named: false) }
+            if !advancing, let session = item.agent?.state { AgentMark(session: session, font: TaskMetrics.caption, named: false) }
             if column != .done, let shot = item.shot { shown(shot) }
         }
     }

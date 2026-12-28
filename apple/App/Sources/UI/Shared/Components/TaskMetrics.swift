@@ -53,8 +53,15 @@ enum BoardCardMetrics {
     #endif
     static var footGlyph: CGFloat { TaskMetrics.cardGlyph + ProjectGlyph.margin }
     static let compactPad: CGFloat = 10
-    /// 等你的卡左沿那道光（`StateGlow`）多宽，字从它里面起
-    static let glow: CGFloat = 30
+    /// 等你的卡里至少多宽，时间与项目才放右边
+    #if os(macOS)
+    static let roomy: CGFloat = 168
+    #else
+    static let roomy: CGFloat = 220
+    #endif
+    /// 等你的卡底下给浪（`StateGrain`）留的空，与浪自己多高：浪尖漫到最后一行字的两旁
+    static let shore: CGFloat = 26
+    static let waves: CGFloat = 58
     nonisolated static func lines(_ typeSize: DynamicTypeSize) -> Int { typeSize.isAccessibilitySize ? 3 : 2 }
     static let tagMax: CGFloat = 104
 }

@@ -21,12 +21,13 @@ private struct DotColumn: View {
     private static let sides: [CGFloat] = [10, 12, 14, 16, 18, 20]
     private static let zoom: CGFloat = 3
     private static let pitch: CGFloat = 64
+    private static let card = UUID()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
                 ForEach([SessionShown.Status.asking, .awaitsReply], id: \.self) { status in
-                    StateGrain(shown: SessionShown(status: status), words: [CGRect(x: 20, y: 20, width: 84, height: 18), CGRect(x: 196, y: 20, width: 84, height: 18), CGRect(x: 20, y: 46, width: 128, height: 28)], radius: Radius.field)
+                    StateGrain(shown: SessionShown(status: status), words: [CGRect(x: 20, y: 20, width: 84, height: 18), CGRect(x: 196, y: 20, width: 84, height: 18), CGRect(x: 20, y: 46, width: 128, height: 28)], radius: Radius.field, card: Self.card)
                         .frame(width: 300, height: 148)
                 }
             }
@@ -37,7 +38,7 @@ private struct DotColumn: View {
                     row(Text(verbatim: name).foregroundStyle(shown.labelTint(palette))) { side in
                         StateDot(shown: shown, side: side).scaleEffect(Self.zoom)
                     }
-                    ForEach([AgentKind.pi, .claudeCode, .codex, .opencode, .grok], id: \.self) { AgentGrain(agent: $0, shown: shown, side: 17) }
+                    ForEach([AgentKind.pi, .claudeCode, .codex, .opencode, .grok], id: \.self) { AgentGrain(agent: .known($0), shown: shown, side: 17) }
                 }
             }
         }

@@ -4,13 +4,11 @@ import SwiftUI
 struct BoardNow: View {
     let pulse: BoardPulse
     let said: String?
-    /// 前面画不画状态记号：总览里它在名字那一行（`BoardLine`）
-    var marked = true
+    var lines = 2
     @Environment(\.palette) private var palette
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
-            if marked, let shown = pulse.shown { StateDot(shown: shown) }
             if let handoff = pulse.handoff {
                 BoardWord(pulse: pulse).layoutPriority(1)
                 HandoffLine(handoff: handoff).foregroundStyle(palette.ink2)
@@ -28,14 +26,14 @@ struct BoardNow: View {
             }
         }
         .font(TaskMetrics.caption)
-        .lineLimit(marked ? 2 : 1)
+        .lineLimit(lines)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentTransition(.opacity)
         .animation(Motion.fade, value: said)
         .readerHidden(true)
     }
 
-    /// 在跑时网点与卡沿的流光已经说了在跑，只写做到哪了。
+    /// 在跑时图标与卡沿的流光已经说了在跑，只写做到哪了。
     private var sentence: AttributedString {
         guard let shown = pulse.shown, !shown.isOffline, pulse.speaks || !pulse.isRunning || said == nil else { return AttributedString(said ?? "") }
         return shown.sentence(said, tint: pulse.tint(palette))
