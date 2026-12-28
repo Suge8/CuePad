@@ -29,6 +29,8 @@ public struct HistoryCheckpoint: Sendable, Codable, Equatable {
     var held: Held?
     /// dsh 的收件箱（`DshHistory`）
     var inbox: Inbox?
+    /// 他按下的 `/goal …`，目标还没开始做（`DshHistory`）
+    var goal: String?
     var cache = CacheTrack()
     /// 读到现在有几行读不懂（`History.Transcript.unreadable`）：索引器据此在诊断里记一笔
     public internal(set) var unreadable = 0

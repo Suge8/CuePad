@@ -110,8 +110,10 @@ struct RealDshTests {
             try await eventually("记下歇过了") { log.settles > 0 }
             #expect(log.settles == 1 && rig.bridge.session(id: id)?.turnOpener == goal && rounds("MEET-IT") > 3, "\(log.states)")
 
-            // 长活里模型自己建目标（dsh 的工具说明叫它这么做），他只说了一句普通的话
-            let second = rig.fake.gate()
+            // 长活里模型自己建目标（dsh 的工具说明叫它这么做），他只看过一眼目标、说了一句普通的话
+            try await rig.bridge.command("/goal", in: id)
+            try await eventually("看过了") { rig.bridge.session(id: id)?.state == .settled }
+            let second = rig.fake.gate(), job = ChangeLog(rig.bridge)
             defer { second.openForever() }
             resolve("KEEP-AT-IT", as: ["action": "complete"], closing: "ALL-DONE", second: .held(second, then: .say("still going")))
             rig.fake.on("A-LONG-JOB", times: 1, .call("create_goal", ["objective": "KEEP-AT-IT"]))
@@ -120,8 +122,8 @@ struct RealDshTests {
             #expect(rig.bridge.session(id: id)?.state.isWorking == true)
             second.openForever()
             try await rig.settled(id, replying: "ALL-DONE")
-            try await eventually("记下歇过了") { log.settles > 1 }
-            #expect(log.settles == 2 && rounds("KEEP-AT-IT") > 3, "\(log.states)")
+            try await eventually("记下歇过了") { job.settles > 0 }
+            #expect(job.settles == 1 && rounds("KEEP-AT-IT") > 3, "\(job.states)")
 
             resolve("NEEDS-A-KEY", as: ["action": "blocked", "blocked_reason": "no key for the registry"], closing: "BLOCKED")
             try await rig.bridge.command("/goal NEEDS-A-KEY", in: id)
@@ -137,7 +139,11 @@ struct RealDshTests {
             try await rig.settled(id, replying: "NEXT")
             let done = rounds("NEVER-MET")
             await quietPeriod(.seconds(1))
-            #expect(rounds("NEVER-MET") == done && rig.bridge.session(id: id)?.state == .settled, "说了话，目标不再自己接着做")
+            let session = try #require(rig.bridge.session(id: id))
+            #expect(rounds("NEVER-MET") == done && session.state == .settled, "说了话，目标不再自己接着做")
+            // 他定的目标在对话里就是他说的那句，这一轮从它算起（曾看不见，用时从更早的一句算）；模型自己定的、没开轮的命令不算
+            let said = try rig.messages(session).filter { $0.role == .known(.user) }.map(\.text)
+            #expect(said == ["/goal MEET-IT", "A-LONG-JOB", "/goal NEEDS-A-KEY", "Reply with exactly the word SKIPPED.", "/goal NEVER-MET", "Reply with exactly the word NEXT."])
         }
     }
 
