@@ -9,7 +9,8 @@ import Testing
 extension RealDshTests {
     enum GoalCut: CaseIterable { case spokenAtOnce, spokenWhileItWaits, stoppedWhileItWaits }
 
-    /// 目标自己一轮接一轮往下做。刚定下、还没开始时说了别的，歇在两轮之间等子代理时说了话、按了停止：都到此为止，不再开下一轮
+    /// 目标自己一轮接一轮往下做。刚定下、还没开始时说了别的，歇在两轮之间等子代理时说了话、按了停止：都到此为止，不再开下一轮。
+    /// 停下之后让它接着做，照样开始（曾一直显示在思考，却没有动静）
     @Test(arguments: GoalCut.allCases) func aGoalGoesNoFurtherOnceYouSpeakOrStop(_ cut: GoalCut) async throws {
         try await withDshRig { rig in
             let id = try await rig.open("token-goal-cut"), pid = try #require(rig.bridge.session(id: id)).pid, child = rig.fake.gate()
@@ -34,8 +35,11 @@ extension RealDshTests {
             child.openForever()
             if cut == .spokenWhileItWaits { try await rig.settled(id, replying: "CHILD-REPORT") }
             await quietPeriod(.milliseconds(500))
-            let rounds = Set(rig.asks.flatMap { $0.prompt.matches(of: /Round: (\d+)\//).map { String($0.output.1) } })
-            #expect(rounds == (cut == .spokenAtOnce ? [] : ["1"]) && rig.bridge.session(id: id)?.state == .settled)
+            @MainActor func rounds() -> Set<String> { Set(rig.asks.flatMap { $0.prompt.matches(of: /Round: (\d+)\//).map { String($0.output.1) } }) }
+            #expect(rounds() == (cut == .spokenAtOnce ? [] : ["1"]) && rig.bridge.session(id: id)?.state == .settled)
+            guard cut == .stoppedWhileItWaits else { return }
+            try await rig.say("/goal resume", to: id)
+            try await eventually("下一轮开始了") { rounds().contains("2") }
         }
     }
 
@@ -96,6 +100,57 @@ extension RealDshTests {
             try await working.reached()
             let asked = try #require(rig.asks.first)
             #expect(rig.asks.count == 1 && asked.said.joined().contains(/DO-IT[\s\S]*TASK-CHANGED[\s\S]*KEEP-AT-IT/) && asked.images.count == 1, "\(rig.asks.map { $0.said.joined().suffix(300) })")
+        }
+    }
+
+    /// 他说的一句（带着图）、任务改了的提醒它还没读到，他又定了目标，而派出的子代理还在干，dsh 等它交回才开始目标：这些也等到那时和目标一起看，
+    /// 不跟着子代理交回的结果先交给它（曾这样，它还不知道新目标就照旧的做了）
+    @Test func whatItHadNotReadWaitsForTheGoal() async throws {
+        try await withDshRig { rig in
+            try rig.holdsEveryStep()
+            let id = try await rig.open("token-waits-for-goal"), child = rig.fake.gate(), working = rig.fake.gate()
+            defer { for gate in [child, working] { gate.openForever() } }
+            rig.fake.on("HAND-IT-OUT", .call("subagent", ["description": "Check", "prompt": "THE-CHILD"]), .say("waiting"))
+            rig.fake.on("THE-CHILD", .held(child, then: .say("CHILD-REPORT")))
+            rig.fake.on("CHILD-REPORT", .say("NOTED"))
+            rig.fake.on("<goal_round>", .held(working, then: .say("LATE")))
+            try rig.release("step")
+            try await rig.say("HAND-IT-OUT", to: id)
+            try await eventually("说完了，在等子代理") { child.waiting == 1 && rig.bridge.session(id: id).map { rig.replies($0).last == "waiting" } == true }
+            try FileManager.default.removeItem(at: rig.work.appending(path: "step-released"))
+            try await rig.bridge.send(SessionMessage(text: "DO-IT", images: [MessageImage(mimeType: "image/png", data: redPNG)]), to: id)
+            try await rig.bridge.remind("TASK-CHANGED", in: id)
+            try await rig.say("/goal KEEP-AT-IT", to: id)
+            let before = rig.asks.count
+            try rig.release("step")
+            child.openForever()
+            try await working.reached()
+            let asked = Array(rig.asks.dropFirst(before)), said = asked.map { $0.said.joined() }
+            #expect(asked.count == 2 && said.first?.contains("DO-IT") == false && said.last?.contains(/DO-IT[\s\S]*TASK-CHANGED[\s\S]*KEEP-AT-IT/) == true, "\(said.map { $0.suffix(300) })")
+            #expect(asked.last?.images.count == 1)
+        }
+    }
+
+    /// 目标头一步还没读到就出错了，后台命令这才做完：通知照样有人看（曾先取到作废的那一轮，白醒一次，结果没人看）
+    @Test func aFailedGoalDoesNotHideWhatFinishesNext() async throws {
+        try await withDshRig { rig in
+            try rig.holdsEveryStep()
+            let id = try await rig.open("token-goal-failed"), broken = rig.work.appending(path: "step-fails")
+            rig.fake.on("START-JOB", .call("bash", ["command": "until [ -e job-released ]; do sleep 0.02; done", "description": "job", "run_in_background": true]), .say("waiting"))
+            rig.fake.on("[status: completed", .say("NOTED"))
+            try rig.release("step")
+            try await rig.say("START-JOB", to: id)
+            try await rig.settled(id, replying: "waiting")
+            try FileManager.default.removeItem(at: rig.work.appending(path: "step-released"))
+            try await rig.say("/goal KEEP-AT-IT", to: id)
+            try await eventually("目标的头一轮排进来了") { try rig.recorded(id, ["<goal_round>"]) }
+            try Data().write(to: broken)
+            try await eventually("出错了") { rig.bridge.session(id: id)?.errorMessage != nil }
+            try FileManager.default.removeItem(at: broken)
+            try rig.release("step")
+            try rig.release("job")
+            try await rig.settled(id, replying: "NOTED")
+            #expect(!rig.asks.contains { $0.prompt.contains("<goal_round>") }, "出错了的目标不自己接着做")
         }
     }
 

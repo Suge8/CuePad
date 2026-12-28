@@ -40,8 +40,8 @@ function unread() {
   const queues = { "next-step": [], "next-turn": [] };
   /** 没看到的每一句只有一份，按先来后到；排着时被换过内容的，是最新的。
         due：`now` 该它自己接着看；`later` 等他再让它干活，歇着时放进来、随下一句捎上的（计划模式的说明）也是
-        at：`taken` 这一轮取走了，还没写进对话；`withdrawn` 从收件箱拿掉了：交来的人收回的就此作罢（它自己看过后台命令的结果，dsh 就收回那条通知），
-          挪个位子的随即又放进来 */
+        at：`taken` 这一轮取走了，还没写进对话；`withdrawn` 从收件箱拿掉了：交来的收回了就此作罢（它自己看过后台命令的结果，dsh 就收回那条通知），
+          挪个位子的随即又放进来。他说的、插进去的谁都收不回，拿掉了也还没看 */
   const pending = new Map();
   /** 按过的停止（命令的 id） */
   const stops = new Set();
@@ -57,16 +57,15 @@ function unread() {
           const each = pending.get(id);
           if (!each) continue;
           if (data.outcome !== "canceled") Object.assign(each, { at: "taken", due: "now" });
-          // 等着他的不是谁收回的：停止时把收件箱清空了
-          else if (each.due === "now") each.at = "withdrawn";
+          else if (each.message.source.kind !== "user") each.at = "withdrawn";
         }
         for (const message of data.inserted) {
-          const known = pending.get(message.id);
+          const known = pending.get(message.id), asks = !known && prompts(message);
           // 旧版 CuePad 开的那次进程里丢下的不记：都了结了，不翻出来
           if (message.source.kind === "user") ours = marked(message);
           if (!ours) continue;
-          if (prompts(message) && !known) for (const each of pending.values()) each.due = "now";
-          pending.set(message.id, { message, due: turning || compacting ? "now" : known?.due ?? "later" });
+          if (asks) for (const each of pending.values()) each.due = "now";
+          pending.set(message.id, { message, due: asks || turning || compacting ? "now" : known?.due ?? "later" });
         }
         break;
       }
@@ -104,9 +103,11 @@ function unread() {
         }
     }
   };
-  /** 该它自己接着看的。目标的那一轮不算：还要做的，dsh 自己会再排 */
-  const due = () => [...pending.values()].filter((each) => each.due === "now" && each.at !== "withdrawn").map(({ message }) => message).filter((message) => !goalRound(message));
-  return { follow, due };
+  return {
+    follow,
+    /** 没看到的，按先来后到。目标的那一轮不算：还要做的，dsh 自己会再排 */
+    left: () => [...pending.values()].filter(({ message, at }) => at !== "withdrawn" && !goalRound(message)),
+  };
 }
 
 export function inProgress(ctx, report) {
@@ -136,17 +137,23 @@ export function inProgress(ctx, report) {
     book.follow(event);
     if (event.type === "turn/end") last = event.data.reason;
   });
-  /** 该它接着看的，按先来后到并到收件箱最前：排到下一轮的，dsh 一轮只取一句。已经这样排着的不动 */
-  const putBack = () => {
-    const back = book.due();
-    if (back.every(({ id }, at) => main.inbox.nextStep[at]?.id === id)) return;
-    for (const { id } of back) main.inbox.remove(id);
-    main.inbox.splice("next-step", 0, 0, back);
+  /** 该它接着看的。定下了目标、还没开始的（`waits`），他的话等目标那一轮一起看 */
+  const due = (waits) => book.left().filter(({ message, due }) => due === "now" && !(waits && message.source.kind === "user")).map(({ message }) => message);
+  /** 让收件箱和账对上：该它接着看的按先来后到并到最前（排到下一轮的，dsh 一轮只取一句）；他的话还要等的先拿出来，谁把它叫醒都不带上；
+      目标停了，它排着的那一轮不要了 */
+  const arrange = (waits = pursuing(ctx, main)) => {
+    const next = due(waits);
+    for (const { message } of book.left()) if (message.source.kind === "user" && !next.includes(message)) main.inbox.remove(message.id);
+    if (!pursuing(ctx, main)) for (const { id } of main.inbox.nextTurn.filter(goalRound)) main.inbox.remove(id);
+    if (next.every(({ id }, at) => main.inbox.nextStep[at]?.id === id)) return;
+    for (const { id } of next) main.inbox.remove(id);
+    main.inbox.splice("next-step", 0, 0, next);
   };
-  // 等着的放到这句前面
-  ctx.on("agent/inbox/inserted", ({ agent, message }) => { if (agent === main && prompts(message)) putBack(); });
-  /** 要叫醒它接着看的一句。出错了不自己重来：等他再说话、再办命令 */
-  const owed = () => (last?.kind === "error" ? undefined : book.due().at(-1));
+  // 歇下时对一遍（`atRest`）；歇着时目标定下了、停了，跟着对；让它干活的进了收件箱，等着的放到它前面
+  for (const event of ["goal/changed", "goal/activation-changed"]) ctx.on(event, () => { if (main?.status === "idle") arrange(); });
+  ctx.on("agent/inbox/inserted", ({ agent, message }) => { if (agent === main && prompts(message)) arrange(false); });
+  /** 要叫醒它接着看的一句。出错了不自己重来：等他再说话、再办命令。目标还在往下做，等它那一轮一起看 */
+  const owed = () => (last?.kind === "error" || pursuing(ctx, main) ? undefined : due().at(-1));
   ctx.on("goal/changed", ({ agent, change }) => {
     if (agent === main) blocked = change.operation === "block" ? change.goal.blockedReason : undefined;
   });
@@ -197,7 +204,7 @@ export function inProgress(ctx, report) {
       // dsh-acp 报的步骤经它自己的队列写出，晚几个微任务：等它写完，上一段的不会落进下一段
       await new Promise(setImmediate);
     } while (main.status === "running");
-    putBack();
+    arrange();
     return act?.();
   };
 
@@ -211,8 +218,7 @@ export function inProgress(ctx, report) {
       await (line.size > 0 ? tail : atRest());
       if (busy()) continue;
       const message = owed();
-      // 目标还在往下做，就等它那一轮一起看
-      if (message && message.id !== woken && !pursuing(ctx, main)) {
+      if (message && message.id !== woken) {
         // 叫醒它看：重新交一次，它连别的一起取走。又原样退回来的不再交，不然一直空转
         woken = message.id;
         main.inbox.remove(message.id);
@@ -244,8 +250,6 @@ export function inProgress(ctx, report) {
       halt();
       await atRest(() => {
         if (place.stopped) throw new Error("stopped");
-        // 目标停了，它排着的那一轮不要了
-        for (const { id } of main.inbox.nextTurn.filter(goalRound)) main.inbox.remove(id);
         place.leave();
         start(() => hand(ready), by);
       });
@@ -265,12 +269,13 @@ export function inProgress(ctx, report) {
       for (const each of line) each.stopped = true;
       try {
         ctx.get("goals")?.disarm(main);
-        cancel();
-        await place.turn;
-        // 停下的各给派它的留一句“被停下了”，停的这会儿做完的后台命令也交来结果：占住它，清到没有谁再交来，不叫醒谁、也不混进他的下一句
-        await atRest(() => main.runMaintenance(async () => {
-          do cancel(); while (await handedBack(ctx, main));
-        }));
+        // 停下的各给派它的留一句“被停下了”，停的这会儿做完的后台命令也交来结果：叫醒了它也迈不了步，清到没有谁再交来，不混进他的下一句。
+        // 不占着它（`runMaintenance`）：dsh 的目标驱动器要等它醒过、又歇下，才当这些都看过了，不然再定目标一直不开始
+        do {
+          cancel();
+          await place.turn;
+          await atRest();
+        } while (await handedBack(ctx, main) || main.inbox.hasPending);
       } finally { place.leave(); }
       if (run) end(run, cancelled);
       return { kind: "success" };
