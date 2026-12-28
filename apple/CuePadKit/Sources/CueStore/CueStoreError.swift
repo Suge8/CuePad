@@ -102,9 +102,9 @@ extension CueStoreError: LocalizedError {
     case .sessionTaken(let task): String(localized: "这个会话正在做「\(task)」：先把它做完，或给这件事开个新会话")
     case .notStopped(let title): "会话「\(title)」没停着（在跑或已结束）"
     case .invalidAnswer(let options): "会话在等提问的回答，答案要是其中之一（原文或从 1 起的序号）：\(options.joined(separator: " / "))"
-    case .memoryLineTooLong(let limit): String(localized: "记忆太长，最多 \(limit) 字节")
+    case .memoryLineTooLong(let limit): String(localized: "太长了，最多 \(limit) 字")
     case .cueNotEnabled: "Cue 没有启用"
-    case .questionIsHis(let title): "会话「\(title)」在问他，这个会话没交给你全权：它问的由他自己回，没答"
+    case .questionIsHis(let title): "会话「\(title)」在问他，这一问由他自己回（没交给你全权，或是他刚聊的那一轮）：没答"
     case .helperTier(let title): "会话「\(title)」是别的会话叫来帮忙的，不单独换档：它问的、出的错由他自己管"
     case .questionChanged(let title, let now): now == nil ? String(localized: "会话「\(title)」的问题已失效，未提交回答") : String(localized: "会话「\(title)」已换问题，未提交回答")
     case .phrase(let field, let hint, let limit): "\(field)：\(hint)，一行、不超过 \(limit) 字"

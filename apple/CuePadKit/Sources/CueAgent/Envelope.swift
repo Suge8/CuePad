@@ -151,7 +151,8 @@ public enum CueEnvelope {
       case .done: "完成"
       case .stalled: "等子代理 \(Int(SessionState.stallAfter / 60)) 分钟没动静"
       }
-    var text = "[\(label)] \(where_(change))" + (change.tier.map { "（\(tierNote($0))）" } ?? "")
+    let his = [.settled, .waitingForUser].contains(change.kind) && !change.interrupted && change.session?.turnOpener?.cue == false
+    var text = "[\(label)\(his ? " · 他开的一轮" : "")] \(where_(change))" + (change.tier.map { "（\(tierNote($0))）" } ?? "")
     if change.kind == .waitingForUser, let question = change.session?.answerableQuestion {
       text += "：\(asked(question, 120))"
     } else if let detail = change.detail, !detail.isEmpty {
@@ -185,15 +186,16 @@ public enum CueEnvelope {
   /// 这一行前面已写着它归属的那件事的名字（`TaskName`），会话不再报自己的标题。
   static func sessionLine(_ session: SessionState, now: Date, duty: CueDuty) -> String {
     var parts = ["会话（\(session.shortID)）", tierNote(duty.tier(of: session)), "\(state(session.state)) \(duration(now.timeIntervalSince(session.stateSince)))"]
-    if let note = leftNote(session, duty: duty) { parts.append(note) }
+    if let note = leftNote(session, now: now, duty: duty) { parts.append(note) }
     if let recent = recent(session) { parts.append("近况：\(clip(recent, 80))") }
     return parts.joined(separator: " · ")
   }
 
-  /// 停在他手里的写明白，它才不去推。
-  static func leftNote(_ session: SessionState, duty: CueDuty) -> String? {
+  /// 停在他手里、还没轮到 Cue 的写明白，它才不去推。
+  static func leftNote(_ session: SessionState, now: Date, duty: CueDuty) -> String? {
     if duty.stoppedByYou(session) { return "他叫停的，等他回" }
-    return duty.leftToYou(session) ? "新回复" : nil
+    guard session.waitsForYou(duty), !duty.owes(session, at: now) else { return nil }
+    return session.state == .known(.waitingForUser) ? "在问他" : "新回复"
   }
 
   static func tierNote(_ tier: CueTier) -> String {
@@ -210,7 +212,7 @@ public enum CueEnvelope {
     let state = leaf.session.map { state($0.state) } ?? (leaf.launching ? "正在开会话" : leaf.sending ? "发送中" : "没开工")
     var parts = ["\(name.map { "\($0) › " } ?? "")\(state) \(duration(now.timeIntervalSince(leaf.since)))"]
     if let session = leaf.session { parts.append(tierNote(duty.tier(of: session))) }
-    if let session = leaf.session, let note = leftNote(session, duty: duty) { parts.append(note) }
+    if let session = leaf.session, let note = leftNote(session, now: now, duty: duty) { parts.append(note) }
     if let session = leaf.session, let recent = recent(session) { parts.append("近况：\(clip(recent, 80))") }
     return parts
   }

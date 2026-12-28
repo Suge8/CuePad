@@ -34,7 +34,7 @@ extension CueStore {
       let done = CueChange(kind: .done, task: task, leaf: leaf, at: at, seq: seq(leaf), recap: leaf.piSessionID.flatMap { sessions[$0] }?.recap)
       if !marks.includes(done) { changes.append(done) }
     }
-    let owed = Set(try owedStops(Array(sessions.values)).map(\.sessionID))
+    let owed = Set(try owedStops(Array(sessions.values), at: now).map(\.sessionID))
     for session in sessions.values.sorted(by: { $0.sessionID < $1.sessionID }) {
       guard let written = sessionSeqs[session.sessionID] else { continue }
       let owner = owners[session.sessionID]

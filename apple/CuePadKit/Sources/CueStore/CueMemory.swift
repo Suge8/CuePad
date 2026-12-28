@@ -16,7 +16,7 @@ public struct CueMemoryLine: Identifiable, Equatable, Sendable {
   public var modifiedAt: Date
   public var deletedAt: Date?
 
-  public static let maxBytes = 280
+  public static let maxLength = 200
 
   public static let pinnedHard = 8192
 
@@ -24,7 +24,7 @@ public struct CueMemoryLine: Identifiable, Equatable, Sendable {
 
   public static func fits(_ text: String) -> Bool {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    return !trimmed.isEmpty && trimmed.utf8.count <= maxBytes
+    return !trimmed.isEmpty && trimmed.count <= maxLength
   }
 }
 

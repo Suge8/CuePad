@@ -149,7 +149,7 @@ extension CueStore {
     guard let cue = try cueDuty() else { return [] }
     let resting = SessionState.leftStops
     let left = try narrow(
-      .piSessionStates, column: "state", candidates: "state IN (\(sqlList(resting))) AND sessionID NOT IN (SELECT value FROM json_each(?))",
+      .piSessionStates, column: "state", candidates: "state IN (\(sqlList(resting))) AND (turnByCue = 0 OR sessionID NOT IN (SELECT value FROM json_each(?)))",
       arguments: [JSONColumn.encode(cue.neverYours)], to: { WorkState(rawValue: $0).map(resting.contains) == true }
     ) { rows in try sessions(rows).filter { $0.awaitsReply(cue) } }
     return try markLeaving(left).filter { session in
