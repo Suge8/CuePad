@@ -10,7 +10,7 @@
 //   `command(execute, by)`：一条命令；它没做成是那一段没做成
 //     两样都是接手：停下会话手上的与目标，子代理接着干；会话歇下了就开始新的一段，还没看到的（子代理交回的结果、上一句）和这句一起看。
 //     开始办了、落了盘才回；没写成、排着时被停下的抛错，在办的那一段照旧。回了它就一定会看，还没看到就断了的照 `unread` 的账接着看
-//   `stop()`：连子代理一起停，还没看到的、还排着的都不办了；都停了才回
+//   `stop()`：连子代理一起停，还没看到的、还排着的都不办了；都停了、落了盘才回
 //   `leave()`：进程要退出了，排着的不办了，之后什么都不再办
 // 只用 dsh 核心的接口（名册、收件箱、命令、会话记录、取消、歇下、每步之前的钩子）；子代理模块的接口跟着版本改名、删减，等子代理交回那一处认不出就不等，
 // 不报错。会话记录只读不写：往对话里插一条不是 dsh 写的，它会认定整份记录坏了，再也打不开这个会话（系统提示没写下时就插进一句，实测如此）。
@@ -36,7 +36,7 @@ function unread() {
   const cleared = new Map();
   /** 该它自己接着看的（id），别的等他再说话；按过的停止（命令的 id） */
   const owing = new Set(), stops = new Set();
-  let ours = true, turning = false, failed = false;
+  let ours = true, turning = false, compacting = false, failed = false;
   /** 归这本账管的。目标的那一轮不管：还要做的，dsh 自己会再排。旧版 CuePad 交来的话没有记号：那时丢下的都了结了，不翻出来 */
   const mine = (messages) => (ours ? messages.filter(({ source }) => source.kind !== "goal") : []);
   const waiting = () => [...queues["next-step"], ...queues["next-turn"]];
@@ -51,8 +51,8 @@ function unread() {
         const gone = queues[data.target].splice(data.start, data.removedCount ?? 0, ...data.inserted);
         for (const message of data.inserted) if (message.source.kind === "user") ours = his(message) || message.source.cuepadNote === true;
         for (const message of mine(data.inserted)) {
-          // 在跑时交到的，本来这一轮接着就会看。歇着时放进来、随下一句捎上的（计划模式的说明）不算
-          if (turning) owing.add(message.id);
+          // 在跑、在压缩时交到的，本来接着就会看。歇着时放进来、随下一句捎上的（计划模式的说明）不算
+          if (turning || compacting) owing.add(message.id);
           if (his(message) && !taken.has(message.id)) for (const id of taken.keys()) owing.add(id);
         }
         for (const message of mine(gone)) {
@@ -75,8 +75,13 @@ function unread() {
         for (const id of batch) if (!queued(id)) taken.delete(id);
         cleared.clear();
         break;
-      // 重开了；上回做到一半的那一轮，dsh 先补一条 `turn/end`
+      case "compaction/start":
+      case "compaction/end":
+        compacting = type === "compaction/start";
+        break;
+      // 重开了；上回做到一半的那一轮，dsh 先补一条 `turn/end`，压到一半的不补
       case "session/end-seed":
+        compacting = false;
         for (const message of [...cleared.values(), ...waiting()]) if (owing.has(message.id)) taken.set(message.id, message);
         if (!failed) owing.clear();
         break;
@@ -274,7 +279,9 @@ export function inProgress(ctx, report) {
     command: (execute, by) => takeOver(async () => {}, execute, by),
     async stop() {
       // 歇着、也没有排着的，没什么可停；不往记录里添（进程歇久了退出前也会来一次）
-      if (run || line.size > 0) await ctx.commands.execute(main, `/${stopping}`, [], new AbortController().signal);
+      if (!run && line.size === 0) return;
+      await ctx.commands.execute(main, `/${stopping}`, [], new AbortController().signal);
+      await ctx.sessions.flush(main.session);
     },
     leave() {
       for (const each of line) each.stopped = true;

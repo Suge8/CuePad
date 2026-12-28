@@ -178,35 +178,46 @@ extension RealDshTests {
         }
     }
 
-    /// 它手上这一步还没做完，子代理交回了、任务改了的提醒也来了，都还排着，这时退出 CuePad、进程被杀掉：重开后和下一句一起看，
-    /// 中间又睡过一觉也一样（曾被 dsh 退出时清空收件箱一起清掉）。是他按停止的，只留提醒，子代理交回的不要了
-    @Test(arguments: [Unread.quit, .killed, .stopped]) func whatWasWaitingWhenItLeftIsReadWithYourNextWords(_ how: Unread) async throws {
+    /// 它手上这一步还没做完、或正按他说的压缩着，子代理交回了，任务改了的提醒也来了，都还排着，这时退出 CuePad、进程被杀掉：重开后和下一句一起看，
+    /// 中间按过命令、又睡过一觉也一样（曾被 dsh 退出时清空收件箱一起清掉）。是他按停止的，只留提醒，子代理交回的不要了，停完紧接着被杀掉也算数
+    @Test(arguments: [(Unread.quit, false), (.killed, false), (.stopped, false), (.quit, true), (.killed, true)])
+    func whatWasWaitingWhenItLeftIsReadWithYourNextWords(_ how: Unread, _ compacting: Bool) async throws {
         try await withDshRig { rig in
             var id = try await rig.open("token-left-waiting")
             let session = try #require(rig.bridge.session(id: id)), child = rig.fake.gate(), busy = rig.fake.gate()
             defer { for gate in [child, busy] { gate.openForever() } }
-            rig.fake.on("HAND-IT-OUT", .call("subagent", ["description": "Check", "prompt": "THE-CHILD"]), .held(busy, then: .say("LATE")))
+            rig.fake.on("HAND-IT-OUT", .call("subagent", ["description": "Check", "prompt": "THE-CHILD"]), compacting ? .say("waiting") : .held(busy, then: .say("LATE")))
             rig.fake.on("THE-CHILD", .held(child, then: .say("CHILD-REPORT")))
-            try await rig.say("HAND-IT-OUT", to: id)
-            try await eventually("它还在想，子代理在干") { busy.waiting == 1 && child.waiting == 1 }
+            rig.onCompaction(.held(busy, then: .say("LATE")))
+            try await rig.say("HAND-IT-OUT " + String(repeating: "payload ", count: compacting ? 2_000 : 1), to: id)
+            if compacting {
+                try await eventually("说完了，在等子代理") { child.waiting == 1 && rig.replies(session).last == "waiting" }
+                try await rig.say("/compact", to: id)
+            }
+            try await eventually("它还在忙，子代理在干") { busy.waiting == 1 && child.waiting == 1 }
             child.openForever()
             try await eventually("子代理交回了") { try rig.recorded(id, ["CHILD-REPORT"]) }
-            try await rig.bridge.remind("TASK-CHANGED", in: id)
-            switch how {
-            case .killed: try #require(kill(session.pid, SIGKILL) == 0)
-            case .stopped:
+            if !compacting { try await rig.bridge.remind("TASK-CHANGED", in: id) }
+            if how == .stopped {
                 try await rig.bridge.abort(id)
-                try await rig.bridge.end(id)
-            default:
+                #expect(try rig.recorded(id, ["command/done"]), "停好了就已经落盘")
+            }
+            if how == .quit {
                 await rig.runtime.stop()()
                 try rig.runtime.start()
-            }
-            try await rig.bridge.end(try await rig.reopen(session))
+            } else { try #require(kill(session.pid, SIGKILL) == 0) }
             id = try await rig.reopen(session)
+            let before = rig.asks.count
+            try await rig.say("/plan", to: id)
+            await quietPeriod(.milliseconds(300))
+            #expect(rig.asks.count == before, "他没再说话，只按了命令")
+            try await rig.bridge.end(id)
+            id = try await rig.reopen(session)
+            rig.fake.on("GO-ON", .say("GOING-ON"))
             try await rig.say("GO-ON", to: id)
-            try await rig.settled(id, replying: "GO-ON")
+            try await rig.settled(id, replying: "GOING-ON")
             let asked = String(decoding: rig.asks.last?.body ?? Data(), as: UTF8.self)
-            #expect(asked.contains("CHILD-REPORT") == (how != .stopped) && asked.contains("TASK-CHANGED"))
+            #expect(asked.contains("CHILD-REPORT") == (how != .stopped) && asked.contains("TASK-CHANGED") == !compacting)
         }
     }
 

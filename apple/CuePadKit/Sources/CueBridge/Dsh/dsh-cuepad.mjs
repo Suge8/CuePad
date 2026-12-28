@@ -14,7 +14,7 @@
 //   `_cuepad/say`    {sessionId, prompt, delivery?, by?}：`prompt` 同 `session/prompt` 的；`/` 开头、命令名认得的是命令（`ctx.commands`）。在跑时
 //     当场接手。开始办了、落了盘才回，那时已经报了 `_cuepad/turn`，`by` 原样带在里面；没收下（图存不进去）回错误，排着时被停下回错误码 -32002，
 //     在办的都照旧；开始办了却写不进会话记录的回错误码 -32003
-//   `_cuepad/stop`   {sessionId}：停下会话、它的目标与派出的子代理，都停了才回
+//   `_cuepad/stop`   {sessionId}：停下会话、它的目标与派出的子代理，都停了、落了盘才回
 //   `_cuepad/steer`  {sessionId, text, images?[{mimeType, data}]} → {messageId}：插进在跑的这一轮，下一步就读到，落了盘才回；插不进（歇着、正要换轮或
 //     停下）回错误码 -32001，该当一句话说。它被一轮收下（`agent/inbox/claimed`）时发通知 `_cuepad/claimed` {sessionId, messageId}：可能先于这个回应到
 //   `_cuepad/rename` {sessionId, name}
