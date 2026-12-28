@@ -72,7 +72,7 @@ private struct ModelPickBubble: View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
             caption("模型") {
                 if let current, let url = current.account?.usageURL(provider: current.key.provider) {
-                    Link("管理用量", destination: url).buttonStyle(PressStyle(.inline))
+                    Link("管理额度", destination: url).buttonStyle(PressStyle(.inline))
                 }
             }
             VStack(alignment: .leading, spacing: Spacing.item) {
@@ -141,7 +141,7 @@ private struct ThinkingTrack: View {
     let meter: ThinkingMeter
     let choose: (ThinkingLevel) -> Void
     @Environment(\.palette) private var palette
-    @LoopsPlay private var loops
+    @LoopsPlay private var play
     @State private var dragging: CGFloat?
     @State private var heading: ThinkingLevel?
 
@@ -190,7 +190,7 @@ private struct ThinkingTrack: View {
         let fill = (index.map(spot) ?? radius) + radius
         return ZStack(alignment: .leading) {
             Capsule().fill(palette.fill)
-            ThinkingField(energy: level.flatMap(ThinkingMeter.energy), fill: Double(fill / width), running: loops)
+            ThinkingField(energy: level.flatMap(ThinkingMeter.energy), fill: Double(fill / width), play: play)
                 .mask(alignment: .leading) { Capsule().frame(width: knob + radius) }
             ForEach(levels.indices, id: \.self) { i in
                 Circle().fill(spot(i) < knob ? palette.thinkingRim : palette.track)

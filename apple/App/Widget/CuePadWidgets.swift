@@ -77,7 +77,7 @@ struct CueWidget: Widget {
         }
         .contentMarginsDisabled()
         .configurationDisplayName("Cue")
-        .description("它此刻在做什么、手上几件活、几件等你，点一下和它说话。")
+        .description("Cue 的状态、进行中与等你的任务，点按对话。")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
@@ -89,7 +89,7 @@ struct DefaultProjectWidget: Widget {
         }
         .contentMarginsDisabled()
         .configurationDisplayName("默认")
-        .description("最近记下的灵感，点一下对 Cue 说。")
+        .description("最近的灵感，点按发给 Cue。")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

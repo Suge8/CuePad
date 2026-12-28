@@ -12,12 +12,19 @@ struct CuePage: View {
 
     static let readingWidth = Spacing.reading
     static let inset = Spacing.page
+    #if os(macOS)
+    static let replyInset = Spacing.page
+    #else
+    static let replyInset = Spacing.group
+    #endif
+    /// 右下角那两步离栏边多远：右沿与回复框的右沿对齐
+    static let stepsCorner = replyInset - FloatingGlyph.margin
 
     private var cue: CueWatch { workspace.cue }
     private var catchingUp: Bool { services.syncing.isCatchingUp(on: cue.hostID) }
     var body: some View {
         page
-            .background { CueSky(cue: cue, empty: thread?.rows.isEmpty == true) }
+            .backgroundPreferenceValue(CueStandKey.self) { CueSky(cue: cue, empty: thread?.rows.isEmpty == true, stand: $0) }
             .environment(\.skyPage, true)
             .observing(services.store, into: $thread, onError: workspace.fail) { try CueThread.read(from: $0) }
             .previewPresenter($opened, reply: .cue)
@@ -35,7 +42,7 @@ struct CuePage: View {
             chat.frame(maxWidth: .infinity, maxHeight: .infinity)
         } reply: {
             bottom()
-                .padding(.horizontal, Self.inset)
+                .padding(.horizontal, Self.replyInset)
                 .frame(maxWidth: Self.readingWidth)
         }
         .underGlass()
@@ -46,7 +53,7 @@ struct CuePage: View {
             chat
         } reply: {
             bottom()
-                .padding(.horizontal, Spacing.group)
+                .padding(.horizontal, Self.replyInset)
                 .frame(maxWidth: Self.readingWidth)
         }
         .scrollDismissesKeyboard(.interactively)
@@ -219,8 +226,8 @@ private struct CueMemoryFace: View {
     }
 }
 
-/// 举着记忆时让开。对话与举着的那几件各自会让（`CueSide`），还没有对话时它带你的那几句靠这里。
-private struct Behind: ViewModifier {
+/// 举着记忆时让开。对话与举着的那几件各自会让（`CueSide`），还没有对话时它带你的那几句、绕着 Cue 的那一圈（`CueSky`）靠这里。
+struct Behind: ViewModifier {
     let cue: CueWatch
 
     func body(content: Content) -> some View { content.turnFade(1 - cue.shown(.memory)).turning(with: cue) }

@@ -54,7 +54,7 @@ private struct ConflictChip: View {
         Button { workspace.push(.conflicts) } label: {
             HStack(spacing: Spacing.tight) {
                 Label("两个版本", icon: .conflict).labelStyle(.titleAndIcon).foregroundStyle(palette.waiting)
-                Text("选一份").foregroundStyle(palette.ink)
+                Text("选择一份").foregroundStyle(palette.ink)
                 Chevron(.forward).foregroundStyle(palette.ink2)
             }
             .font(Typography.secondaryBold)
@@ -66,7 +66,7 @@ private struct ConflictChip: View {
             .contentShape(.interaction, .rect)
         }
         .buttonStyle(PressStyle())
-        .help("另一台设备同时改了这条，选一份留下")
+        .help("另一台设备同时改了这条，请选择一份")
     }
 }
 

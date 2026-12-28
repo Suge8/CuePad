@@ -47,12 +47,12 @@ struct SettingsPage: View {
     }
 
     @ViewBuilder private func groups(_ scroll: ScrollViewProxy) -> some View {
-        SettingsGroup(title: "打电话", icon: .call) { CallRows(model: cue) }
+        SettingsGroup(title: "通话", icon: .call) { CallRows(model: cue) }
         #if os(macOS)
-        SettingsGroup(title: .verbatim("Agent"), icon: .agent) {
+        SettingsGroup(title: "接入 Agent", icon: .agent) {
             AgentDock()
             CommandLineToolRow()
-        } help: { AgentDock.Help() }
+        }
         #endif
         if let alerts = services.alerts, NotificationRows.shown(services) {
             SettingsGroup(title: "通知", icon: .alertsOn) { NotificationRows(alerts: alerts) }

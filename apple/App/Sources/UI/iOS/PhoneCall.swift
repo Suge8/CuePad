@@ -131,7 +131,7 @@ struct PhoneVoiceEndings: View {
             case .failed(let issue):
                 workspace.say(issue.message, tone: .failure, action: issue.recovery.map(recovery))
             case .unsent:
-                workspace.say("这次通话有话没交给 Cue", tone: .failure, action: Workspace.NoticeAction(title: String(localized: "查看")) { workspace in
+                workspace.say("通话中有话未送达 Cue", tone: .failure, action: Workspace.NoticeAction(title: String(localized: "查看")) { workspace in
                     workspace.show(.cue)
                     workspace.voiceDetails = .unanchored
                 })

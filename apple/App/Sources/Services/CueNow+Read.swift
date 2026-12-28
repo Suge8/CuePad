@@ -7,13 +7,14 @@ nonisolated extension CueNow {
         var here: String?
     }
 
-    init(_ digest: CueDigest, at moment: Speech.Moment, local: Local) {
+    /// rows：最多列几行。出这台机器的（岛、小组件）照 `itemLimit`
+    init(_ digest: CueDigest, at moment: Speech.Moment, local: Local, rows: Int = itemLimit) {
         let presence = CuePresence.derive(digest, at: moment)
         let unconfirmed = digest.lastYou.map {
             Speech.trip(said: $0.said, delivered: $0.delivered, reachedServer: $0.reachedServer, host: digest.hostID, at: moment).unconfirmedReason != nil
         } ?? false
         var runtime = RuntimeTimeline(digest, at: moment)
-        let items = Self.limited(Self.items(digest, waiting: runtime.waiting, works: runtime.items, at: moment.now)).enumerated().map { index, item in
+        let items = Self.limited(Self.items(digest, waiting: runtime.waiting, works: runtime.items, at: moment.now), to: rows).enumerated().map { index, item in
             var item = item
             item.slot = index
             return item
@@ -79,9 +80,9 @@ nonisolated extension CueNow {
         }
     }
 
-    static func limited(_ items: [Item]) -> [Item] {
-        guard items.count > itemLimit, let done = items.first(where: { $0.kind == .done }) else { return Array(items.prefix(itemLimit)) }
-        return items.filter { $0.kind != .done }.prefix(itemLimit - 1) + [done]
+    private static func limited(_ items: [Item], to rows: Int) -> [Item] {
+        guard items.count > rows, let done = items.first(where: { $0.kind == .done }) else { return Array(items.prefix(rows)) }
+        return items.filter { $0.kind != .done }.prefix(rows - 1) + [done]
     }
 
     /// 灵动岛、小组件、锁屏卡的行里只写名字（`TaskName`）的标题：行窄，步骤不接在后面。
@@ -89,6 +90,6 @@ nonisolated extension CueNow {
 
     /// 点开的是最先问你的那一步的会话，写的是它问的那句。
     static func wait(_ work: CueTally.WaitingWork) -> Wait? {
-        work.asking.first.map { Wait(title: title(work.name), detail: $0.awaited?.line ?? String(localized: "在等你回答"), open: DeepLink.session($0.id).url) }
+        work.asking.first.map { Wait(title: title(work.name), detail: $0.awaited?.line ?? String(localized: "等你回答"), open: DeepLink.session($0.id).url) }
     }
 }

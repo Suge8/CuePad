@@ -22,7 +22,7 @@ struct FileSources: ViewModifier {
             .photosPicker(isPresented: $source.isOn(.photos), selection: $picked, maxSelectionCount: Self.photoLimit, matching: .images)
             .fullScreenCover(isPresented: $source.isOn(.camera)) {
                 CameraPicker { data in
-                    if let data { add([.data(data)]) } else { workspace.say("这张照片没存下来，再拍一次", tone: .failure) }
+                    if let data { add([.data(data)]) } else { workspace.say("照片保存失败，请重拍", tone: .failure) }
                 }
                 .ignoresSafeArea()
             }
@@ -44,7 +44,7 @@ struct FileSources: ViewModifier {
                             workspace.fail(error)
                         }
                     }
-                    if unread > 0 { workspace.say("有 \(unread) 张图没读出来，没有加上", tone: .failure) }
+                    if unread > 0 { workspace.say("\(unread) 张图片读取失败，没有添加", tone: .failure) }
                 }
             }
     }
@@ -97,7 +97,7 @@ struct AttachmentButton<Label: View>: View {
     @ViewBuilder let content: () -> Label
 
     var body: some View {
-        MenuButton(sections: menu, primary: open, press: .wide, accessibilityLabel: label, hint: "看全文", label: content)
+        MenuButton(sections: menu, primary: open, press: .wide, accessibilityLabel: label, hint: "查看全文", label: content)
     }
 }
 

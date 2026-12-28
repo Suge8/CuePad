@@ -20,15 +20,15 @@ final class SyncChoices {
         case .accountSwitched:
             (Choice(title: String(localized: "上传本机数据"), consequence: String(localized: "本机数据作为新内容传到当前账号")),
              Choice(title: String(localized: "用云端数据替换本机…"), consequence: String(localized: "丢弃本机的灵感、任务、项目与图片，从当前账号的云端重新下载")),
-             String(localized: "本机的灵感、任务、项目与图片会被删除，无法撤销"), String(localized: "用云端数据替换本机"))
+             String(localized: "本机的灵感、任务、项目与图片会删除，无法恢复"), String(localized: "用云端数据替换本机"))
         case .cloudDataReset, .cloudDataDeleted:
-            (Choice(title: String(localized: "把这台的数据传回去"), consequence: String(localized: "这台的灵感、任务、项目与附件重新传到 iCloud，别的设备会再收到")),
-             Choice(title: String(localized: "跟着清空这台…"), consequence: String(localized: "这台的也删掉，与 iCloud 保持一致")),
-             String(localized: "这台的灵感、任务、项目、附件与 Cue 的记忆会被删掉，删了找不回来"), String(localized: "清空这台"))
+            (Choice(title: String(localized: "上传本机数据"), consequence: String(localized: "本机的灵感、任务、项目与附件会重新上传，其他设备也会收到")),
+             Choice(title: String(localized: "清空本机…"), consequence: String(localized: "同时清空本机，与 iCloud 一致")),
+             String(localized: "本机的灵感、任务、项目、附件与 Cue 的记忆会删除，无法恢复"), String(localized: "清空本机"))
         }
     }
     static let keep = String(localized: "保留这一份")
-    static let failed = String(localized: "没做成：这台设备的资料库读写出错，再试一次")
+    static let failed = String(localized: "操作失败：本机资料库读写出错，请重试")
 
     func resolve(_ resolution: SyncResolution, _ services: AppServices) {
         run { try await services.resolveSync(resolution) }

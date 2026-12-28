@@ -94,8 +94,8 @@ enum InspirationShare {
         var errorDescription: String? {
             switch self {
             case .noImages: String(localized: "这条灵感没有可分享的图片")
-            case .missing: String(localized: "图片还没到这台设备，请在正文中点按图片下载，再重试")
-            case .image: String(localized: "没能生成图片，请检查灵感内容后再分享")
+            case .missing: String(localized: "图片未下载，请在正文中点按下载后重试")
+            case .image: String(localized: "图片生成失败，请检查内容后重试")
             case .tooLong: String(localized: "内容太长，无法排成一张清晰的图片，请分成几条灵感后重试")
             }
         }

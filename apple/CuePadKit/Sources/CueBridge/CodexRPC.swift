@@ -173,8 +173,8 @@ extension CodexRPCError: ShownError {
     var shown: String.LocalizationValue {
         switch self {
         case .server(_, let message): "Codex 拒绝了：\(message)"
-        case .closed: "Codex 的 app-server 没有回应就退出了"
-        case .timedOut: "Codex 的 app-server 没有及时回应"
+        case .closed: "Codex 没有回应就退出了"
+        case .timedOut: "Codex 没有及时回应"
         }
     }
 }

@@ -20,15 +20,15 @@ extension CueActivity {
       return action + SessionState.detailSeparator + target.clipped(targetLimit)
     }
     switch tool {
-    case "task": return args.line("action") == "peek" && args.board ? "看板" : "看任务"
-    case "tell": return "给你写话"
+    case "task": return args.line("action") == "peek" && args.board ? String(localized: "查看看板") : String(localized: "查看任务")
+    case "tell": return String(localized: "写消息")
     case "memory":
       switch args.line("action") {
-      case "recall": return line("回想", args.line("query"))
-      case "note", "pin": return "记下"
-      case "forget": return "忘掉一条"
-      case "remind": return "定时"
-      default: return "用记忆"
+      case "recall": return line(String(localized: "查找记忆"), args.line("query"))
+      case "note", "pin": return String(localized: "保存记忆")
+      case "forget": return String(localized: "忘记记忆")
+      case "remind": return String(localized: "定时")
+      default: return String(localized: "使用记忆")
       }
     case "setup": return setupWords(args)
     case "bash": return line(tool, args.line("command"))
@@ -77,14 +77,14 @@ extension CueActivity {
 
   static func setupWords(_ args: Parsed) -> String {
     switch args.line("action") {
-    case "look": return "看设置" + (args.line("part").map { SessionState.detailSeparator + $0 } ?? "")
+    case "look": return String(localized: "查看设置") + (args.line("part").map { SessionState.detailSeparator + $0 } ?? "")
     case "set":
       let changed = ["agent", "model", "effort", "name"].compactMap { key in args.line(key).map { "\(key)=\($0)" } }
         + [(args.raw["fast"] as? Bool).map { "fast=\($0)" }].compactMap(\.self)
-      return "改大脑" + (changed.isEmpty ? "" : "：" + changed.joined(separator: " "))
-    case "project": return ((args.raw["new"] as? Bool) == true ? "建项目" : "改项目") + "「\(args.line("project") ?? "")」"
-    case "tidy": return "整理技能与规则"
-    default: return "用设置"
+      return String(localized: "更换模型") + (changed.isEmpty ? "" : "：" + changed.joined(separator: " "))
+    case "project": return ((args.raw["new"] as? Bool) == true ? String(localized: "新建项目") : String(localized: "编辑项目")) + String(localized: "「\(args.line("project") ?? "")」")
+    case "tidy": return String(localized: "整理技能与规则")
+    default: return String(localized: "更改设置")
     }
   }
 

@@ -21,7 +21,7 @@ extension AppServices {
         let (store, host, allowed) = (store, hostID, settings.remoteControl)
         Task {
             do { try await store.publishRemote(host: host, allowed: allowed) } catch {
-                reportIssue(StartupIssue(String(localized: "手机与 iPad 可能不知道这台 Mac 的手机遥控开没开"), error))
+                reportIssue(StartupIssue(String(localized: "手机遥控的开关同步失败，手机上显示的可能不准"), error))
             }
         }
     }

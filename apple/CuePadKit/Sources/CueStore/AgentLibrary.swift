@@ -188,11 +188,11 @@ public enum AgentLibraryError: Error, Equatable, ShownError {
 
   public var shown: String.LocalizationValue {
     switch self {
-    case .changedOnMac: "Mac 上刚改过"
-    case .gone: "这份文件已经不在了"
-    case .tidyGone: "这件已经不用整理了"
+    case .changedOnMac: "Mac 上刚改过"  // 手机拿这句认出冲突（AgentLibraryActions），改了字，两端版本不同时就认不出
+    case .gone: "文件已不存在"
+    case .tidyGone: "这一项已不需要整理"
     case .noFolder: "这个项目在这台 Mac 上没有绑定文件夹"
-    case .changedSinceTidy: "整理之后这些文件又改过，没有撤销"
+    case .changedSinceTidy: "整理后文件又有改动，没有撤销"
     }
   }
 }

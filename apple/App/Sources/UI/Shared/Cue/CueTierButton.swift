@@ -70,7 +70,7 @@ extension CueTier {
 
     func title(_ name: String) -> LocalizedStringResource {
         switch self {
-        case .yours: "自己来"
+        case .yours: "自己决定"
         case .push: "\(name) 推进"
         case .full: "\(name) 全权"
         }
@@ -78,7 +78,7 @@ extension CueTier {
 
     func menuTitle(_ name: String) -> LocalizedStringResource {
         switch self {
-        case .yours: LocalizedStringResource("自己来", table: "Menu")
+        case .yours: LocalizedStringResource("自己决定", table: "Menu")
         case .push: LocalizedStringResource("\(name) 推进", table: "Menu")
         case .full: LocalizedStringResource("\(name) 全权", table: "Menu")
         }
@@ -86,9 +86,9 @@ extension CueTier {
 
     var detail: LocalizedStringResource {
         switch self {
-        case .yours: "留给你"
-        case .push: "不做判断，帮你推进"
-        case .full: "按你的习惯判断，直到做完"
+        case .yours: "都等你决定"
+        case .push: "只推进，不替你决定"
+        case .full: "按你的习惯决定，直到完成"
         }
     }
 }

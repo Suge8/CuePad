@@ -86,7 +86,7 @@ struct NoticeCapsule: View {
             landed = false
             withAnimation((Motion.nudge ?? Motion.fade).delay(Motion.Fade.settle)) { landed = true }
         }
-        .accessibilityHint(notice.link == nil ? "" : "去那里看看")
+        .accessibilityHint(notice.link == nil ? "" : "前往查看")
         .accessibilityAddTraits(.updatesFrequently)
         .accessibilityAction(.escape) { workspace.notice = nil }
     }

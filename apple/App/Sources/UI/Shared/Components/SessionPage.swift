@@ -41,6 +41,8 @@ private struct SessionPageBody: View {
     @State private var led: UUID?
     /// 他离开这一页了，离开时对话停在最新处：摆着的可以收进经过（`ChatDerived`）。往上翻着看到一半离开的不收，回来还在原处
     @State private var away = false
+    /// 他点了回复框上的批注要回去的那条回复（`ChatDerived`）
+    @State private var sought: UUID?
 
     init(_ route: SessionRoute, column: Workspace.Column) {
         id = route.id
@@ -55,7 +57,7 @@ private struct SessionPageBody: View {
         let digest = shown
         let session = digest?.session ?? lastSeen
         let chat = derived.refresh(
-            stored == nil ? nil : digest, at: services.speech, noted: Set(services.settings.replyNotes(for: id).map(\.entry)), away: away)
+            stored == nil ? nil : digest, at: services.speech, noted: Set(services.settings.replyNotes(for: id).map(\.entry)), sought: sought, away: away)
         let name = digest?.name(at: services.speech) ?? TaskName(title: nil, session: session?.title).or(place: session?.folder)
         Group {
             if workspace.layout == .wide {
@@ -237,7 +239,10 @@ private struct SessionPageBody: View {
     }
 
     private func dock(_ session: SessionState, _ digest: SessionDigest?, _ chat: ChatDerived.Facts) -> SessionDock {
-        SessionDock(session: session, digest: digest, chat: chat, finished: finished(session, digest) != nil, revealNote: { follow.seek($0.entry) }, go: { workspace.openSession($0.id, sessionID: $0.sessionID, in: column) }) { follow.sent() }
+        SessionDock(session: session, digest: digest, chat: chat, finished: finished(session, digest) != nil, revealNote: { note in
+            sought = note.entry
+            follow.seek(note.entry)
+        }, go: { workspace.openSession($0.id, sessionID: $0.sessionID, in: column) }) { follow.sent() }
     }
 
     /// 读到库再整段出现：对话从空变满不算"新内容"，不逐条淡入。读到前也排一个真的视图：这一页的 `.task` 与读库的 `.observing` 要等视图出现才启动。
@@ -256,7 +261,7 @@ private struct SessionPageBody: View {
                         .replyNotes(session: session.id, messages: digest.messages)
                     #endif
                 } else {
-                    EmptyState(mascot: .search, title: "找不到这个会话", message: "Mac 上这个会话的文件可能已经删掉了")
+                    EmptyState(mascot: .search, title: "找不到这个会话", message: "这个会话在 Mac 上的文件可能已删除")
                         .padding(.horizontal, Spacing.page)
                         .frame(maxHeight: .infinity)
                 }

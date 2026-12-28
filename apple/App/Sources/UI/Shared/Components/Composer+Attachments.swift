@@ -25,9 +25,9 @@ extension Composer {
         let shape = Radius.nested
         let menu = removable ? [ChoiceMenu.Section(choices: [
             ChoiceMenu.Choice(title: LocalizedStringResource("展开编辑", table: "Menu"), image: .icon(.expandEdit)) { expand(outbox) },
-            ChoiceMenu.Choice(title: LocalizedStringResource("不带了", table: "Menu"), image: .icon(.remove), destructive: true) { drop(outbox) },
+            ChoiceMenu.Choice(title: LocalizedStringResource("移除", table: "Menu"), image: .icon(.remove), destructive: true) { drop(outbox) },
         ])] : []
-        return AttachmentButton(label: "带上：\(name)", menu: menu, open: { previewing = outbox }) {
+        return AttachmentButton(label: "附带：\(name)", menu: menu, open: { previewing = outbox }) {
             HStack(spacing: Spacing.item) {
                 Image(.pickCards).foregroundStyle(palette.ink3)
                 VStack(alignment: .leading, spacing: Spacing.hair) {
@@ -45,7 +45,7 @@ extension Composer {
         .overlay(alignment: .trailing) {
             if removable {
                 Button { drop(outbox) } label: {
-                    Label("不带了", icon: .remove).labelStyle(.iconOnly).foregroundStyle(palette.ink2)
+                    Label("移除", icon: .remove).labelStyle(.iconOnly).foregroundStyle(palette.ink2)
                         .frame(width: ComposerMetrics.glyphTarget, height: ComposerMetrics.glyphTarget).pressFace(.circle)
                 }
                 .buttonStyle(PressStyle(.button))

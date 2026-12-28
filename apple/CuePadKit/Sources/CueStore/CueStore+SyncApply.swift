@@ -304,7 +304,7 @@ extension CueStore {
     guard !keys.isEmpty else { return [] }
     var failures: [RemoteFailure] = []
     _ = try reclaimFiles(candidates: { Set(keys) }) { key, error in
-      failures.append(RemoteFailure(recordName: key, message: String(localized: "附件文件没能删除：\(String(describing: error))")))
+      failures.append(RemoteFailure(recordName: key, message: String(localized: "附件文件删除失败：\(String(describing: error))")))
     }
     return failures
   }

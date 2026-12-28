@@ -18,7 +18,7 @@ extension Workspace {
     /// 照会话条上的次序（`SessionRailRows.ordered`）换到上一个、下一个，到头绕回；换在原来那一块里。
     func stepSession(by step: Int, focused: Column?) {
         let order = SessionRailRows(services.sessionFeed.rail, pulse: pulse(of:), at: services.speech).ordered(in: catalog?.projects ?? [])
-        guard !order.isEmpty else { return say("会话条上没有会话") }
+        guard !order.isEmpty else { return say("侧栏里没有会话") }
         let keyed = keyedSession(focused: focused)
         let at = keyed.flatMap { keyed in order.firstIndex { $0.session.id == keyed.route.id } }
         let next = at.map { ($0 + step + order.count) % order.count } ?? (step > 0 ? 0 : order.count - 1)

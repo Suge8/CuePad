@@ -32,7 +32,7 @@ extension CueHostTests {
     @Test func 自己醒来做完_告诉你结果() async throws {
         let rig = try await Rig()
         try await rig.settleTask(titled: "修好登录页 请收一下")
-        let report = try await rig.message(.cue, containing: "做完了")
+        let report = try await rig.message(.cue, containing: "已完成")
         #expect(report.text.contains("- 登录测试全过"))
         try await eventually("收下任务有了结果") { rig.model.answered("结果已告诉用户") }
         try await rig.roundDone()

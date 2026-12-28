@@ -15,7 +15,7 @@ public final class RemoteControl: Sendable {
 
   public func allow(_ allowed: Bool) { state.withLock { $0 = allowed } }
 
-  public static let refusal = ShownText("这台 Mac 关了手机遥控，没有执行")
+  public static let refusal = ShownText("这台 Mac 已关闭手机遥控，没有执行")
 }
 
 extension CueStore {

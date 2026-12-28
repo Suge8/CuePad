@@ -125,7 +125,7 @@ private struct GlassSurface<S: Shape>: ViewModifier {
     let shape: S
     let interactive: Bool
     let depth: GlassDepth?
-    /// 这一块此刻没有自己的玻璃（提问时的回复框坐在纸上、名牌让给「几件等你」）：原地化开，不换视图，框里的字与焦点都在。
+    /// 这一块此刻没有自己的玻璃（提问时的回复框坐在纸上）：原地化开，不换视图，框里的字与焦点都在。
     /// 不给它调透明度：玻璃容器里的玻璃由容器一起画，透明度管不到
     let drawn: Bool
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency

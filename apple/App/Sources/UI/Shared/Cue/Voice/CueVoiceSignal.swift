@@ -4,7 +4,7 @@ struct CueVoiceSignal: View {
     let presentation: CueVoicePresentation?
     var seed = false
     @Environment(\.palette) private var palette
-    @LoopsPlay private var loopsPlay
+    @LoopsPlay private var play
     private static var width: CGFloat { 52 }
     private static var height: CGFloat { 28 }
 
@@ -14,8 +14,8 @@ struct CueVoiceSignal: View {
         let color = activity == .failed ? palette.failure : resting ? palette.ink3 : palette.signature
         LoopLayer(kind: .voice(VoiceRibbon(
             activity: activity, muted: presentation?.muted == true, seed: seed,
-            samples: loopsPlay && presentation?.active == true ? presentation?.samples() ?? [] : [],
-            playing: loopsPlay, reduced: Motion.reduced)), color: color)
+            samples: play == .going && presentation?.active == true ? presentation?.samples() ?? [] : [],
+            playing: Motion.loops, reduced: Motion.reduced)), color: color)
             .frame(width: Self.width, height: Self.height)
             .readerHidden(true)
     }

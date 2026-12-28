@@ -31,8 +31,8 @@ struct AgentDot: View {
                 .relaySpot(task: card)
                 .frame(width: 28, height: 28)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("正在开会话")
-                .help("正在开会话")
+                .accessibilityLabel("正在新建会话")
+                .help("正在新建会话")
         } else if let item = agents.items[card] {
             let shown = workspace.shown(item), name = item.name(at: workspace.services.speech).title
             #if os(iOS)
@@ -42,14 +42,14 @@ struct AgentDot: View {
             }
             .buttonStyle(PressStyle(.inline))
             .accessibilityLabel("\(name) \(shown.presence)")
-            .accessibilityHint("看 Agent 的会话")
+            .accessibilityHint("打开 Agent 会话")
             #else
             StateDot(shown: shown, side: Self.side)
                 .relaySpot(session: item.state.sessionID, row: .task)
                 .padding(Spacing.tight).pressFace(.circle)
                 .sessionLink(item.state.sessionID, press: .control)
                 .padding(-Spacing.tight)
-                .help("交给了 Agent 会话「\(name)」：\(shown.presence)，点开看近况")
+                .help("已交给会话「\(name)」：\(shown.presence)。点按查看进展")
             #endif
         }
     }

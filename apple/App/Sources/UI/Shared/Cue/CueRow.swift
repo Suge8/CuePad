@@ -101,7 +101,7 @@ struct CueRow: View, Equatable {
 
     private var straddlesDot: Bool { margin < CueUnreadDot.room }
     /// 靠右的时间让开右下角那两步（`ChatSteps`），对话两侧留的边已经占去的那截不再让
-    private var besideSteps: CGFloat { max(0, FloatingGlyph.reach - margin) }
+    private var besideSteps: CGFloat { max(0, CuePage.stepsCorner + FloatingGlyph.size - margin) }
 }
 
 struct CueEnding: View {

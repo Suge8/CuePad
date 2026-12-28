@@ -75,7 +75,7 @@ private struct TaskSpot: ViewModifier {
     }
 }
 
-/// 藏着时停在静止的那一刻（`pageActive` 为假，`LoopsPlay`）、落点停在落地那张图那一拍（`cueHeld`）：开门落下的是静止的那张（`CueOpening`），露出来从这一刻接着放才接得上。
+/// 门没开时藏着、不放（`pageActive`）；落点摆成落地那张图那一拍静止的样子（`cueHeld`）：开门落下的是静止的那张（`CueOpening`），露出来从这一刻接着放才接得上。
 private struct CueSpotMark: ViewModifier {
     let spot: CueSpot?
     @Environment(Workspace.self) private var workspace

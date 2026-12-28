@@ -46,7 +46,7 @@ struct SessionControlsTests {
         #expect(try await shown(atlas) == ConfigShown(model: luna, thinking: .high, pending: true, failure: nil))
 
         _ = try await execute(request, failing: "Pi 没在运行")
-        #expect(try await shown(atlas) == ConfigShown(model: opus, thinking: .low, pending: false, failure: "没换成 Luna：Pi 没在运行"))
+        #expect(try await shown(atlas) == ConfigShown(model: opus, thinking: .low, pending: false, failure: "更换 Luna 失败：Pi 没在运行"))
         _ = try await app.services.stop(SessionAddress(atlas))
         #expect(try await shown(atlas).failure == nil)
 
@@ -79,7 +79,7 @@ struct SessionControlsTests {
         try await executor.start()
         defer { Task { await executor.stop() } }
         _ = try await eventually(store, { try $0.deliveryRequest(thinking.id) }) { $0.map { !$0.isOpen } ?? false }
-        #expect(try await shown(atlas) == ConfigShown(model: luna, thinking: .off, pending: true, failure: "没换成 思考 高：Pi 没在运行"))
+        #expect(try await shown(atlas) == ConfigShown(model: luna, thinking: .off, pending: true, failure: "更换 思考 高 失败：Pi 没在运行"))
 
         confirm.continuation.yield()
         _ = try await eventually(store, { try $0.deliveryRequest(switching.id) }) { $0?.status == .known(.succeeded) }

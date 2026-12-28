@@ -37,7 +37,7 @@ struct NewSessionInput: View {
 
     private var composer: some View {
         Composer(
-            draft: $draft, prompt: nil, label: "新会话的第一句话", focus: $focused,
+            draft: $draft, prompt: nil, label: "新会话的第一条消息", focus: $focused,
             cardsFrom: chosen?.project.id,
             tooled: brain != nil, agents: agents?.agents.map(\.kind) ?? [], submit: launch,
             header: { header.padding(.horizontal, Spacing.group).padding(.top, Spacing.item) },
@@ -72,8 +72,8 @@ struct NewSessionInput: View {
                 ChoiceMenu.Choice(
                     title: .verbatim(Dotted(place.project.shownName, place.detail).visible),
                     checked: place.id == chosen?.id) { choice = place.id }
-            })], accessibilityLabel: chosen.map { "在哪开：\($0.project.shownName)" } ?? "在哪开：没选") {
-                DestinationChip(title: Text(Dotted(String(localized: "新会话"), chosen?.project.shownName ?? String(localized: "选在哪开")))) {
+            })], accessibilityLabel: chosen.map { "所在项目：\($0.project.shownName)" } ?? "没有选择项目") {
+                DestinationChip(title: Text(Dotted(String(localized: "新会话"), chosen?.project.shownName ?? String(localized: "选择项目")))) {
                     if let project = chosen?.project { ProjectGlyph(project: project, size: 13) }
                 }
             }
@@ -117,11 +117,11 @@ struct LaunchStatusLine: View {
                 }
             case .phase(.failed(let failure)): Text(failure.text).foregroundStyle(palette.failure)
             case .phase(.unconfirmed(let reason)): Text(verbatim: reason).foregroundStyle(palette.ink3)
-            case .phase(.missing): Text("上一次开会话的结果已经查不到了").foregroundStyle(palette.ink3)
+            case .phase(.missing): Text("无法查询上次新建会话的结果").foregroundStyle(palette.ink3)
             case .phase(.sending(let transit)):
                 HStack(spacing: Spacing.glyph) { Spinner(.mini); Text(transit.label) }.font(Typography.metaBold).foregroundStyle(palette.ink2)
             case .phase:
-                HStack(spacing: Spacing.glyph) { Spinner(.mini); Text("Mac 正在开 Agent 会话…") }.foregroundStyle(palette.ink3)
+                HStack(spacing: Spacing.glyph) { Spinner(.mini); Text("Mac 正在新建会话…") }.foregroundStyle(palette.ink3)
             }
         }
         .font(Typography.caption)

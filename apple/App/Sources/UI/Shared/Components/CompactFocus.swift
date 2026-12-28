@@ -65,6 +65,6 @@ private struct CompactFocus: View {
         .buttonStyle(ControlButtonStyle(kind: .glass))
         .help("回到顶部")
         .accessibilityLabel("回到顶部")
-        .accessibilityValue(open > 0 ? Text("\(open) 个任务没做完") : Text(verbatim: ""))
+        .accessibilityValue(open > 0 ? Text("\(open) 个任务未完成") : Text(verbatim: ""))
     }
 }

@@ -15,7 +15,7 @@ extension CueHostTests {
         rig.launches.set(open: false)
         let before = rig.launches.attempts
         kill(first, SIGKILL)
-        try await rig.message(.cue, containing: "我起不来了", skippingBackoff: true)
+        try await rig.message(.cue, containing: "我启动失败了", skippingBackoff: true)
         try await eventually("此刻是出错") { try await rig.store.cueState()?.state == .known(.error) }
         try await eventually("转慢的之后还在试") {
             rig.skipBackoff()
@@ -27,12 +27,12 @@ extension CueHostTests {
             rig.skipBackoff()
             return rig.health?.phase == .running
         }
-        #expect(try await rig.count("又能干活了") == 0)
+        #expect(try await rig.count("已恢复工作") == 0)
         try await rig.say("你好")
         try await rig.message(.cue, containing: "收到：你好")
-        try await rig.message(.cue, containing: "又能干活了")
-        #expect(try await rig.count("我起不来了") == 1)
-        #expect(try await rig.count("又能干活了") == 1)
+        try await rig.message(.cue, containing: "已恢复工作")
+        #expect(try await rig.count("我启动失败了") == 1)
+        #expect(try await rig.count("已恢复工作") == 1)
         try await eventually("健康是值班中") { rig.health?.phase == .running }
         await rig.stop()
     }
@@ -112,12 +112,12 @@ extension CueHostTests {
         try await rig.store.recordMacAgents(host: TestApp.hostID, name: "测试 Mac", [MacAgent(kind: .pi, model: nil, models: [])])
         rig.model.blockQuota(times: 1, containing: "定时到点")
         _ = try await rig.store.noteCueLine("第一次额度", source: .you, remindAt: rig.clock.now)
-        try await rig.message(.cue, containing: "又能干活了", skippingBackoff: true)
-        #expect(try await rig.count("达到用量限制") == 1)
+        try await rig.message(.cue, containing: "已恢复工作", skippingBackoff: true)
+        #expect(try await rig.count("已达额度上限") == 1)
 
         rig.model.blockQuota(times: 1, containing: "在吗")
         let said = try await rig.store.addCueMessage(.you, text: "在吗").id
-        try await eventually("不等重试就告诉你额度又用完了") { try await rig.count("达到用量限制") == 2 }
+        try await eventually("不等重试就告诉你额度又用完了") { try await rig.count("已达额度上限") == 2 }
         try await rig.message(.cue, containing: "收到：在吗", skippingBackoff: true)
         #expect(try await rig.store.cueMessagesUnanswered().contains(said) == false)
         await rig.stop()
@@ -144,7 +144,7 @@ extension CueHostTests {
         let first = try #require(rig.brainPIDs.first)
         rig.launches.set(open: false)
         kill(first, SIGKILL)
-        try await rig.message(.cue, containing: "我起不来了")
+        try await rig.message(.cue, containing: "我启动失败了")
         rig.launches.set(open: true)
         try await rig.say("你好")
         try await rig.message(.cue, containing: "收到：你好")

@@ -124,8 +124,6 @@ extension DebugScene {
 
     /// 停下来等他的几条会话，各挂一件任务，带两句对话
     static func seedFinish(_ services: AppServices) async throws {
-        // 录屏、测量的机器上有人在用：不从扬声器放
-        services.settings.sounds = false
         let store = services.store, recorder = demoRecorder(store)
         let projects = try await store.projects()
         guard let flow = projects.first(where: { $0.name == "Flow" }) ?? projects.first else { return }

@@ -62,12 +62,12 @@ final class OpenCodeBrain: HostedSession {
             }
             try await follow(client)
             try await sweep(client)
-            try await withDeadline(AgentTimeouts.launch, orThrow: HostedSessionError.rejected(String(localized: "CuePad 的 MCP 服务没有及时连上"))) {
+            try await withDeadline(AgentTimeouts.launch, orThrow: HostedSessionError.rejected(String(localized: "CuePad 的工具连接超时"))) {
                 try await self.mcpReady(client)
             }
             models = try await client.loadedModels(directory: directory, timing: config.timing)
             // 模型表没读到（`loadedModels` 到时给空表）不算它不认这个模型
-            if config.model != nil, models.isEmpty { throw HostedSessionError.rejected(String(localized: "OpenCode 的模型表没读到")) }
+            if config.model != nil, models.isEmpty { throw HostedSessionError.rejected(String(localized: "OpenCode 模型列表读取失败")) }
             let model: OpenCodeModel?
             if let ref = config.model {
                 do { model = try find(ref) } catch HostedSessionError.rejected(let message) { throw HostedSessionError.modelUnusable(message) }
@@ -144,7 +144,7 @@ final class OpenCodeBrain: HostedSession {
                 try await Task.sleep(for: Self.mcpToolsSettle)
                 return
             case nil, "pending": guard await changes.next() != nil else { throw HostedSessionError.notRunning }
-            default: throw HostedSessionError.rejected(String(localized: "CuePad 的 MCP 服务连不上：\(status?.error ?? status?.status ?? "")"))
+            default: throw HostedSessionError.rejected(String(localized: "无法连接 CuePad 的工具：\(status?.error ?? status?.status ?? "")"))
             }
         }
     }

@@ -40,7 +40,7 @@ public struct ErrorSummary: Sendable, Equatable {
         func coded(_ text: ShownText) -> ShownText { status.map { ShownText("\(text.embedded)（\($0)）") } ?? text }
         return switch kind {
         case .authentication: coded(ShownText("认证失败，检查 API 密钥或重新登录"))
-        case .quota: ShownText("达到用量限制")
+        case .quota: ShownText("已达额度上限")
         case .rateLimited: ShownText("请求太频繁，稍后再试")
         case .rejected: coded(ShownText("模型拒绝了请求"))
         case .server: coded(ShownText("模型服务繁忙或出错，稍后再试"))

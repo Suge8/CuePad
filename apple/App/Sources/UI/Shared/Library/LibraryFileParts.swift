@@ -18,9 +18,9 @@ struct DuplicateBar: View {
                 }
                 .paneSlot(.compact)
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("几份同名的")
+                .accessibilityLabel("同名技能")
                 Spacer(minLength: Spacing.item)
-                Button { keep() } label: { TidyLabel(title: "只留这份", working: working) }
+                Button { keep() } label: { TidyLabel(title: "仅保留这份", working: working) }
                     .buttonStyle(ControlButtonStyle(kind: .primary, size: .compact))
                     .disabled(working)
             }
@@ -51,7 +51,7 @@ struct MergeBar: View {
         LibraryFileBar {
             HStack(spacing: Spacing.glyph) {
                 ForEach(tidy.writers, id: \.self) { $0.mark.image.foregroundStyle(palette.ink2) }
-                Text(verbatim: String(localized: "\(tidy.writers.named) 另写了一份"))
+                Text(verbatim: String(localized: "\(tidy.writers.named) 有自己的一份"))
                     .font(Typography.secondary).foregroundStyle(palette.ink).lineLimit(2)
             }
             Spacer(minLength: Spacing.item)
@@ -60,7 +60,7 @@ struct MergeBar: View {
                     .buttonStyle(ControlButtonStyle(kind: .secondary, size: .compact))
                     .disabled(working)
             }
-            Button { merge() } label: { TidyLabel(title: draft.previewing ? "合并" : "合并进来", working: working) }
+            Button { merge() } label: { TidyLabel(title: draft.previewing ? "合并" : "合并", working: working) }
                 .buttonStyle(ControlButtonStyle(kind: draft.previewing ? .primary : .secondary, size: .compact))
                 .disabled(working || tidy.preview(retiring: draft.retire, texts: texts) == nil || Self.unsent(draft))
         } below: {
@@ -72,7 +72,7 @@ struct MergeBar: View {
                         Button {
                             if on { draft.retire.remove(origin) } else { draft.retire.insert(origin) }
                         } label: {
-                            Text(verbatim: String(localized: "也合并 \(workspace.replacementName(origin))")).chip(on: on)
+                            Text(verbatim: String(localized: "同时合并 \(workspace.replacementName(origin))")).chip(on: on)
                         }
                         .buttonStyle(PressStyle())
                         .accessibilityAddTraits(on ? .isSelected : [])
@@ -119,18 +119,18 @@ struct ConflictBar: View {
             if case .conflict(_?) = draft.state {
                 Button(Self.take) { draft.takeFile() }
                     .buttonStyle(ControlButtonStyle(kind: .secondary, size: .compact))
-                Button("留我的") { Task { await draft.keepMine() } }
+                Button("保留我的") { Task { await draft.keepMine() } }
                     .buttonStyle(ControlButtonStyle(kind: .secondary, size: .compact))
             }
         }
     }
 
     #if os(macOS)
-    private static let fact: LocalizedStringResource = "文件在别处改过了"
-    private static let take: LocalizedStringResource = "换成文件里的"
+    private static let fact: LocalizedStringResource = "文件已在别处修改"
+    private static let take: LocalizedStringResource = "使用文件版本"
     #else
-    private static let fact: LocalizedStringResource = "Mac 上改过了，你改的还没发"
-    private static let take: LocalizedStringResource = "换成 Mac 上的"
+    private static let fact: LocalizedStringResource = "Mac 版本已修改，你的改动未发送"
+    private static let take: LocalizedStringResource = "使用 Mac 版本"
     #endif
 }
 
@@ -179,7 +179,7 @@ struct MergePreview: View {
                 .background(block.incoming ? palette.bubble : .clear, in: .rect(cornerRadius: Radius.chip))
                 .padding(.leading, -(Self.mark + Self.bar + Self.gap))
                 .accessibilityElement(children: .combine)
-                .accessibilityHint(block.incoming ? String(localized: "会并进来") : "")
+                .accessibilityHint(block.incoming ? String(localized: "将合并") : "")
             }
         }
         .padding(.vertical, Spacing.group)
@@ -213,7 +213,7 @@ struct SkillFields: View {
             Field("名字", text: Binding(get: { draft.name }, set: { draft.changed(name: $0) }))
                 .textFieldStyle(.plain).font(Self.nameFont).foregroundStyle(palette.ink)
             if problem?.field == .name, let problem { ProblemLine(problem: problem) }
-            Field("什么时候用它", text: Binding(get: { draft.summary }, set: { draft.changed(summary: $0) }), axis: .vertical)
+            Field("使用场景", text: Binding(get: { draft.summary }, set: { draft.changed(summary: $0) }), axis: .vertical)
                 .textFieldStyle(.plain).font(Self.summaryFont).foregroundStyle(palette.ink2).lineLimit(1...4)
             if problem?.field == .description, let problem { ProblemLine(problem: problem) }
             if let problem, problem.field == nil { ProblemLine(problem: problem) }

@@ -28,7 +28,7 @@ struct ChatStepsTests {
         let window = try ShownWindow(NarrowRoot().panelHost().modifier(PaletteProvider()).environment(workspace).environment(app.services))
         defer { window.close() }
         workspace.openSession(session.id, sessionID: "atlas")
-        try await eventually("停在最新处") { await window.shows("西瓜答完了") && window.button("上一条你说的") != nil }
+        try await eventually("停在最新处") { await window.shows("西瓜答完了") && window.button("你的上一条") != nil }
 
         for fruit in ["西瓜", "香蕉", "苹果"] {
             workspace.stepChat(.previous, focused: nil)

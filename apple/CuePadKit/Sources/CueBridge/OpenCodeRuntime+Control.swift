@@ -269,7 +269,7 @@ extension OpenCodeRuntime {
         let environment = locator.environment(launching: executable, overrides: paths.launchEnvironment(of: .opencode).merging(Self.serviceEnvironment(attachments: store.files.directory)) { $1 })
         guard let result = await ChildProcess.run(executable, ["service", "start"], environment: environment, timeout: AgentTimeouts.launch, timing: timing, collect: false)
         else { throw AgentRuntimeError.launchTimedOut(.opencode) }
-        guard result.status == 0 else { throw AgentRuntimeError.launchFailed(.opencode, String(localized: "opencode service start 退出码 \(result.status)")) }
+        guard result.status == 0 else { throw AgentRuntimeError.launchFailed(.opencode, String(localized: "OpenCode 服务启动失败（退出码 \(result.status)）")) }
         startedService = (executable, environment)
     }
 }

@@ -14,6 +14,7 @@ import SwiftUI
 struct RoundProcess: View {
     let tools: ChatMessage.Tools?
     var past: [ChatEntry] = []
+    var notes: [ReplyNote] = []
     var spoken = true
     var took: TimeInterval?
     var draft: String?
@@ -51,7 +52,7 @@ struct RoundProcess: View {
             if spoken, let images = tools?.images, !images.isEmpty { NoteThread { StepImages(hashes: images, collapsed: !open.wrappedValue) } }
             if open.wrappedValue, !spoken || !past.isEmpty {
                 NoteThread {
-                    ForEach(past) { PastRow(entry: $0, session: session) }
+                    ForEach(past) { entry in PastRow(entry: entry, notes: notes.filter { $0.entry == entry.id }, session: session) }
                     if !spoken, let items = tools?.items {
                         let beats = Chat.beats(items)
                         ForEach(beats) { BeatRow(beat: $0, items: items, session: session, message: message, alone: beats.count == 1 && past.isEmpty) }
@@ -99,11 +100,12 @@ struct RoundProcess: View {
 
 struct SaidText: View, Equatable {
     let text: String
+    var notes: [ReplyNote] = []
     let session: MessageSession
     let reveal: RevealRole
 
     var body: some View {
-        MarkdownText(source: text, reveal: reveal).equatable()
+        MarkdownText(source: text, notes: notes, reveal: reveal).equatable()
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
             .contextMenu { MessageActions(text: text, kind: .reply, session: session) }
@@ -115,13 +117,14 @@ private struct RecachedNote: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        NoteLine { Image(.failure).foregroundStyle(palette.waiting) } label: { Text(verbatim: String(localized: "缓存失效，重读 \(CueContext.tokens(tokens))")).foregroundStyle(palette.ink3) }
+        NoteLine { Image(.failure).foregroundStyle(palette.waiting) } label: { Text(verbatim: String(localized: "缓存已过期，重读 \(CueContext.tokens(tokens))")).foregroundStyle(palette.ink3) }
     }
 }
 
 /// 过程里排在回答前面的一条。先前的回复同外面一个样：它自己的过程一行，它说的一段（露三行，点开是全文，手机上照样长按选字、批注）。
 private struct PastRow: View {
     let entry: ChatEntry
+    let notes: [ReplyNote]
     let session: SessionState
     @Environment(\.palette) private var palette
     @State private var open = false
@@ -142,9 +145,9 @@ private struct PastRow: View {
             } content: {
                 if open {
                     #if os(iOS)
-                    MarkdownText(source: entry.text).equatable().environment(\.passageEntry, entry.id)
+                    MarkdownText(source: entry.text, notes: notes).equatable().environment(\.passageEntry, entry.id)
                     #else
-                    SaidText(text: entry.text, session: MessageSession(session), reveal: .landed).equatable()
+                    SaidText(text: entry.text, notes: notes, session: MessageSession(session), reveal: .landed).equatable()
                     #endif
                 }
             }

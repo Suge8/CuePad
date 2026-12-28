@@ -24,7 +24,7 @@ extension ACPSession {
     func key(_ model: String) -> ModelKey { agent.modelKey(model) ?? ModelKey(provider: "", id: model) }
 
     func set(_ category: String, to value: String) async throws {
-        guard let sessionID, let config = option(category)?["id"]?.string else { throw HostedSessionError.rejected(String(localized: "\(agent.name) 不能换这一项")) }
+        guard let sessionID, let config = option(category)?["id"]?.string else { throw HostedSessionError.rejected(String(localized: "\(agent.name) 不支持更改这一项")) }
         let result = try await live.call("session/set_config_option", ["sessionId": .string(sessionID), "configId": .string(config), "value": .string(value)])
         if let updated = result["configOptions"]?.array { adopt(options: updated) }
     }

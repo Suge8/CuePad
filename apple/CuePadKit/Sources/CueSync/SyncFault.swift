@@ -53,7 +53,7 @@ enum SyncFault: Equatable, Sendable {
 
   var label: String {
     switch self {
-    case .offline: "连不上 iCloud"
+    case .offline: "无法连接 iCloud"
     case .wait: "服务器要求等"
     case .account(let status): "账号（\(status)）"
     case .rejected: "被拒"

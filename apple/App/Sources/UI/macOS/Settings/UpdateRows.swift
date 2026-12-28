@@ -15,19 +15,12 @@ struct UpdateRows: View {
         if !updates.isAvailable {
             SettingRow(title: mine, status: Dotted(String(localized: "自己编译的版本，不会自动更新"))) { EmptyView() }
         } else {
-            if let version = state.version, let notes = version.notes {
-                SettingRow(title: mine, tone: tone(state), busy: state.busy, status: line(state)) { step(state) } help: {
-                    SettingBubble(title: "\(version.name) 改了什么", width: 400) { ReleaseNotes(text: notes) }
-                }
-            } else {
-                SettingRow(title: mine, tone: tone(state), busy: state.busy, status: line(state)) { step(state) }
+            SettingRow(title: mine, tone: tone(state), busy: state.busy, status: line(state)) {
+                if let version = state.version, let notes = version.notes { NotesButton(version: version.name, notes: notes) }
+                step(state)
             }
             SettingRow(title: "自动更新") {
                 Toggle("自动更新", isOn: $updates.automatic).labelsHidden()
-            } help: {
-                SettingBubble(title: "自动更新") {
-                    Text(verbatim: String(localized: "有新版就在后台下好，退出 CuePad 时装上；想马上用就点「重启更新」，工作中的会话不会断"))
-                }
             }
             .onChange(of: pageActive, initial: true) { if pageActive, updates.automatic { updates.check() } }
         }
@@ -52,10 +45,21 @@ struct UpdateRows: View {
     private func line(_ state: UpdateService.State) -> Dotted {
         let detail: String? = switch state {
         case .unreachable(let reason), .failed(_, let reason, _): reason
-        case .waiting: String(localized: "它们空下来就自动重启更新")
+        case .waiting: String(localized: "等它们空闲后自动重启更新")
         default: state.version?.name
         }
         return Dotted(String(localized: state.title), detail)
+    }
+}
+
+private struct NotesButton: View {
+    let version: String
+    let notes: String
+    @State private var shown = BubbleSwitch()
+
+    var body: some View {
+        Button("更新内容") { shown.toggle() }.settingAction()
+            .bubble($shown) { SettingBubble(title: "\(version) 更新内容", width: 400) { ReleaseNotes(text: notes) } }
     }
 }
 

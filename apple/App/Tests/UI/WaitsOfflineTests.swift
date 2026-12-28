@@ -69,7 +69,7 @@ struct WaitsOfflineTests {
         #expect(box.wrappedValue.answer.picked == picked)
 
         settings.flush()
-        #expect(AppSettings(defaults: app.preferences).draftAnswer(for: session.id).picked == picked)
+        #expect(AppSettings(defaults: app.preferences, soundsByDefault: false).draftAnswer(for: session.id).picked == picked)
 
         try await store.recordMacPresence(host: "mac-a", bootID: TestBoot.id) { true }
         await send()
@@ -138,18 +138,18 @@ struct StrayAnswerTests {
     @Test func 题换了_写给上一问的不发_离开再回来还说明_点照样发才发() async throws {
         try await asking(branch) { recorder, session, workspace, shown in
             settings.setReplyDraft(ComposerDraft(text: "release-1.5", answer: DraftAnswer(prompt: "p1")), for: session.id)
-            try await eventually("能发") { shown.button("回答") != nil && shown.button("照样发") == nil }
+            try await eventually("能发") { shown.button("回答") != nil && shown.button("仍然发送") == nil }
             try await recorder.update(sessionID: "ask", state: .waitingForUser, question: Question(promptID: "p2", kind: .text, text: "标签叫什么？"))
-            try await eventually("说明不是答这一问的") { shown.button("照样发") != nil }
+            try await eventually("说明不是答这一问的") { shown.button("仍然发送") != nil }
             _ = shown.button("回答")?.accessibilityActivate()
 
             workspace.path = []
-            try await eventually("离开了") { shown.button("照样发") == nil }
+            try await eventually("离开了") { shown.button("仍然发送") == nil }
             workspace.openSession(session.id, sessionID: session.sessionID)
-            try await eventually("回来还说明") { shown.button("照样发") != nil }
+            try await eventually("回来还说明") { shown.button("仍然发送") != nil }
             #expect(try await answers().isEmpty, "没点照样发就发出去了")
 
-            try await press("照样发", shown)
+            try await press("仍然发送", shown)
             try await eventually("他点了才发") { try await answers() == [Answer(promptID: "p2", value: .text("release-1.5"), question: "标签叫什么？")] }
         }
     }
@@ -178,7 +178,7 @@ struct StrayAnswerTests {
         try await asking(branch) { recorder, session, _, shown in
             settings.pick(DraftAnswer.Picked(prompt: "p1", picks: ["beta"], said: "beta"), for: session.id)
             try await recorder.update(sessionID: "ask", state: .thinking)
-            try await eventually("留在框里、写明那一问不在了") { shown.button("照样发") != nil && settings.replyDraft(for: session.id).text == "beta" }
+            try await eventually("留在框里、写明那一问不在了") { shown.button("仍然发送") != nil && settings.replyDraft(for: session.id).text == "beta" }
             #expect(try await store.deliveryRequests(toSession: "ask").isEmpty)
         }
     }

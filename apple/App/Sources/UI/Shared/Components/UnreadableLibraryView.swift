@@ -13,7 +13,7 @@ struct UnreadableLibraryView: View {
     private static let widest: CGFloat = 520
 
     var body: some View {
-        EmptyState(mascot: .error, title: "读不出资料库", message: .verbatim(failure.summary(redownload: redownload))) {
+        EmptyState(mascot: .error, title: "无法读取资料库", message: .verbatim(failure.summary(redownload: redownload))) {
             VStack(spacing: Spacing.block) {
                 Button { details.toggle() } label: {
                     HStack(spacing: Spacing.glyph) {
@@ -66,7 +66,7 @@ extension UnreadableLibraryView {
                 try failure.setAside()
                 retry()
             } catch {
-                setAsideFailed = String(localized: "旧库没能挪开：\(error.localizedDescription)")
+                setAsideFailed = String(localized: "旧资料库移动失败：\(error.localizedDescription)")
             }
         }
     }

@@ -43,7 +43,7 @@ private struct RenameSheet: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("取消") { close() } }
-                    ToolbarItem(placement: .confirmationAction) { Button("改名", action: commit).disabled(changed == nil) }
+                    ToolbarItem(placement: .confirmationAction) { Button("重命名", action: commit).disabled(changed == nil) }
                 }
         }
         .presentationDetents([.height(180)])
@@ -56,7 +56,7 @@ private struct RenameSheet: View {
             HStack {
                 Spacer()
                 Button("取消", role: .cancel) { close() }
-                Button("改名", action: commit).keyboardShortcut(.defaultAction).disabled(changed == nil)
+                Button("重命名", action: commit).keyboardShortcut(.defaultAction).disabled(changed == nil)
             }
         }
         .padding(Spacing.panel)
@@ -88,8 +88,8 @@ private struct SessionAsks: ViewModifier {
                  message: Self.message, button: DialogButton(title: "休眠", action: sleep), cancel: {})
     }
 
-    private static let title: LocalizedStringResource = "Agent 还在做事，让它休眠？"
-    private static let message: LocalizedStringResource = "手上这一步会被打断。对话会保留，再对它说话就醒"
+    private static let title: LocalizedStringResource = "Agent 正在工作，要休眠吗？"
+    private static let message: LocalizedStringResource = "当前步骤会中断，对话会保留。再发消息即可唤醒"
 
     private struct Renaming: Identifiable {
         let session: SessionState
@@ -148,8 +148,8 @@ private struct CompletionAsks: ViewModifier {
                 confirm: confirm, cancel: workspace.declineDrop)
             .ask(.verbatim(TaskCopy.openSubtasks(steps)), isPresented: asking { if case .steps = $0 { true } else { false } },
                  button: DialogButton(title: "全部完成", action: confirm), cancel: workspace.declineDrop)
-            .ask(removal?.state == .known(.waitingForUser) ? "Agent 在等你回答" : "Agent 还在做这件事", isPresented: asking { if case .trash = $0 { true } else { false } },
-                 message: "删掉后它会停下。撤销能找回任务，它不会接着跑",
+            .ask(removal?.state == .known(.waitingForUser) ? "Agent 在等你回答" : "Agent 正在做这件事", isPresented: asking { if case .trash = $0 { true } else { false } },
+                 message: "删除后会停止工作。撤销只恢复任务，不恢复工作",
                  button: DialogButton(title: "删除", role: .destructive, action: confirm), cancel: workspace.declineDrop)
             // 藏着的页、藏着的一面里也有同一件任务：由它们弹的话，框没有一处可指
             .onChange(of: active, initial: true) { claim(active) }

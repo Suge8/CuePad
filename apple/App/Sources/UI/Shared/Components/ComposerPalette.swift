@@ -44,7 +44,7 @@ struct ComposerPalette: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(items.contains { if case .agent = $0 { true } else { false } } ? Text("叫谁来帮忙") : Text("斜杠命令"))
+        .accessibilityLabel(items.contains { if case .agent = $0 { true } else { false } } ? Text("选择 Agent") : Text("斜杠命令"))
     }
 
     private func row(_ agent: AgentKind, highlighted: Bool) -> some View {

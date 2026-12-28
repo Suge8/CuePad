@@ -103,7 +103,7 @@ private struct ChatImage: View {
         }
         .buttonStyle(PressStyle(.card))
         .accessibilityLabel(more > 0 ? Text("图片，另有 \(more) 张") : Text("图片"))
-        .accessibilityHint(place.isAway ? "从 iCloud 取来" : "查看大图")
+        .accessibilityHint(place.isAway ? "从 iCloud 下载" : "查看大图")
         .observingArrival(of: hash, in: services, into: $place)
     }
 }

@@ -13,7 +13,7 @@ struct PreviewReplyBar: View {
 
     var body: some View {
         switch reply {
-        case .cue: field(String(localized: "说说这一份"), to: .cue).glass(in: .rect(cornerRadius: Radius.field))
+        case .cue: field(String(localized: "写下意见"), to: .cue).glass(in: .rect(cornerRadius: Radius.field))
         case .session(let session): note(in: session)
         }
     }
@@ -29,13 +29,13 @@ struct PreviewReplyBar: View {
                 }
                 .lineLimit(1)
                 .buttonStyle(ControlButtonStyle(kind: .quiet))
-                .accessibilityHint("批注这一份，随下一句发出")
-                .help("批注这一份，随下一句发出")
+                .accessibilityHint("批注这份，随下一条发送")
+                .help("批注这份，随下一条发送")
                 .animation(writing ? Motion.yield : Motion.nudge ?? Motion.fade) { $0.opacity(writing ? 0 : 1) }
                 .allowsHitTesting(!writing)
                 .readerHidden(writing)
                 if writing {
-                    PreviewNoteField(prompt: String(localized: "批注这一份"), text: said) {
+                    PreviewNoteField(prompt: String(localized: "批注这份"), text: said) {
                         settings.annotate(preview, $0, in: entry, for: session.id)
                     } done: { fold(true) }
                         .id(preview.id)
@@ -97,7 +97,7 @@ private struct PreviewNoteField: View {
                 .onSubmit(done)
             Button(action: done) { SendGlyph(.save(enabled: true)) }
                 .buttonStyle(PressStyle(.button))
-                .accessibilityLabel("记下")
+                .accessibilityLabel("保存")
         }
         .padding(.leading, Spacing.block).padding(.trailing, Spacing.item).frame(minHeight: ComposerMetrics.slot).fieldArea()
         .onAppear { focused = true }

@@ -54,7 +54,7 @@ struct SessionDock: View {
                 Callout(.unknown, text: String(localized: "休眠结果尚未确认：\(reason)")) { recoverEnd }
             }
             DockedCard(endIssue?.failure?.text) { failure in
-                Callout(.failed(.other), text: String(localized: "没能休眠：\(failure)")) { recoverEnd }
+                Callout(.failed(.other), text: String(localized: "休眠失败：\(failure)")) { recoverEnd }
             }
             DockedCard(handled && !resting || closed ? NextWait.after(session, in: workspace) : nil) { next in
                 NextWaitCard(item: next) {
@@ -74,7 +74,7 @@ struct SessionDock: View {
                     }
                 }
                 if let digest, digest.session == nil {
-                    Text(verbatim: String(localized: "这个会话已经不在了，发不到它")).font(Typography.meta).foregroundStyle(palette.ink3)
+                    Text(verbatim: String(localized: "会话已不存在，无法发送")).font(Typography.meta).foregroundStyle(palette.ink3)
                 } else {
                     ReplyBar(
                         session: ReplyFacts(session, title: digest?.name(at: speech)?.title ?? session.title, at: speech), config: config, catalog: digest?.catalog, agents: digest?.agents ?? [],

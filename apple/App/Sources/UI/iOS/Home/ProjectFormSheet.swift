@@ -26,9 +26,9 @@ struct ProjectFormSheet: View {
                             NavigationLink {
                                 FolderCandidateList(project: nil, closesOnChoose: true) { folder = $0 }.navigationTitle("文件夹")
                             } label: {
-                                LabeledContent("文件夹（可不选）", value: folder?.folder ?? "")
+                                LabeledContent("文件夹（可选）", value: folder?.folder ?? "")
                             }
-                            if folder != nil { Button("不绑了", role: .destructive) { folder = nil } }
+                            if folder != nil { Button("解除绑定", role: .destructive) { folder = nil } }
                         }
                     }
                 }

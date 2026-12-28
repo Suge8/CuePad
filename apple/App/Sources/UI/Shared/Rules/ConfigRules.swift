@@ -5,7 +5,7 @@ nonisolated enum ModelLabel {
     static func title(_ model: ModelOption, quotas: [AccountQuota], at now: Date) -> String {
         if let quota = model.quota(in: quotas), let meter = QuotaMeter.all(quotas, at: now).first(where: { $0.id == quota.id }) { return meter.menuTitle.visible }
         if model.account?.source != nil {
-            return Dotted(Provider(id: model.key.provider).name, String(localized: "账号额度见列表，路由账号未知")).visible
+            return Dotted(Provider(id: model.key.provider).name, String(localized: "无法确定所用账号的额度")).visible
         }
         return model.account?.label(provider: model.key.provider) ?? Provider(id: model.key.provider).name
     }

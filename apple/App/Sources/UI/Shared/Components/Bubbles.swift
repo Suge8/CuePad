@@ -270,7 +270,7 @@ private struct QuoteLine: View {
             .font(Typography.secondary).foregroundStyle(palette.ink2)
             .accessibilityLabel("回答：\(quote.text)")
         if let target = quote.target, let jump {
-            Button { jump(target) } label: { line }.buttonStyle(PressStyle()).accessibilityHint("回到那个问题")
+            Button { jump(target) } label: { line }.buttonStyle(PressStyle()).accessibilityHint("回到该问题")
         } else {
             line
         }

@@ -47,7 +47,11 @@ struct CuePlate: View {
                 if let opens { DisclosureChevron(open: opens) }
             }
             // 名牌的玻璃底下是天，不是纸（`Palette.afloat`）
-            CueStatusLine(tally: true, font: style.line).lineLimit(1).environment(\.afloat, true)
+            ZStack {
+                CueStatusLine(tally: true, font: style.line).turnFade(1 - cue.shown(.memory)).accessibilityHidden(cue.face == .memory) // 合并在按钮的名字里
+                CueMemoryCount(font: style.line).foregroundStyle(palette.ink2).turnFade(cue.shown(.memory)).accessibilityHidden(cue.face != .memory) // 合并在按钮的名字里
+            }
+            .lineLimit(1).environment(\.afloat, true).turning(with: cue)
         }
         .dynamicTypeSize(...style.largestType)
         .contentShape(.rect)

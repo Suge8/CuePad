@@ -97,10 +97,14 @@ struct WindowSky: View {
             y: window.height - CueSky.windowFloor - (Self.canvas.height - Self.cloud.y) * scale,
             width: Self.canvas.width * scale, height: Self.canvas.height * scale)
         let hidden = Self.hidden(of: sky, in: window)
+        let surface = CGPoint(x: sky.width - hidden.width - Self.cloud.x * scale, y: sky.height - hidden.height - Self.cloud.y * scale)
         DitherImage(
             asset: CueSky.period(dark: palette.dark).windowAsset, placement: CGRect(x: -hidden.width, y: -hidden.height, width: sky.width, height: sky.height),
             size: CGSize(width: sky.width - hidden.width, height: sky.height - hidden.height), hazy: hazy,
-            clouds: sky.height - hidden.height - Self.cloud.y * scale, onDraw: onDraw)
+            clouds: surface.y) { image in
+                if !hazy { CueCloud.Cut.shared.take(from: image, surface: surface) }
+                onDraw()
+            }
             .offset(x: sky.minX + hidden.width, y: sky.minY + hidden.height)
             .frame(width: window.width, height: window.height, alignment: .topLeading)
     }

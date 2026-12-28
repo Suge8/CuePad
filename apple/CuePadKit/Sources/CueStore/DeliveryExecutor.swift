@@ -155,7 +155,7 @@ public actor DeliveryExecutor {
         continue
       }
       if case .unknown(let raw) = request.mode {
-        await finish(request, .failed(ShownText("这个版本的 CuePad 不认识发送方式「\(raw)」，没有执行（可能来自更新版本，请升级 Mac 上的 CuePad）")))
+        await finish(request, .failed(ShownText("CuePad 版本过旧，不支持「\(raw)」，没有执行。请更新 Mac 上的 CuePad")))
         continue
       }
       if request.mode == .known(.withdraw) {

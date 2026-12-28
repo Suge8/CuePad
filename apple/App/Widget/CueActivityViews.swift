@@ -124,7 +124,7 @@ struct ElapsedReading: View {
 
     var body: some View {
         let time = ActivityElapsed.text(since: since).font(number).foregroundStyle(tint)
-        (waiting ? Text("已等 \(time)") : Text("已忙 \(time)")).font(word).lineLimit(1)
+        (waiting ? Text("已等 \(time)") : Text("已工作 \(time)")).font(word).lineLimit(1)
     }
 }
 
@@ -247,7 +247,7 @@ private struct Details: View {
         guard now.first == nil else { return nil }
         return switch now.cue {
         case .working(let woke, let doing, _): doing ?? woke ?? CueNow.thinking
-        case .hearing: String(localized: "你的话在路上")
+        case .hearing: String(localized: "消息发送中")
         case .away(let reason, _): reason
         case .idle: nil
         }

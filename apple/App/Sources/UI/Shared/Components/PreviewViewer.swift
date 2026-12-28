@@ -94,7 +94,7 @@ struct PreviewMarkdown: View {
 
 struct PreviewUnreadable: View {
     var body: some View {
-        EmptyState(mascot: .error, title: "读不了这个文件").padding(Spacing.page).frame(maxHeight: .infinity)
+        EmptyState(mascot: .error, title: "无法读取这个文件").padding(Spacing.page).frame(maxHeight: .infinity)
     }
 }
 

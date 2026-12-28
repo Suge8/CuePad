@@ -142,11 +142,11 @@ struct FigureCanvas: View {
     let pose: FigurePose
     let arrives: Bool
     let leaving: Bool
-    let running: Bool
+    let play: LoopPlay
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        FigureSurface(pose: pose, arrives: arrives, leaving: leaving, running: running, dark: colorScheme == .dark)
+        FigureSurface(pose: pose, arrives: arrives, leaving: leaving, play: play, dark: colorScheme == .dark)
             .frame(width: FigureLayout.canvas.width, height: FigureLayout.canvas.height)
             .allowsHitTesting(false)
             .readerHidden(true)
@@ -157,11 +157,11 @@ private struct FigureSurface {
     let pose: FigurePose
     let arrives: Bool
     let leaving: Bool
-    let running: Bool
+    let play: LoopPlay
     let dark: Bool
 
     func makeCoordinator() -> FigureRenderer {
-        FigureRenderer(motion: FigureMotion(pose: pose, arrives: arrives && running, at: CACurrentMediaTime()))
+        FigureRenderer(motion: FigureMotion(pose: pose, arrives: arrives && play == .going, at: CACurrentMediaTime()))
     }
 
     func make(_ renderer: FigureRenderer) -> MTKView {
@@ -187,10 +187,10 @@ private struct FigureSurface {
         renderer.dark = dark
         renderer.motion.set(pose, at: t)
         if leaving { renderer.motion.leave(at: t) }
-        view.isPaused = !running
-        view.enableSetNeedsDisplay = !running
-        guard !running else { return }
-        renderer.motion.settle()
+        view.isPaused = play != .going
+        view.enableSetNeedsDisplay = play != .going
+        guard play != .going else { return }
+        if play == .still { renderer.motion.settle() }
         redraw(view)
         if FigureGPU.ready == nil { Task { await FigureGPU.whenReady(); redraw(view) } }
     }

@@ -78,11 +78,11 @@ final class AccountQuotas {
 
 extension AppServices {
     func startAccountQuotas() {
-        follow(stopping: { String(localized: "额度不再更新：看到的停在出错前") }) {
+        follow(stopping: { String(localized: "额度已停止更新，数据可能过时") }) {
             try await self.accountQuotas.follow(self.store) { await self.alerts?.remind($0) }
         }
         #if os(iOS)
-        follow(stopping: { String(localized: "额度不再更新：看到的停在出错前") }) {
+        follow(stopping: { String(localized: "额度已停止更新，数据可能过时") }) {
             try await self.accountQuotas.followMacs(self.store)
         }
         #endif
@@ -129,7 +129,7 @@ extension AppServices {
     }
 
     private func queryQuota(on hosts: [String]) async -> ShownText? {
-        guard !hosts.isEmpty else { return ShownText("没有能查额度的 Mac") }
+        guard !hosts.isEmpty else { return ShownText("没有可查额度的 Mac") }
         return await withTaskGroup(of: ShownText?.self) { group in
             for host in hosts {
                 group.addTask { [self] in
@@ -139,11 +139,11 @@ extension AppServices {
                         if await sync?.send(recordNames: [request.id.uuidString.lowercased()]) != true {
                             guard let latest = try await store.latest(of: request) else { throw CueStoreError.notFound }
                             request = latest
-                            if request.isOpen && request.serverAt == nil { return ShownText("请求尚未确认上传，联网后可重试") }
+                            if request.isOpen && request.serverAt == nil { return ShownText("请求可能没有发出，联网后请重试") }
                         }
                         let done = if request.isOpen { try await store.outcome(of: request) } else { request }
                         guard done.status != .known(.succeeded) else { return nil }
-                        return done.failure.map(ShownText.verbatim) ?? done.reason ?? ShownText("那台 Mac 没有写回结果")
+                        return done.failure.map(ShownText.verbatim) ?? done.reason ?? ShownText("那台 Mac 没有返回结果")
                     } catch { return ShownText(error) }
                 }
             }

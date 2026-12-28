@@ -25,12 +25,14 @@ struct CueHold: View {
         GeometryReader { room in
             // 手机横着拿时没有 Cue 站的地方：那一摞在它身前
             let stands = max(replyInset, ground.crown(room.safeAreaInsets.bottom, asleep: workspace.cue.asleep)), roomy = room.size.height - stands >= Self.lift + Self.least + CueDeck.edge
-            let below = roomy ? stands : replyInset, space = max(0, room.size.height - below)
+            let below = roomy && !held.isEmpty ? stands : replyInset, space = max(0, room.size.height - below)
             let most = max(Self.least, min(tallest, space - Self.lift - CueDeck.edge))
             ScrollView {
                 ZStack(alignment: .bottom) {
                     if held.isEmpty {
-                        done.transition(Motion.surface(from: .bottom))
+                        CueRest()
+                            // 最后一件刚定完：等它升到位再说话
+                            .transition(.asymmetric(insertion: .opacity.animation(Motion.fade.delay(0.25)), removal: .opacity))
                     } else {
                         VStack(spacing: 0) {
                             let log = ground == .page ? [] : log(in: space - Self.lift - most - CueDeck.edge - Spacing.section)
@@ -57,7 +59,7 @@ struct CueHold: View {
             .scrollBounceBehavior(.always)
             .scrollIndicators(.never)
             .overlay(alignment: .bottomTrailing) {
-                ChatStepButton(step: .previous, label: workspace.cue.unread > 0 ? "看对话，有新消息" : "看对话", dot: workspace.cue.unread > 0, action: above.go)
+                ChatStepButton(step: .previous, label: workspace.cue.unread > 0 ? "查看对话，有新消息" : "查看对话", dot: workspace.cue.unread > 0, action: above.go)
                     .chatSteps(bottom: replyInset)
             }
             .onChatStep(at: .cue) { if $0 == .previous { above.go() } }
@@ -73,14 +75,10 @@ struct CueHold: View {
 
     private static let lines = 5
     private static let rise: CGFloat = 80
-    /// 离页头那句"几件等你"多远
+    /// 离页头的名牌多远
     private static let lift = Spacing.part
     /// 名字一行、那句话一行、去处一颗
     private static let least: CGFloat = 132
-
-    private var done: some View {
-        OnSky { palette in Text("没有等你的事").font(Typography.heading).foregroundStyle(palette.ink) }.padding(.bottom, Spacing.section + Spacing.block)
-    }
 }
 
 /// 叠着的一摞：面上一张，后面最多露两张的下沿。横着一翻，面上的那张滑走，后面的长上来接位；是系统的横滑，跟手、能打断、能往回翻。
@@ -177,32 +175,4 @@ nonisolated enum DeckPart {
 
 extension View {
     func stacked(_ part: DeckPart) -> some View { visualEffect { effect, proxy in part.stacked(effect, proxy) } }
-}
-
-#if os(iOS)
-extension View {
-    /// 举着时名牌让给一句"几件等你"，直接写在天上：Cue 本人就站在底下，页头不再画它的头像。写在页头那颗按钮的标签里。
-    func yieldsToHold(_ holding: Bool) -> some View {
-        turnFade(!holding).accessibilityHidden(holding) // 合并在按钮的名字里
-            .overlay { CueHoldTitle().turnFade(holding).accessibilityHidden(!holding) } // 合并在按钮的名字里
-    }
-}
-#endif
-
-/// Cue 举着什么，写在它头上的天里：几件等你，或记得几件事。
-struct CueHoldTitle: View {
-    @Environment(AppServices.self) private var services
-    @Environment(Workspace.self) private var workspace
-
-    var body: some View {
-        let count = services.sessionFeed.board.held.count, cue = workspace.cue
-        ZStack {
-            OnSky { palette in
-                Text(count > 0 ? String(localized: "\(count) 件等你") : cue.name).font(Typography.title).foregroundStyle(palette.ink).lineLimit(1)
-            }
-            .turnFade(cue.shown(.hold)).accessibilityHidden(cue.face != .hold) // 合并在按钮的名字里
-            CueMemoryTitle().turnFade(cue.shown(.memory)).accessibilityHidden(cue.face != .memory) // 合并在按钮的名字里
-        }
-        .turning(with: cue)
-    }
 }

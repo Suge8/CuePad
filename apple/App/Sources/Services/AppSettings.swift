@@ -229,20 +229,19 @@ final class AppSettings {
         }
     }
 
-    init(defaults: UserDefaults, launchArguments: [String: Any] = DebugHooks.launchArgumentOverrides) {
+    init(defaults: UserDefaults, soundsByDefault: Bool) {
         DebugHooks.dropLaunchArguments(from: defaults)
         self.defaults = defaults
-        func string(_ key: String) -> String? { (launchArguments[key] as? String) ?? defaults.string(forKey: key) }
-        theme = string(Key.theme).flatMap(Theme.init(rawValue:)) ?? .system
+        theme = defaults.string(forKey: Key.theme).flatMap(Theme.init(rawValue:)) ?? .system
         #if os(macOS)
         alerts = AlertPreferences(stored: defaults.dictionary(forKey: Key.alerts))
         connectedAgents = Set((defaults.stringArray(forKey: Key.connectedAgents) ?? []).compactMap(AgentKind.init(rawValue:)))
         remoteControl = defaults.object(forKey: Key.remoteControl) as? Bool ?? true
         #endif
-        sounds = AlertTone.enabled(in: defaults)
+        sounds = AlertTone.enabled(in: defaults, byDefault: soundsByDefault)
         launchDefault = Self.decoded(LaunchPreference.self, Key.launchDefault, in: defaults) ?? LaunchPreference(agent: .pi)
         projectLaunches = Self.decoded([UUID: LaunchPreference].self, Key.projectLaunches, in: defaults) ?? [:]
-        navigationPane = string(Key.navigationPane).flatMap(NavigationPane.init(rawValue:)) ?? .projects
+        navigationPane = defaults.string(forKey: Key.navigationPane).flatMap(NavigationPane.init(rawValue:)) ?? .projects
         layout = Self.decoded(Workspace.SavedLayout.self, Key.layout, in: defaults)
         railExpanded = defaults.object(forKey: Key.railExpanded) as? Bool ?? true
         railOpenProjects = Set((defaults.stringArray(forKey: Key.railOpenProjects) ?? []).compactMap(UUID.init(uuidString:)))
