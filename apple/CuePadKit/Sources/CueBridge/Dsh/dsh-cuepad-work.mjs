@@ -23,8 +23,10 @@ export const stopping = "cuepad-stop";
 
 /** 他说的，或命令替他说的（来源上记着投送 id，没有的记着 null）。插进在跑那一轮的（`cuepadNote`）不算 */
 const his = ({ source }) => source.cuepadDelivery !== undefined;
-/** 他让它干活：说了话，定下目标、让目标接着做（dsh 排进来目标的那一轮）。之前没看到的都放到这前面，一起看 */
-const prompts = (message) => his(message) || message.source.kind === "goal";
+/** 目标的一轮：他定下目标、让目标接着做，dsh 就一轮接一轮排进来 */
+const goalRound = ({ source }) => source.kind === "goal" && source.round > 0;
+/** 他让它干活：之前没看到的都放到这前面，一起看 */
+const prompts = (message) => his(message) || goalRound(message);
 /** 旧版 CuePad 交来的话没有记号 */
 const marked = (message) => his(message) || message.source.cuepadNote === true;
 
@@ -59,9 +61,9 @@ function unread() {
           else if (each.due === "now") each.at = "withdrawn";
         }
         for (const message of data.inserted) {
-          const { kind } = message.source, known = pending.get(message.id);
+          const known = pending.get(message.id);
           // 旧版 CuePad 开的那次进程里丢下的不记：都了结了，不翻出来
-          if (kind === "user") ours = marked(message);
+          if (message.source.kind === "user") ours = marked(message);
           if (!ours) continue;
           if (prompts(message) && !known) for (const each of pending.values()) each.due = "now";
           pending.set(message.id, { message, due: turning || compacting ? "now" : known?.due ?? "later" });
@@ -103,7 +105,7 @@ function unread() {
     }
   };
   /** 该它自己接着看的。目标的那一轮不算：还要做的，dsh 自己会再排 */
-  const due = () => [...pending.values()].filter((each) => each.due === "now" && each.at !== "withdrawn").map(({ message }) => message).filter(({ source }) => source.kind !== "goal");
+  const due = () => [...pending.values()].filter((each) => each.due === "now" && each.at !== "withdrawn").map(({ message }) => message).filter((message) => !goalRound(message));
   return { follow, due };
 }
 
@@ -160,7 +162,7 @@ export function inProgress(ctx, report) {
     else if (!run.asks && agent === main) {
       // 在办的是条命令，模型这才开始干活：干的是它定下的目标；目标还等着开始，就先干别人的，命令照旧在办；都不是，它已经办完了（没做成照样报）
       const { work, by } = run;
-      if (messages.some(({ source }) => source.kind === "goal" && source.round > 0)) start(() => work, by);
+      if (messages.some(goalRound)) start(() => work, by);
       else if (!pursuing(ctx, main)) start(() => work);
     }
     return next();
@@ -209,7 +211,8 @@ export function inProgress(ctx, report) {
       await (line.size > 0 ? tail : atRest());
       if (busy()) continue;
       const message = owed();
-      if (message && message.id !== woken) {
+      // 目标还在往下做，就等它那一轮一起看
+      if (message && message.id !== woken && !pursuing(ctx, main)) {
         // 叫醒它看：重新交一次，它连别的一起取走。又原样退回来的不再交，不然一直空转
         woken = message.id;
         main.inbox.remove(message.id);
@@ -242,7 +245,7 @@ export function inProgress(ctx, report) {
       await atRest(() => {
         if (place.stopped) throw new Error("stopped");
         // 目标停了，它排着的那一轮不要了
-        for (const { id, source } of [...main.inbox.nextTurn]) if (source.kind === "goal") main.inbox.remove(id);
+        for (const { id } of main.inbox.nextTurn.filter(goalRound)) main.inbox.remove(id);
         place.leave();
         start(() => hand(ready), by);
       });

@@ -68,25 +68,29 @@ extension RealDshTests {
         }
     }
 
-    /// 它还没读到就退出了 CuePad、进程没了、被他停下，他接着定了目标：和目标一起看，先来的在前，图也在（曾先单独做旧的那句，还不知道新目标；
+    /// 它还没读到就出错了、被他停下、退出了 CuePad、进程没了，他接着定了目标：和目标一起看，先来的在前，图也在（曾先单独做旧的那句，还不知道新目标；
     /// 曾把停掉的留到目标做完才冒出来）
-    @Test(arguments: [Unread.quit, .killed, .stopped]) func aGoalTakesUpWhatItHadNotRead(_ how: Unread) async throws {
+    @Test(arguments: Unread.allCases) func aGoalTakesUpWhatItHadNotRead(_ how: Unread) async throws {
         try await withDshRig { rig in
             try rig.holdsEveryStep()
             var id = try await rig.open("token-goal-takes-up")
-            let session = try #require(rig.bridge.session(id: id)), working = rig.fake.gate()
+            let session = try #require(rig.bridge.session(id: id)), working = rig.fake.gate(), broken = rig.work.appending(path: "step-fails")
             defer { working.openForever() }
             rig.fake.on("<goal_round>", .held(working, then: .say("LATE")))
             try await rig.bridge.send(SessionMessage(text: "DO-IT", images: [MessageImage(mimeType: "image/png", data: redPNG)]), to: id)
             try await rig.bridge.remind("TASK-CHANGED", in: id)
             switch how {
+            case .failed:
+                try Data().write(to: broken)
+                try await eventually("出错了") { rig.bridge.session(id: id)?.errorMessage != nil }
+                try FileManager.default.removeItem(at: broken)
             case .stopped: try await rig.bridge.abort(id)
-            case .killed: try #require(kill(session.pid, SIGKILL) == 0)
-            default:
+            case .quit:
                 await rig.runtime.stop()()
                 try rig.runtime.start()
+            case .killed: try #require(kill(session.pid, SIGKILL) == 0)
             }
-            if how != .stopped { id = try await rig.reopen(session) }
+            if how == .quit || how == .killed { id = try await rig.reopen(session) }
             try rig.release("step")
             try await rig.say("/goal KEEP-AT-IT", to: id)
             try await working.reached()
