@@ -13,7 +13,7 @@ struct TurnCell<ID: Hashable, Content: View>: View {
     let shows: ID?
     var alignment = Alignment.leadingFirstTextBaseline
     @ViewBuilder let content: Content
-    @State private var seats = Seats()
+    @State private var seats = TurnSeats<ID, Content>()
 
     var body: some View {
         ZStack(alignment: alignment) {
@@ -29,20 +29,21 @@ struct TurnCell<ID: Hashable, Content: View>: View {
         .geometryGroup()
         .transaction(value: shows) { if Motion.reduced { $0.animation = Motion.fade } }
     }
+}
 
-    /// 此刻的一份与上一份。同一份内容问几遍都一样，排版重算不多翻一次
-    private final class Seats {
-        typealias Seat = (id: ID, content: Content)
-        private var was: Seat?, now: Seat?
+/// 一格里此刻的一份与上一份
+private final class TurnSeats<ID, Content> {
+    typealias Seat = (id: ID, content: Content)
+    private var was: Seat?, now: Seat?
 
-        func turned(to id: ID?, _ content: Content) -> [Seat] {
-            if let now, now.id != id { (was, self.now) = (now, nil) }
-            if let id {
-                now = (id, content)
-                if was?.id == id { was = nil }
-            }
-            return [was, now].compactMap(\.self)
+    /// 同一份内容问几遍都一样，排版重算不多翻一次
+    func turned(to id: ID?, _ content: Content) -> [Seat] where ID: Equatable {
+        if let now, now.id != id { (was, self.now) = (now, nil) }
+        if let id {
+            now = (id, content)
+            if was?.id == id { was = nil }
         }
+        return [was, now].compactMap(\.self)
     }
 }
 
