@@ -41,6 +41,7 @@ struct RealHostedResumeTests {
             let resumed = try await rig.runtime.resume(rig.indexed(first))
             let back = try #require(rig.bridge.session(id: resumed))
             #expect(back.sessionID == first.sessionID && back.pid != first.pid)
+            try await eventually("斜杠命令也在") { rig.bridge.session(id: resumed)?.commands.contains { $0.name == "compact" } == true }
             switch hosting {
             case .grok: #expect(rig.runsPinned(back.pid))
             case .dsh: #expect(commandLine(of: back.pid).contains("/\(PinnedAgent.dsh.name)/\(PinnedAgent.dsh.version)/"), "\(commandLine(of: back.pid))")

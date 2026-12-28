@@ -27,6 +27,18 @@ protocol ACPDialect: Sendable {
     var account: ModelAccount? { get }
 }
 
+/// 每一轮自己报的那家（dsh）：在跑的是哪一轮、谁开的都以它报的为准（`ACPSignal.began`、`.rested`），说的话由它当场接手，不用先停下。
+/// 别家是标准的：`session/prompt` 交出即开轮、回应时结束，换轮、停下由 `ACPSession` 与 `HostedTurns` 推着走。
+protocol ACPTurnReporter: ACPDialect {
+    /// 开始办了、记下了才回，那时它那一轮的开始已经报到，带着 `opener`。没收下抛 `BridgeError.refused`，还没轮到就被停下抛 `rejected(.stopped)`，
+    /// 在跑的都照旧；开始办了却记不下来抛 `operationStarted`。`answered`：同 `ACPConnection.call`
+    @MainActor func say(
+        _ blocks: [JSONValue], deliveryID: String?, by opener: TurnOpener?, session: String, on connection: ACPConnection, answered: @escaping @MainActor () -> Void
+    ) async throws
+    /// 连它派出的一起停下才回
+    @MainActor func stop(session: String, on connection: ACPConnection) async throws
+}
+
 struct ACPBrainSetup {
     var environment: [String: String]
     var meta: JSONValue?
@@ -49,6 +61,11 @@ enum ACPRecord {
 enum ACPSignal {
     case turnStarted
     case turnFinished(failure: String?)
+    /// 新的一轮开始了，在跑的到此为止、中间不歇下（`ACPTurnReporter`）。哪句话、哪条命令开的，Agent 自己醒来的没有；
+    /// `asks`：让模型干活了，不然是条命令，模型还没为它干活
+    case began(TurnOpener?, asks: Bool)
+    /// 都歇下了；`cut` 是被停下的（`ACPTurnReporter`）
+    case rested(failure: String?, cut: Bool)
     case context(used: Int)
     /// 派出了子代理：主会话还没开口，活已经在干
     case dispatched

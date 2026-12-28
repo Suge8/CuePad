@@ -7,6 +7,7 @@ import Foundation
 /// - 在跑时说一句是换轮（`send`）：先停下这一轮（各家的 `stop` 只发出停止，收尾由这里等，至多 `AgentTimeouts.stop`），被停下的那一轮
 ///   收尾不报歇下，紧接着由这句开的一轮接上；停不下、被取消或交不出时才歇下。所以每句话只开一轮，两轮之间不会多一次"做完了"的提示。
 /// - 一句话的换轮到它交出为止；交出时上一轮已收尾、这句的开始还没到（OpenCode、Codex 的开始从事件流晚到），就到下一次开始为止。
+/// - 每一轮自己报的那家（dsh，`ACPTurnReporter`）不用先停：直接交出（`hand`），哪一句开始办了、让不让模型干活由它报（`began`）。
 /// - 停下（`abort`）结束所有换轮、取消还在停上一轮的，自己那一段不可取消；被要求停下的这一轮收尾不算出错（`stopping`，到下一轮开始为止）。
 /// - 开轮者只在 CuePad 交的话说成、或他在 CuePad 之外说的一句被收下（`saidElsewhere`，OpenCode 的别的客户端，算他的、
 ///   新的轮号）时换；Agent 自己开的轮不换。斜杠命令 Agent 可能自己就办完，模型干起活来才算它开的；在那之前活也是它的（`command`）。
@@ -37,6 +38,13 @@ final class HostedTurns {
     /// 最晚交出的斜杠命令：活是它的（`facts.command`），到会话歇下或之后又说了话为止——连着两条命令交接的那一下还是前一条的，中间不算歇过。
     /// 模型干起活来（`asked`）才算说了一句、算它开的轮。
     private var command: (order: Int, opener: TurnOpener)?
+    /// 交给每一轮自己报的那家、它还没回话的（`hand`），按交出的先后
+    private var unanswered: [(order: Int, opener: TurnOpener)] = [] {
+        didSet {
+            facts.handed = unanswered.last?.opener
+            onChange()
+        }
+    }
     private var orders = 0
     private var tools: Set<String> = []
     /// 交出的那一轮报来了开始，或不会来了（停下、断开、重连后没在跑）
@@ -121,7 +129,7 @@ final class HostedTurns {
     }
 
     /// 同上，交出之后还要等别的（Claude Code 等确认收下要等这一轮做完）：写出这句的那一刻调 `handed`。
-    /// 停不下在跑的那一轮（停止被拒、等不到收尾）抛 `previousTurnRunning`：这句确定没交出。
+    /// 这句确定没交出的：停不下在跑的那一轮（停止被拒、等不到收尾）抛 `previousTurnRunning`，停上一轮时他按了停止抛 `stopped`。
     func send(
         opener: TurnOpener?, opens: Bool, stop: @escaping @MainActor () async throws -> Void,
         deliver: (_ handed: () -> Void) async throws -> Void
@@ -135,7 +143,7 @@ final class HostedTurns {
         }
         do {
             try await stopPhase.run { [self] in try await halt(stop, of: turn) }
-        } catch let error as CancellationError {
+        } catch let error where error is CancellationError || error as? BridgeError == .rejected(.stopped) {
             throw error
         } catch {
             throw BridgeError.rejected(.previousTurnRunning)
@@ -197,6 +205,29 @@ final class HostedTurns {
         guard (facts.turnOpener, facts.command) != (opener, doing) else { return false }
         (facts.turnOpener, facts.command) = (opener, doing)
         return true
+    }
+
+    /// 每一轮自己报的那家：直接交出，交回的闭包等它回话了（开始办了、没收下、连接断了）再调。没回话的随时会接手，这边等不到、不等了也一样，
+    /// 到那时为止 Cue 不插进来（`facts.handed`）。开轮者不在这里换：谁开的等它报（`began`）。
+    func hand(_ opener: TurnOpener?) -> @MainActor () -> Void {
+        guard let opener else { return {} }
+        orders += 1
+        let order = orders
+        unanswered.append((order, opener))
+        return { [self] in unanswered.removeAll { $0.order == order } }
+    }
+
+    /// 它报来新的一轮，紧接着就开始：在跑的到此为止（`end` 收它的尾），中间不歇下。`opener` 是哪句话、哪条命令开的，它自己醒来的没有；
+    /// `asks`：让模型干活了，从此算它开的；不然是条命令，模型还没为它干活，活先是它的。
+    func began(_ opener: TurnOpener?, asks: Bool, end: () -> Void) {
+        let token = UUID()
+        handovers.append((token, .delivering))
+        end()
+        handovers.removeAll { $0.token == token }
+        command = nil
+        guard let opener else { return }
+        orders += 1
+        if asks { said = (orders, opener) } else { command = (orders, opener) }
     }
 
     func open(_ deliver: () async throws -> Void) async -> Bool {

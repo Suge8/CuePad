@@ -52,7 +52,7 @@ extension ACPSession: HostedSession {
             }
             try await nextChange()
         }
-        try prompt(ACPContent.prompt(text: text, images: images))
+        try await say(ACPContent.prompt(text: text, images: images))
         emit(.received(id))
     }
 

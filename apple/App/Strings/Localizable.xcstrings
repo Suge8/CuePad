@@ -6564,6 +6564,22 @@
         }
       }
     },
+    "会话已停下，消息未发出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The session was stopped, so this wasn’t sent."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话已停下，消息未发出"
+          }
+        }
+      }
+    },
     "会话已经启动，但连接已断开，不会自动再开一个" : {
       "localizations" : {
         "en" : {

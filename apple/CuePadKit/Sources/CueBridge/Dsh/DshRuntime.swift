@@ -26,7 +26,7 @@ public final class DshRuntime: AgentRuntime {
             let environment = await locate().environment(
                 launching: executable, overrides: DshLaunch.environment(paths, model: model, brief: brief.text))
             return ACPHost.Launching(executable: executable, environment: environment, dialect: DshDialect(patch: .hosted))
-        }, sessionFile: { cwd, id in Self.sessionFile(home: paths.home(of: .dsh), cwd: cwd, id: id) })
+        }, sessionFile: { _, _, opened in opened["_meta"]?["cuepadFile"]?.string.map { URL(filePath: $0) } })
         self.bridge = bridge
     }
 
@@ -43,34 +43,11 @@ public final class DshRuntime: AgentRuntime {
     }
 
     public func resume(_ session: IndexedSession) async throws -> Session.ID { try await host.resume(session) }
-
-    /// 会话文件：`<存储根>/<工作目录的键>/<会话 id>/session.v4.jsonl`，键照 dsh 的 `projectKey`（分隔符成 `-`，其余不安全的字成 `~XXXX`，
-    /// 按 UTF-16 码元，至多 251 个，前后各加 `--`）。
-    nonisolated static func sessionFile(home: URL, cwd: URL, id: String) -> URL {
-        var readable = "", separated = false
-        for unit in cwd.path.utf16 {
-            let scalar = Unicode.Scalar(unit)
-            if unit == 0x2F || unit == 0x5C || unit == 0x3A {
-                if !separated { readable += "-" }
-                separated = true
-                continue
-            }
-            separated = false
-            if let scalar, scalar.isASCII, scalar == "." || scalar == "_" || scalar == "-" || scalar.properties.isAlphabetic || ("0"..."9").contains(scalar) {
-                readable.unicodeScalars.append(scalar)
-            } else {
-                readable += "~" + String(format: "%04X", unit)
-            }
-        }
-        let trimmed = String(readable.drop { $0 == "-" })
-        let key = "--" + String((trimmed.isEmpty ? "root" : trimmed).prefix(251)) + "--"
-        return home.appending(path: sessions, directoryHint: .isDirectory).appending(path: key).appending(path: id).appending(path: DshHistory.fileName)
-    }
 }
 
-struct DshDialect: ACPDialect {
+struct DshDialect: ACPTurnReporter {
     var patch: DshLaunch.Patch = .brain
-    static let idle = -32001
+    static let idle = -32001, dropped = -32002, unsaved = -32003
 
     var agent: AgentKind { .dsh }
     var arguments: [String] { DshLaunch.arguments(patch) }
@@ -91,8 +68,12 @@ struct DshDialect: ACPDialect {
     }
 
     func signals(_ method: String, _ params: JSONValue) -> [ACPSignal] {
-        guard method == "_cuepad/claimed", let message = params["messageId"]?.string else { return [] }
-        return [.claimed(message)]
+        switch method {
+        case "_cuepad/claimed": params["messageId"]?.string.map { [.claimed($0)] } ?? []
+        case "_cuepad/turn" where params["running"]?.bool == true: [.began(Self.opener(params["by"]), asks: params["asks"]?.bool == true)]
+        case "_cuepad/turn": [.rested(failure: params["error"]?.string, cut: params["stopReason"]?.string == "cancelled")]
+        default: []
+        }
     }
 
     @MainActor func rename(_ name: String, session: String, cwd: URL, on connection: ACPConnection) async throws -> Bool {
@@ -100,6 +81,30 @@ struct DshDialect: ACPDialect {
         return true
     }
 
-    func promptMeta(deliveryID: String?) -> JSONValue? { deliveryID.map { ["cuepadDelivery": .string($0)] } }
+    private static func opener(_ by: JSONValue?) -> TurnOpener? {
+        guard let delivery = by?["delivery"]?.string.flatMap(UUID.init(uuidString:)), let cue = by?["cue"]?.bool else { return nil }
+        return TurnOpener(delivery: delivery, cue: cue)
+    }
+
+    @MainActor func say(
+        _ blocks: [JSONValue], deliveryID: String?, by opener: TurnOpener?, session: String, on connection: ACPConnection, answered: @escaping @MainActor () -> Void
+    ) async throws {
+        var params: [String: JSONValue] = ["sessionId": .string(session), "prompt": .array(blocks)]
+        params["delivery"] = deliveryID.map(JSONValue.string)
+        params["by"] = opener.map { ["delivery": .string($0.delivery.uuidString), "cue": .bool($0.cue)] }
+        do {
+            try await connection.call("_cuepad/say", .object(params), answered: answered)
+        } catch ACPError.server(Self.dropped, _) {
+            throw BridgeError.rejected(.stopped)
+        } catch ACPError.server(Self.unsaved, let reason) {
+            throw BridgeError.operationStarted(.verbatim(reason))
+        } catch ACPError.server(_, let reason) {
+            throw BridgeError.refused(reason)
+        }
+    }
+
+    @MainActor func stop(session: String, on connection: ACPConnection) async throws {
+        try await connection.call("_cuepad/stop", ["sessionId": .string(session)])
+    }
 }
 #endif

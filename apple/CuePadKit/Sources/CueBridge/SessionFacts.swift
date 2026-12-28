@@ -17,6 +17,8 @@ struct SessionFacts {
     var turnOpener: TurnOpener?
     /// 在办的斜杠命令，模型还没干活（`Session.command`）
     var command: TurnOpener?
+    /// 交出了、它还没回话的（`Session.handed`）
+    var handed: TurnOpener?
     private(set) var subagents: [(id: String, state: SubagentState)] = []
     /// 歇着时交出、Agent 自己就办完的斜杠命令（压缩）不是新的一轮：办完回到同一个粗状态时，计时也回到那时的起点，还是原来那次"做完了"，
     /// 不提示、不算又停下一次（Pi 在桥扩展的 `beforeCompaction`）
@@ -102,7 +104,7 @@ struct SessionFacts {
         if state == .error { session.errorMessage = failure }
         session.turnStartedAt = turnStartedAt
         let owner = session.owner
-        (session.turnOpener, session.command) = (turnOpener, command)
+        (session.turnOpener, session.command, session.handed) = (turnOpener, command, handed)
         if session.owner != owner, session.busySince != nil { session.busySince = now }
         session.question = question
         let roster = subagents.map(\.state)

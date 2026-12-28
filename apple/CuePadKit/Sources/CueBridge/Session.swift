@@ -23,8 +23,12 @@ public struct Session: Identifiable, Sendable, Equatable {
     public internal(set) var turnOpener: TurnOpener? = nil
     /// 在办的斜杠命令，模型还没干活：Agent 可能自己就办完（/compact），还不算说了一句、不算它开了一轮（`turnOpener` 不变）
     public internal(set) var command: TurnOpener? = nil
-    /// 此刻的活是谁的：Cue 只打断它自己的
-    var owner: TurnOpener? { command ?? turnOpener }
+    /// 交出去了、它还没回话的那句（或那条命令）：随时会接手（`HostedTurns.hand`）
+    var handed: TurnOpener? = nil
+    /// 有活在办，或有一句随时会接手
+    var occupied: Bool { state.hasPendingWork || handed != nil }
+    /// 那活是谁的：Cue 只打断它自己的
+    var owner: TurnOpener? { handed ?? command ?? turnOpener }
     public internal(set) var name: String? = nil { didSet { named = SessionName.display(name: name, firstMessage: firstMessage) } }
     public internal(set) var firstMessage: String? = nil {
         didSet {
@@ -206,7 +210,7 @@ enum RejectReason: String {
     case noAuth = "no_auth"
     case nothingToRetry = "nothing_to_retry"
     case unconfirmedTurn = "unconfirmed_turn", userTurn = "user_turn"
-    case previousTurnRunning = "previous_turn_running"
+    case previousTurnRunning = "previous_turn_running", stopped
     case noTurn = "no_turn"
     case helperBusy = "helper_busy"
     case compacting
@@ -217,6 +221,7 @@ enum RejectReason: String {
         case .userTurn: "会话已进入另一轮，Cue 没有打断"
         case .unconfirmedTurn: "无法确认本轮由谁发起，Cue 没有打断"
         case .previousTurnRunning: "上一轮没有停下，消息未发出"
+        case .stopped: "会话已停下，消息未发出"
         case .helperBusy: "它正忙，这次请求未成功"
         case .compacting: "正在压缩上下文，无需重复操作"
         case .noPrompt, .stalePrompt: "这个问题已回答或已失效"

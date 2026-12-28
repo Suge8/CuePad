@@ -16,14 +16,14 @@ final class ACPHost {
     private let brief: SessionBrief
     private let timing: Timing
     private let launching: (_ model: String?) async throws -> Launching
-    private let sessionFile: (_ cwd: URL, _ sessionID: String) -> URL?
+    private let sessionFile: (_ cwd: URL, _ sessionID: String, _ opened: JSONValue) -> URL?
     private let record: ((_ sessionID: String, ACPRecord) -> Void)?
     private let exited: ((_ sessionID: String) -> Void)?
     private let processes: HostedProcesses
 
     init(
         _ agent: AgentKind, bridge: Bridge, brief: SessionBrief, timing: Timing, launching: @escaping (_ model: String?) async throws -> Launching,
-        sessionFile: @escaping (_ cwd: URL, _ sessionID: String) -> URL?, record: ((_ sessionID: String, ACPRecord) -> Void)? = nil,
+        sessionFile: @escaping (_ cwd: URL, _ sessionID: String, _ opened: JSONValue) -> URL?, record: ((_ sessionID: String, ACPRecord) -> Void)? = nil,
         exited: ((_ sessionID: String) -> Void)? = nil
     ) {
         self.agent = agent
@@ -88,7 +88,7 @@ final class ACPHost {
             throw AgentRuntimeError.launchFailed(agent, await process.exited()?.text ?? String(localized: "会话打开后立即退出"))
         }
         var state = Session(
-            id: Session.bridgeID(sessionID: sessionID, pid: process.pid), sessionID: sessionID, agent: agent, sessionFile: sessionFile(directory, sessionID), pid: process.pid,
+            id: Session.bridgeID(sessionID: sessionID, pid: process.pid), sessionID: sessionID, agent: agent, sessionFile: sessionFile(directory, sessionID, session.opened), pid: process.pid,
             cwd: directory, state: .settled, stateSince: .now)
         state.launchToken = launchToken
         processes.adopt(process, as: sessionID)
