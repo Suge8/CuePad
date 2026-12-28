@@ -12,7 +12,7 @@
 //     开始办了、落了盘才回；没写成、排着时被停下的抛错，在办的那一段照旧。回了它就一定会看，还没看到就断了的照 `unread` 的账接着看
 //   `stop()`：连子代理一起停，还没看到的、还排着的都不办了；都停了、落了盘才回
 //   `leave()`：进程要退出了，排着的不办了，之后什么都不再办
-// 只用 dsh 核心的接口（名册、收件箱、命令、会话记录、取消、歇下、每步之前的钩子）；子代理模块的接口跟着版本改名、删减，等子代理交回那一处认不出就不等，
+// 只用 dsh 核心的接口（名册、收件箱、命令、会话记录、取消、醒来与歇下、每步之前的钩子）；子代理模块的接口跟着版本改名、删减，等子代理交回那一处认不出就不等，
 // 不报错。会话记录只读不写：往对话里插一条不是 dsh 写的，它会认定整份记录坏了，再也打不开这个会话（系统提示没写下时就插进一句，实测如此）。
 
 const cancelled = { stopReason: "cancelled" };
@@ -40,13 +40,13 @@ function unread() {
   /** 收件箱的两条队列里排着的（消息的 id） */
   const queues = { "next-step": [], "next-turn": [] };
   /** 没看到的每一句只有一份，按先来后到；排着时被换过内容的，是最新的。
-        due：`now` 该它自己接着看；`later` 等他再让它干活，歇着时放进来、随下一句捎上的（计划模式的说明）也是；`never` 停止时不要了的
+        due：`now` 该它接着看，歇下了还没看到就再叫醒它；`later` 不为它叫醒：他的话等他再让它干活，别人交来的醒来就看；`never` 停止时不要了的
         at：`taken` 这一轮取走了，还没写进对话；`withdrawn` 从收件箱拿掉了：交来的收回了就此作罢（它自己看过后台命令的结果，dsh 就收回那条通知），
           挪个位子的随即又放进来。CuePad 交来的谁都收不回，拿掉了也还没看 */
   const pending = new Map();
   /** 按下了、还没停好的停止（命令的 id） */
   const stops = new Set();
-  let ours = true, turning = false, compacting = false, failed = false, hisGoal = false;
+  let ours = true, turning = false, failed = false, hisGoal = false;
   const follow = ({ type, data }) => {
     switch (type) {
       case "turn/start":
@@ -66,7 +66,7 @@ function unread() {
           if (spoken(message)) ours = marked(message);
           if (!ours) continue;
           if (asks) for (const each of pending.values()) if (each.due === "later") each.due = "now";
-          pending.set(message.id, { message, due: asks || turning || compacting ? "now" : known?.due ?? "later" });
+          pending.set(message.id, { message, due: asks || turning ? "now" : known?.due ?? "later" });
         }
         break;
       }
@@ -89,20 +89,14 @@ function unread() {
         break;
       // 重开了：上回做到一半的那一轮，dsh 先补一条 `turn/end`；办到一半的命令不补
       case "session/end-seed":
-        for (const [id, each] of pending) {
-          if (each.at === "withdrawn") pending.delete(id);
-          else if (each.due === "now" && !failed) each.due = "later";
-        }
-        [ours, compacting] = [true, false];
+        if (!failed) for (const each of pending.values()) if (each.due === "now") each.due = "later";
+        ours = true;
         stops.clear();
         break;
       case "command/run":
-        // 他按的压缩，从按下到办完；一轮里自己压缩的，本来就在跑
-        compacting = data.name === "compact";
         if (data.name === stopping) stops.add(data.commandId);
         break;
       case "command/done":
-        compacting = false;
         stops.delete(data.commandId);
     }
     // 从按下停止到停好，没看到的、又交来的都一样
@@ -142,24 +136,27 @@ export function inProgress(ctx, report) {
     book.follow(event);
     if (event.type === "turn/end") last = event.data.reason;
   });
-  /** 该它接着看的。目标的那一轮不算：还要做的，dsh 自己会再排 */
-  const due = () => book.left().filter(({ message, due }) => due === "now" && !goalRound(message)).map(({ message }) => message);
   // 不管谁叫醒它，醒来当场就取信。取之前让收件箱和账对上，之前收件箱里是什么都不要紧
   ctx.on("agent/status", ({ agent, status }) => {
     if (agent !== main || status !== "running") return;
-    const { inbox } = main, goal = pursuing(ctx, main);
+    const { inbox } = main, goal = pursuing(ctx, main), next = [];
     // 目标停了、改了、又接着做，之前排着的那一轮作废。留着会先取到它，dsh 不认，又把新排的那一轮当成取消了
     for (const { id, source } of inbox.nextTurn.filter(goalRound)) if (source.goalId !== goal?.id || source.revision !== goal.revision) inbox.remove(id);
-    // 目标定下了、它那一轮还没排进来，等它来了一起看；别人交来的在收件箱里，照旧先看
-    const next = goal && !inbox.nextTurn.some(goalRound) ? [] : due();
-    // 停止时不要了的拿掉，他的话还要等的拿出来，该它看的按先来后到并到最前（排到下一轮的，dsh 一轮只取一句）
-    for (const { message, due } of book.left()) if (due === "never" || spoken(message) && !next.includes(message)) inbox.remove(message.id);
-    if (next.every(({ id }, at) => inbox.nextStep[at]?.id === id)) return;
+    const round = inbox.nextTurn.filter(goalRound);
+    for (const { message, due } of book.left()) {
+      if (goalRound(message)) continue;
+      // 停止时不要了的；他的话还没轮到，或定下了目标、它那一轮还没排进来，等它来了一起看
+      if (due === "never" || spoken(message) && (due === "later" || goal && round.length === 0)) inbox.remove(message.id);
+      else next.push(message);
+    }
+    // 该看的一次看完，按先来后到，目标的那一轮在最后。dsh 取 next-step 的全部、next-turn 的头一句：正好是这些就不动，不是就都放进 next-step
+    const takes = [...inbox.nextStep, ...inbox.nextTurn.slice(0, 1)], wants = [...next, ...round];
+    if (takes.length === wants.length && wants.every(({ id }, at) => takes[at].id === id)) return;
     for (const { id } of next) inbox.remove(id);
     inbox.splice("next-step", 0, 0, next);
   });
-  /** 要叫醒它接着看的一句。出错了不自己重来：等他再说话、再办命令。目标还在往下做，等它那一轮一起看 */
-  const owed = () => (last?.kind === "error" || pursuing(ctx, main) ? undefined : due().at(-1));
+  /** 要叫醒它接着看的一句。出错了不自己重来：等他再说话、再办命令。目标还在往下做，等它那一轮一起看；那一轮自己不算，dsh 会再排 */
+  const owed = () => (last?.kind === "error" || pursuing(ctx, main) ? undefined : book.left().findLast(({ message, due }) => due === "now" && !goalRound(message))?.message);
   ctx.on("goal/changed", ({ agent, change }) => {
     if (agent === main) blocked = change.operation === "block" ? change.goal.blockedReason : undefined;
   });

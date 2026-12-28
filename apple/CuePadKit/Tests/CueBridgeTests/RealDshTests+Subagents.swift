@@ -220,5 +220,30 @@ extension RealDshTests {
             try await rig.settled(id, replying: "NOTED")
         }
     }
+
+    /// 他按的压缩还没压完，子代理交回了结果，后台命令也做完了：压完一次看完，不一样问一次模型
+    @Test func whatComesInWhileItCompactsIsReadAtOnce() async throws {
+        try await withDshRig { rig in
+            let id = try await rig.open("token-at-once"), child = rig.fake.gate(), summary = rig.fake.gate()
+            defer { for gate in [child, summary] { gate.openForever() } }
+            let job = FakeReply.call("bash", ["command": "until [ -e job-released ]; do sleep 0.02; done", "description": "job", "run_in_background": true])
+            rig.fake.on("HAND-IT-OUT", .calls([job, .call("subagent", ["description": "Check", "prompt": "THE-CHILD"])]), .say("waiting"))
+            rig.fake.on("THE-CHILD", .held(child, then: .say("CHILD-REPORT")))
+            rig.fake.on("CHILD-REPORT", .say("NOTED"))
+            rig.onCompaction(.held(summary, then: .say("SUMMARY")))
+            try await rig.say("HAND-IT-OUT " + String(repeating: "填充 ", count: 800), to: id)
+            try await eventually("说完了，在等子代理") { child.waiting == 1 && rig.bridge.session(id: id).map { rig.replies($0).last == "waiting" } == true }
+            try await rig.say("/compact", to: id)
+            try await summary.reached()
+            try rig.release("job")
+            child.openForever()
+            try await eventually("都交回了") { try rig.recorded(id, ["[status: completed", "CHILD-REPORT"]) }
+            let before = rig.asks.count
+            summary.openForever()
+            try await rig.settled(id, replying: "NOTED")
+            let read = rig.asks.dropFirst(before)
+            #expect(read.count == 1 && read.first?.prompt.contains("[status: completed") == true, "\(read.map { $0.prompt.prefix(200) })")
+        }
+    }
 }
 #endif

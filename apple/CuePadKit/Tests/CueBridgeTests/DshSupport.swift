@@ -117,6 +117,12 @@ final class DshRig {
         try Data("- insert: [{ id: hold, name: '\(plugin.path)' }]\n".utf8).write(to: home.appending(path: "cordis.patch.yml"))
     }
 
+    /// 插进在跑的这一轮。假模型收到请求可能早于 CuePad 读到“在跑”，等读到了再插
+    func remind(_ note: String, in id: Session.ID) async throws {
+        try await eventually("显示在工作") { bridge.session(id: id)?.state.isWorking == true }
+        try await bridge.remind(note, in: id)
+    }
+
     func has(_ file: String) -> Bool { FileManager.default.fileExists(atPath: work.appending(path: file).path) }
 
     /// 会话记录里已经有这些话，还没被它读到的（收件箱里的）也算

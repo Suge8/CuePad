@@ -26,7 +26,7 @@ extension RealDshTests {
             try await eventually("它还在忙，子代理在干") { busy.waiting == 1 && child.waiting == 1 }
             child.openForever()
             try await eventually("子代理交回了") { try rig.recorded(id, ["CHILD-REPORT"]) }
-            if !compacting { try await rig.bridge.remind("TASK-CHANGED", in: id) }
+            if !compacting { try await rig.remind("TASK-CHANGED", in: id) }
             if how == .stopped {
                 try await rig.bridge.abort(id)
                 #expect(try rig.recorded(id, ["command/done"]), "停好了就已经落盘")
@@ -50,25 +50,28 @@ extension RealDshTests {
         }
     }
 
-    /// 按了停止，派出的子代理还在收拾，后台命令这时做完了，没等停好 CuePad 就退出了、进程没了：重开后照停止的规矩结清，那条通知不跟着下一句冒出来
-    @Test(arguments: [Unread.quit, .killed]) func aStopCutShortIsSettledWhenItComesBack(_ how: Unread) async throws {
+    /// 按了停止，派出的子代理或它手上的命令还在收拾，后台命令这时做完了，没等停好 CuePad 就退出了、进程没了：重开后照停止的规矩结清，
+    /// 那条通知不跟着下一句冒出来
+    @Test(arguments: [(Unread.quit, true), (.killed, false)]) func aStopCutShortIsSettledWhenItComesBack(_ how: Unread, _ child: Bool) async throws {
         try await withDshRig { rig in
             var id = try await rig.open("token-cut-stop")
             let session = try #require(rig.bridge.session(id: id))
-            defer { try? rig.release("child") }
+            defer { try? rig.release("slow") }
             let job = FakeReply.call("bash", ["command": "until [ -e job-released ]; do sleep 0.02; done", "description": "job", "run_in_background": true])
-            rig.fake.on("HAND-IT-OUT", .calls([.call("subagent", ["description": "Check", "prompt": "THE-CHILD"]), job]), .say("waiting"))
-            rig.fake.on("THE-CHILD", rig.slow("child"))
-            try await rig.say("HAND-IT-OUT", to: id)
-            try await eventually("说完了，子代理在干") { rig.has("child-began") && rig.replies(session).last == "waiting" }
+            if child {
+                rig.fake.on("DO-IT", .calls([job, .call("subagent", ["description": "Check", "prompt": "THE-CHILD"])]), .say("waiting"))
+                rig.fake.on("THE-CHILD", rig.slow("slow"))
+            } else { rig.fake.on("DO-IT", job, rig.slow("slow")) }
+            try await rig.say("DO-IT", to: id)
+            try await eventually("手上的命令在跑") { rig.has("slow-began") && (!child || rig.replies(session).last == "waiting") }
             let stopping = Task { try await rig.bridge.abort(id) }
-            try await eventually("子代理在收拾") { rig.has("child-ending") }
+            try await eventually("在收拾") { rig.has("slow-ending") }
             try rig.release("job")
             try await eventually("后台命令做完了") { try rig.recorded(id, ["[status: completed"]) }
             if how == .killed { try #require(kill(session.pid, SIGKILL) == 0) } else {
                 let quitting = Task { await rig.runtime.stop()() }
                 await quietPeriod(.milliseconds(100))
-                try rig.release("child")
+                try rig.release("slow")
                 await quitting.value
                 try rig.runtime.start()
             }

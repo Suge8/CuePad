@@ -121,7 +121,7 @@ extension RealDshTests {
             done.openForever()
             try await eventually("子代理交回了") { try rig.recorded(id, ["CHILD-REPORT"]) }
             try await rig.say("NOT-READ-YET", to: id)
-            try await rig.bridge.remind("TASK-CHANGED", in: id)
+            try await rig.remind("TASK-CHANGED", in: id)
             if failedFirst {
                 try Data().write(to: broken)
                 try await eventually("没读到就出错了，还在等另一个子代理") { try rig.recorded(id, ["no luck today"]) && rig.bridge.session(id: id)?.state.isWorking == true }
@@ -135,7 +135,7 @@ extension RealDshTests {
             rig.fake.on("[status: completed", .held(noticing, then: .say("NOTED")))
             try rig.release("test")
             try await noticing.reached()
-            try await rig.bridge.remind("CHANGED-AGAIN", in: id)
+            try await rig.remind("CHANGED-AGAIN", in: id)
             noticing.openForever()
             try await eventually("另一条也做完了，提醒也看过了") { rig.asks.count == asked + 3 && rig.bridge.session(id: id)?.state == .settled }
             asked += 3
@@ -167,7 +167,7 @@ extension RealDshTests {
             try await rig.say("DO-IT", to: id)
             try await working.reached()
             try FileManager.default.removeItem(at: rig.work.appending(path: "step-released"))
-            try await rig.bridge.remind("TASK-CHANGED", in: id)
+            try await rig.remind("TASK-CHANGED", in: id)
             working.openForever()
             try await eventually("这一步做完，取走了提醒") { try rig.recorded(id, ["\"step/end\""]) }
             try await rig.bridge.abort(id)
@@ -194,7 +194,7 @@ extension RealDshTests {
             if stopped {
                 try rig.release("job")
                 try await eventually("后台命令做完了") { try rig.recorded(id, ["[status: completed"]) }
-            } else { try await rig.bridge.remind("TASK-CHANGED", in: id) }
+            } else { try await rig.remind("TASK-CHANGED", in: id) }
             if killed {
                 try #require(kill(session.pid, SIGKILL) == 0)
                 id = try await rig.reopen(session)

@@ -82,7 +82,7 @@ extension RealDshTests {
             defer { working.openForever() }
             rig.fake.on("<goal_round>", .held(working, then: .say("LATE")))
             try await rig.bridge.send(SessionMessage(text: "DO-IT", images: [MessageImage(mimeType: "image/png", data: redPNG)]), to: id)
-            try await rig.bridge.remind("TASK-CHANGED", in: id)
+            try await rig.remind("TASK-CHANGED", in: id)
             switch how {
             case .failed:
                 try Data().write(to: broken)
@@ -119,7 +119,7 @@ extension RealDshTests {
             try await eventually("说完了，在等子代理") { child.waiting == 1 && rig.bridge.session(id: id).map { rig.replies($0).last == "waiting" } == true }
             try FileManager.default.removeItem(at: rig.work.appending(path: "step-released"))
             try await rig.bridge.send(SessionMessage(text: "DO-IT", images: [MessageImage(mimeType: "image/png", data: redPNG)]), to: id)
-            try await rig.bridge.remind("TASK-CHANGED", in: id)
+            try await rig.remind("TASK-CHANGED", in: id)
             try await rig.say("/goal KEEP-AT-IT", to: id)
             let before = rig.asks.count
             try rig.release("step")
@@ -176,7 +176,7 @@ extension RealDshTests {
             try rig.release("step")
             try rig.release("job")
             try await noticing.reached()
-            try await rig.bridge.remind("TASK-CHANGED", in: id)
+            try await rig.remind("TASK-CHANGED", in: id)
             noticing.openForever()
             try await working.reached()
             #expect(rig.asks.last?.said.joined().contains("STOPPED-THIS") == false)
