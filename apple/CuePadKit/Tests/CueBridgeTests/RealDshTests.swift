@@ -27,6 +27,10 @@ struct RealDshTests {
             let delivery = UUID(), image = MessageImage(mimeType: "image/png", data: redPNG)
             try await rig.bridge.send(SessionMessage(text: "Reply with exactly the word PONG.", images: [image], deliveryID: delivery.uuidString), to: id)
             try await rig.settled(id, replying: "PONG")
+            // 逐字出过的，dsh 说完又发来整段：界面上还是一遍（字每 0.1 秒换一次，等它换过）
+            let slot = try #require(rig.bridge.slots.first)
+            await quietPeriod(.milliseconds(200))
+            #expect(slot.draft?.text.trimmingCharacters(in: .whitespacesAndNewlines) == rig.replies(slot.session).last)
             let request = try #require(rig.fake.requests.first { $0.prompt.contains("PONG") }, "假模型没收到")
             #expect(request.api == .messages && request.model == rig.model.id && !request.tools.isEmpty, "\(request.api) \(request.model)")
             #expect(request.images.count == 1, "\(request.images)")
