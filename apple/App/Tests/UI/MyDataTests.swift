@@ -73,11 +73,9 @@ struct MyDataTests {
 
         #expect(try #require(shown.button("删除…")).accessibilityActivate())
 
-        let floor = shown.window.bounds.maxY - shown.window.safeAreaInsets.bottom - NarrowFloor.start
+        let floor = shown.window.safeAreaLayoutGuide.layoutFrame.maxY - NarrowTabBar.clearance - NarrowFloor.above
         try await eventually("几颗钮都在底栏淡出的那一截以上") {
-            ["先导出…", "取消", "删除全部数据"].allSatisfy { label in
-                shown.button(label).map { $0.accessibilityFrame.maxY <= floor + 1 } ?? false
-            }
+            ["先导出…", "取消", "删除全部数据"].allSatisfy { shown.button($0).map { $0.accessibilityFrame.maxY <= floor + 1 } ?? false }
         }
     }
     #endif

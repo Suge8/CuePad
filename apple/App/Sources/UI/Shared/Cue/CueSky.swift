@@ -40,11 +40,11 @@ struct CueSky: View {
     /// 举着东西时也在：站在云上举
     private var perched: Bool { empty || cue.face != .talk }
     #if os(iOS)
-    @Environment(\.narrowBarClearance) private var bar
+    @Environment(\.narrowBar) private var bar
     /// 举着记忆、手机的键盘上来了：纸占满键盘以上，它沉进云里（不沉的话头顶从纸和键盘的缝里露出一截），键盘下去再钻出来把纸顶住
-    private var ducks: Bool { cue.face == .memory && bar == 0 }
+    private var ducks: Bool { cue.face == .memory && bar == false }
     /// 举着记忆时手机上的天不跟键盘走，一直照键盘不在时的底边：挪了看不见，收键盘时却要整张重画、换一次景。
-    /// 问窗口要，不从排版里量：键盘来的那一拍，排版把键盘和还没让开的底栏两截都算了进去。
+    /// 问窗口要，不从排版里量：排版里的那一截连键盘也算了进去。
     private var rest: CGFloat? {
         guard cue.face == .memory, bar != nil else { return nil }
         return UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first.map { $0.safeAreaInsets.bottom + NarrowTabBar.clearance }

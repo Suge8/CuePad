@@ -5,7 +5,7 @@ import SwiftUI
 /// 手机的根：底部几格（`NarrowTab`），每格一摞自己的导航栈，换格各自停在原处；左边藏着侧栏（`NarrowSidebar`），拉出来时这几格留在原处、照常活着（不停、不重读），只是糊开，一片天色（`SidebarVeil`）连同侧栏从左边铺到它上面。
 /// 格、每格那一摞与侧栏开没开只记在 `NarrowNavigation`，这里把它画出来、把系统导航栈的滑回与手指的拖动写回去。
 /// 几格都挂着、不在眼前的藏起（读屏读不到藏着的）：去过的那几格，与预热开始后（`Workspace.prewarmed`）全部；藏着时先读好数据（`pagePrefetch`），
-/// 第一次换过去只是露出来（进展页现建要 440 毫秒，模拟器）。底栏自己画（`NarrowTabBar`，系统的玻璃），各页经 `RouteView` 按它让出底边。
+/// 第一次换过去只是露出来（进展页现建要 440 毫秒，模拟器）。底栏自己画（`NarrowTabBar`，系统的玻璃），占的高在各摞页的安全区里（`NarrowBarRoom`）。
 /// 换格是当场换（同宽屏会话条换页），动的只有底栏上那块玻璃。
 /// 否决过系统的 `TabView`（藏掉它自己的栏）：窗口关掉后 UIKit 还攥着它那一层，连带整棵视图、工作区与资料库不放
 /// （iOS 27 模拟器，`leaks --traceTree`：库 ← 工作区 ← 回复框的文本视图 ← UIKit 的待更新集合；换成这样挂就放掉）。
@@ -82,7 +82,7 @@ struct NarrowRoot: View {
         }
         // 一直为真、不随换格翻：翻一次环境，两格里整页的文字、按钮、玻璃都跟着重算（换格从 44 涨到 60 毫秒，模拟器）
         .environment(\.pagePrefetch, true)
-        .environment(\.narrowBarClearance, keyboardUp ? 0 : NarrowTabBar.clearance)
+        .environment(\.narrowBar, !keyboardUp)
         .overlay(alignment: .bottom) {
             NarrowTabBar(overPicture: pictured.contains(current) && workspace.mainRoute == current.root)
                 .opacity(keyboardUp ? 0 : 1)
@@ -162,6 +162,21 @@ private struct NarrowStack: View {
             }
         }
         .toolbarVisibility(.hidden, for: .navigationBar)
+    }
+}
+
+/// 底栏占的高加进这一摞页的安全区，同系统的底栏：键盘盖过它时由系统取两者里高的那个，和键盘在同一次更新里变。
+/// 每一页都挂（`RouteView`），不只挂在根页上：从通知直接打开一页时，压在底下的根页还没画出来。
+/// 否决的方案：各页听键盘的通知加减这一截。通知比键盘让位晚一步，键盘一升一收，回复框连同对话先蹦开这么高再走。
+struct NarrowBarRoom: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Host { Host() }
+    func updateUIViewController(_ host: Host, context: Context) {}
+
+    final class Host: UIViewController {
+        override func didMove(toParent parent: UIViewController?) {
+            super.didMove(toParent: parent)
+            navigationController?.additionalSafeAreaInsets.bottom = NarrowTabBar.clearance
+        }
     }
 }
 

@@ -1,7 +1,7 @@
 #if os(iOS)
 import SwiftUI
 
-/// 每一页的底边：底栏那一排的图形是裸放的，滚到这里的内容不被一条直线切断，也不清楚地从图形底下穿过：从底栏上方一截（`start`）起慢慢变透，
+/// 每一页的底边：底栏那一排的图形是裸放的，滚到这里的内容不被一条直线切断，也不清楚地从图形底下穿过：从底栏上方一截（`above`）起慢慢变透，
 /// 到图形的上沿剩不到一成、中线几乎淡完，图形四周是空的。列表与对话是同一条线、同一条曲线：
 /// 列表的末尾停在这条线上，对话的回复框压着它的上半截；回复框是玻璃，对话照常从它底下透出来。
 /// 做法两种，画出来一样：列表盖一层页底色（这一个，`RouteView`），对话用遮罩（`fadesAtPageEnds`，`FloatingReply`）。
@@ -14,15 +14,13 @@ struct NarrowFloor: View {
     var body: some View {
         LinearGradient(stops: Self.fade(in: color), startPoint: .top, endPoint: .bottom)
             .ignoresSafeArea(edges: [.bottom, .horizontal])
-            .frame(height: Self.start)
+            .frame(height: Self.above)
             .allowsHitTesting(false)
             .readerHidden(true)
     }
 
-    /// 淡掉的那一截从哪起：在安全区下沿以上这么高，往下到屏幕底边淡完。比回复框的下沿高出 `Spacing.part`：从回复框的下沿起淡的话，
-    /// 到图形上沿还剩五成，项目页的封面图原样亮在三颗图形后面，看不出底栏与内容隔开了。
-    static let start = NarrowTabBar.clearance + above
-    /// 其中底栏以上的那一段：滚到底要露全的页，页底留这么多
+    /// 淡掉的那一截从哪起：在底栏以上这么高，往下到屏幕底边淡完；滚到底要露全的页，页底留这么多。比回复框的下沿高出 `Spacing.part`：
+    /// 从回复框的下沿起淡的话，到图形上沿还剩五成，项目页的封面图原样亮在三颗图形后面，看不出底栏与内容隔开了。
     static let above = Spacing.replyBottom + Spacing.part
 
     /// 从上到下淡掉的那一截，两头都是平的（看不出从哪一行开始淡）：`color` 从没有渐渐盖满（盖在内容上的页底色），`out` 时反过来、从盖满到没有（遮罩）。
@@ -51,14 +49,14 @@ extension View {
 }
 
 private struct PageEndsFade: ViewModifier {
-    @Environment(\.narrowBarClearance) private var narrowClearance
+    @Environment(\.narrowBar) private var bar
     @Environment(\.skyGround) private var ground
     @Environment(\.statusBarBottom) private var statusBar
     @State private var bottom: CGFloat = 0
 
     func body(content: Content) -> some View {
         // 右栏没有底栏：同手机上键盘起来、底栏不在时，底下不淡
-        if let clearance = narrowClearance ?? (ground == .window ? 0 : nil) {
+        if let bar = bar ?? (ground == .window ? false : nil) {
             content.mask {
                 VStack(spacing: 0) {
                     // 对话从页头底下照常过去，只在状态栏那一条里淡：那一条没有玻璃挡着，不淡的话字叠在时间、电量上。
@@ -66,9 +64,8 @@ private struct PageEndsFade: ViewModifier {
                     LinearGradient(stops: NarrowFloor.fade(in: .black, steep: 4, out: true), startPoint: .bottom, endPoint: .top)
                         .frame(height: statusBar)
                     Color.black
-                    // 这里已经按底栏让过底边（`RouteView`）
                     LinearGradient(stops: NarrowFloor.fade(in: .black, out: true), startPoint: .top, endPoint: .bottom)
-                        .frame(height: clearance > 0 ? NarrowFloor.start - clearance + bottom : 0)
+                        .frame(height: bar ? NarrowFloor.above + bottom : 0)
                 }
                 .ignoresSafeArea()
             }
