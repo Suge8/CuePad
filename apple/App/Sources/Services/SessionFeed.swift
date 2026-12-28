@@ -19,9 +19,8 @@ final class SessionFeed {
     private(set) var handoffs: [String: CueHandoff] = [:]
     private(set) var cue: CueDuty?
     private(set) var recentlyEnded: [SessionState] = []
+    /// Cue 刚派出去的；追赶同步带回来的不算：那是不在眼前时发生过的事
     private(set) var flight: CueFlight?
-    /// 带来 `flight` 的那份读出新反映的最早一次提交（`Observed.commit`）
-    @ObservationIgnored private(set) var flightCommit = 0
     private(set) var rail = SessionRailData(waiting: [], advancing: [])
     private(set) var board = TaskBoard.empty
     /// 会话条里展开着的项目各自底下的行（`list`）
@@ -184,8 +183,7 @@ final class SessionFeed {
         tell(from: before, to: page, here: here)
         if let next = page.relays.flight(after: seen) {
             seen = page.relays.latest
-            flightCommit = commit
-            flight = next
+            if !services.syncing.fromCatchUp(commit, on: page.cueRead.digest.hostID) { flight = next }
         }
     }
 

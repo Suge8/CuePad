@@ -6,7 +6,7 @@ import SwiftUI
 /// 节奏是一段长编排，不走 `Motion` 的几种：给低频的交棒留出看清两头的时间。叫醒时光头到了头像才醒（光在路上时各处的头像停在起飞那一刻的样子，`CueWatch.beat`），先醒后到读成因果反了。
 /// 光的颜色是那条会话此刻的状态：问你是橙，答完是绿；Cue 派出去的是工作中的蓝。
 /// 开新会话（start）不在写下请求时飞，等开出的会话有了记录（`CueFlight.Handed`）才飞；新行先占好位置、透明着，光落下的那一刻才显出来（`relayArrival`、`Stage.arriving`）。
-/// 接力只来自库里的事实，只在变了时才写（打开资料库时已有的不算）；追赶同步带回来的（`SyncDriver.fromCatchUp`）不播：那是不在眼前时发生过的事。页面换来换去也不播（挂在窗口根上，不随页面出现）。
+/// 接力只来自库里的事实，只在变了时才写（打开资料库时已有的不算）；追赶同步带回来的不播（`SessionFeed.flight`、`CueWatch.noteWake`）。页面换来换去也不播（挂在窗口根上，不随页面出现）。
 /// 不在每一行挂几何读数：只有此刻在接力的卡、行、记号挂一个空的锚视图；
 /// 空锚不做插入转场：继承到父级动画时，默认淡入会让新锚的宿主层首帧透明，把本来可见的落点误判成不在屏上。
 /// 否决了 SwiftUI 的覆盖层加锚点偏好：偏好过不了 Mac 工具栏与 iOS 导航容器的托管边界，覆盖层也盖不住 Mac 的工具栏。
@@ -25,17 +25,16 @@ struct CueRelayStage: ViewModifier {
         @Environment(\.palette) private var palette
 
         var body: some View {
-            let services = workspace.services
             Probe(stage: stage, palette: palette)
                 .task { await GrainLight.shared.ready() }
                 .onChange(of: workspace.lineup.flight?.at) {
-                    guard let flight = workspace.lineup.flight, !services.syncing.fromCatchUp(services.sessionFeed.flightCommit, on: workspace.cue.hostID) else { return }
+                    guard let flight = workspace.lineup.flight else { return }
                     stage.play(.relay, flight.ends.map(placed), beat: workspace.cue.beat) { _ in .moving }
                 }
                 .onChange(of: workspace.cue.wake) { _, wake in
                     guard let wake else { return }
                     stage.play(.wake, wake.sessions.map { placed(RelayEnd(session: $0)) }, since: wake.seen, beat: workspace.cue.beat) { end in
-                        services.sessionFeed.items.first { $0.state.sessionID == end.session }.map { workspace.shown($0).tone } ?? .moving
+                        workspace.lineup.pulses[end.session]?.shown?.tone ?? .moving
                     }
                 }
         }
