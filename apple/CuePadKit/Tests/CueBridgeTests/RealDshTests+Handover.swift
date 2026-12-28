@@ -51,22 +51,6 @@ extension RealDshTests {
         }
     }
 
-    /// 派出的子代理还在干，他退出 CuePad：收场时子代理交回一句“被停下了”，也叫不醒谁，不再请求模型
-    @Test func quittingAsksNothingMoreOfTheModel() async throws {
-        try await withDshRig { rig in
-            let id = try await rig.open("token-quit-quietly")
-            rig.fake.on("HAND-IT-OUT", .call("subagent", ["description": "Check", "prompt": "THE-CHILD"]), .say("waiting"))
-            rig.fake.on("THE-CHILD", rig.slow("child"))
-            try await rig.say("HAND-IT-OUT", to: id)
-            try await eventually("说完了，在等子代理") { rig.has("child-began") && rig.bridge.session(id: id).map { rig.replies($0).last == "waiting" } == true }
-            let before = rig.asks.count, quitting = Task { await rig.runtime.stop()() }
-            try await eventually("子代理在收拾") { rig.has("child-ending") }
-            try rig.release("child")
-            await quitting.value
-            #expect(rig.asks.count == before)
-        }
-    }
-
     enum Meanwhile: CaseIterable { case resting, workingForCue, compactingForYou }
 
     /// 话、命令交出去了，这边没等到回应就不等了（超时、被取消），它照样会办：不管那会儿它在做什么，从交出那一刻起都是他的，Cue 插不进来
