@@ -5,9 +5,9 @@ import SwiftUI
 extension AnyTransition {
     static let entry = AnyTransition.opacity.animation(Motion.fade)
 
-    /// 对话末尾新到的一颗（气泡、提示）淡入。贴着最新时滚动区先把上面的对话撑上去、让出它的位置（`ChatScroll.rise`，渲染端平移），让开了它再在终位淡入：
+    /// 对话末尾新到的一颗（气泡、提示）淡入。贴着最新时滚动区先把上面的对话撑上去、让出它的位置（`ContentLift.slide`，渲染端平移），让开了它再在终位淡入：
     /// 让的途中它在终位下方——压着留在原处的角色，Cue 页上还在回复框的玻璃后面（那时露出来会被折射成怪字）。不缩放：有字的一块缩放时每帧重画字形（`Bubble.swift`）。
-    /// 用它的那几种要报给分段（`ChatSegments.arrivesLate`）：新到的正好起了一段时，段里各条自己的进场不播。
+    /// 哪几种用它只写在 `ChatEntry.arrivesLate`、`CueRow.arrives`：各条（`ChatRows`）与新起的一段（`ChatSegments`）都按那里。
     static let arrival = AnyTransition.opacity.animation(Motion.fade.delay(Motion.Glide.duration))
 }
 
@@ -36,19 +36,17 @@ struct UserBubble: View {
     static let foldedLines = 6
     static let widthFraction: CGFloat = 0.78
 
-    var id: UUID?
+    let id: UUID
     let stored: String
     let look: BubbleLook
     var trip = BubbleTrip.arrived
     var fromCue = false
     var caller: ChatCaller?
     var marksTransit = true
-    var fadesIn = true
     var quote: BubbleQuote?
-    var said: UUID?
-    var actions: MessageActions?
-    var acts = Acts.platform
+    var menu: MessageActions?
     @Environment(\.sendFlight) private var flight
+    @Environment(\.chatFolds) private var folds
 
     var body: some View {
         let parts = BubbleParts(stored), text = parts.text, images = parts.images, skill = SkillCall.parse(text)
@@ -62,23 +60,19 @@ struct UserBubble: View {
                 if !text.isEmpty || images.isEmpty {
                     BubbleText(
                         id: id, text: skill?.line ?? text, look: look, trip: trip, fromCue: fromCue, caller: caller, foldedLines: Self.foldedLines,
-                        quote: quote)
+                        quote: quote, fold: folds!.bubbles[id] ?? ChatFolds.Bubble())
                     .tripMark(images.isEmpty && parts.files.isEmpty ? mark : .arrived, above: look.padding.bottom)
-                    .flightLanding(plain && flight?.carries(said) == true ? flight : nil, look: look, opacity: trip.opacity)
+                    .flightLanding(plain && flight?.carries(id) == true ? flight : nil, look: look, opacity: trip.opacity)
                 }
-                if let skill, !skill.body.isEmpty { SkillBody(skill: skill) }
+                if let skill, !skill.body.isEmpty { SkillBody(id: id, skill: skill) }
                 if !images.isEmpty { ChatImages(hashes: images, trip: trip).tripMark(parts.files.isEmpty ? mark : .arrived, above: 0) }
                 if !parts.files.isEmpty { ChatFiles(files: parts.files, trip: trip).tripMark(mark, above: 0) }
             }
             #if os(iOS)
             .contentShape(.contextMenuPreview, look.shape)
             #endif
-            .contextMenu { if acts == .menu, let actions { actions } }
+            .contextMenu { menu }
         }
-        #if os(macOS)
-        .gapBar(acts == .bar ? actions : nil)
-        #endif
-        .transition(fadesIn ? .arrival : .identity)
     }
 }
 
@@ -113,21 +107,23 @@ nonisolated struct BubbleParts {
 }
 
 private struct SkillBody: View {
+    let id: UUID
     let skill: SkillCall
     @Environment(\.palette) private var palette
-    @State private var open = false
+    @Environment(\.chatFolds) private var folds
 
     var body: some View {
-        Fold(open: $open) {
-            NoteLine(icon: .readFile, open: open) { Text("技能 \(skill.name) 的正文").foregroundStyle(palette.ink3) }
+        let open = folds!.open([id.uuidString], preset: false)
+        Fold(open: open) {
+            NoteLine(icon: .readFile, open: open.wrappedValue) { Text("技能 \(skill.name) 的正文").foregroundStyle(palette.ink3) }
         } content: {
-            if open { NoteThread { MarkdownText(source: skill.body).equatable() }.frame(maxWidth: .infinity, alignment: .leading) }
+            if open.wrappedValue { NoteThread { MarkdownText(source: skill.body).equatable() }.frame(maxWidth: .infinity, alignment: .leading) }
         }
     }
 }
 
 struct BubbleText: View {
-    var id: UUID?
+    let id: UUID
     let text: String
     let look: BubbleLook
     var trip = BubbleTrip.arrived
@@ -135,9 +131,10 @@ struct BubbleText: View {
     var caller: ChatCaller?
     var foldedLines: Int?
     var quote: BubbleQuote?
+    /// 从对话那一层记着的起，改了再记回去
+    @State var fold: ChatFolds.Bubble
     @Environment(\.palette) private var palette
-    @State private var open = false
-    @State private var truncated = false
+    @Environment(\.chatFolds) private var folds
 
     var body: some View {
         let shape = look.shape
@@ -146,13 +143,13 @@ struct BubbleText: View {
             VStack(alignment: .leading, spacing: Spacing.tight) {
                 if let caller { CallerLine(caller: caller) }
                 if let quote { QuoteLine(quote: quote) }
-                if truncated {
-                    RisingFold(open: $open, alignment: .trailing) {
-                        DisclosureChevron(open: open)
+                if fold.truncated {
+                    RisingFold(open: $fold.open, alignment: .trailing) {
+                        DisclosureChevron(open: fold.open)
                             .frame(width: Self.toggle, height: Self.toggle).pressFace(.circle)
                             .frame(maxWidth: Self.toggleWidth, alignment: .trailing).contentShape(.interaction, .rect)
                             .padding(.trailing, -Spacing.item).padding(.top, -Spacing.tight).padding(.bottom, -Spacing.item)
-                            .accessibilityLabel(open ? Text("收起") : Text("展开"))
+                            .accessibilityLabel(fold.open ? Text("收起") : Text("展开"))
                     } content: { unfolded in
                         words(unfolded: unfolded)
                     }
@@ -164,15 +161,16 @@ struct BubbleText: View {
             .padding(look.padding)
             .background(fromCue ? .clear : palette.bubble, in: shape)
             .overlay { BubbleEdge(id: id, shape: shape, trip: trip, fromCue: fromCue) }
-            .opacity(trip.opacity)
-            .animation(Motion.fade, value: trip)
+            // 只补间深浅。整块挂 `animation(_:value:)` 的话连位置也补间：落进对话那一下上面的正好变了高，气泡就从旧位置滑过来
+            .animation(Motion.fade) { $0.opacity(trip.opacity) }
+            .onChange(of: fold) { folds!.bubbles[id] = fold }
     }
 
     private func words(unfolded: Bool) -> some View {
         Paragraphs(mentioned, lineSpacing: Typography.readingLineSpacing, lineLimit: unfolded ? nil : foldedLines)
             .font(Typography.reading).foregroundStyle(palette.ink)
             .background(alignment: .topLeading) { if let foldedLines, !unfolded { truncationProbe(lineLimit: foldedLines) } }
-            .fadesEdge(.bottom, when: truncated && !open)
+            .fadesEdge(.bottom, when: fold.truncated && !fold.open)
     }
 
     /// 点名的几处（`@Codex`）加重
@@ -198,13 +196,13 @@ struct BubbleText: View {
             Paragraphs(verbatim: text, lineSpacing: Typography.readingLineSpacing, lineLimit: lineLimit + 1).font(Typography.reading).fixedSize(horizontal: false, vertical: true)
                 .frame(width: shown.size.width, alignment: .leading)
                 .hidden()
-                .onGeometryChange(for: Bool.self) { $0.size.height > folded + 1 } action: { truncated = $0 }
+                .onGeometryChange(for: Bool.self) { $0.size.height > folded + 1 } action: { fold.truncated = $0 }
         }
     }
 }
 
 private struct BubbleEdge: View {
-    let id: UUID?
+    let id: UUID
     let shape: UnevenRoundedRectangle
     let trip: BubbleTrip
     let fromCue: Bool
@@ -213,12 +211,13 @@ private struct BubbleEdge: View {
 
     var body: some View {
         if case .failed = trip {
-            shape.strokeBorder(palette.failure)
+            shape.strokeBorder(palette.failure).transition(.entry)
         } else {
             ZStack {
                 if let edge = fromCue ? palette.track : palette.bubbleEdge { shape.strokeBorder(edge) }
-                if let id, let lit = highlight[id] { shape.strokeBorder(palette.signature, lineWidth: 2).lights(lit) }
+                if let lit = highlight[id] { shape.strokeBorder(palette.signature, lineWidth: 2).lights(lit) }
             }
+            .transition(.entry)
         }
     }
 }
@@ -231,7 +230,10 @@ struct AnswerBubble: View {
     var actions: MessageActions?
 
     var body: some View {
-        UserBubble(id: id, stored: answer, look: look, quote: quote, actions: actions)
+        UserBubble(id: id, stored: answer, look: look, quote: quote, menu: Acts.platform == .menu ? actions : nil)
+            #if os(macOS)
+            .gapBar(actions)
+            #endif
     }
 }
 

@@ -6,6 +6,61 @@ extension Motion {
     }
 }
 
+/// 一行里会换内容、会有会没的一格。换（`shows` 变了）时前半程旧的在原处退干净、地方同时让足，后半程新的才露、多出来的才收回：
+/// 看得见的字一直有整格的地方，旁边的字跟着格子让，谁也不压谁。`shows` 是 nil 时不占地方，所以与邻居的间距写在内容里，随它来去。
+/// 上一份自己留着、不用移除的转场：系统把正在移除的当场撤出排版，旁边的字会从它身上走过去。
+struct TurnCell<ID: Hashable, Content: View>: View {
+    let shows: ID?
+    var alignment = Alignment.leadingFirstTextBaseline
+    @ViewBuilder let content: Content
+    @State private var seats = TurnSeats<ID, Content>()
+
+    var body: some View {
+        ZStack(alignment: alignment) {
+            ForEach(seats.turned(to: shows, content), id: \.id) { seat in
+                let shown = seat.id == shows
+                seat.content
+                    .modifier(TurnSeat(progress: shown ? 1 : 0))
+                    .allowsHitTesting(shown).readerHidden(!shown)
+                    .transition(.asymmetric(insertion: .modifier(active: TurnSeat(progress: 0), identity: TurnSeat(progress: 1)), removal: .identity))
+            }
+        }
+        // 所在的行正在换位时，新来的跟着这一格走，不直接站到终点
+        .geometryGroup()
+        .transaction(value: shows) { if Motion.reduced { $0.animation = Motion.fade } }
+    }
+}
+
+/// 一格里此刻的一份与上一份
+private final class TurnSeats<ID, Content> {
+    typealias Seat = (id: ID, content: Content)
+    private var was: Seat?, now: Seat?
+
+    /// 同一份内容问几遍都一样，排版重算不多翻一次
+    func turned(to id: ID?, _ content: Content) -> [Seat] where ID: Equatable {
+        if let now, now.id != id { (was, self.now) = (now, nil) }
+        if let id {
+            now = (id, content)
+            if was?.id == id { was = nil }
+        }
+        return [was, now].compactMap(\.self)
+    }
+}
+
+private struct TurnSeat: ViewModifier, Animatable {
+    var progress: CGFloat
+
+    var animatableData: CGFloat {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        // 减弱动态效果时旁边的字不滑，两份都看不见的那一刻一次到位
+        TurnSize(width: Motion.reduced ? (progress < 0.5 ? 0 : 1) : Motion.Turn.room(progress)) { if progress > 0 { content } }.opacity(Motion.Turn.opacity(progress))
+    }
+}
+
 private struct TurnPage: ViewModifier, Animatable {
     var progress: CGFloat
     let shift: CGFloat
@@ -16,7 +71,7 @@ private struct TurnPage: ViewModifier, Animatable {
     }
 
     func body(content: Content) -> some View {
-        TurnHeight(factor: progress) { content.modifier(TurnLook(progress: progress, shift: shift)) }
+        TurnSize(height: progress) { content.modifier(TurnLook(progress: progress, shift: shift)) }
     }
 }
 
@@ -47,16 +102,17 @@ struct TurnStack: Layout {
     }
 }
 
-private struct TurnHeight: Layout {
-    let factor: CGFloat
+private struct TurnSize: Layout {
+    var width: CGFloat = 1
+    var height: CGFloat = 1
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let size = subviews[0].sizeThatFits(proposal)
-        return CGSize(width: size.width, height: size.height * factor)
+        guard let size = subviews.first?.sizeThatFits(proposal) else { return .zero }
+        return CGSize(width: size.width * width, height: size.height * height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews[0].place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(width: bounds.width, height: proposal.height))
+        subviews.first?.place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(width: width == 1 ? bounds.width : proposal.width, height: proposal.height))
     }
 }
 

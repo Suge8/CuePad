@@ -177,7 +177,7 @@ private struct BoardWaitAside: View {
         let pulse = workspace.shownPulse(of: agent)
         Group {
             if let step = agent.name(at: workspace.services.speech).step {
-                let name = Text(verbatim: step).foregroundStyle(palette.ink2), word = BoardWord(pulse: pulse).fixedSize()
+                let name = Text(verbatim: step).foregroundStyle(palette.ink2), word = BoardWord(pulse: pulse, alignment: .trailingFirstTextBaseline).fixedSize()
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
                     if let shown = pulse.shown { AgentGrain(agent: agent.state.agent, shown: shown, side: 13) }
                     ViewThatFits(in: .horizontal) {

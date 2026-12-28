@@ -4,7 +4,8 @@ import SwiftUI
 /// 动效 token：App 与扩展、SwiftUI 与渲染端（Core Animation）同一份，按用途分，调用处只说是哪一种，不另写曲线与时长。
 /// 动效告诉用户东西去了哪：位置与尺寸用无回弹的弹簧（Apple 自 iOS 17 的默认：按时长与回弹描述，从当前呈现值继续、天然可打断，
 /// 回弹 0 是"最通用"的那种，WWDC23 Animate with springs），时长随距离：小位移 `nudge`，远距离 `travel`；
-/// 终点时刻有别的事要接着做、或滚动这类收尾不许拖尾巴的，用定长的 `glide`；不挪位置的出现消失、换色、悬停只淡（`fade`）。
+/// 终点时刻有别的事要接着做、或滚动这类收尾不许拖尾巴的，用定长的 `glide`：对话里会推着气泡走的都是（滑动、折叠、步骤详情、回复框收放），整段一条曲线；
+/// 不挪位置的出现消失、换色、悬停只淡（`fade`）。
 /// 回弹只给松手（`release`）：释放本身是手势的收尾，带一点回弹像纸被放开时弹回来；菜单、面板、卡片的出现不弹。
 /// 常驻的循环（`LoopLayer`）、头像的常驻与一次性动作（`CueLineRigView`）与 Cue 和会话之间的接力（`CueRelayStage`）是编排，节奏与曲线在它们自己那里，不在这套里；
 /// 头像换拍的弹簧与淡入淡出用这里的。
@@ -47,6 +48,8 @@ nonisolated enum Motion {
         static func offset(_ edge: HorizontalEdge) -> CGFloat { edge == .leading ? -distance : distance }
         /// 到位几成时露出几成：过半才露。来的与走的到位之和是一，所以任何一刻只露一页，字不叠成重影，中途反向也是。
         static func opacity(_ progress: CGFloat) -> CGFloat { max(0, 2 * progress - 1) }
+        /// 到位几成时占几成宽：露出来之前先让足。走的退干净之前也一直占满。
+        static func room(_ progress: CGFloat) -> CGFloat { min(1, 2 * progress) }
     }
 
     /// 手指拉着走到全程的几成、每秒还走几成时松手，落不落到那一头：照这股劲再走一小会儿过了半就落。

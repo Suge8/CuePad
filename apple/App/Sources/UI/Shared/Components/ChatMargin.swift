@@ -106,7 +106,6 @@ struct ChatMarker<Label: View>: View {
             if ruled { rule }
         }
         .frame(maxWidth: .infinity, minHeight: Note.lineHeight)
-        .transition(.entry)
     }
 
     private var rule: some View { palette.hair.frame(height: 1) }

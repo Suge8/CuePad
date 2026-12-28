@@ -5,7 +5,7 @@ import SwiftUI
 /// 手机的根：底部几格（`NarrowTab`），每格一摞自己的导航栈，换格各自停在原处；左边藏着侧栏（`NarrowSidebar`），拉出来时这几格留在原处、照常活着（不停、不重读），只是糊开，一片天色（`SidebarVeil`）连同侧栏从左边铺到它上面。
 /// 格、每格那一摞与侧栏开没开只记在 `NarrowNavigation`，这里把它画出来、把系统导航栈的滑回与手指的拖动写回去。
 /// 几格都挂着、不在眼前的藏起（读屏读不到藏着的）：去过的那几格，与预热开始后（`Workspace.prewarmed`）全部；藏着时先读好数据（`pagePrefetch`），
-/// 第一次换过去只是露出来（进展页现建要 440 毫秒，模拟器）。底栏自己画（`NarrowTabBar`，系统的玻璃），各页经 `RouteView` 按它让出底边。
+/// 第一次换过去只是露出来（进展页现建要 440 毫秒，模拟器）。底栏自己画（`NarrowTabBar`，系统的玻璃），占的高在各摞页的安全区里（`NarrowBarRoom`）。
 /// 换格是当场换（同宽屏会话条换页），动的只有底栏上那块玻璃。
 /// 否决过系统的 `TabView`（藏掉它自己的栏）：窗口关掉后 UIKit 还攥着它那一层，连带整棵视图、工作区与资料库不放
 /// （iOS 27 模拟器，`leaks --traceTree`：库 ← 工作区 ← 回复框的文本视图 ← UIKit 的待更新集合；换成这样挂就放掉）。
@@ -50,14 +50,12 @@ struct NarrowRoot: View {
         .sensoryFeedback(.impact(weight: .light), trigger: open)
         .onChange(of: open, initial: true) { old, open in
             slide.set(open: open)
-            if open { Self.dropKeyboard() }
+            // 盖住的、藏起的页里不留着键盘
+            if open { UIApplication.shared.dropKeyboard() }
             // 换了一层给读屏：等这一帧把藏起的那层交出去再报，焦点才落到新的一层，不留在藏起的钮上
             if old != open { Task { await NextFrame.drawn(); AccessibilityNotification.ScreenChanged(nil).post() } }
         }
     }
-
-    /// 盖住的、藏起的页里不留着键盘。
-    private static func dropKeyboard() { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
 
     private var tabs: some View {
         let current = workspace.narrowTab
@@ -78,11 +76,11 @@ struct NarrowRoot: View {
         .onChange(of: current, initial: true) {
             visited.insert(current)
             // 藏起的那一格里不留着键盘
-            Self.dropKeyboard()
+            UIApplication.shared.dropKeyboard()
         }
         // 一直为真、不随换格翻：翻一次环境，两格里整页的文字、按钮、玻璃都跟着重算（换格从 44 涨到 60 毫秒，模拟器）
         .environment(\.pagePrefetch, true)
-        .environment(\.narrowBarClearance, keyboardUp ? 0 : NarrowTabBar.clearance)
+        .environment(\.narrowBar, !keyboardUp)
         .overlay(alignment: .bottom) {
             NarrowTabBar(overPicture: pictured.contains(current) && workspace.mainRoute == current.root)
                 .opacity(keyboardUp ? 0 : 1)
@@ -90,10 +88,19 @@ struct NarrowRoot: View {
                 // 键盘起来时留在原处被它盖住，不跟着顶到键盘上方
                 .ignoresSafeArea(.keyboard, edges: .bottom)
         }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardUp = true }
-        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardUp = false }
+        .background {
+            // 键盘占没占着屏幕在排版里量（同 `FloatingReply`）：不让键盘的这一块比让键盘的那几格长出来，就是占着
+            Color.clear
+                .onGeometryChange(for: Bool.self) { room in
+                    room.bounds(of: .named(narrowTabsSpace)).map { $0.maxY < room.size.height } ?? false
+                } action: { keyboardUp = $0 }
+                .ignoresSafeArea(.keyboard, edges: .bottom)
+        }
+        .coordinateSpace(.named(narrowTabsSpace))
     }
 }
+
+nonisolated private let narrowTabsSpace = "NarrowRoot.tabs"
 
 /// 这几格留在原处，侧栏开着时糊开：右边空着的一条里它透上来，糊到认得出是哪一页、读不出字（清楚着是半截钮、半行字，乱）。
 /// 糊多少按拉出几成的平方走：幕还没盖过来的那大半程底下那一页近乎清楚，收回时幕一让开它就已经清了，不是最后才一下子变清。
@@ -162,6 +169,21 @@ private struct NarrowStack: View {
             }
         }
         .toolbarVisibility(.hidden, for: .navigationBar)
+    }
+}
+
+/// 底栏占的高加进这一摞页的安全区，同系统的底栏：键盘盖过它时由系统取两者里高的那个，和键盘在同一次更新里变。
+/// 每一页都挂（`RouteView`），不只挂在根页上：从通知直接打开一页时，压在底下的根页还没画出来。
+/// 否决的方案：各页听键盘的通知加减这一截。通知比键盘让位晚一步，键盘一升一收，回复框连同对话先蹦开这么高再走。
+struct NarrowBarRoom: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Host { Host() }
+    func updateUIViewController(_ host: Host, context: Context) {}
+
+    final class Host: UIViewController {
+        override func didMove(toParent parent: UIViewController?) {
+            super.didMove(toParent: parent)
+            navigationController?.additionalSafeAreaInsets.bottom = NarrowTabBar.clearance
+        }
     }
 }
 

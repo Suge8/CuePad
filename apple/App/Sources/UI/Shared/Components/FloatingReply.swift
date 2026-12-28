@@ -31,7 +31,7 @@ struct FloatingReply<Chat: View, Reply: View>: View {
                     .scrollEdgeEffectHidden(true, for: .top)
                     .simultaneousGesture(TapGesture().onEnded {
                         guard resigns() else { return }
-                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                        UIApplication.shared.dropKeyboard()
                     }, isEnabled: keyboardUp)
                     #endif
             }

@@ -14,30 +14,28 @@ import SwiftUI
     /// 手按住了正滑着的画面（`true`）、没拖就放开了（`false`）。只有触屏
     var grabbed: (Bool) -> Void = { _ in }
 
-    /// 跟着最新：内容变了，滚动位置当场放到最新处 `y`，画面从屏上此刻画着的地方滑过去。`above`：其中上面长出来的，正在读的跟着它一起往下挪了，眼前没动过。
+    /// 跟着最新：内容变了，滚动位置当场放到内容里的 `y`，画面从屏上此刻画着的地方滑过去。`above`：正在读的在滚动视图里自己往下挪了多少——上面长出来的；顶上空着的填掉了，是负的。
     /// 不等系统按底边锚定去放：一帧里接连排了两遍时它有时只改了读数、没动滚动视图，末尾那一截压在回复框底下，到下一次长高才一步跳上来。
-    /// 滑多少按屏上画着的算，不按长高了多少：系统会漏报读数，漏掉的那一截已经画在新位置上，照长高的滑就是整段沉下去又上来。
-    func follow(to y: CGFloat, above: CGFloat, glides: Bool) {
-        guard let content, let drawn else { return }
-        unseen = (drawn, unseen.drawn == drawn ? unseen.above + above : above)
-        let added = trails().values.filter { $0.beginTime == 0 }.reduce(0) { $0 + ($1.fromValue as? CGFloat ?? 0) }
-        let way = y - drawn - unseen.above - down(added, in: content)
-        stand(at: y)
-        if glides { slide(by: way) }
+    /// 滑多少按屏上画着的算，不按长高了多少（`rising`）：系统会漏报读数，漏掉的那一截已经画在新位置上，照长高的滑就是整段沉下去又上来。
+    /// 键盘升降时反过来：系统带着动画挪滚动位置，屏上画着的还在半路，那一段它自己走完，算进来就是先跳开再滑回来。
+    func follow(to y: CGFloat, above: CGFloat = 0, rising: CGFloat = 0, glides: Bool) {
+        guard let window, let shown else { return }
+        let y = max(0, y) - top, drawn = (window.presentation() ?? window).bounds.minY
+        let driven = window.animationKeys()?.contains { $0.hasPrefix("bounds") } ?? false, way = driven ? rising : y - drawn - mark.told - above
+        if abs(shown.minY - y) > 0.5 { stand(at: y) }
+        mark.told = y - drawn
+        if glides { slide(by: way) } else { mark.jump() }
     }
 
-    /// 屏上画着的滚动位置。这一帧里改了的、添上的（还没有起始时刻）要等提交才算
-    private var drawn: CGFloat? { window.map { ($0.presentation() ?? $0).bounds.minY } }
-    /// 屏上还画着这个位置时，上面一共长了多少：一帧里会报两次
-    private var unseen: (drawn: CGFloat, above: CGFloat) = (.nan, 0)
+    private var mark: Mark { Mark(layer: probe.flatMap(layer)) }
 
     /// 贴着最新、内容在末尾长出来时整段从原处滑上去。
     /// 留在原处的那几块（`Unlifted`：在跑时的角色）在同一次提交里加一段反着的：两段都由渲染端按同一个时钟走，每一帧正好抵掉。
     /// 否决的方案：那一块用 SwiftUI 的动画反着挪——它按主线程这次更新开始的时刻起算，整段上滑按提交的时刻起算，新的一条到的那一拍主线程正忙，
     /// 两条曲线错开几十毫秒，那一块先被带下去一截再回来。
     func slide(by height: CGFloat) {
-        guard height > 0, !Motion.reduced, let content, let shown else { return }
-        let duration = Motion.Glide.duration(screens: height / shown.height)
+        guard height != 0, !mark.jumped, !carried, !Motion.reduced, let content, let shown else { return }
+        let duration = Motion.Glide.duration(screens: abs(height) / shown.height)
         for (view, height) in [(content, height)] + still.allObjects.map({ ($0, -height) }) { trail(height, over: duration, in: view, as: .slide) }
     }
 
@@ -49,6 +47,7 @@ import SwiftUI
     /// 滑过的地方不能露出离屏的空白（`ChatSegments`），太远的也不必一路画出来：出发与到达两头各只走真排着的那一截，连不上的中间一段在走得最快的那一刻略过，看不出断。
     func travel(to y: CGFloat, over anchor: ChatAnchor, glides: Bool = true) {
         guard let content, let shown else { return }
+        anchor.leaves()
         let to = bounded(y)
         guard abs(to - shown.minY) > 0.5 else { return }
         if glides, !Motion.reduced {
@@ -93,6 +92,9 @@ import SwiftUI
         place(at: y)
     }
 
+    /// 滚动视图此刻离它的底还有多远
+    var room: CGFloat { shown.map { bounded(.infinity) - $0.minY } ?? 0 }
+
     private var frame: TimeInterval { (probe?.window?.screen).map { 1 / Double($0.maximumFramesPerSecond) } ?? 0 }
 
     var travels: Bool { !trails([.travel]).isEmpty }
@@ -130,6 +132,8 @@ import SwiftUI
         trail.fromValue = down(from, in: view)
         trail.toValue = down(to, in: view)
         trail.isAdditive = true
+        // 起始时刻是系统定的这一帧上屏的那一刻，比提交晚；在那之前按起点画，不然按终点画出一帧
+        trail.fillMode = .backwards
         trail.duration = duration
         trail.timingFunction = Motion.Glide.timing
         trail.preferredFrameRateRange = Motion.Glide.frames
@@ -151,18 +155,24 @@ import SwiftUI
     /// 直接改平台滚动视图的偏移，在内容变高的这次更新里生效、这一帧就画在原处，正滚着（触控板的惯性、滚轮、手指拖着）也接着从新的位置滚。
     /// 否决的方案：SwiftUI 的滚动位置（`ScrollPosition.scrollTo(y:)`）晚一次更新才用上，Mac 上正滚着时常被滚动盖掉：正在读的被推下去一整段，
     /// 离最早那头仍不到一屏、不再排开更早的，停在"更早的 N 条"上；按底边锚定（`defaultScrollAnchor(_:for: .sizeChanges)`）正滚着时系统不管。
-    func scroll(by height: CGFloat) {
-        if let shown { stand(at: shown.minY + height) }
+    /// 从他该在的地方（`place`，内容里的）算起，往上只到头。滚动视图此刻不在那里的，是他刚又滚了，从此刻的位置算；
+    /// 停在底的例外：内容变矮时平台可能抢先按新的高把偏移裁到底（有辅助功能客户端连着时），不是他滚的。
+    func scroll(by height: CGFloat, from place: CGFloat) {
+        guard let shown else { return }
+        let place = place - top, stays = abs(shown.minY - place) < 1 || place > shown.minY && abs(shown.minY - bounded(.infinity)) <= 1
+        stand(at: max((stays ? place : shown.minY) + height, min(shown.minY, -top)))
     }
 
-    private func stand(at y: CGFloat) {
-        guard let shown, abs(shown.minY - y) > 0.5 else { return }
+    /// 滚动位置当场放到 `y`，画面不滑。`.infinity`：到底
+    func stand(at y: CGFloat) {
+        let y = y == .infinity ? bounded(y) : y
+        guard let shown, shown.minY != y else { return }
         #if os(iOS)
         place(at: y)
         #else
         guard let scroll = probe?.enclosingScrollView, let document = scroll.documentView else { return }
         place(at: y)
-        owe(NSPoint(x: shown.minX, y: y), in: scroll, document: document)
+        owe(NSPoint(x: shown.minX, y: pixel(y)), in: scroll, document: document)
         #endif
     }
 
@@ -202,18 +212,27 @@ import SwiftUI
     /// 只管去某一处的那种。末尾长出来的（`slide`）等他拖起来才停：出字时它几乎一直在走，按一下就停的话点什么都点不着，不知不觉也不再跟着最新。
     private lazy var finger = Finger(on: self)
 
+    /// 此刻就在系统的动画里（键盘升降的那次更新）：这次更新里放过去的、排出来的都由它带着走，再添一段就叠了两遍，整段先往回掉一个键盘那么高
+    private var carried: Bool { UIView.inheritedAnimationDuration > 0 }
+
     /// 露着的那一片在内容里的位置，连同页头、回复框底下的
     private var shown: CGRect? { scrollView?.bounds }
     private var window: CALayer? { scrollView?.layer }
+    private var top: CGFloat { scrollView?.adjustedContentInset.top ?? 0 }
+    /// 滚动视图里的内容此刻多高：带着动画变时一帧帧到位
+    var height: CGFloat? { scrollView?.contentSize.height }
 
     /// 内容里的 `y` 停在可见区上沿时的偏移，到头为止
     private func bounded(_ y: CGFloat) -> CGFloat {
         guard let scroll = scrollView else { return 0 }
-        let inset = scroll.adjustedContentInset
-        return max(-inset.top, min(y - inset.top, scroll.contentSize.height + inset.bottom - scroll.bounds.height))
+        return max(-top, min(y - top, scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height))
     }
 
-    private func place(at offset: CGFloat) { scrollView?.contentOffset.y = offset }
+    private func place(at offset: CGFloat) {
+        guard let scrollView else { return }
+        mark.told += offset - scrollView.contentOffset.y
+        scrollView.contentOffset.y = offset
+    }
 
     /// 他正滚着：手指拖着、惯性，与点状态栏回顶、旁白翻页。手指只是搁着不算
     var scrolled: Bool { scrollView.map { $0.isDragging || $0.isDecelerating || $0.isScrollAnimating } ?? false }
@@ -236,79 +255,38 @@ import SwiftUI
     private var content: UIView? { sequence(first: probe, next: \.?.superview).first { $0?.superview is UIScrollView } ?? nil }
     #else
     private var content: NSView? { probe?.enclosingScrollView?.documentView }
+    private var carried: Bool { false }
 
     /// 露着的那一片在内容里的位置，连同页头底下的
     private var shown: CGRect? { probe?.enclosingScrollView?.contentView.bounds }
     private var window: CALayer? { probe?.enclosingScrollView?.contentView.layer }
+    private var top: CGFloat { probe?.enclosingScrollView?.contentInsets.top ?? 0 }
+    /// 滚动视图里的内容此刻多高：带着动画变时一帧帧到位
+    var height: CGFloat? { content?.frame.height }
 
     /// 内容里的 `y` 停在可见区上沿时的偏移，到头为止
     private func bounded(_ y: CGFloat) -> CGFloat {
         guard let scroll = probe?.enclosingScrollView, let document = scroll.documentView else { return 0 }
-        let inset = scroll.contentInsets
-        return max(-inset.top, min(y - inset.top, document.frame.height + inset.bottom - scroll.contentView.bounds.height))
+        return max(-top, min(y - top, document.frame.height + scroll.contentInsets.bottom - scroll.contentView.bounds.height))
     }
 
     private func place(at offset: CGFloat) {
         guard let scroll = probe?.enclosingScrollView else { return }
+        let y = pixel(offset)
         owed = nil
-        scroll.contentView.scroll(to: NSPoint(x: scroll.contentView.bounds.minX, y: offset))
+        mark.told += y - scroll.contentView.bounds.minY
+        scroll.contentView.scroll(to: NSPoint(x: scroll.contentView.bounds.minX, y: y))
         scroll.reflectScrolledClipView(scroll.contentView)
+    }
+
+    /// 对齐到像素（iOS 的滚动视图自己会）：停在两个像素中间时，内容每变高一次系统就把位置带偏半个点，对方一句句说，正在读的一路漂走。
+    private func pixel(_ y: CGFloat) -> CGFloat {
+        let scale = probe?.window?.backingScaleFactor ?? 1
+        return (y * scale).rounded() / scale
     }
 
     var scrolled: Bool { probe?.scrolled ?? false }
 
     func stopCoasting() {}
     #endif
-
-    struct Anchor {
-        let lift: ContentLift
-    }
-
-    final class Probe: PlatformView {
-        #if os(macOS)
-        /// 系统在挪头一下之前就报滚起来了，滚完（连惯性）再报一次；滚动视图没有属性可读
-        fileprivate private(set) var scrolled = false
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            NotificationCenter.default.removeObserver(self)
-            scrolled = false
-            guard let scroll = enclosingScrollView else { return }
-            NotificationCenter.default.addObserver(self, selector: #selector(began), name: NSScrollView.willStartLiveScrollNotification, object: scroll)
-            NotificationCenter.default.addObserver(self, selector: #selector(ended), name: NSScrollView.didEndLiveScrollNotification, object: scroll)
-        }
-
-        @objc private func began() { scrolled = true }
-        @objc private func ended() { scrolled = false }
-
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-        #endif
-    }
 }
-
-#if os(iOS)
-typealias PlatformView = UIView
-typealias PlatformWindow = UIWindow
-extension ContentLift.Anchor: UIViewRepresentable {
-    func makeUIView(context: Context) -> ContentLift.Probe {
-        let probe = ContentLift.Probe()
-        probe.isUserInteractionEnabled = false
-        lift.probe = probe
-        return probe
-    }
-
-    func updateUIView(_ probe: ContentLift.Probe, context: Context) {}
-}
-#else
-typealias PlatformView = NSView
-typealias PlatformWindow = NSWindow
-extension ContentLift.Anchor: NSViewRepresentable {
-    func makeNSView(context: Context) -> ContentLift.Probe {
-        let probe = ContentLift.Probe()
-        lift.probe = probe
-        return probe
-    }
-
-    func updateNSView(_ probe: ContentLift.Probe, context: Context) {}
-}
-#endif

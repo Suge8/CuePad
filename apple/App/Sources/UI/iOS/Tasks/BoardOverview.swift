@@ -77,6 +77,7 @@ struct BoardOverview: View {
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if work.id == lines.first?.id { row = $0 } }
                         .boardFlight(work.id, flies: false).benchSpot(work.item.id)
                         .boardDraggable(.task(work.item.id), flight: work.id, session: work.agent?.state.sessionID)
+                        .zIndex(workspace.lineup.movers.contains(work.id) ? 1 : 0)
                 }
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rows = $0 }

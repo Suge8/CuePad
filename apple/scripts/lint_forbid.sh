@@ -15,6 +15,9 @@ forbid "动画曲线只用 Motion 的几种（AppGroup/Motion.swift；UIKit 视�
 forbid "Core Animation 的时长与弹簧参数也只经 Motion（Motion.Glide.timing、Motion.Fade.timing 与几档时长）：直接写数是又一套手感，SwiftUI 那条规则看不见它们。常驻的循环（LoopLayer）与开门（OpeningCurtain）是编排，节奏在它们自己那里" \
   '\.(?:duration|stiffness|damping|mass|initialVelocity|settlingDuration|speed)\s*=\s*[\d.]' \
   'App/AppGroup/Motion.swift' '**/Theme/LoopLayer*.swift' '**/Cue/OpeningCurtain.swift'
+chat=App/Sources/UI/Shared/Components
+FORBID_IN="$chat/Composer.swift $chat/Fold.swift $chat/RoundProcess.swift $chat/StepRow.swift App/Sources/UI/Shared/Cue/CueNoteLog.swift" forbid "对话里推着气泡走的用 Motion.glide：与滑动同一条曲线，没有弹簧的尾巴" \
+  '\bMotion\.(?:nudge|travel)\b'
 forbid "减弱动态效果只问 Motion.reduced（AppGroup/Motion.swift），挪动的动画自己已经看过它、调用处不用判断：各处直接问系统的话，验收开关（-CuePadReduceMotion）管不到，漏问了也看不出来" \
   '\b(?:accessibilityReduceMotion|isReduceMotionEnabled|accessibilityDisplayShouldReduceMotion)\b' \
   'App/AppGroup/ReduceMotion.swift'

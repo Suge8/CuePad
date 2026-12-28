@@ -38,7 +38,7 @@ struct CueHeader: View {
     }
 
     private func toggle() {
-        if !expanded { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+        if !expanded { UIApplication.shared.dropKeyboard() }
         $expanded.grow()
     }
 }

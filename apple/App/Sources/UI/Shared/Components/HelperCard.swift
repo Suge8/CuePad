@@ -32,7 +32,6 @@ struct HelperCard: View {
         .buttonStyle(PressStyle(.button))
         .disabled(call.session == nil)
         .animation(Motion.fade, value: call.stage)
-        .transition(.arrival)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Dotted(call.agent.name, call.label, call.line).spoken)
         .accessibilityAddTraits(.isButton)

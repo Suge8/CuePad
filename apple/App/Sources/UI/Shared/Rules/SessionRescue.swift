@@ -1,7 +1,7 @@
 import CueStore
 import Foundation
 
-nonisolated enum SessionRescue: Equatable {
+nonisolated enum SessionRescue: Hashable {
     case usage(URL), retry, compact
 
     static func of(_ session: SessionState) -> Self? {
