@@ -91,10 +91,8 @@ private struct WaveSurface: Equatable {
             #else
             layer!.cornerRadius = next.radius
             #endif
-            enableSetNeedsDisplay = !next.plays
-            isPaused = !next.plays
             fit()
-            redraw()
+            run()
         }
 
         #if os(iOS)
@@ -104,6 +102,7 @@ private struct WaveSurface: Equatable {
         }
 
         private func redraw() { setNeedsDisplay() }
+        private let seen = true
         #else
         override func layout() {
             super.layout()
@@ -111,7 +110,30 @@ private struct WaveSurface: Equatable {
         }
 
         private func redraw() { needsDisplay = true }
+
+        /// 窗口被整个挡住时系统照样一帧帧叫它画；画着就占着约 110 MB 显卡命令内存（驱动的固定开销，与画多大、几帧无关），停了才还
+        private var seen: Bool { window?.occlusionState.contains(.visible) == true }
+        private var watching: NSObjectProtocol?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            watching.map(NotificationCenter.default.removeObserver)
+            watching = window.map { window in
+                NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.run() }
+                }
+            }
+            run()
+        }
         #endif
+
+        /// 停着时只画眼前这一帧
+        private func run() {
+            let runs = surface?.plays == true && seen
+            enableSetNeedsDisplay = !runs
+            isPaused = !runs
+            if !runs { redraw() }
+        }
 
         /// 一粒一个像素。画布的大小要在画之前定：大小是零时系统不叫它画
         private func fit() {
@@ -126,8 +148,8 @@ private struct WaveSurface: Equatable {
             guard let surface, let pipeline = GrainGPU.shared.wave, let pass = currentRenderPassDescriptor, let drawable = currentDrawable,
                   let commands = GrainGPU.shared.queue.makeCommandBuffer() else { return }
             let now = CACurrentMediaTime()
-            if surface.plays { elapsed += last.map { min(now - $0, 0.1) } ?? 0 }
-            last = surface.plays ? now : nil
+            if !isPaused { elapsed += last.map { min(now - $0, 0.1) } ?? 0 }
+            last = isPaused ? nil : now
             var uniforms = Uniforms(
                 size: SIMD2(Float(bounds.width), Float(bounds.height)), depth: Float(min(bounds.height, surface.depth)), grain: Float(surface.grain), moment: Float(surface.start + elapsed), words: UInt32(surface.words.count))
             let words = surface.words + Array(repeating: .zero, count: GrainGPU.mostWords - surface.words.count)
