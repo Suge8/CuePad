@@ -136,6 +136,22 @@ struct Palette {
         }
     }
 
+    /// 细颗粒从纸色往里的四档，由淡到浓（`StateGrain`）。深色底上反过来：越浓越亮。
+    func grain(_ tone: CueNow.Tone) -> [Color] {
+        let hexes: [UInt32] = switch (tone, dark) {
+        case (.asks, false): [0xFFE6C4, 0xFFBE78, 0xFF8A3A, 0xF0502A]
+        case (.asks, true): [0x6A2C14, 0xD8551F, 0xFF9A4A, 0xFFD9A8]
+        case (.reply, false), (.done, false): [0xE8F6C0, 0xA4DF86, 0x3CB97C, 0x0B8A74]
+        case (.reply, true), (.done, true): [0x0F4A3C, 0x1C9468, 0x74D47E, 0xE2F6B4]
+        case (.failed, false): [0xFBE0E6, 0xF5A8BA, 0xDE5C86, 0xAD2B5C]
+        case (.failed, true): [0x54172F, 0xB8325F, 0xF0789E, 0xFFD2DA]
+        case (.moving, false): [0xDFE8FB, 0xA6BDF2, 0x5C7CDC, 0x3852A8]
+        case (.moving, true): [0x1D2A58, 0x3F5CC0, 0x86A2F4, 0xD8E4FF]
+        case (.quiet, false): [0xEDEDF0, 0xD3D3D9, 0xABABB3, 0x85858E]
+        case (.quiet, true): [0x2D2D32, 0x47474E, 0x707078, 0xA6A6AE]
+        }
+        return hexes.map { Color(hex: $0) }
+    }
 
     var waiting: Color {
         switch (dark, firm) {

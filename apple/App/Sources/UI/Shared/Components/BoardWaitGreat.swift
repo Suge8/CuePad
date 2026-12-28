@@ -1,9 +1,9 @@
 import CueStore
 import SwiftUI
 
-/// 等你的一件占住一大块时的样子：哪件事、等了多久，要你定的那一句写得最大。整张卡点进去，不另画按钮。
-/// 总览里横着翻的平放在页上，卡沿透着光（同小卡，`StateGlow`，铺得更宽）；Cue 在天上举着的叠成一摞（`CueDeck`），不透光：
-/// 天自己就是一片网点，光压在上面分不出，换成名字前的状态记号。
+/// 等你的一件占住一大块时的样子：上面一行左边是哪件事，右边是哪家 Agent、等了多久；底下要你定的那一句写得最大。整张卡点进去，不另画按钮。
+/// 总览里横着翻的平放在页上，底下飘过一道状态色的细颗粒（`StateGrain`），让开卡上的字；Cue 在天上举着的叠成一摞（`CueDeck`），没有颗粒：
+/// 天自己就是一片网点，压在上面分不出，换成名字前的状态记号。
 struct BoardWaitGreat: View {
     let ask: TaskBoard.Held.Ask
     let since: Date
@@ -12,7 +12,6 @@ struct BoardWaitGreat: View {
     @Environment(\.skyPage) private var sky
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private static let reach: CGFloat = 68
     private static let mark: CGFloat = 16
 
     /// 它的 Mac 没开，回答先写好了，醒了就去发
@@ -28,8 +27,12 @@ struct BoardWaitGreat: View {
                 words(shown).padding(.horizontal, Spacing.part).stacked(.words)
                     .background { Color.clear.paper(cornerRadius: Radius.field, lifted: true).stacked(.sheet) }
             } else {
-                words(shown).padding(.leading, Self.reach).padding(.trailing, Spacing.panel)
-                    .background { StateGlow(shown: shown, reach: Self.reach, radius: Radius.field, wide: true) }
+                words(shown).padding(.horizontal, Spacing.panel)
+                    .backgroundPreferenceValue(Text.LayoutKey.self) { texts in
+                        GeometryReader { card in
+                            StateGrain(shown: shown, words: texts.flatMap { text in text.layout.map { $0.typographicBounds.rect.offsetBy(card[text.origin]) } }, radius: Radius.field)
+                        }
+                    }
                     .paper(cornerRadius: Radius.field)
             }
         }
@@ -40,19 +43,22 @@ struct BoardWaitGreat: View {
         // 辅助字号下一行放不下名字与等了多久，名字只剩一个字：各占一行
         let stacks = typeSize.isAccessibilitySize
         return VStack(alignment: .leading, spacing: Spacing.item) {
-            (stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: sky ? Spacing.item : Spacing.glyph))) {
+            (stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.group))) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                     if sky { StateDot(shown: shown, side: Self.mark) }
                     Text(verbatim: ask.agent.name(at: workspace.services.speech).title.textGlyphs)
                         .font(Typography.secondary).foregroundStyle(sky ? shown.labelTint(palette) : palette.ink3)
-                    AgentMark(session: ask.session, font: Typography.secondary, named: false).fixedSize()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                     MacOffMark(session: ask.session)
+                    AgentMark(session: ask.session, font: Typography.secondary, named: false)
+                    Group {
+                        if answered { Text("回答已写好") } else if sky { LiveText(style: SessionClock.Waited(since: since)) } else { TimeSpent(clock: .waiting(since: since)) }
+                    }
+                    .font(Typography.secondary).foregroundStyle(palette.ink3)
                 }
-                if !stacks { if sky { Spacer(minLength: Spacing.item) } else { Text(verbatim: "·").foregroundStyle(palette.ink3) } }
-                Group {
-                    if answered { Text("回答已写好") } else { LiveText(style: SessionClock.Waited(since: since)) }
-                }
-                .font(Typography.secondary).foregroundStyle(palette.ink3).fixedSize()
+                .fixedSize()
             }
             .lineLimit(1)
             line(ask.session.awaited?.line ?? shown.label)
@@ -72,4 +78,8 @@ struct BoardWaitGreat: View {
         .lineSpacing(Typography.lineSpacing)
         .multilineTextAlignment(.leading)
     }
+}
+
+private extension CGRect {
+    func offsetBy(_ origin: CGPoint) -> CGRect { offsetBy(dx: origin.x, dy: origin.y).integral }
 }

@@ -59,6 +59,26 @@ extension Halftone {
     static func cell(scale: CGFloat) -> CGFloat { DitherGPU.cell * 2 / scale }
 }
 
+extension MTLCommandBuffer {
+    /// 交给显卡，等它画完
+    func finish() async {
+        await withCheckedContinuation { done in
+            addCompletedHandler { @Sendable _ in done.resume() }
+            commit()
+        }
+    }
+}
+
+extension MTLBuffer {
+    /// 着色器写好的一张 RGBA
+    func image(width: Int, height: Int) -> CGImage {
+        CGImage(
+            width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+            provider: CGDataProvider(data: Data(bytes: contents(), count: length) as CFData)!, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
+    }
+}
+
 /// 显卡那一份，全 App 共用：着色器第一次用时在运行时编（同 `FigureGPU`，项目不装 Metal 编译工具链）。
 /// 网点与糊开的那份常常同时要：编着色器、读原图各只做一次，后来的等先来的那一次。原图（带 mip 约 8 MB）谁在画谁拿着，画完就放：换时段、换外观、换大小才重画。
 final class DitherGPU {
@@ -129,15 +149,8 @@ final class DitherGPU {
         encoder.setBytes(Halftone.table, length: Halftone.table.count * MemoryLayout<Float>.stride, index: 2)
         encoder.dispatchThreads(MTLSize(width: width, height: height, depth: 1), threadsPerThreadgroup: MTLSize(width: 16, height: 16, depth: 1))
         encoder.endEncoding()
-        await withCheckedContinuation { done in
-            commands.addCompletedHandler { @Sendable _ in done.resume() }
-            commands.commit()
-        }
-        let pixels = CGDataProvider(data: Data(bytes: out.contents(), count: out.length) as CFData)!
-        return CGImage(
-            width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
-            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-            provider: pixels, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
+        await commands.finish()
+        return out.image(width: width, height: height)
     }
 
     private func source(_ asset: String) -> Source {
