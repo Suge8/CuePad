@@ -12,13 +12,12 @@ const price = (model: Model) => model.cost.input + model.cost.output;
 // 一个 provider 底下可能是许多家：GitHub Copilot 的几家走不同的接口，OpenRouter、magpie 这类网关的模型 id 写成 `哪一家/模型`
 const vendor = (model: Model) => `${model.provider} ${model.api} ${model.id.slice(0, model.id.lastIndexOf("/") + 1)}`;
 
+// 免费的（同一家的 `:free`、网关自带的）常拿内容去训练、又常被限流：会话用的是收费的就不挑它
 function cheapest(ctx: ExtensionContext): Model | undefined {
 	const current = ctx.model;
-	if (!current) return undefined;
-	const mine = ctx.modelRegistry.getAvailable().filter((model) => vendor(model) === vendor(current));
-	const lowest = Math.min(price(current), ...mine.map(price));
-	if (price(current) === lowest) return current;
-	return mine.find((model) => price(model) === lowest);
+	if (!current || price(current) === 0) return current;
+	const mine = ctx.modelRegistry.getAvailable().filter((model) => vendor(model) === vendor(current) && price(model) > 0);
+	return mine.reduce((best, model) => (price(model) < price(best) ? model : best), current);
 }
 
 export async function handleLine(session: Session, command: Record<string, unknown>, ack: Ack, reject: (error: string) => void) {
