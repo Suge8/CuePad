@@ -6,33 +6,21 @@ import Testing
 @testable import CuePad
 
 extension CueHostTests {
-    @Test func 改了重点规矩_下一轮就照新规矩() async throws {
-        let rig = try await Rig()
-        try await rig.say("你好")
-        try await rig.message(.cue, containing: "收到：你好")
-        let line = try await rig.store.noteCueLine("推送前先问我", source: .you)
-        Workspace(services: rig.services).pinCueLine(line.id, true)
-        try await eventually("钉上了") { try await rig.store.cueMemory(pinned: true).contains { $0.id == line.id } }
-        try await rig.say("重点有哪些")
-        let answer = try await rig.message(.cue, containing: "重点：")
-        #expect(answer.text.contains("推送前先问我"))
-        await rig.stop()
-    }
-
-    @Test func 一轮在跑时忘掉一条重点又撤销_不白换一次大脑() async throws {
-        let rig = try await Rig(prepare: { try await $0.store.noteCueLine("先给结论", source: .you, pinned: true) })
+    @Test func 记忆开场就带全_中途改了下一次醒来再给一份_不换大脑() async throws {
+        let rig = try await Rig(prepare: { try await $0.store.noteCueLine("先给结论", source: .you) })
         let keeper = try #require(rig.services.cue.keeper), workspace = Workspace(services: rig.services)
-        let line = try #require(try await rig.store.cueMemory(pinned: true).first)
-        try await rig.say("请等我放行")
-        try await eventually("这一轮停在模型那里") { rig.model.holding }
-        let shift = keeper.shifts
+        try await rig.say("你记得什么")
+        #expect(try await rig.message(.cue, containing: "给过 1 份记忆").text.contains("先给结论"))
+        try await rig.say("再说一遍你记得什么")
+        try await eventually("没改就不再给") { try await rig.count("给过 1 份记忆") == 2 }
+
+        let shift = keeper.shifts, line = try #require(try await rig.store.cueMemory().first)
+        try await rig.store.noteCueLine("推送前先问我", source: .you)
         workspace.forgetMemory(line.id)
-        try await eventually("忘掉了，能撤销") { workspace.notice?.action != nil }
-        try await #require(workspace.notice?.action).run(workspace)
-        try await eventually("找回来了") { try await rig.store.cueMemory(pinned: true).map(\.id) == [line.id] }
-        rig.model.release()
-        try await rig.roundDone()
-        try await rig.reconciled()
+        try await eventually("改好了") { try await rig.store.cueMemory().map(\.text) == ["推送前先问我"] }
+        try await rig.say("现在你记得什么")
+        let answer = try await rig.message(.cue, containing: "给过 2 份记忆").text
+        #expect(answer.contains("推送前先问我") && !answer.contains("先给结论"))
         #expect(keeper.shifts == shift)
         await rig.stop()
     }

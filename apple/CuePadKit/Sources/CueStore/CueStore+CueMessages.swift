@@ -146,6 +146,11 @@ extension CueStore {
       .map(\.text)
   }
 
+  /// 他对 Cue 说过的话，新的在前。
+  public func cueHeard() throws -> [String] {
+    try db.query("SELECT text FROM cueMessages WHERE author = 'you' ORDER BY createdAt DESC, rowid DESC") { $0.text(0) }
+  }
+
   public func unmarkCueMessagesDelivered(_ ids: [UUID]) throws {
     guard !ids.isEmpty else { return }
     try write {

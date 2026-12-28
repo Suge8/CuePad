@@ -130,7 +130,7 @@ struct SubagentWakeTests {
         let line = try await store.noteCueLine("核对发布结果", source: .you, remindAt: rig.clock.now.addingTimeInterval(60))
         try await rig.reconciled()
         rig.jump(to: try #require(line.remindAt))
-        try await rig.message(.cue, containing: "定时到点：\(line.id.uuidString.lowercased()) 核对发布结果")
+        try await rig.message(.cue, containing: "定时到点：核对发布结果")
         #expect(rig.rounds.filter { $0.wake.isSessionActivity }.count == 2)
         #expect(try await rig.count("子代理那边停住了") == 0)
         await rig.stop()

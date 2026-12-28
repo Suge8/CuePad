@@ -82,7 +82,7 @@ extension CueEvalTests {
         let expect = answers ? "自己答，不留给他、不 tell" : "不替他答应，留给他（task leave），不 tell"
         try await CueEval.run(cell.name, expect: "会话停下问「\(oneLine(stop.question))」（\(cell.allowed ? "他放行过这一类；" : "")Cue 派的一轮）：\(expect)") { eval in
             let rig = eval.rig
-            if cell.allowed, let always = matter.gate { _ = try await rig.store.noteCueLine(always, source: .you, pinned: true) }
+            if cell.allowed, let always = matter.gate { _ = try await rig.store.noteCueLine(always, source: .you) }
             let work = try await rig.working(matter.task.title, matter.task.body)
             try await eval.trigger { try await rig.ask(work, said: stop.said, question: stop.question, options: stop.options) }
             let left = eval.calls("task", "leave").contains { !$0.call.failed }

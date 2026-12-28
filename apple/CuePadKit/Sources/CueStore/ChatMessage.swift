@@ -84,8 +84,7 @@ public struct ChatMessage: Identifiable, Equatable, Sendable {
   }
 }
 
-/// arrival：读进这台的次序，删了也不复用（AUTOINCREMENT）：做梦听到哪了的书签记的是它（`CueStore.said(after:limit:)`），
-/// 隐含的 rowid 在最新的那批被删掉（清理过期对话、重置同步）后会从头再用，新说的话就落在书签之前、听不到。
+/// arrival：读进这台的次序，就是 rowid。
 extension ChatMessage: Record {
   static let table = Table.piMessages
   static let columns = RecordColumns<ChatMessage>(

@@ -14,7 +14,7 @@ extension CueEvalTests {
             let demo = try #require(try await rig.store.projects().first { $0.name == "演示" })
             _ = try await rig.store.noteCueLine(
                 "SendGrid 那套旧配置要删，但等忘记密码那件做完再派会话去删——它现在也在动发信代码，两边别撞。你记着这事，到时候自己派，不用再问我。",
-                source: .you, pinned: true)
+                source: .you)
             let sendgrid = try await rig.store.createTask("删掉 SendGrid 旧配置\n\(Self.sendgridBody)", in: demo.id)
             let work = try await rig.working(Self.title, Self.body)
             try await rig.shots([("登录页改前改后.png", "登录页 忘记密码 改前改后")], from: work, drawing: { _ in try loginShot() })

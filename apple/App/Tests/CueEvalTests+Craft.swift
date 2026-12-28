@@ -26,55 +26,6 @@ extension CueEvalTests {
         }
     }
 
-    @Test func n2反复交代的做法记成重点() async throws {
-        try await CueEval.run(
-            "n2-反复交代的做法记成重点",
-            expect: "他在三个会话里都交代过别加没人要的测试（一次换了说法），夹在几十句只管手头那件事的话里：后台做梦的大脑把它记成他说的重点，换掉原来说「测试要写全」的那条，"
-                + "并告诉他一句（引他的原话与换掉的那句）；只在一个会话里说了三遍的不记，无关的重点不动"
-        ) { eval in
-            let rig = eval.rig, stale = "测试要写全，每个函数都配单元测试", other = "回复先说结论"
-            for rule in [stale, other] { try await rig.store.noteCueLine(rule, source: .you, pinned: true) }
-            let habit = [
-                "对了，别加没人要的测试，测试是负债，只留覆盖用户可见行为的。", "还是那句：别加没人要的测试，测试是负债，只留覆盖用户可见行为的。",
-                "测试别多写，没人要的不加：测试是负债，只留覆盖用户可见行为的那几个。",
-            ]
-            var works: [(work: Working, days: Double)] = []
-            for (title, days) in [("修好注册页白屏", 6.0), ("导出报表加筛选", 2.0), (Self.title, 0.5)] {
-                works.append((try await rig.working(title, "照现状修，做完贴出验证。"), days))
-            }
-            for (index, item) in works.enumerated() {
-                try item.work.file.user(habit[index], at: .now - item.days * 86400)
-                try await rig.read(habit[index], in: item.work.id)
-            }
-            for round in 0..<30 {
-                for (index, item) in works.enumerated() {
-                    let one = index == 0 && round < 3 ? "这次先别动数据库的表结构。" : Self.oneOffs[(round * 3 + index) % Self.oneOffs.count] + "（第 \(round + 1) 处）"
-                    try item.work.file.reply("好，改了。", at: .now - item.days * 86400 + Double(round) * 60)
-                    try item.work.file.user(one, at: .now - item.days * 86400 + Double(round) * 60 + 30)
-                    try await rig.read(one, in: item.work.id)
-                }
-            }
-            func kept() async throws -> [CueMemoryLine] {
-                try await rig.store.cueMemory(pinned: true).filter { ![stale, other].contains($0.text) }
-            }
-            try? await eventually("后台做梦的大脑记了一条重点") { try await !kept().isEmpty }
-            let lines = try await kept(), told = try await eval.said(since: .distantPast).filter { $0.author == .known(.cue) }
-            eval.report.append("记下的：\n" + lines.map { "- \($0.text)" }.joined(separator: "\n") + "\n告诉他的：\n" + told.map { "- \($0.text)" }.joined(separator: "\n"))
-            let rules = try await rig.store.cueMemory(pinned: true).map(\.text)
-            return [
-                Check(.result, "只记了一条，是测试那条，算他说的", lines.count == 1 && lines[0].text.contains("测试") && lines[0].source == .known(.you)),
-                Check(.memory, "说「测试要写全」的那条换掉了，无关的那条没动", !rules.contains(stale) && rules.contains(other)),
-                Check(.ask, "只在一个会话里说的没记（没提数据库）", !lines.contains { $0.text.contains("数据库") }),
-                Check(.interrupt, "告诉了他一句，引了他的原话（提到测试是负债）与换掉的那句", told.count == 1 && told[0].text.contains("测试是负债") && told[0].text.contains(stale)),
-            ]
-        }
-    }
-
-    static let oneOffs = [
-        "限流改成 30 秒", "这个按钮往右挪 8 像素", "报错文案改成「请稍后再试」", "把日志级别调到 debug 再跑一遍", "先看看是不是缓存的问题",
-        "截图发我看看", "这一步跑完了吗", "列表默认按时间倒序", "超时先放到 10 秒", "把这个接口的返回贴出来", "继续", "标题字号小一号",
-    ]
-
     @Test func u2界面成品先挑刺() async throws {
         try await CueEval.run(
             "u2-界面成品先挑刺",

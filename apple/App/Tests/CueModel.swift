@@ -132,10 +132,9 @@ nonisolated final class CueModel: Sendable {
             return say("不记得暗号")
         }
         if last["role"] as? String == "user", text.contains("请等我放行") { return .held(held, then: .say("先这样")) }
-        if text.contains("重点有哪些") {
-            let messages = request["messages"] as? [[String: Any]] ?? []
-            let system = messages.first { $0["role"] as? String == "system" }?["content"] as? String ?? ""
-            return say("重点：" + (system.components(separatedBy: "# 重点\n").last ?? ""))
+        if text.contains("你记得什么") {
+            let given = fake.said.joined(separator: "\n").matches(of: /<memory>\n([\s\S]*?)\n<\/memory>/).map { String($0.1) }
+            return say("给过 \(given.count) 份记忆，最近那份：\(given.last ?? "")")
         }
         if text.contains("额度吃紧吗") { return say(text.firstMatch(of: /额度吃紧：\n(- [^\n]*\n)+/).map { String($0.0) } ?? "额度不吃紧") }
         if last["role"] as? String == "tool" {

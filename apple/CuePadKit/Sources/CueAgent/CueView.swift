@@ -3,18 +3,25 @@ import CueText
 import Foundation
 
 public enum CueView {
-  public static let budget = 5000
+  /// 对话合起来最多这么多字；经过另算，只带最近几轮。
+  public static let budget = 6000
   public static let fetched = 1000
-  static let hisLimit = 600
+  static let hisLimit = 2000
   static let yourLimit = 300
   static let roundLimit = 300
+  static let roundsKept = 8
 
   public static func render(_ messages: [CueMessage]) -> String? {
-    var kept: [Entry] = [], total = 0
+    var kept: [Entry] = [], total = 0, rounds = 0
     for message in messages.reversed() {
       guard let line = line(message, CueEnvelope.clip(CueFormat.plainText(message.text), Int.max)) else { continue }
-      total += line.count
-      guard total <= budget else { break }
+      if [.known(.note), .known(.round)].contains(message.author) {
+        guard rounds < roundsKept else { continue }
+        rounds += 1
+      } else {
+        total += line.count
+        guard total <= budget else { break }
+      }
       kept.append(Entry(at: message.createdAt, text: line))
     }
     guard !kept.isEmpty else { return nil }
@@ -39,11 +46,17 @@ public enum CueView {
 
   private static func line(_ message: CueMessage, _ text: String) -> String? {
     switch message.author.known {
-    case .you: message.deliveredAt == nil ? nil : "他：" + text.clipped(hisLimit)
+    case .you: message.deliveredAt == nil ? nil : "他：" + whole(text)
     case .cue: text.isEmpty ? nil : "你：" + text.clipped(yourLimit)
     case .note, .round: round(message.tools)
     case nil: nil
     }
+  }
+
+  /// 他的话整条带上：睡前那句交代、临时改的主意都靠它接着。贴进来的长文才截掉中间。
+  private static func whole(_ said: String) -> String {
+    let cut = said.count - hisLimit
+    return cut > 0 ? "\(said.prefix(hisLimit / 2))…（中间截掉 \(cut) 字）…\(said.suffix(hisLimit / 2))" : said
   }
 
   private static func round(_ tools: ChatMessage.Tools?) -> String? {

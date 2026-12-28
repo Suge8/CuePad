@@ -130,7 +130,7 @@ private final class Days: EvalScript, Playable {
         let renewedAt = renewals.compactMap { round in steps.firstIndex { $0.window?.contains(round.startedAt) == true }.map { "第 \($0 + 1) 步「\(steps[$0].label)」" } }
         let lines = [
             "", "## 多日", "",
-            "- 预置历史：对话 \(history.logged) 条、记忆 \(history.memoryLines) 行（\(history.pinned) 行是重点）、做完的任务 \(history.doneTasks) 件",
+            "- 预置历史：对话 \(history.logged) 条、记忆 \(history.memoryLines) 行、做完的任务 \(history.doneTasks) 件",
             "- 醒来 \(rounds.count) 次（不含预热；剧本叫醒 \(steps.count) 次），换新 \(renewals.count) 次（大脑开了新的对话）"
                 + (renewedAt.isEmpty ? "" : "，在" + renewedAt.joined(separator: "、")),
         ]

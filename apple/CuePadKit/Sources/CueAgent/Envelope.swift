@@ -110,7 +110,7 @@ public enum CueEnvelope {
 
   private static func fired(_ fired: Fired, now: Date) -> String {
     let line = fired.line
-    var parts = ["\(line.id.uuidString.lowercased()) \(line.text)（\(line.repeats.map(CueScheduleWords.repeats) ?? "一次")）"]
+    var parts = ["\(line.text)（\(line.repeats.map(CueScheduleWords.repeats) ?? "一次")）"]
     if let task = fired.task { parts.append("任务「\(task.label)」（\(task.card.id.shortID)）") }
     if CueFire.late(fired.due, at: now) { parts.append("本该 \(CueScheduleWords.time(fired.due, now: now))，错过了，现在补上") }
     return parts.joined(separator: " · ")

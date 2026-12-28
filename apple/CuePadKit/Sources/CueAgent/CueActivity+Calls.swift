@@ -25,7 +25,7 @@ extension CueActivity {
     case "memory":
       switch args.line("action") {
       case "recall": return line(String(localized: "查找记忆"), args.line("query"))
-      case "note", "pin": return String(localized: "保存记忆")
+      case "save": return String(localized: "保存记忆")
       case "forget": return String(localized: "忘记记忆")
       case "remind": return String(localized: "定时")
       default: return String(localized: "使用记忆")
@@ -55,16 +55,15 @@ extension CueActivity {
     case "memory":
       switch args.line("action") {
       case "recall": return item(.search, args.line("query") ?? "记忆")
-      case "note":
+      case "save":
         let replaced = (args.raw["replaces"] as? [Any])?.count ?? 0
-        return item(.other, (replaced > 0 ? "记下（换掉 \(replaced) 条）：" : "记下：") + (args.line("text") ?? ""))
+        return item(.other, (replaced > 0 ? "记住（换掉 \(replaced) 条）：" : "记住：") + (args.line("text") ?? ""))
       case "remind":
         let text = args.line("text") ?? ""
         var task: UUID?
         if !failed, let ref = args.line("task") { task = try? await CueReferences(store: store).task(ref).id }
         return .init(kind: .schedule, target: "定时：\(text)".clipped(ChatMessage.Tools.targetLimit), failed: failed, task: task, name: text)
-      case "forget": return item(.other, "忘掉一条记忆")
-      case "pin": return item(.other, (args.raw["pinned"] as? Bool) == false ? "一条记忆取消重点" : "一条记忆标为重点")
+      case "forget": return item(.other, "忘掉：" + (args.line("text") ?? ""))
       default: return item(.other, "memory")
       }
     case "setup": return item(args.line("action") == "look" ? .read : .other, setupWords(args))

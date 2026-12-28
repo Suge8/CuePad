@@ -1,38 +1,30 @@
 import CueStore
 import Foundation
 
-/// 开新对话时交给 Cue 的记忆：重点之外的（重点在系统提示里，`CuePrompt.rules`）只带最近的原文，更早的它自己查（`memory recall`）。
+/// Cue 记得的全部，开新对话时带上，中途改了再给一份；底下是还没到点的定时。这些话会留在对话里好几天，日期一律写全。
 public enum CueMemoryView {
-  /// 正文合起来最多带这么多字节
-  private static let budget = 24 * 1024
-
-  public static func render(_ lines: [CueMemoryLine]) -> String? {
-    guard !lines.isEmpty else { return nil }
-    var room = budget
-    let recent = lines.reversed().prefix { line in
-      room -= line.text.utf8.count
-      return room >= 0
-    }.reversed()
-    let older = lines.count - recent.count, rest = older > 0 ? "这里只有最近的，更早的还有 \(older) 条没列出，用 memory recall 查" : "全部在这里"
-    return (["<memory>", "你的记忆（重点在系统提示里；其余从早到晚，\(rest)。一条是 UUID 记下的日期 [他] 正文，[他] 是他的原话）："] + recent.map { $0.shown() } + ["</memory>"])
+  public static func read(_ memory: [CueMemoryLine], from store: CueStore) async throws -> String {
+    let bytes = CueMemoryLine.bytes(memory), full = CueMemoryLine.pinnedHard, timed = try await schedules(in: store)
+    let over = bytes > full ? ["记得太多了（\(bytes / 1024)KB，超过 \(full / 1024)KB）：他下次跟你说话时，顺带问一句要不要整理。"] : []
+    return (["<memory>"] + over + (memory.isEmpty ? ["还没有。"] : memory.map(line)) + (timed.isEmpty ? [] : ["定时："] + timed) + ["</memory>"])
       .joined(separator: "\n")
   }
-}
 
-extension CueMemoryLine {
-  func shown(now: Date = .now) -> String {
-    "\(id.uuidString.lowercased()) \(Self.day(createdAt, now: now)) " + (source == .known(.you) ? "[他] " : "") + schedule(now: now) + text
+  /// 全部定时：做什么、下一次、怎么重复、挂在哪件任务上。
+  static func schedules(in store: CueStore) async throws -> [String] {
+    var shown: [String] = []
+    for line in try await store.cueScheduleLines() {
+      var parts = ["- \(line.text)（\(line.id.shortID)）", line.repeats.map(CueScheduleWords.repeats) ?? "一次"]
+      if let next = line.remindAt { parts.insert("下一次 \(next.formatted(CueEnvelope.fullDay)) \(next.formatted(CueEnvelope.clock))", at: 1) }
+      if let id = line.task, let card = try await store.card(id) { parts.append("挂在「\(try await store.label(of: card))」（\(card.id.shortID)）") }
+      shown.append(parts.joined(separator: " · "))
+    }
+    return shown
   }
 
-  private func schedule(now: Date) -> String {
-    if let repeats { return "定时 \(CueScheduleWords.repeats(repeats))：" }
-    guard let remindAt else { return "" }
-    return "定时 \(Self.day(remindAt, now: now)) \(remindAt.formatted(CueEnvelope.clock))："
-  }
-
-  private static func day(_ date: Date, now: Date) -> String {
-    let calendar = Calendar(identifier: .gregorian)
-    let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: now)
-    return date.formatted(sameYear ? CueEnvelope.monthDay : CueEnvelope.fullDay)
+  /// 一条记忆连它的出处：哪天、他怎么说的。
+  private static func line(_ line: CueMemoryLine) -> String {
+    let origin = line.said.map { "他说「\($0)」" } ?? (line.source == .known(.you) ? "他说的" : "你记的")
+    return "- \(line.text)（\(line.id.shortID)） · \(line.createdAt.formatted(CueEnvelope.fullDay)) \(origin)"
   }
 }

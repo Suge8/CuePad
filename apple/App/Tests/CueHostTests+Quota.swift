@@ -39,7 +39,7 @@ extension CueHostTests {
         #expect(try await rig.count("定时到点") == 0)
         try await rig.say("你好")
         try await rig.message(.cue, containing: "收到：你好")
-        let done = try await rig.message(.cue, containing: "定时到点：\(reminder.id.uuidString.lowercased()) 核对发布结果")
+        let done = try await rig.message(.cue, containing: "定时到点：核对发布结果")
         #expect(done.text.contains("一次"))
         #expect(rig.model.errors == 1)
         try await eventually("承接原定时的一轮完成") {
@@ -67,13 +67,13 @@ extension CueHostTests {
         }
         try await eventually("A 失败后等待重试") { waiting(first.id) }
         let second = try await rig.store.noteCueLine("核对发布结果 B", source: .you, remindAt: .now)
-        rig.model.blockQuota(times: 1, containing: "醒来：定时到点\n- \(second.id.uuidString.lowercased()) 核对发布结果 B")
+        rig.model.blockQuota(times: 1, containing: "醒来：定时到点\n- 核对发布结果 B")
         try await rig.reconciled()
         #expect(try await rig.store.cueLine(second.id)?.deletedAt == nil)
         #expect(try await rig.store.dueCueSchedules(at: rig.clock.now).contains { $0.id == second.id })
-        try await rig.message(.cue, containing: "定时到点：\(first.id.uuidString.lowercased()) 核对发布结果 A", skippingBackoff: true)
+        try await rig.message(.cue, containing: "定时到点：核对发布结果 A", skippingBackoff: true)
         try await eventually("B 随后失败，也等着持续重试") { waiting(second.id) }
-        try await rig.message(.cue, containing: "定时到点：\(second.id.uuidString.lowercased()) 核对发布结果 B", skippingBackoff: true)
+        try await rig.message(.cue, containing: "定时到点：核对发布结果 B", skippingBackoff: true)
         try await eventually("两个定时各自完成") {
             [first.id, second.id].allSatisfy { id in
                 rig.rounds.contains { round in
@@ -104,7 +104,7 @@ extension CueHostTests {
         _ = try await rig.services.updateCue { $0.name = "Cue 二号" }
         try await eventually("新的值班起来") { rig.services.cue.keeper.map { $0 !== keeper } == true }
 
-        let fired = "定时到点：\(reminder.id.uuidString.lowercased()) 核对发布结果"
+        let fired = "定时到点：核对发布结果"
         try await rig.message(.cue, containing: fired)
         try await rig.message(.cue, containing: "收到：帮我核对发布清单")
         try await rig.roundDone()

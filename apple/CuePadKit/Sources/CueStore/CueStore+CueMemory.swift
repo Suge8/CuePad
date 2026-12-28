@@ -8,7 +8,7 @@ extension CueStore {
 
   @discardableResult
   public func noteCueLine(
-    _ text: String, source: CueLineSource, pinned: Bool = false, remindAt: Date? = nil, repeats: CueRepeat? = nil, task: UUID? = nil,
+    _ text: String, said: String? = nil, source: CueLineSource, pinned: Bool = false, remindAt: Date? = nil, repeats: CueRepeat? = nil, task: UUID? = nil,
     replacing: [UUID] = []
   ) throws -> CueMemoryLine {
     let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -16,19 +16,13 @@ extension CueStore {
     guard CueMemoryLine.fits(text) else { throw CueStoreError.memoryLineTooLong(CueMemoryLine.maxLength) }
     return try write {
       try supersede(replacing)
-      return try insertLine(text, source: source, pinned: pinned, remindAt: remindAt, repeats: repeats, task: task)
+      let now = stamp
+      let line = CueMemoryLine(
+        id: UUID(), text: text, said: said, pinned: pinned, source: .known(source), remindAt: remindAt, repeats: repeats, task: task, createdAt: now,
+        modifiedAt: now, deletedAt: nil)
+      try insert(line)
+      return line
     }
-  }
-
-  func insertLine(
-    _ text: String, source: CueLineSource, pinned: Bool, remindAt: Date? = nil, repeats: CueRepeat? = nil, task: UUID? = nil
-  ) throws -> CueMemoryLine {
-    let now = stamp
-    let line = CueMemoryLine(
-      id: UUID(), text: text, pinned: pinned, source: .known(source), remindAt: remindAt, repeats: repeats, task: task, createdAt: now,
-      modifiedAt: now, deletedAt: nil)
-    try insert(line)
-    return line
   }
 
   public func cueLine(_ id: UUID) throws -> CueMemoryLine? { try find(CueMemoryLine.self, id) }
@@ -125,7 +119,7 @@ extension CueStore {
     return ended
   }
 
-  func supersede(_ lines: [UUID]) throws {
+  private func supersede(_ lines: [UUID]) throws {
     for id in lines {
       guard let old = try find(CueMemoryLine.self, id), old.deletedAt == nil, old.remindAt == nil else { throw CueStoreError.notFound }
     }
@@ -142,9 +136,9 @@ extension CueStore {
     try db.run("UPDATE cueLines SET deletedAt = NULL, modifiedAt = ? WHERE id IN (SELECT value FROM json_each(?))", [stamp, Self.idList(lines)])
   }
 
-  /// 交给 Cue 的，从早到晚：重点，或其余（定时的到点前也在里面，旧版标成重点的也算其余）。
-  public func cueMemory(pinned: Bool) throws -> [CueMemoryLine] {
-    try select(CueMemoryLine.self, where: "(pinned AND remindAt IS NULL) = ? AND deletedAt IS NULL", [pinned], orderBy: Self.lineOrder)
+  /// 交给 Cue 的，从早到晚；定时的另读（`cueScheduleLines`）。
+  public func cueMemory() throws -> [CueMemoryLine] {
+    try select(CueMemoryLine.self, where: Self.kept, orderBy: Self.lineOrder)
   }
 
   /// 给人看的，新的在前；定时的另有一页。
@@ -154,10 +148,5 @@ extension CueStore {
 
   public func cueMemoryCount() throws -> Int {
     try db.first("SELECT count(*) FROM cueLines WHERE \(Self.kept)") { Int($0.int(0)) } ?? 0
-  }
-
-  public func cueMemoryVersion() throws -> CueMemoryVersion {
-    try db.first("SELECT count(*), coalesce(sum(modifiedAt), 0) FROM cueLines") { CueMemoryVersion(lines: Int($0.int(0)), stamps: $0.int(1)) }
-      ?? CueMemoryVersion(lines: 0, stamps: 0)
   }
 }
