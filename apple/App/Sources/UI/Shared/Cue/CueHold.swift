@@ -77,8 +77,8 @@ struct CueHold: View {
     private static let rise: CGFloat = 80
     /// 离页头的名牌多远
     private static let lift = Spacing.part
-    /// 那句话一行、名字一行
-    private static let least: CGFloat = 132
+    /// 名字一行、那句话一两行
+    private static let least: CGFloat = 96
 }
 
 /// 叠着的一摞：面上一张，后面最多露两张的下沿。横着一翻，面上的那张滑走，后面的长上来接位；是系统的横滑，跟手、能打断、能往回翻。
@@ -107,7 +107,7 @@ private struct CueDeck: View {
         ScrollView(.horizontal) {
             DeckRow(front: front, most: most) {
                 ForEach(Array(held.enumerated()), id: \.element.id) { index, item in
-                    BoardWaitCard(held: item, project: workspace.catalog?.project(item.project), place: .held)
+                    BoardWaitCard(held: item, great: true)
                         .frame(maxWidth: Self.widest)
                         .padding(.horizontal, Spacing.panel)
                         .containerRelativeFrame(.horizontal)

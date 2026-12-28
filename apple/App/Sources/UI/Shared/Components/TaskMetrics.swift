@@ -42,17 +42,19 @@ enum BoardCardMetrics {
     static var columnGap: CGFloat { 2 * inset }
     #if os(macOS)
     static let pad = Spacing.group
+    static let footGap = Spacing.glyph
     static let foot: CGFloat = 18
     static let vitals: CGFloat = 16
     #else
     static let pad = Spacing.group
+    static let footGap = Spacing.glyph
     static let foot: CGFloat = 24
     static let vitals: CGFloat = 18
     #endif
     static var footGlyph: CGFloat { TaskMetrics.cardGlyph + ProjectGlyph.margin }
     static let compactPad: CGFloat = 10
-    /// 底下那一行（哪个项目、多久了）离上面的话
-    static let footGap: CGFloat = 10
+    /// 等你的卡左沿那道光（`StateGlow`）多宽，字从它里面起
+    static let glow: CGFloat = 30
     nonisolated static func lines(_ typeSize: DynamicTypeSize) -> Int { typeSize.isAccessibilitySize ? 3 : 2 }
     static let tagMax: CGFloat = 104
 }

@@ -18,22 +18,8 @@ private nonisolated enum WholeWords {
     static func joined(_ text: String) -> String {
         let words = NLTokenizer(unit: .word)
         words.string = text
-        let found = words.tokens(for: text.startIndex..<text.endIndex)
-        // 一小句开头、结尾单独的一个字跟着旁边的词走（「，等你定」「（包子讲）」）：不孤零零挂在行尾、行首
-        var kept: [Range<String.Index>] = []
-        for (index, word) in found.enumerated() {
-            if let last = kept.last, last.upperBound == word.lowerBound {
-                let opens = text[last].count == 1 && kept.dropLast().last?.upperBound != last.lowerBound
-                let closes = text[word].count == 1 && (index + 1 == found.count || found[index + 1].lowerBound != word.upperBound)
-                if opens || closes {
-                    kept[kept.count - 1] = last.lowerBound..<word.upperBound
-                    continue
-                }
-            }
-            kept.append(word)
-        }
         var joined = "", end = text.startIndex
-        for word in kept {
+        for word in words.tokens(for: text.startIndex..<text.endIndex) {
             joined += text[end..<word.lowerBound]
             joined += text[word].contains(where: \.isASCII) ? String(text[word]) : text[word].map(String.init).joined(separator: Widow.wordJoiner)
             end = word.upperBound
@@ -42,7 +28,7 @@ private nonisolated enum WholeWords {
     }
 }
 
-nonisolated enum Widow {
+private nonisolated enum Widow {
     static func joined(_ text: String) -> String {
         guard let last = text.lastIndex(where: isWritten), last > text.startIndex else { return text }
         let before = text.index(before: last)

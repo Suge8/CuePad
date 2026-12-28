@@ -137,23 +137,6 @@ struct Palette {
     }
 
 
-    /// 像素球从受光到背光的五档实色（`StateOrb`）：只在一个色系里深浅；最亮的一档也带色，不化进白卡
-    func orb(_ tone: CueNow.Tone) -> [Color] {
-        let tones: [UInt32] = switch (tone, dark) {
-        case (.asks, false): [0xFFE9D2, 0xFFC48A, 0xFF9A4D, 0xF47420, 0xD4540F]
-        case (.asks, true): [0xFFC893, 0xFF9C52, 0xE5702B, 0xA34A18, 0x5C2E15]
-        case (.reply, false), (.done, false): [0xD8F5E5, 0x9BE4BF, 0x54CB97, 0x26AD77, 0x138A5B]
-        case (.reply, true), (.done, true): [0xB9F0D5, 0x6FD9A8, 0x2FA873, 0x1B6E4B, 0x123F2D]
-        case (.failed, false): [0xFDDCE4, 0xF8A3B8, 0xEA6286, 0xCF3F68, 0xA8284F]
-        case (.failed, true): [0xFFC2D0, 0xF07F9C, 0xC94068, 0x7E2743, 0x431A28]
-        case (.moving, false): [0xDFE7FB, 0xA9BDF3, 0x6E8CE4, 0x4262C8, 0x2A4596]
-        case (.moving, true): [0xC5D2F9, 0x8CA5EE, 0x5672D2, 0x2F4390, 0x1D2850]
-        case (.quiet, false): [0xECEDF1, 0xCFD1D9, 0xA9ACB8, 0x838694, 0x626572]
-        case (.quiet, true): [0xD5D7DE, 0xA6A9B4, 0x757884, 0x484B56, 0x2B2D35]
-        }
-        return tones.map { Color(hex: $0) }
-    }
-
     var waiting: Color {
         switch (dark, firm) {
         case (false, false): Color(hex: 0xBE420B)

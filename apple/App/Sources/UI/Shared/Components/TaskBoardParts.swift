@@ -137,7 +137,7 @@ struct BoardColumn: View {
     }
 
     private func waitFace(_ held: TaskBoard.Held) -> some View {
-        BoardWaitCard(held: held, project: glyph(workspace.catalog?.project(held.project)), place: .column(lead: held.id == board.held.first?.id))
+        BoardWaitCard(held: held, project: glyph(workspace.catalog?.project(held.project)))
     }
 
     private func face(_ flight: TaskBoard.Flight) -> AnyView? {

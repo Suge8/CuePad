@@ -19,11 +19,12 @@ struct NextWaitCard: View {
     let open: () -> Void
     @Environment(\.palette) private var palette
 
+    private static let reach = Spacing.block + Spacing.item
+
     var body: some View {
         Button(action: open) {
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-                    StateDot(shown: item.shown)
                     Text(verbatim: item.name.title).font(Typography.bodyStrong).foregroundStyle(palette.ink).lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     HStack(spacing: Spacing.tight) {
@@ -34,8 +35,9 @@ struct NextWaitCard: View {
                 }
                 if let ask = item.ask { Text(verbatim: ask).font(Typography.secondary).foregroundStyle(palette.ink2).lineLimit(1).truncationMode(.middle) }
             }
-            .padding(.horizontal, Spacing.block).padding(.vertical, Spacing.group)
+            .padding(.leading, Self.reach).padding(.trailing, Spacing.block).padding(.vertical, Spacing.group)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .background { StateGlow(shown: item.shown, reach: Self.reach, radius: Radius.field) }
             .dockedPaper()
             .pressFace(.rect(cornerRadius: Radius.field))
         }

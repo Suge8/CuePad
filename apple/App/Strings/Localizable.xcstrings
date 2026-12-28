@@ -24427,34 +24427,6 @@
         }
       }
     },
-    "还有 %lld 件等你" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld more waiting"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld more waiting"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "还有 %lld 件等你"
-          }
-        }
-      }
-    },
     "还有 %lld 处" : {
       "localizations" : {
         "en" : {

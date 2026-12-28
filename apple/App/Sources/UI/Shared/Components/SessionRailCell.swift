@@ -88,7 +88,7 @@ struct SessionRailCell: View, Equatable {
 }
 
 /// 会话条顶上等你的一张卡（`SessionRailRows.waitCards`）：一件任务一张。第一行是任务名与等了多久，下面每个在等你的步骤一行，
-/// 写它问你的那句（`line`）；步骤名在悬停提示与读屏里。最先等你的那一步是什么状态，任务名前就是什么记号（`StateDot`），不放看板卡上那颗大的（`StateOrb`）：这里一张只有两行高。
+/// 写它问你的那句（`line`）；步骤名在悬停提示与读屏里。最先等你的那一步是什么状态，卡沿就透什么光（`StateGlow`），不另画状态记号。
 ///整张卡点进最先等你的那一步，其余各行点进各自的会话；同看板等你列的卡（`BoardWaitCard`）一套分法，
 /// 看板放得下，那里步骤名与问的那句都写。
 struct RailWaitCard: View, Equatable {
@@ -177,7 +177,7 @@ struct RailWaitCard: View, Equatable {
         var body: some View {
             let first = items[0], project = workspace.catalog?.project(first.session.projectID ?? Project.defaultID)
             let inset = RailWaitCard.inset(afloat), edge = inset + RailWaitCard.outset(afloat)
-            // 卡外各行放图标的那一列，卡里放状态记号；字与卡外各行的字从同一条线起（`RailLine`）
+            // 卡外各行放图标的那一列，卡里是那道光（`StateGlow`）；字与卡外各行的字从同一条线起（`RailLine`）
             let lead = Chrome.icon + Spacing.item - inset
             VStack(alignment: .leading, spacing: Spacing.tight) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
@@ -191,9 +191,6 @@ struct RailWaitCard: View, Equatable {
                     }
                     .opacity(yields ? 0 : 1)
                 }
-                .overlay(alignment: .leading) {
-                    StateDot(shown: first.shown, side: Glyph.railMark).frame(width: Chrome.icon).offset(x: -(Chrome.icon + Spacing.item))
-                }
                 RailAskLine(item: first, project: project, leads: true)
                 ForEach(items.dropFirst()) { item in
                     RailWaitPart(item: item, open: open) { RailAskLine(item: item, project: project) }
@@ -205,6 +202,7 @@ struct RailWaitCard: View, Equatable {
             .padding(.leading, lead)
             .padding(edge)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .background { StateGlow(shown: first.shown, reach: lead + edge, radius: Radius.card) }
         }
     }
 }
@@ -325,12 +323,10 @@ struct SessionRailReadout: View {
 
     var body: some View {
         Group {
-            if let shown = item.pulse.word {
-                Text(shown.label).emphasis(.bold).foregroundStyle(shown.labelTint(palette))
-            } else if let meter = item.pulse.fullContext {
-                ContextFact(meter: meter)
-            } else {
-                SessionRailTime(item: item)
+            switch item.pulse.word {
+            case .state(let shown): Text(shown.label).emphasis(.bold).foregroundStyle(shown.labelTint(palette))
+            case .context(let meter): ContextFact(meter: meter)
+            case nil: SessionRailTime(item: item)
             }
         }
         .font(Typography.railNote)

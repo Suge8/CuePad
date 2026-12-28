@@ -59,9 +59,9 @@ enum Typography {
     static let quotaNumber = ui(28, .bold)
     static let quotaReading = ui(22, .bold)
     static let menuBarCount = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
-    /// 提问框里的问题（`AskHeading`）
+    /// 提问框里的问题（`AskHeading`）。
     static let ask = ui(24, .bold)
-    /// 等你的卡上要你定的那一句（`BoardWaitCard`）：常规字重，卡上重的是那颗球
+    /// 等你的大卡上要你定的那一句（`BoardWaitGreat`）
     static let wait = ui(18)
     #else
     static let body = ui(.body)
