@@ -107,7 +107,7 @@ private struct CueDeck: View {
         ScrollView(.horizontal) {
             DeckRow(front: front, most: most) {
                 ForEach(Array(held.enumerated()), id: \.element.id) { index, item in
-                    BoardWaitCard(held: item, great: true)
+                    BoardWaitCard(held: item, place: .held)
                         .frame(maxWidth: Self.widest)
                         .padding(.horizontal, Spacing.panel)
                         .containerRelativeFrame(.horizontal)

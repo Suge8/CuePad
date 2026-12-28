@@ -8,6 +8,9 @@ enum TaskMetrics {
     static let chipTarget: CGFloat = 44
     static let titleRing: CGFloat = 24
     static let lineFont = Typography.body
+    /// 等你的卡头一行：状态与任务名
+    static let head = Typography.secondary
+    static let headBold = Typography.secondaryBold
     static let stepFont = Typography.secondary
     static let ring: CGFloat = 24
     static let stepRing: CGFloat = 16
@@ -24,6 +27,8 @@ enum TaskMetrics {
     static let chipTarget: CGFloat = 24
     static let titleRing: CGFloat = 20
     static let lineFont = Typography.bodyBold
+    static let head = Typography.secondary
+    static let headBold = Typography.secondaryBold
     static let stepFont = Typography.secondary
     static let ring: CGFloat = 17
     static let stepRing: CGFloat = 13

@@ -5,7 +5,7 @@ struct BoardTaskCard: View {
     let item: TaskBoard.Item
     let column: TaskBoard.Column
     var project: Project?
-    /// 总览里在跑的一行（`BoardLine`）：同一件事、同样的点按与菜单，只是没有纸、排成一行。
+    /// 总览里的一件（`BoardLine`）：同一件事、同样的点按与菜单，只是没有纸、排成一行。
     var line = false
     @Binding var opened: PreviewOpening?
     @Environment(Workspace.self) private var workspace
@@ -21,7 +21,7 @@ struct BoardTaskCard: View {
         let pulse = advancing ? now : BoardPulse()
         framed {
             if line {
-                BoardLine(title: name.title, pinned: task.isPinned, pulse: pulse, said: note)
+                BoardLine(title: name.title, pinned: task.isPinned, pulse: pulse, said: note, finished: finished)
             } else {
                 card(pulse, next: next)
             }
@@ -46,7 +46,7 @@ struct BoardTaskCard: View {
             }
             .padding(.vertical, advancing ? BoardCardMetrics.pad : BoardCardMetrics.compactPad)
         }
-        .boardCard(running: pulse.isRunning)
+        .boardCard()
         .boardRescue(advancing ? item.agent?.state : nil)
     }
 

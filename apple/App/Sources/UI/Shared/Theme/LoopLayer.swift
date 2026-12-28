@@ -11,7 +11,6 @@ struct LoopLayer {
         case flight
         case sheen
         case pulse
-        case aura(radius: CGFloat)
     }
 
     /// 常驻循环最高几帧：慢的呼吸、眨眼、转圈到 30 帧看不出差别，渲染服务少画一半
@@ -69,8 +68,6 @@ struct LoopLayer {
             case .pulse:
                 loop.frame = bounds
                 loop.backgroundColor = color
-            case .aura(let radius):
-                Self.layoutAura(loop, in: bounds, radius: radius, color: color)
             case .sheen:
                 let band = bounds.width * 0.5
                 loop.bounds = CGRect(x: 0, y: 0, width: band, height: bounds.height)
@@ -107,8 +104,6 @@ struct LoopLayer {
                 let layer = CALayer()
                 loop("opacity", every: 1.4, on: layer) { 0.55 * breath($0) }
                 return layer
-            case .aura:
-                return makeAura()
             case .sheen:
                 let layer = CAGradientLayer()
                 layer.startPoint = CGPoint(x: 0, y: 0.5)

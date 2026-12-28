@@ -1,29 +1,32 @@
 import CueStore
 import SwiftUI
 
-/// 等你列一件任务一张卡（`TaskBoard.Held`）：标题是任务名，它在问你的每一步一块（步骤名、问的那句），块与块之间一道发丝线；
-/// 别的步骤还在跑时，最后一块写一行"那一步 · 在做什么"。最先等你的那一步是什么状态，卡沿就透什么光（`StateGlow`），
-/// 每一块的状态字各着自己的色。点卡进最先等你的那一步，点其余的块进各自的会话。
-/// `great`：占住一大块时（总览里横着翻的、Cue 举着的）只写最先等你的那一步（`BoardWaitGreat`），整张卡是一颗钮。
+/// 等你的一件任务，一张卡：一行小字写它的状态与任务名，底下是要你定的那一句，它是主角。同一件里别的步骤也在问你的一步一块，块与块之间一道发丝线；
+/// 还在跑的步骤最后写一行。最先等你的那一步是什么状态，卡沿就透什么光（`StateGlow`）。
+/// 点卡进最先等你的那一步，点其余的块进各自的会话。Cue 举着的只写最先等你的那一步（`BoardWaitGreat`），整张卡是一颗钮。
 struct BoardWaitCard: View {
     let held: TaskBoard.Held
     var project: Project?
-    var great = false
+    let place: Place
     @Environment(Workspace.self) private var workspace
+
+    enum Place: Equatable {
+        /// 四列里等你的那一列；`lead`：排在最前的一张，那一句写得最大、给一颗去处
+        case column(lead: Bool)
+        /// 手机的总览
+        case overview(lead: Bool)
+        /// Cue 在天上举着
+        case held
+    }
 
     var body: some View {
         link {
-            if great {
-                BoardWaitGreat(ask: held.asks[0], since: held.session.stateSince)
-            } else {
-                VStack(alignment: .leading, spacing: BoardCardMetrics.footGap) {
-                    BoardWaitFace(held: held)
-                    BoardWaitFoot(held: held, project: project)
-                }
-                // 列量完高又照那个高提一次，竖排把它平分给几块：要两行的那句只分到一行、截掉开头的"等你回答"，卡底下空出一截
+            switch place {
+            case .held: BoardWaitGreat(ask: held.asks[0], since: held.session.stateSince)
+            case .column(let lead): BoardWaitFace(held: held, project: project, lead: lead, column: true)
+                // 列量完高又照那个高提一次，竖排把它平分给几块：要两行的那句只分到一行、截掉开头，卡底下空出一截
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.vertical, BoardCardMetrics.pad).boardCard(lit: workspace.shown(held.asks[0].agent))
-                .rowContainer(RoundedRectangle(cornerRadius: Radius.card), padding: TaskMetrics.cardPadding)
+            case .overview(let lead): BoardWaitFace(held: held, lead: lead, column: false)
             }
         }
         .contextMenu { menu }
@@ -41,7 +44,7 @@ struct BoardWaitCard: View {
 
     private func link(@ViewBuilder _ label: () -> some View) -> some View {
         let label = label()
-        return BoardLink(to: held.session, role: !great && (held.asks.count > 1 || !held.running.isEmpty) ? .holder : .card) {
+        return BoardLink(to: held.session, role: place != .held && (held.asks.count > 1 || !held.running.isEmpty) ? .holder : .card) {
             #if os(macOS)
             Moments(next: SessionClock.Waited(since: held.session.stateSince).discreteInput(after:)) { now in label.help(tip(at: now)) }
             #else
@@ -75,28 +78,32 @@ struct BoardWaitCard: View {
     #endif
 }
 
-private struct BoardWaitFace: View {
+struct BoardWaitFace: View {
     let held: TaskBoard.Held
+    var project: Project?
+    let lead: Bool
+    /// 列里的卡底下写哪个项目、等了多久；总览里等了多久在头一行末尾，字与底下在跑的同一条左缘
+    let column: Bool
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
 
+    /// 总览里左边那条沿多宽：只放状态，等你的透着光、在跑的是网点，字从它右边起
+    static let gutter: CGFloat = 44
+
+    private var others: Bool { held.asks.count > 1 || !held.running.isEmpty }
+    private var radius: CGFloat { lead ? Radius.field : Radius.card }
+    private var reach: CGFloat { column ? BoardCardMetrics.glow : Self.gutter }
+
     var body: some View {
         VStack(alignment: .leading, spacing: BoardCardMetrics.footGap) {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
-                    if held.item.task.isPinned { BoardPin() }
-                    BoardCardTitle(held.agent.name(at: workspace.services.speech).title).foregroundStyle(palette.ink)
-                }
-                .font(Typography.bodyStrong).frame(maxWidth: .infinity, alignment: .leading)
-                AgentMark(session: held.session, font: TaskMetrics.caption, named: false)
+            BoardWaitAsk(ask: held.asks[0], pinned: held.item.task.isPinned, size: lead ? column ? .lead : .great : .regular) {
+                if column { AgentMark(session: held.session, font: TaskMetrics.caption, named: false) } else { TimeSpent(clock: .waiting(since: held.session.stateSince)).fixedSize() }
             }
-            ForEach(Array(held.asks.enumerated()), id: \.element.id) { index, ask in
-                if index == 0 {
-                    BoardWaitAsk(ask: ask)
-                } else {
-                    BoardRule()
-                    BoardLink(to: ask.session, role: .part) { BoardWaitAsk(ask: ask) }
-                }
+            // 宽屏上 Cue 就在旁边举着同一件、那张有去处：一件事只画一颗，这张整张能点
+            if lead, !column { BoardWaitStep(session: held.session).padding(.top, Spacing.item).padding(.bottom, others ? Spacing.item : 0) }
+            ForEach(held.asks.dropFirst()) { ask in
+                BoardRule()
+                BoardLink(to: ask.session, role: .part) { BoardWaitAsk(ask: ask, after: held.asks[0], size: .regular) { EmptyView() } }
             }
             if !held.running.isEmpty {
                 BoardRule()
@@ -104,60 +111,104 @@ private struct BoardWaitFace: View {
                     BoardLink(to: agent.state, role: .part) { BoardWaitAside(agent: agent) }
                 }
             }
+            if column { BoardWaitFoot(held: held, project: project) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(.rect)
+        .padding(.vertical, lead && !column ? Spacing.panel : Spacing.group)
+        .padding(.leading, reach).padding(.trailing, column ? TaskMetrics.cardPadding : Spacing.panel)
+        .background { StateGlow(shown: workspace.shown(held.asks[0].agent), reach: reach, radius: radius, wide: lead) }
+        .paper(cornerRadius: radius)
+        .contentShape(.rect(cornerRadius: radius))
+        .rowContainer(RoundedRectangle(cornerRadius: radius), padding: TaskMetrics.cardPadding)
     }
 }
 
-/// 在问你的那一步：做的是其中一步时先写步骤名（正文墨，比标题小一档），下面是状态字与它问的那句。
-private struct BoardWaitAsk: View {
+/// 在问你的一步：状态字与名字一行小字，底下是它问的那一句。出了事、没有那一句的，状态字就是那一句。
+private struct BoardWaitAsk<Trail: View>: View {
+    enum Size { case regular, lead, great }
+
     let ask: TaskBoard.Held.Ask
+    var pinned = false
+    /// 卡里别的一步，头一步是哪个：写步骤名，不把任务名再写一遍；没有步骤名、状态又同头一步一样的，这一行没有可写的
+    var after: TaskBoard.Held.Ask?
+    let size: Size
+    @ViewBuilder let trail: Trail
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
 
+    private var shown: SessionShown { workspace.shown(ask.agent) }
+    private var asked: String? { ask.session.awaited?.line }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.hair) {
-            if let step = ask.agent.name(at: workspace.services.speech).step { BoardStep(step, ink: palette.ink) }
-            Text(line).font(TaskMetrics.caption).foregroundStyle(palette.ink2)
-                .lineLimit(Self.lines).truncationMode(.head).multilineTextAlignment(.leading)
+        VStack(alignment: .leading, spacing: size == .regular ? Spacing.hair : Spacing.glyph) {
+            if name != nil || !repeats { head }
+            Text(unwidowed: asked ?? shown.label).font(font).lineHeight(size == .regular ? nil : .multiple(factor: Self.tight))
+                .lineLimit(size == .regular ? 2 : 3).truncationMode(.head).multilineTextAlignment(.leading)
+                .foregroundStyle(asked == nil ? shown.labelTint(palette) : palette.ink)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
     }
 
-    private var line: AttributedString {
-        let shown = workspace.shown(ask.agent)
-        return shown.sentence(ask.session.awaited?.line, tint: shown.labelTint(palette))
+    private var head: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
+                if pinned { BoardPin() }
+                if asked == nil { Text(verbatim: name ?? "") } else { stateAndName }
+            }
+            .foregroundStyle(palette.ink2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            trail
+        }
+        .font(TaskMetrics.head).lineLimit(1)
     }
 
-    private static let lines = 2
+    /// 窄列里两样放不下时只写名字：是什么状态，卡沿的颜色已经说了
+    private var stateAndName: some View {
+        let both = Text(shown.sentence(name, tint: shown.labelTint(palette), bold: TaskMetrics.headBold))
+        return ViewThatFits(in: .horizontal) {
+            both
+            both.frame(idealWidth: Self.roomy, maxWidth: .infinity, alignment: .leading)
+            if let name { Text(verbatim: name) } else { both }
+        }
+    }
+
+    /// 这么宽的一行才值得把名字截短了与状态字一起写
+    private static var roomy: CGFloat { 200 }
+
+    /// 状态同头一步一样，或者状态字就是底下那一句
+    private var repeats: Bool { after.map { asked == nil || workspace.shown($0.agent).label == shown.label } ?? false }
+
+    /// 圆体自己的行高给大字松了：几行散开，读不成一句
+    private static var tight: CGFloat { 1.28 }
+
+    private var name: String? {
+        let name = ask.agent.name(at: workspace.services.speech)
+        return after != nil ? name.step : Dotted(name.title, name.step).visible
+    }
+
+    private var font: Font {
+        switch size {
+        case .regular: Typography.bodyStrong
+        case .lead: Typography.heading
+        case .great: Typography.ask
+        }
+    }
 }
 
-/// 这件任务别的步骤还在跑：一行小字，步骤名在前，行尾是它此刻的状态（同进行中卡上的状态字）；窄得放不下时状态落到下一行。
-/// 没有自己的步骤名时不把任务名再写一遍，写它做到哪了（`BoardNow`）。
+/// 这件任务别的步骤还在跑：一行小字，写哪一步；没有自己的步骤名时写它做到哪了，不把任务名再写一遍。
 private struct BoardWaitAside: View {
     let agent: SessionListItem
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let pulse = workspace.pulse(of: agent)
-        Group {
-            if let step = agent.name(at: workspace.services.speech).step {
-                let name = Text(verbatim: step).foregroundStyle(palette.ink2), word = BoardWord(pulse: pulse).fixedSize()
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
-                    if let shown = pulse.shown { StateDot(shown: shown) }
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .firstTextBaseline, spacing: 0) { name; Spacer(minLength: Spacing.item); word }
-                        VStack(alignment: .leading, spacing: Spacing.hair) { name; word }
-                    }
-                }
-            } else {
-                BoardNow(pulse: pulse, said: SessionProgress.said(of: agent.state))
-            }
+        let pulse = workspace.pulse(of: agent), step = agent.name(at: workspace.services.speech).step
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
+            if let shown = pulse.shown { StateDot(shown: shown) }
+            Text(verbatim: step ?? SessionProgress.said(of: agent.state) ?? pulse.shown?.label ?? "").foregroundStyle(palette.ink2)
         }
-        .font(TaskMetrics.caption)
+        .font(TaskMetrics.head)
         .lineLimit(1)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)

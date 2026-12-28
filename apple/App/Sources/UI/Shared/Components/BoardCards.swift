@@ -3,8 +3,11 @@ import SwiftUI
 
 extension View {
     /// `lit`：卡沿透出这条会话此刻状态的光（等你的卡，`StateGlow`），字往里让
-    func boardCard(running: Bool = false, lit: SessionShown? = nil) -> some View {
-        modifier(BoardCardFrame(running: running, lit: lit))
+    func boardCard() -> some View {
+        padding(.horizontal, TaskMetrics.cardPadding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .paper(cornerRadius: Radius.card)
+            .contentShape(.rect(cornerRadius: Radius.card))
     }
 
     func boardDim(project: UUID?) -> some View {
@@ -13,21 +16,6 @@ extension View {
         #else
         self
         #endif
-    }
-}
-
-private struct BoardCardFrame: ViewModifier {
-    let running: Bool
-    let lit: SessionShown?
-    @Environment(\.palette) private var palette
-
-    func body(content: Content) -> some View {
-        content.padding(.trailing, TaskMetrics.cardPadding).padding(.leading, lit == nil ? TaskMetrics.cardPadding : BoardCardMetrics.glow)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background { if let lit { StateGlow(shown: lit, reach: BoardCardMetrics.glow, radius: Radius.card) } }
-            .paper(cornerRadius: Radius.card)
-            .overlay { if running, Motion.loops { LoopLayer(kind: .aura(radius: Radius.card), color: palette.signature).allowsHitTesting(false) } }
-            .contentShape(.rect(cornerRadius: Radius.card))
     }
 }
 

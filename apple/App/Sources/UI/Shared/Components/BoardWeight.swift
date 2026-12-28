@@ -21,5 +21,12 @@ extension TaskBoard.Column {
         }
     }
 
-    var share: CGFloat { light ? 0.85 : 1.15 }
+    /// 要你定的那句最该一行读完，等你的最宽
+    var share: CGFloat {
+        switch self {
+        case .waiting: 1.35
+        case .advancing: 1.15
+        case .todo, .done: 0.8
+        }
+    }
 }

@@ -8,11 +8,6 @@ nonisolated struct BoardPulse: Equatable {
         static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
     }
 
-    enum Word: Equatable {
-        case state(SessionShown)
-        case context(ContextMeter)
-    }
-
     var shown: SessionShown?
     var session: SessionState?
     var handoff: CueHandoff?
@@ -27,10 +22,8 @@ nonisolated struct BoardPulse: Equatable {
         session?.context.flatMap(ContextMeter.init).flatMap { $0.level == .critical ? $0 : nil }
     }
 
-    @MainActor var word: Word? {
-        if let shown, shown.speaksOnTask { return .state(shown) }
-        return fullContext.map(Word.context)
-    }
+    /// 要你看的状态：没送达、出错。上下文快满不算（它自己会压缩），只在行尾画着
+    @MainActor var word: SessionShown? { shown.flatMap { $0.speaksOnTask ? $0 : nil } }
 
     @MainActor var speaks: Bool { word != nil }
 
@@ -49,11 +42,7 @@ nonisolated struct BoardPulse: Equatable {
     }
 
     @MainActor func tint(_ palette: Palette) -> Color {
-        switch word {
-        case .state(let shown): shown.labelTint(palette)
-        case .context: palette.failure
-        case nil: isRunning ? palette.signature : palette.ink3
-        }
+        word?.labelTint(palette) ?? (isRunning ? palette.signature : palette.ink3)
     }
 }
 

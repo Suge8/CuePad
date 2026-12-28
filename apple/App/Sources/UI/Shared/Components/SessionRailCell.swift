@@ -323,10 +323,12 @@ struct SessionRailReadout: View {
 
     var body: some View {
         Group {
-            switch item.pulse.word {
-            case .state(let shown): Text(shown.label).emphasis(.bold).foregroundStyle(shown.labelTint(palette))
-            case .context(let meter): ContextFact(meter: meter)
-            case nil: SessionRailTime(item: item)
+            if let shown = item.pulse.word {
+                Text(shown.label).emphasis(.bold).foregroundStyle(shown.labelTint(palette))
+            } else if let meter = item.pulse.fullContext {
+                ContextFact(meter: meter)
+            } else {
+                SessionRailTime(item: item)
             }
         }
         .font(Typography.railNote)

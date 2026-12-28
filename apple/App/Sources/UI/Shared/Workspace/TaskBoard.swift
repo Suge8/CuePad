@@ -152,9 +152,6 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         return Dotted(macs.map(\.title).formatted(.list(type: .and)), first.next)
     }
 
-    /// 总览的大数说哪一列（`BoardOverview`）：最该看的在前，它空着才轮到下一个。
-    var lead: Column? { [.waiting, .advancing, .todo, .done].first { count($0) > 0 } }
-
     func only(_ project: UUID?) -> TaskBoard {
         guard let project else { return self }
         let mine = { (item: Item) in item.task.projectID == project }

@@ -28,7 +28,7 @@ private nonisolated enum WholeWords {
     }
 }
 
-private nonisolated enum Widow {
+nonisolated enum Widow {
     static func joined(_ text: String) -> String {
         guard let last = text.lastIndex(where: isWritten), last > text.startIndex else { return text }
         let before = text.index(before: last)
