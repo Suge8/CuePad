@@ -142,8 +142,8 @@ extension DebugScene {
 
     private static var animating: Bool {
         func busy(_ layer: CALayer) -> Bool {
-            // 看不见的不算（没在刷新的下拉刷新圈也一直在转）
-            guard !layer.isHidden, layer.opacity > 0 else { return false }
+            // 看不见的不算（没在刷新的下拉刷新圈也一直在转）；钟停着的也不算，它放不完（页藏起时 Cue 停在换姿势的半路）
+            guard !layer.isHidden, layer.opacity > 0, layer.speed > 0 else { return false }
             let finite = (layer.animationKeys() ?? []).contains { key in
                 guard let animation = layer.animation(forKey: key) else { return false }
                 // 一次性的：总时长不过几秒。循环的（光标闪烁、转圈、玻璃的跟随）重复次数或时长是极大值，不等它们

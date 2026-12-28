@@ -41,7 +41,7 @@ nonisolated struct DebugArgs: Decodable {
     let catalogFailure: String?
     /// `-CuePadCloudKit YES`：隔离库也连 iCloud 开发环境（Mac：同步测量，要开发环境签名；iOS 模拟器：真云验收，`xc.sh fleet up --real`）
     let cloudKit: Bool
-    /// `-CuePadExposure YES`：脚本起的实例也跟窗口看不看得见走（`ViewerKeeper.followExposure`）：它平时就看不见（`DebugDesktop`），页里的订阅与常驻动效照正式版那样停；配 `-CuePadOnTop YES` 是看得见的。量这两种状态的开销用
+    /// `-CuePadExposure YES`：窗口看不看得见照实答（`DebugDesktop` 平时一律答看得见）：脚本起的垫在壁纸底下，页里的订阅与常驻动效就照正式版被盖满时那样停（`ViewerKeeper.followExposure`）；配 `-CuePadOnTop YES` 是看得见的。量这两种状态的开销用
     let exposure: Bool
     /// `-CuePadComposer <cards|attachments|lines|slash|mention>`（配 session、newsession 画面，iOS 与 Mac）：输入框出现时 cards 打开选卡片面板，slash 写进 "/re" 弹出斜杠命令面板
     let composer: String?
@@ -184,8 +184,6 @@ nonisolated struct DebugArgs: Decodable {
     let updateOpen: Bool
     /// `-CuePadVoice mic|<音频文件>|<目录>`：Cue 能听了就开始通话；mic 走麦克风与扬声器（人工验收），文件、目录当你说的话送进上行（无人值守）
     let voice: String?
-    /// `-CuePadWebSnapshot <PNG 路径>`：预览网页打开时，用同一套拦截规则另载入一份、把快照存成 PNG
-    let webSnapshot: String?
 
     let phoneVoiceOpts: PhoneVoiceArgs
     let voiceOpts: VoiceArgs

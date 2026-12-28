@@ -142,13 +142,6 @@ enum DebugHooks {
         #endif
     }
 
-    /// 预览网页要打开了（`PreviewWeb`）：`-CuePadWebSnapshot` 在这里拍一张同样规则下载入完的快照。
-    static func previewWebLoaded(_ file: URL) {
-        #if DEBUG
-        DebugScene.snapshotWeb(file)
-        #endif
-    }
-
     #if os(macOS)
     static func previewScrolls(_ takes: @escaping (NSEvent) -> Bool) {
         #if DEBUG
@@ -226,19 +219,19 @@ enum DebugHooks {
         #endif
     }
 
-    /// `xc.sh` 编的包（含 perf 的 Release）不激活、不抢键盘，摆好了返回 true（`NSWindow.present` 就不再到前台）：待在自己的桌面（`DebugDesktop`），给人看的（`-CuePadOnTop YES`）排在最前。
-    static func keepsBehind(_ window: NSWindow) -> Bool {
+    /// `xc.sh` 编的包（含 perf 的 Release）只显示、不激活、不抢键盘，返回 true（`NSWindow.present` 就不再到前台）。显示在谁的桌面由 `DebugDesktop` 定。
+    static func showsInactive(_ window: NSWindow) -> Bool {
         #if DEBUG
         LaunchBench.present(window)
         guard DebugDesktop.isBackground else { return false }
-        if DebugScene.args.layoutOpts.onTop { window.orderFrontRegardless() } else { window.orderBack(nil) }
+        window.orderFrontRegardless()
         return true
         #else
         false
         #endif
     }
 
-    /// 窗口在人眼前、接着键盘：App 在前台且它是 key。脚本起的一律在后台（`keepsBehind`），`-CuePadActsFront YES` 时当它在前台
+    /// 窗口在人眼前、接着键盘：App 在前台且它是 key。脚本起的不激活（`showsInactive`），`-CuePadActsFront YES` 时当它在前台
     static func inFront(_ window: NSWindow) -> Bool {
         #if DEBUG
         if args.driveOpts.actsFront { return true }

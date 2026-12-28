@@ -12,11 +12,14 @@ public final class PiRuntime: AgentRuntime {
     private let idleLimit: Duration
     private let timing: Timing
     private let resumptions = Resumptions()
+    /// App 更新、退出后托管的接着跑，下一次启动经桥认回。没有下一次的（脚本起的实例）给 false，随 App 一起走：
+    /// 它们的库是一次性的，连接目录却是同一个检出共用，留下的会冒进后面起的实例里。
+    public let hostedSessionsOutliveApp: Bool
 
     public init(
         bridge: Bridge, paths: AgentPaths, brief: SessionBrief, pi: @escaping @Sendable () async -> URL?,
         locate: @escaping @Sendable () async -> ExecutableLocator = { await .system },
-        idleLimit: Duration = AgentTimeouts.hostedIdle, timing: Timing = .system
+        idleLimit: Duration = AgentTimeouts.hostedIdle, timing: Timing = .system, hostedSessionsOutliveApp: Bool = true
     ) {
         self.bridge = bridge
         self.paths = paths
@@ -25,13 +28,12 @@ public final class PiRuntime: AgentRuntime {
         self.locate = locate
         self.idleLimit = idleLimit
         self.timing = timing
+        self.hostedSessionsOutliveApp = hostedSessionsOutliveApp
     }
 
     public func start() {}
 
     public func stop() -> @concurrent @Sendable () async -> Void { {} }
-
-    public var hostedSessionsOutliveApp: Bool { true }
 
     public func refreshQuota() async throws { try await bridge.refreshPiQuota() }
 
@@ -92,7 +94,8 @@ public final class PiRuntime: AgentRuntime {
             process.end()
             throw error
         }
-        process.release()
+        // 不认领的一直攥着看守那根管道：App 怎么退（崩了、被 KILL 也是）管道都断，看守就结束它
+        if hostedSessionsOutliveApp { process.release() } else { Task { _ = await process.waitForExit() } }
         return session
     }
 }

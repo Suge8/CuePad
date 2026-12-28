@@ -32,6 +32,11 @@ class MainShellWindow: NSWindow, NSWindowDelegate {
         setFrame(frame, display: true, animate: true)
     }
 
+    /// 系统全屏时标题栏另成一扇不透明的窗，一直压在最顶那一排上：让它跟菜单栏一起收着，指针顶到屏幕上沿才出来。
+    func window(_ window: NSWindow, willUseFullScreenPresentationOptions proposed: NSApplication.PresentationOptions) -> NSApplication.PresentationOptions {
+        proposed.union([.autoHideMenuBar, .autoHideToolbar])
+    }
+
     func windowDidExitFullScreen(_ notification: Notification) {
         if restoresAfterFullScreen { restoreFrame() }
     }
@@ -52,7 +57,6 @@ class MainShellWindow: NSWindow, NSWindowDelegate {
     }
 
     func parkWhileUnseen(_ services: AppServices) async {
-        guard !DebugHooks.scripted else { return }
         for await unseen in Observations({ services.viewer.unseen }) where isVisible {
             if unseen { park() } else { unpark() }
         }
@@ -96,7 +100,7 @@ class MainShellWindow: NSWindow, NSWindowDelegate {
 }
 extension NSWindow {
     func present(activating: Bool = false, overOthers: Bool = false) {
-        guard !DebugHooks.keepsBehind(self) else { return }
+        guard !DebugHooks.showsInactive(self) else { return }
         if activating { NSApp.activate() }
         makeKeyAndOrderFront(nil)
         if overOthers { orderFrontRegardless() }

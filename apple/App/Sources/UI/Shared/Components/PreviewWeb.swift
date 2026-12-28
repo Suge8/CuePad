@@ -35,7 +35,6 @@ struct PreviewWeb: View {
         .task {
             do {
                 rules = try await PreviewWebGuard.rules()
-                DebugHooks.previewWebLoaded(file)
             } catch {
                 failure = error.localizedDescription
                 #if os(macOS)

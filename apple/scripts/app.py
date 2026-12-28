@@ -16,7 +16,7 @@
    新起的直接换掉 run 留着的旧实例。检出之间互不等待：几个 Agent 并行开发时各自截图、验收。
 3. 一定退出：做完、出错、被打断（TERM、INT、HUP）、超时（截图类 HOLD 秒，run 是 RUN_TTL，
    CUEPAD_RUN_SECONDS 改它，验完就 stop）都走 quit：先 TERM 走 App 的正常退出，
-   5 秒不退再 KILL，连同它起的子进程（Cue 的 pi、cuepad mcp）一起结束。exec 起的 bench 由调用方按 PID 结束，锁随 CuePad 进程释放。
+   5 秒不退再 KILL。它起的 Agent 都随它走，怎么退的都一样（ChildProcess、PiRuntime 的 hostedSessionsOutliveApp）。exec 起的 bench 由调用方按 PID 结束，锁随 CuePad 进程释放。
    看守或调用方自己被 KILL、来不及收时，实例发现父进程没了也会正常退出（DebugHooks.exitsWithParent）。
 4. 不靠固定等待：Debug 构建摆好画面后写就绪文件（CUEPAD_SHOT_READY，DebugScene.signalReady），这里用 kqueue 等它出现或 App 退出。
    这里起的实例都带它（exec 没给就用本检出那一份），App 据此认出是脚本起的（DebugHooks.scripted），测试宿主不带。
