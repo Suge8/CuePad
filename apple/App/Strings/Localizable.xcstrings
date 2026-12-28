@@ -11048,6 +11048,34 @@
         }
       }
     },
+    "太长了，最多 %lld 字" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Too long: at most %lld character"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Too long: at most %lld characters"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "太长了，最多 %lld 字"
+          }
+        }
+      }
+    },
     "太长了，请拆成几条" : {
       "localizations" : {
         "en" : {
@@ -23374,34 +23402,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "记忆"
-          }
-        }
-      }
-    },
-    "记忆太长，最多 %lld 字节" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "A memory can be at most %lld byte (UTF-8)"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "A memory can be at most %lld bytes (UTF-8)"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "记忆太长，最多 %lld 字节"
           }
         }
       }

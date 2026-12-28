@@ -13,7 +13,7 @@ extension CueStore {
   ) throws -> CueMemoryLine {
     let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.isEmpty else { throw CueStoreError.blankTaskContent }
-    guard CueMemoryLine.fits(text) else { throw CueStoreError.memoryLineTooLong(CueMemoryLine.maxBytes) }
+    guard CueMemoryLine.fits(text) else { throw CueStoreError.memoryLineTooLong(CueMemoryLine.maxLength) }
     return try write {
       try supersede(replacing)
       return try insertLine(text, source: source, pinned: pinned, remindAt: remindAt, repeats: repeats, task: task)
