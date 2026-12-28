@@ -20,7 +20,7 @@ const INSTANCE =
 const FOREGROUND =
 	"AppleScript 里的 activate、set frontmost、System Events 点按会抢用户正在用的前台与键盘。" +
 	"操作调试实例用 apple/scripts/ui.py mac（后台投递，不抢前台）；Finder、浏览器等别的应用只读窗口信息可以，要点按请让用户自己点；" +
-	"调试实例的前台测量只经 -CuePadForeground YES（DebugForeground：用户键鼠静止 60 秒以上才借，apple/scripts/AGENTS.md「占前台」）。";
+	"调试实例的前台测量只经 -CuePadForeground YES（用户不在才借得到，apple/scripts/AGENTS.md「占前台」）。";
 const ACTIVATING = /\b(?:activate|reopen|keystroke|key\s+code|click|perform\s+action|AXRaise)\b|\bset\b[^\n]*\bfrontmost\b/i;
 // 指向 CuePad 本身：名字、bundle id 或 .app 包（不含路径里的 CuePad 检出目录名）
 // bundle id 是 Signing.xcconfig 的 CUEPAD_APP_ID（唯一定义）；本机的 Mac 构建是它带同文件 CUEPAD_MAC_BUNDLE_ID_NO 的后缀

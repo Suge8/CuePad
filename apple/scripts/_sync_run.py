@@ -40,7 +40,7 @@ class Instance:
     def start(self):
         env = dict(isolated_env(f"{self.home}/library", self.sockets), CUEPAD_SHOT_READY=f"{self.home}/ready")
         args = [exe_of(self.checkout), "-CuePadCloudKit", "YES", "-CuePadHost", f"bench-{self.role}",
-                "-CuePadSyncBench", "host" if self.role == "a" else "remote", "-CuePadOffscreen", "YES", "-CuePadScene", "cue"]
+                "-CuePadSyncBench", "host" if self.role == "a" else "remote", "-CuePadScene", "cue"]
         if self.role == "a": args += ["-CuePadCueBrain", f"{self.checkout}/apple/scripts/cue-brain-stub.py"]
         if not self.relay: args += ["-CuePadSyncBenchNoRelay", "YES"]
         args += self.cloud

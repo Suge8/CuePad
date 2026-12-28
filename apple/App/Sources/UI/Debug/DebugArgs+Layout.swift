@@ -40,14 +40,12 @@ nonisolated struct LayoutArgs: Decodable, DebugArgGroup {
     let landscape: Bool
     /// `-CuePadModelMenu YES`：模型与思考强度的气泡一出现就打开；iPhone、iPad 上回复框跟着聚焦（工具排只在聚焦时出现）
     let modelMenu: Bool
-    /// `-CuePadOnTop YES`（Mac）：主窗口起在所有窗口最前给人看（`xc.sh real`），不接键盘、点一下才激活；不给时排在最后
+    /// `-CuePadOnTop YES`（Mac）：窗口起在用户的桌面、所有窗口最前给人看（`xc.sh real`），不接键盘、点一下才激活；不给时看不见（`DebugDesktop`）
     let onTop: Bool
     /// `-CuePadNarrowCycle YES`（配录屏）：就绪后走一圈换到进展格、换到项目格、换回进展、再换到项目（中途反向：上一下换段的滑动还没停就点回去）、回 Cue
     let narrowCycle: Bool
     /// `-CuePadNarrowPane projects|progress`（iOS 窄屏）：起在底栏的哪一格
     let narrowPane: String?
-    /// `-CuePadOffscreen YES`（仅 Mac）：主窗口放在所有屏幕之外（第一次显示前就放好、不被系统夹回，也不记位置），复现窗口不可见时的布局、测量时不露在桌面上
-    let offscreen: Bool
     /// `-CuePadPanelCycle YES`（配 cue 画面录屏）：画面就绪后每 1.5 秒点一下 Cue 页头，开合面板几遍，看动效
     let panelCycle: Bool
     /// `-CuePadQuotaOpen YES`：额度明细一出现就长开（会话条与手机侧栏底下那排、菜单栏面板）
@@ -88,7 +86,7 @@ nonisolated struct LayoutArgs: Decodable, DebugArgGroup {
     let wideHold: Int?
     /// `-CuePadWideReverse <组合>`（仅 Mac）：摆好一种主区组合、就绪后反复在会话条自动藏起的临界宽度上反向（录宽屏跨阈值的滑动，`DebugScene+Wide.swift`）
     let wideReverse: String?
-    /// `-CuePadWindowSize 1280x800`：主窗口尺寸（Mac 内容铺满标题栏，即整窗尺寸）
+    /// `-CuePadWindowSize 1280x800`：主窗口尺寸（Mac 内容铺满标题栏，即整窗尺寸；比屏幕大也照给）
     let windowSize: String?
 }
 #endif
