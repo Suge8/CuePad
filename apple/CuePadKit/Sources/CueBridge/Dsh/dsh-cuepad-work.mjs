@@ -30,13 +30,14 @@ const marked = (message) => his(message) || message.source.cuepadNote === true;
     走到的一样：会改变这本账的，记录里都得有（dsh 的计划模式也这样从记录里认自己的命令）。
       出错了的：他再说话、再办命令时看，歇久了睡过一觉也一样
       他按了停止：CuePad 交来的（他的话、插进去的）等他再说话时一起看，别的不要了
-      看到一半退出、被杀掉的：都等他再说话 */
+      看到一半退出、被杀掉的：不自己接着做，他再说话、定下目标时一起看 */
 function unread() {
   /** 收件箱的两条队列里排着的（消息的 id） */
   const queues = { "next-step": [], "next-turn": [] };
   /** 没看到的每一句只有一份，按先来后到；排着时被换过内容的，是最新的。
         due：`now` 该它自己接着看；`later` 等他再说话，歇着时放进来、随下一句捎上的（计划模式的说明）也是
-        at：`taken` 这一轮取走了，还没写进对话；`cleared` 从收件箱清掉了，之后还没迈过步 */
+        at：`taken` 这一轮取走了，还没写进对话；`withdrawn` 从收件箱拿掉了：交来的人收回的就此作罢（它自己看过后台命令的结果，dsh 就收回那条通知），
+          挪个位子的随即又放进来 */
   const pending = new Map();
   /** 按过的停止（命令的 id） */
   const stops = new Set();
@@ -46,13 +47,15 @@ function unread() {
       case "turn/start":
         turning = true;
         break;
-      // 清掉之后它照样往下做，是交来的人自己收回的；dsh 退出时清空收件箱，之后不会再有下一步
-      case "step/start":
-        for (const [id, { at }] of pending) if (at === "cleared") pending.delete(id);
-        break;
       case "agent/inbox/spliced": {
         const gone = queues[data.target].splice(data.start, data.removedCount ?? 0, ...data.inserted.map(({ id }) => id));
-        for (const id of gone) if (pending.has(id)) Object.assign(pending.get(id), data.outcome === "canceled" ? { at: "cleared" } : { at: "taken", due: "now" });
+        for (const id of gone) {
+          const each = pending.get(id);
+          if (!each) continue;
+          if (data.outcome !== "canceled") Object.assign(each, { at: "taken", due: "now" });
+          // 等他再说话的不是谁收回的：停止时把收件箱清空了
+          else if (each.due === "now") each.at = "withdrawn";
+        }
         for (const message of data.inserted) {
           const { kind } = message.source, known = pending.get(message.id);
           // 旧版 CuePad 开的那次进程里丢下的不记：都了结了，不翻出来。目标的那一轮也不记：还要做的，dsh 自己会再排
@@ -78,9 +81,9 @@ function unread() {
         break;
       // 重开了：上回做到一半的那一轮，dsh 先补一条 `turn/end`；办到一半的命令不补
       case "session/end-seed":
-        for (const each of pending.values()) {
-          each.at = undefined;
-          if (!failed) each.due = "later";
+        for (const [id, each] of pending) {
+          if (each.at === "withdrawn") pending.delete(id);
+          else if (!failed) each.due = "later";
         }
         [ours, compacting] = [true, false];
         break;
@@ -98,7 +101,7 @@ function unread() {
     }
   };
   /** 该它自己接着看的 */
-  const due = () => [...pending.values()].filter((each) => each.due === "now").map(({ message }) => message);
+  const due = () => [...pending.values()].filter((each) => each.due === "now" && each.at !== "withdrawn").map(({ message }) => message);
   return { follow, due };
 }
 
@@ -253,7 +256,7 @@ export function inProgress(ctx, report) {
     name: stopping,
     description: "Stop this session, its goal and its subagents.",
     async handler() {
-      const place = inLine(() => true), cancel = () => { for (const each of ctx.agents.list()) each.cancel({ kind: "user" }); };
+      const place = inLine(() => true), cancel = () => { for (const each of ctx.agents.list()) each.cancel({ kind: "user" }, { stopping }); };
       for (const each of line) each.stopped = true;
       try {
         ctx.get("goals")?.disarm(main);
@@ -273,6 +276,9 @@ export function inProgress(ctx, report) {
     open(agent) {
       if (run) end(run, cancelled);
       main = agent;
+      // 它的收件箱只在他按停止时清空。dsh 断开连接、收场时也取消它、一并清空，没看的就没了：留着，重开后还排着，和进程被杀掉一个样
+      const { cancel } = agent;
+      agent.cancel = (cause, options) => cancel.call(agent, cause, { keepInbox: !options?.stopping });
       book = unread();
       for (const event of agent.session.snapshotEvents()) book.follow(event);
     },

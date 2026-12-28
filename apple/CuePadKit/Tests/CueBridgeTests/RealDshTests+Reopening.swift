@@ -50,33 +50,33 @@ extension RealDshTests {
         }
     }
 
-    /// 看过的不重来：连着说的两句它一起看了，或后台命令做完它当场自己看了结果（dsh 0.3 起会收回那条通知），正答着就退出了 CuePad、进程没了。
-    /// 重开后他再说话，都不再交一遍
+    /// 看过的不重来：连着说的两句它一起看了，正答着；或后台命令做完它自己看了结果，同一批里还有一条命令在跑，他按了别的命令。退出 CuePad、进程没了，
+    /// 重开后他再说话，都不再交一遍；只按了命令，也不为看过的再问一次模型（dsh 0.3 起会收回那条做完的通知，曾又放回去）
     @Test(arguments: [false, true], [Unread.quit, .killed]) func whatItHasSeenIsNotReadAgain(_ looked: Bool, _ how: Unread) async throws {
         try await withDshRig { rig in
             try rig.holdsEveryStep()
             var id = try await rig.open("token-seen")
             let session = try #require(rig.bridge.session(id: id)), answering = rig.fake.gate()
             defer { answering.openForever() }
-            for words in ["SECOND", "[status: completed"] { rig.fake.on(words, .held(answering, then: .say("LATE"))) }
+            rig.fake.on("SECOND", .held(answering, then: .say("LATE")))
+            rig.fake.on("[status: completed", .say("NOTED"))
             rig.fake.on("START-JOB") { request in
-                switch request.step {
-                case 0: .call("bash", ["command": "true", "description": "job", "run_in_background": true])
-                case 1:
-                    .calls([
-                        .call("bash", ["command": "until [ -e noticed-released ]; do sleep 0.02; done", "description": "wait"]),
-                        .call("job_output", ["job_id": request.results[0].firstMatch(of: /bash-\w+/).map { String($0.output) } ?? ""]),
-                    ])
-                default: .held(answering, then: .say("LATE"))
-                }
+                func waiting(for file: String, _ name: String) -> FakeReply { .call("bash", ["command": "touch \(name); until [ -e \(file) ]; do sleep 0.02; done", "description": name]) }
+                guard request.step > 0 else { return .call("bash", ["command": "echo JOB-'RESULT'", "description": "job", "run_in_background": true]) }
+                let job = request.results[0].firstMatch(of: /bash-\w+/).map { String($0.output) } ?? ""
+                return .calls([waiting(for: "noticed", "first"), .call("job_output", ["job_id": job]), waiting(for: "never", "last")])
             }
             for words in looked ? ["START-JOB"] : ["FIRST", "/plan SECOND"] { try await rig.say(words, to: id) }
             try rig.release("step")
             if looked {
                 try await eventually("做完的通知排着") { try rig.recorded(id, ["[status: completed"]) }
-                try rig.release("noticed")
-            }
-            try await answering.reached()
+                try Data().write(to: rig.work.appending(path: "noticed"))
+                try await eventually("看到结果了，还有一条在跑") { try rig.has("last") && rig.recorded(id, ["JOB-RESULT"]) }
+                let asked = rig.asks.count, withdrawn = try rig.recorded(id, [#""outcome":"canceled""#])
+                try await rig.say("/plan off", to: id)
+                try await eventually("办完歇下") { rig.bridge.session(id: id)?.state == .settled }
+                #expect(rig.asks.count == asked || !withdrawn)
+            } else { try await answering.reached() }
             func notices() throws -> Int {
                 try String(contentsOf: try #require(session.sessionFile), encoding: .utf8).split(separator: "\n").count { $0.contains("user/message") && $0.contains("[status: completed") }
             }
