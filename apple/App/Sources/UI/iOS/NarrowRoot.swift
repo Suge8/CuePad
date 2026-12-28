@@ -50,14 +50,12 @@ struct NarrowRoot: View {
         .sensoryFeedback(.impact(weight: .light), trigger: open)
         .onChange(of: open, initial: true) { old, open in
             slide.set(open: open)
-            if open { Self.dropKeyboard() }
+            // 盖住的、藏起的页里不留着键盘
+            if open { UIApplication.shared.dropKeyboard() }
             // 换了一层给读屏：等这一帧把藏起的那层交出去再报，焦点才落到新的一层，不留在藏起的钮上
             if old != open { Task { await NextFrame.drawn(); AccessibilityNotification.ScreenChanged(nil).post() } }
         }
     }
-
-    /// 盖住的、藏起的页里不留着键盘。
-    private static func dropKeyboard() { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
 
     private var tabs: some View {
         let current = workspace.narrowTab
@@ -78,7 +76,7 @@ struct NarrowRoot: View {
         .onChange(of: current, initial: true) {
             visited.insert(current)
             // 藏起的那一格里不留着键盘
-            Self.dropKeyboard()
+            UIApplication.shared.dropKeyboard()
         }
         // 一直为真、不随换格翻：翻一次环境，两格里整页的文字、按钮、玻璃都跟着重算（换格从 44 涨到 60 毫秒，模拟器）
         .environment(\.pagePrefetch, true)

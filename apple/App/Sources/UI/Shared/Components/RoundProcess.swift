@@ -10,7 +10,7 @@ import SwiftUI
 /// 他看着做完的那一轮照在跑时那样摆着，离开再回来才收（`ChatDerived`）。
 /// 外面最新的那段话与前面说过的隔开一档（`apart`）：做完的是回答，在跑的是正在说的或刚说完的那句。
 /// 隔开的总是最新那段，它落进过程、落成回答时间距不变，读着的那段不跳。
-/// 开没开记在对话那一层（`RoundFolds`），按这一轮各项的身份认（`Chat.keys`）：在跑那块与回答那块有共同的项就是同一轮，在跑时点开的，回答落下后照样开着
+/// 开没开记在对话那一层（`ChatFolds`），按这一轮各项的身份认（`Chat.keys`）：在跑那块与回答那块有共同的项就是同一轮，在跑时点开的，回答落下后照样开着
 struct RoundProcess: View {
     let tools: ChatMessage.Tools?
     var past: [ChatEntry] = []
@@ -23,7 +23,7 @@ struct RoundProcess: View {
     var message: UUID?
     var fadesIn = true
     @Environment(\.palette) private var palette
-    @Environment(\.roundFolds) private var folds
+    @Environment(\.chatFolds) private var folds
 
     var body: some View {
         let items = tools?.items ?? [], steps = tools?.steps ?? 0, says = tools?.lastSaid != nil
@@ -151,7 +151,7 @@ private struct PastRow: View {
                     #endif
                 }
             }
-        case .machine: MachineCards(text: entry.text)
+        case .machine: MachineCards(text: entry.text).transition(.entry)
         case .notice(let notice): NoteLine(icon: notice.icon) { Text(verbatim: notice.label) }
         case .user, .answer, .outgoing, .preview, .call: EmptyView()
         }
@@ -240,27 +240,6 @@ private struct StepImages: View {
     var body: some View {
         ChatImages(hashes: hashes, edge: .leading, side: 64, columns: 4...4, collapsed: collapsed).padding(.vertical, Spacing.hair)
     }
-}
-
-@MainActor @Observable
-final class RoundFolds {
-    private var flipped: Set<String> = []
-
-    func open(_ keys: Set<String>) -> Binding<Bool> {
-        let preset = DebugHooks.toolsOpen
-        return Binding { preset == self.flipped.isDisjoint(with: keys) } set: { open in
-            if open != preset { self.flipped.formUnion(keys) } else { self.flipped.subtract(keys) }
-        }
-    }
-
-    func unfolded(_ tools: ChatMessage.Tools?) -> Bool {
-        let round = Chat.keys(tools)
-        return !round.isEmpty && open(round).wrappedValue
-    }
-}
-
-extension EnvironmentValues {
-    @Entry var roundFolds: RoundFolds?
 }
 
 extension View {
