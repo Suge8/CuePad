@@ -31,6 +31,8 @@ final class CueWatch {
     private var raised = false
     /// 这一次举起来的时刻：之后 Cue 说的、记的，在纸底下、纸上当场看得见
     private(set) var raisedAt = Date.distantFuture
+    /// 他点名要看的那条
+    private(set) var pointed: UUID?
     /// 正在改的那条记忆
     var editing: CueMemoryLine?
     /// 改好了、还在写进库的：写成之前照新的字画，不闪回改之前的。认的是改的那一版（`old`）：撤销找回来的是新的一版，照它自己的字画
@@ -118,9 +120,9 @@ final class CueWatch {
         front(face)
     }
 
-    /// 他要看它记得的。
-    func raise() {
-        raisedAt = .now
+    /// 他要看它记得的，`line` 是点名要看的那条。
+    func raise(to line: UUID? = nil) {
+        (raisedAt, pointed) = (.now, line)
         turn(to: .memory)
     }
 
@@ -159,7 +161,7 @@ final class CueWatch {
 
     func sent(_ event: Send) {
         stir.mark(.said, at: event.at)
-        hold(event.beat, until: event.at.addingTimeInterval(RelayFlight.launchLanding))
+        hold(event.beat, until: event.at.addingTimeInterval(RelayRun.flight))
     }
 
     /// 读出当场交来（`CueFeed.watch`），钟面与本机的情形变了再按手上这份读出重算。
@@ -217,7 +219,7 @@ final class CueWatch {
         guard let sessions = woke.sessions, !catchingUp else { return }
         let next = Wake(at: woke.at, seen: .now, sessions: sessions)
         wake = next
-        hold(beat, until: next.seen.addingTimeInterval(RelayFlight.wakeLanding))
+        hold(beat, until: next.seen.addingTimeInterval(RelayRun.landing))
     }
 
     private func hold(_ snapshot: CueBeat, until end: Date) {

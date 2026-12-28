@@ -5,7 +5,7 @@ import Foundation
 enum PiWire {
     static let oldestExtension = 70
     /// 从这一版起认 `line` 命令。更早的还在跑时不请它写，换上新版重新接入后再请
-    static let linesExtension = 85
+    static let linesExtension = 86
 
     static func reads(extensionVersion version: Int) -> Bool { (oldestExtension...PiExtensionBundle.version).contains(version) }
 

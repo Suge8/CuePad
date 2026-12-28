@@ -37,7 +37,7 @@ struct AgentDot: View {
             let shown = workspace.shown(item), name = item.name(at: workspace.services.speech).title
             #if os(iOS)
             Button { workspace.openSession(item.state.id, sessionID: item.state.sessionID) } label: {
-                AgentGrain(agent: item.state.agent, shown: shown, side: Self.side).relaySpot(session: item.state.sessionID, row: .task)
+                AgentGrain(agent: item.state.agent, shown: shown, side: Self.side).relaySpot(session: item.state.sessionID)
                     .frame(width: ControlSize.target, height: ControlSize.target).contentShape(.rect)
             }
             .buttonStyle(PressStyle(.inline))
@@ -45,7 +45,7 @@ struct AgentDot: View {
             .accessibilityHint("打开 Agent 会话")
             #else
             AgentGrain(agent: item.state.agent, shown: shown, side: Self.side)
-                .relaySpot(session: item.state.sessionID, row: .task)
+                .relaySpot(session: item.state.sessionID)
                 .padding(Spacing.tight).pressFace(.circle)
                 .sessionLink(item.state.sessionID, press: .control)
                 .padding(-Spacing.tight)

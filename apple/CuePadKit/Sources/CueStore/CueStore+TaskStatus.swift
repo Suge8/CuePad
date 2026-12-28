@@ -22,7 +22,8 @@ extension CueStore {
     }
   }
 
-  public func archiveCompletedTasks(in project: UUID? = nil) throws -> Int {
+  @discardableResult
+  public func archiveCompletedTasks(in project: UUID? = nil) throws -> [CardChange] {
     try write {
       let done = try db.query(
         """
@@ -32,8 +33,8 @@ extension CueStore {
           \(project == nil ? "" : "AND t.projectID = ?")
         """, project.map { [$0] } ?? []
       ) { $0.uuid(0) }
-      try setArchived(done, at: stamp)
-      return done.count
+      let now = stamp
+      return try done.map { .archive(id: $0, at: now, schedules: try setArchived([$0], at: now)) }
     }
   }
 

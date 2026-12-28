@@ -174,7 +174,7 @@ private struct BoardWaitAside: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let pulse = workspace.pulse(of: agent)
+        let pulse = workspace.shownPulse(of: agent)
         Group {
             if let step = agent.name(at: workspace.services.speech).step {
                 let name = Text(verbatim: step).foregroundStyle(palette.ink2), word = BoardWord(pulse: pulse).fixedSize()

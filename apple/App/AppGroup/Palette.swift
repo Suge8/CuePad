@@ -138,7 +138,7 @@ struct Palette {
         }
     }
 
-    /// 细颗粒从纸色往里的四档，由淡到浓（`StateGrain`）。深色底上反过来：越浓越亮。
+    /// 细颗粒从纸色往里的四档，由淡到浓。深色底上反过来：越浓越亮。
     func grain(_ tone: CueNow.Tone) -> [Color] {
         let hexes: [UInt32] = switch (tone, dark) {
         case (.asks, false): [0xFFE6C4, 0xFFBE78, 0xFF8A3A, 0xF0502A]

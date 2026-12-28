@@ -98,7 +98,7 @@ private struct AgentStrip: View {
     }
 
     private func strip(_ look: TaskAgentLook, shown: SessionShown, session: SessionState) -> some View {
-        BubbleStrip(mark: AgentGrain(agent: session.agent, shown: shown, side: BubbleMetrics.brand).relaySpot(session: session.sessionID, row: .task), markLabel: session.agentMark) {
+        BubbleStrip(mark: AgentGrain(agent: session.agent, shown: shown, side: BubbleMetrics.brand).relaySpot(session: session.sessionID), markLabel: session.agentMark) {
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 Text(look.title).font(BubbleMetrics.strong).foregroundStyle(palette.ink).lineLimit(1)
                 if let handoff = workspace.handoff(of: session, shown: shown) {

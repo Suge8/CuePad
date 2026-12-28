@@ -247,7 +247,7 @@ private struct RailWaitPart<Label: View>: View {
         Button { open(item.session, beside ? .beside : .primary) } label: { label.contentShape(.rect) }
             .buttonStyle(RowStyle())
             .contextMenu { SessionActions(session: item.session, task: item.task) }
-            .relaySpot(session: item.id, row: .rail)
+            .relaySpot(session: item.id, radius: Radius.row, margins: EdgeInsets())
     }
 
     private var beside: Bool {
@@ -270,6 +270,10 @@ private struct RailTarget: ViewModifier {
     let indent: CGFloat
     let open: (SessionState, SessionRailCell.Opening) -> Void
     @Environment(Workspace.self) private var workspace
+    @Environment(\.afloat) private var afloat
+
+    /// 卡的纸比它排版的框宽出这么多
+    private var bleed: CGFloat { RailWaitCard.outset(afloat) }
 
     func body(content: Content) -> some View {
         control(content)
@@ -283,7 +287,7 @@ private struct RailTarget: ViewModifier {
             .reportsWideDrag(wide)
             #endif
             .padding(.leading, indent)
-            .relaySpot(session: item.id, row: .rail)
+            .relaySpot(session: item.id, radius: row ? Radius.row : Radius.card, margins: row ? SessionRailCell.margins : EdgeInsets(top: 0, leading: -bleed, bottom: 0, trailing: -bleed))
             .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityIdentifier("session-rail-\(item.id)")
     }
@@ -330,17 +334,17 @@ struct SessionRailReadout: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        Group {
+        // 几样读数叠在同一个右端换
+        ZStack(alignment: .trailing) {
             switch item.pulse.word {
-            case .state(let shown): Text(shown.label).emphasis(.bold).foregroundStyle(shown.labelTint(palette))
-            case .context(let meter): ContextFact(meter: meter)
-            case nil: SessionRailTime(item: item)
+            case .state(let shown): Text(shown.label).emphasis(.bold).foregroundStyle(shown.labelTint(palette)).transition(Motion.pop)
+            case .context(let meter): ContextFact(meter: meter).transition(Motion.pop)
+            case nil: SessionRailTime(item: item).transition(.opacity)
             }
         }
         .font(Typography.railNote)
         .lineLimit(1)
         .fixedSize()
-        .animation(Motion.fade, value: item.pulse.word)
     }
 }
 
@@ -352,7 +356,7 @@ private struct SessionRailTime: View {
         if let cache = item.cache, cache.warmUntil != nil {
             Moments(next: cache.nextTick(after:)) { now in
                 if let left = cache.minutesLeft(at: now) {
-                    (cache.estimated == true ? Text("缓存约 \(left)m 过期") : Text("缓存 \(left)m 过期")).foregroundStyle(palette.ink3)
+                    (cache.estimated == true ? Text("缓存约 \(left)m 过期") : Text("缓存 \(left)m 过期")).foregroundStyle(palette.ink3).counting(left).transition(.opacity)
                 } else {
                     waited
                 }

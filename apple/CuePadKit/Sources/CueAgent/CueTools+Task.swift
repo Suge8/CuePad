@@ -191,7 +191,6 @@ extension CueTools {
     guard !parts.isEmpty || said.isEmpty else {
       throw Failure("要带 said，什么都没建：从他这一轮的原话里摘出说这件活的几段；一段都没有就写 [\"\(cleared)\"]")
     }
-    func bare(_ text: String) -> String { text.filter { !$0.isWhitespace } }
     let whole = bare(said.joined())
     if let stray = parts.first(where: { !whole.contains(bare($0)) }) {
       throw Failure("said 的「\(stray)」不在他这一轮的原话里，什么都没建：只摘抄原话，一字不改；你自己的话写进 body")

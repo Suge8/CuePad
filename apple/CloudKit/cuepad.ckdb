@@ -251,6 +251,7 @@ DEFINE SCHEMA
         deletedAt     INT64,
         repeats       STRING,
         taskID        STRING,
+        said          ENCRYPTED STRING,
         GRANT WRITE TO "_creator",
         GRANT CREATE TO "_icloud"
     );

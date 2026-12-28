@@ -3,7 +3,7 @@ import AppKit
 import SwiftUI
 
 enum WindowFactory {
-    /// 窗口工具栏是一条空的（`toolbarStyle` 统一），只为给最顶那一排定高（`Chrome.band`）、把红绿灯放在它中线上。`place` 在挂上内容之前摆好位置与大小（记下的、居中或屏幕外）：
+    /// 窗口工具栏是一条空的（`toolbarStyle` 统一），只为给最顶那一排定高（`Chrome.band`）、把红绿灯放在它中线上。`place` 在挂上内容之前摆好位置与大小（记下的、居中，或启动参数给的）：
     /// 整窗的 SwiftUI 布局是冷启动的大头，挂上内容后再改大小就按新大小从头再排一遍。
     /// 窗口大小只由人定（`contentMinSize` 是下限），托管控制器不按内容改它（`sizingOptions` 为空），也就不在每次更新时算整窗的理想大小。
     static func main(content: some View, place: (NSWindow) -> Void) -> MainShellWindow {

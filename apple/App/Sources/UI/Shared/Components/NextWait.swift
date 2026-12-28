@@ -4,13 +4,13 @@ import SwiftUI
 /// 答完这一件之后的下一件：等你的那一列（`SessionRailData.waiting`，会话条、看板同一份）里除了这一条最先等你的。
 enum NextWait {
     static func waits(_ session: SessionState, in workspace: Workspace) -> Bool {
-        workspace.services.sessionFeed.rail.waiting.contains { $0.agent.state.sessionID == session.sessionID }
+        workspace.lineup.rail.waiting.contains { $0.agent.state.sessionID == session.sessionID }
     }
 
     /// 这一条还在等他（答案还没落库，或又问了一条）时没有。
     static func after(_ session: SessionState, in workspace: Workspace) -> SessionRailRows.Item? {
         guard session.state != .known(.waitingForUser), !waits(session, in: workspace) else { return nil }
-        return SessionRailRows(workspace.services.sessionFeed.rail, pulse: workspace.pulse, at: workspace.services.speech).waiting.first
+        return workspace.railRows.waiting.first
     }
 }
 

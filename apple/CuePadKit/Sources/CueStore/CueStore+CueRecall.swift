@@ -2,25 +2,19 @@ import CueText
 import Foundation
 
 public struct CueRecall: Equatable, Sendable {
-  public var lines: [CueMemoryLine] = []
   public var messages: [CueMessage] = []
   public var cards: [Card] = []
   public var replies: [Reply] = []
   public var unlisted = Unlisted()
 
   public struct Unlisted: Equatable, Sendable {
-    public var lines = 0, messages = 0, cards = 0, replies = 0
+    public var messages = 0, cards = 0, replies = 0
   }
 
   public struct Reply: Equatable, Sendable {
     public var message: ChatMessage
     public var session: SessionState?
   }
-}
-
-public struct CueSaid: Equatable, Sendable {
-  public var said: [CueRecall.Reply]
-  public var through: Int64
 }
 
 extension CueStore {
@@ -34,9 +28,6 @@ extension CueStore {
     guard !patterns.isEmpty else { return CueRecall() }
     let text = Self.recallText
     var found = CueRecall()
-    let line = try recallQuery(from: "cueLines", where: "deletedAt IS NULL", hit: text, patterns, length: "length(text)", then: "createdAt DESC, id DESC")
-    found.lines = try select(CueMemoryLine.self, where: line.condition, line.arguments, orderBy: line.orderBy, limit: limit)
-    found.unlisted.lines = try unlisted("cueLines", line, limit)
     let message = try recallQuery(from: CueMessage.table.rawValue, where: "1", hit: text, patterns, length: "length(text)", then: "createdAt DESC, rowid DESC")
     found.messages = try select(CueMessage.self, where: message.condition, message.arguments, orderBy: message.orderBy, limit: limit)
     found.unlisted.messages = try unlisted(CueMessage.table.rawValue, message, limit)
@@ -67,33 +58,6 @@ extension CueStore {
     var sessions: [String: SessionState] = [:]
     for id in Set(messages.map(\.sessionID)) { sessions[id] = try sessionState(id) }
     return messages.map { CueRecall.Reply(message: $0, session: sessions[$0.sessionID]) }
-  }
-
-  static let saidByHim = """
-    role = '\(ChatRole.user.rawValue)' AND (deliveryID IS NULL OR deliveryID IN (
-      SELECT id FROM deliveryRequests WHERE origin IS NULL
-      UNION SELECT deliveryID FROM sendRecords WHERE origin IS NULL AND deliveryID IS NOT NULL))
-    """
-
-  public func recallSaid(_ query: String, limit: Int = 20) throws -> [CueRecall.Reply] {
-    let patterns = Self.recallPatterns(query)
-    return patterns.isEmpty ? [] : try recallSessions(Self.saidByHim, patterns, limit: limit).found
-  }
-
-  public func sessionMessagesThrough() throws -> Int64 {
-    try db.first("SELECT COALESCE(max(arrival), 0) FROM \(ChatMessage.table.rawValue)") { $0.int(0) } ?? 0
-  }
-
-  public func said(after heard: Int64, limit: Int) throws -> CueSaid {
-    let said = try replies(where: "arrival > ? AND \(Self.saidByHim)", [heard], orderBy: "arrival", limit: limit)
-    let through = try said.last.flatMap { last in
-      try db.first("SELECT arrival FROM \(ChatMessage.table.rawValue) WHERE id = ?", [last.message.id]) { $0.int(0) }
-    }
-    return CueSaid(said: said, through: through ?? heard)
-  }
-
-  public func said(after heard: Int64, through: Int64, last limit: Int) throws -> [CueRecall.Reply] {
-    try replies(where: "arrival > ? AND arrival <= ? AND \(Self.saidByHim)", [heard, through], orderBy: "arrival DESC", limit: limit).reversed()
   }
 
   private static let recallText = "(text LIKE ? ESCAPE '\\')"

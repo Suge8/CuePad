@@ -87,9 +87,7 @@ extension CueTools {
   }
 
   private func memory() async throws -> String {
-    let kept = try await store.recentCueMemory()
-    let schedules = try await store.cueScheduleLines().count
-    return "记忆 \(kept.count) 条（重点 \(kept.filter(\.pinned).count) 条）· 定时 \(schedules) 条"
+    "记忆 \(try await store.cueMemoryCount()) 条 · 定时 \(try await store.cueScheduleLines().count) 条"
   }
 
   private func skills(_ library: AgentLibrary?, projects: [Project], detail: Bool) -> [String] {

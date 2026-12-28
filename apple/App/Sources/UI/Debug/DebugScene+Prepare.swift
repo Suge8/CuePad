@@ -5,11 +5,7 @@ import SwiftUI
 extension DebugScene {
     static func prepare(_ workspace: Workspace) async {
         let services = workspace.services
-        #if os(macOS)
-        // 窗口在首帧之后才定下尺寸（窗口位置记忆、内容尺寸），这之后再改
-        await Task.wait(for: .milliseconds(100))
-        resizeWindow()
-        #else
+        #if os(iOS)
         if args.driveOpts.bench == "interact" { IOSInteractionBench.beginCold() }
         dumpAccessibilityIfAsked()
         logAccessibilityFocusIfAsked()

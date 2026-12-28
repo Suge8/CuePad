@@ -22,6 +22,7 @@ final class ACPSession {
     let turns: HostedTurns
     private(set) var opened: JSONValue = [:]
     var options: [JSONValue] = []
+    private var commands: [SlashCommand] = []
     /// 挂着的请求，按到达先后一条条问（协议允许 Agent 同时发几条）
     var pending: [(request: JSONValue, ask: AgentAsk)] = [] {
         didSet { turns.facts.questions = pending.map(\.ask.question) }
@@ -68,6 +69,7 @@ final class ACPSession {
     }
 
     var agent: AgentKind { dialect.agent }
+    var reporter: (any ACPTurnReporter)? { dialect as? any ACPTurnReporter }
     var seesImages: Bool { connection.map { dialect.acceptsImages($0.agent) } ?? false }
 
     @discardableResult
@@ -88,21 +90,23 @@ final class ACPSession {
         var params: [String: JSONValue] = ["cwd": .string(directory.path), "mcpServers": .array(mcpServers)]
         if let meta { params["_meta"] = meta }
         mcp = nil
-        let result = try await live.call("session/new", .object(params))
+        let result = try await live.call("session/new", .object(params)) { [weak self] result in
+            if let id = result["sessionId"]?.string { self?.adopt(id, in: directory, result) }
+        }
         guard let id = result["sessionId"]?.string else { throw ACPError.server(code: 0, message: "session/new 没有回会话 id") }
-        adopt(id, in: directory, result)
         return id
     }
 
     func load(_ sessionID: String, in directory: URL) async throws -> String {
         loading = true
-        defer { loading = false }
-        let result = try await live.call("session/load", ["sessionId": .string(sessionID), "cwd": .string(directory.path), "mcpServers": []])
-        adopt(sessionID, in: directory, result)
+        try await live.call("session/load", ["sessionId": .string(sessionID), "cwd": .string(directory.path), "mcpServers": []]) { [weak self] in
+            self?.adopt(sessionID, in: directory, $0)
+        }
         return sessionID
     }
 
     private func adopt(_ sessionID: String, in directory: URL, _ result: JSONValue) {
+        loading = false
         self.sessionID = sessionID
         cwd = directory
         opened = result
@@ -114,6 +118,7 @@ final class ACPSession {
         id = session.id
         var session = session
         publishOptions(to: &session)
+        session.commands = commands
         bridge?.attach(session, via: self)
     }
 
@@ -160,6 +165,13 @@ final class ACPSession {
         }
     }
 
+    /// 交出一句：标准的交出即开轮（`prompt`），自己报每一轮的那家开始办了才回
+    func say(_ blocks: [JSONValue], deliveryID: String? = nil, by opener: TurnOpener? = nil) async throws {
+        guard let reporter else { return try prompt(blocks, deliveryID: deliveryID) }
+        guard let sessionID else { throw HostedSessionError.notRunning }
+        try await reporter.say(blocks, deliveryID: deliveryID, by: opener, session: sessionID, on: live, answered: turns.hand(opener))
+    }
+
     /// 请 Agent 停下这一轮（`session/cancel`，标准里没有回执）：收尾由 `HostedTurns` 等它的回应。
     /// 没在跑就不发：交出即开轮（`begin`），没有开始晚到的窗口。
     func cancel() throws {
@@ -168,8 +180,8 @@ final class ACPSession {
         try live.notify("session/cancel", ["sessionId": .string(sessionID)])
     }
 
-    /// 在跑的是 CuePad 开的那一轮：插话只并进它（Agent 自己开的一轮各家不保证收下，等它做完再开）
-    var steerable: Bool { turns.running && prompted == turn && promptRunning }
+    /// 在跑的是 CuePad 开的那一轮：插话只并进它（Agent 自己开的一轮各家不保证收下，等它做完再开；自己报每一轮的那家插不进时会说）
+    var steerable: Bool { turns.running && (reporter != nil || prompted == turn && promptRunning) }
 
     func nextChange() async throws {
         guard turns.running, connection?.isClosed == false else { return }
@@ -184,13 +196,13 @@ final class ACPSession {
         return turn
     }
 
-    private func finish(_ which: Int?, failure: String?) {
+    private func finish(_ which: Int?, failure: String?, cut: Bool = false) {
         guard turns.running, which.map({ $0 == turn }) ?? true else { return }
         let stopping = turns.stopping
         let failure = stopping ? nil : reported ?? failure
         prompted = nil
         reported = nil
-        if stopping || failure != nil { speak(nil) }
+        if stopping || cut || failure != nil { speak(nil) }
         decline()
         for id in steers.ended() { emit(.received(id)) }
         if let failure { emit(.failed(failure)) }
@@ -222,7 +234,10 @@ final class ACPSession {
 
     func publish() {
         guard let id else { return }
-        bridge?.update(id) { turns.facts.publish(to: &$0) }
+        bridge?.update(id) {
+            turns.facts.publish(to: &$0)
+            $0.commands = commands
+        }
     }
 
     private func speak(_ next: DraftParts?) {
@@ -267,6 +282,10 @@ final class ACPSession {
             guard turns.running, prompted == turn else { return finish(nil, failure: failure) }
             reported = failure
             promptRunning = false
+        case .began(let opener, let asks):
+            turns.began(opener, asks: asks) { finish(nil, failure: nil, cut: true) }
+            _ = begin()
+        case .rested(let failure, let cut): finish(nil, failure: failure, cut: cut)
         case .context(let used): noteContext(used: used, window: contextWindow)
         case .dispatched: turns.asked()
         case .claimed(let claim): if let id = steers.claimed(claim) { emit(.received(id)) }
@@ -281,18 +300,18 @@ final class ACPSession {
         switch update["sessionUpdate"]?.string {
         case "agent_message_chunk":
             guard turns.running, let text = update["content"]?["text"]?.string else { return }
-            if !dialect.prints(update) { turns.asked() }
+            if !dialect.prints(update) { worked() }
             var parts = draft ?? DraftParts()
             parts.append(text, to: 0)
             speak(parts)
             turns.facts.work(.thinking)
         case "agent_thought_chunk":
             guard turns.running else { return }
-            turns.asked()
+            worked()
             turns.facts.work(.thinking)
         case "tool_call":
             guard turns.running else { return }
-            turns.asked()
+            worked()
             speak(nil)
             let (name, input) = dialect.step(update)
             emit(.tool(id: update["toolCallId"]?.string ?? "", name: name, arguments: String(decoding: input.data, as: UTF8.self)))
@@ -300,13 +319,12 @@ final class ACPSession {
         case "tool_call_update":
             toolSettled(update)
         case "available_commands_update":
-            let listed = (update["availableCommands"]?.array ?? []).compactMap { command -> SlashCommand? in
+            commands = (update["availableCommands"]?.array ?? []).compactMap { command in
                 guard let name = command["name"]?.string else { return nil }
                 return SlashCommand(
                     name: name, summary: command["description"]?.string.map { $0.clipped(ToolDetail.limit) }, source: .known(.builtin),
                     hint: command["input"]?["hint"]?.string)
             }
-            if let id { bridge?.update(id) { $0.commands = listed } }
         case "config_option_update":
             if let updated = update["configOptions"]?.array { adopt(options: updated) }
         case "session_info_update":
@@ -316,6 +334,11 @@ final class ACPSession {
         default:
             break
         }
+    }
+
+    /// 模型干起活了。自己报每一轮的那家不从这里看：是哪一句让它干的由它报（`ACPSignal.began`）
+    private func worked() {
+        if reporter == nil { turns.asked() }
     }
 
     private func toolSettled(_ update: JSONValue) {

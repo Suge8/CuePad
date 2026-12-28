@@ -9,6 +9,8 @@ enum MemoryMetrics {
     static let bleed = Spacing.group
     static let corner = Radius.sheet
     static let rise: CGFloat = 9
+    /// 字与底下的原话隔多远
+    static let quote = Spacing.glyph
     #if os(macOS)
     /// 读着的字原地换成输入框，要一行对着一行：两边行高取整的办法不同，16 号字的 `Text` 高出 1 点。它的行高没有接口可问，排一个字量出来。
     static let spacing = Typography.readingLineSpacing + ComposerField.lineHeight(.large)
@@ -16,7 +18,7 @@ enum MemoryMetrics {
     #endif
 }
 
-/// 纸上的圆钮只有这一种：放下、取消重点、忘掉。
+/// 纸上的圆钮只有这一种：放下、忘掉。
 struct MemoryButton: View {
     let title: LocalizedStringResource
     let icon: Icon
@@ -45,14 +47,9 @@ struct MemoryButton: View {
 }
 
 extension RowAction {
-    /// 一条记忆上的两件事：行上（指针停着、右键、长按、左右滑）与抬起来的纸上是同一份。
-    static func memory(_ line: CueMemoryLine, pin: @escaping () -> Void, forget: @escaping () -> Void) -> [RowAction] {
-        [
-            line.pinned
-                ? RowAction("取消重点", menu: LocalizedStringResource("取消重点", table: "Menu"), icon: .unpin, run: pin)
-                : RowAction("标为重点", menu: LocalizedStringResource("标为重点", table: "Menu"), icon: .pin, run: pin),
-            RowAction("忘记", menu: LocalizedStringResource("忘记", table: "Menu"), icon: .trash, tone: .destructive, run: forget),
-        ]
+    /// 行上（指针停着、右键、长按、左滑）与抬起来的纸上是同一颗。
+    static func forget(run: @escaping () -> Void) -> RowAction {
+        RowAction("忘记", menu: LocalizedStringResource("忘记", table: "Menu"), icon: .trash, tone: .destructive, run: run)
     }
 }
 
@@ -143,13 +140,9 @@ struct MemoryWords: View {
             }
     }
 
-    /// 末行右端空给日期的那一截，放不下就自己折到下一行：字永远不被日期压住，Mac 上也不被换上来的两颗钮压住。
+    /// 末行右端空给日期的那一截，粘着末尾几个字：放不下就带着它们折到下一行，字不被日期、换上来的那颗钮压住，日期也不自己占一行。
     private var room: Text {
-        #if os(macOS)
-        Text("\u{200B}\(Text(Image(size: CGSize(width: MemoryHoverActions.room, height: 1)) { _ in }))\u{2060}\u{00A0}")
-        #else
-        Text(verbatim: "  " + date.map(String.init).joined(separator: "\u{2060}")).font(Typography.meta).foregroundStyle(.clear)
-        #endif
+        Text(verbatim: ("\u{A0}\u{A0}" + date).map { "\u{2060}\($0)" }.joined()).font(Typography.meta).foregroundStyle(.clear)
     }
 }
 
@@ -187,15 +180,19 @@ struct MemorySlip: View {
     var body: some View {
         let over = !draft.isEmpty && !CueMemoryLine.fits(draft)
         VStack(alignment: .leading, spacing: Spacing.item) {
-            ComposerField(text: $draft, prompt: String(localized: "清空后会忘记"), label: String(localized: "编辑这条"), maxLines: 8, ink: palette.ink, focus: $focused, keys: key)
-                #if os(iOS)
-                .matchingText()
-                .padding(.top, Self.climb)
-                #else
-                .padding(.horizontal, -GrowingTextView.caretRoom)
-                #endif
-                .focused($focused)
-                .padding(.top, MemoryMetrics.rise).padding(.horizontal, MemoryMetrics.bleed)
+            VStack(alignment: .leading, spacing: MemoryMetrics.quote) {
+                ComposerField(text: $draft, prompt: String(localized: "清空后会忘记"), label: String(localized: "编辑这条"), maxLines: 8, ink: palette.ink, focus: $focused, keys: key)
+                    #if os(iOS)
+                    .matchingText()
+                    .padding(.top, Self.climb)
+                    #else
+                    .padding(.horizontal, -GrowingTextView.caretRoom)
+                    #endif
+                    .focused($focused)
+                // 引号是半角的：全角的左半格是空的，排在行首像缩进了一截
+                if let said = line.said { Text(unwidowed: String(localized: "｢\(said)｣")).font(Typography.meta).foregroundStyle(palette.ink2) }
+            }
+            .padding(.top, MemoryMetrics.rise).padding(.horizontal, MemoryMetrics.bleed)
             HStack(spacing: MemoryButton.gap) {
                 MemoryButtons(actions: actions)
                 Spacer(minLength: Spacing.item)
@@ -203,7 +200,7 @@ struct MemorySlip: View {
                     if over {
                         Text(verbatim: String(localized: "太长了，请拆成几条")).foregroundStyle(palette.failure)
                     } else {
-                        Text(Dotted(DateLabel.short(line.createdAt), line.source == .known(.you) ? String(localized: "来自你") : nil)).foregroundStyle(palette.ink3)
+                        Text(Dotted(DateLabel.short(line.createdAt), line.said == nil && line.source == .known(.you) ? String(localized: "来自你") : nil)).foregroundStyle(palette.ink3)
                     }
                 }
                 .font(Typography.meta).lineLimit(1).padding(.trailing, Spacing.item)

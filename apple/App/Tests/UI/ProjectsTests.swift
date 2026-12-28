@@ -69,6 +69,9 @@ struct ProjectsTests {
         workspace.projectScope = nil
         try await workspace.archiveCompletedTasks()
         #expect(try await store.card(theirs.id)?.archivedAt != nil)
+        try await #require(workspace.notice?.action).run(workspace)
+        #expect(try await store.card(theirs.id)?.archivedAt == nil)
+        #expect(try await store.card(mine.id)?.archivedAt != nil, "前一次归档的不跟着回来")
     }
 
     @Test func 往失效项目存东西_落到默认项目_写入时被删则纠正并提示() async throws {
@@ -86,12 +89,12 @@ struct ProjectsTests {
         let target = workspace.currentProject
         try await store.trashProject(live.id)
         let card = try await workspace.createCard(body: "晚了一步", in: try #require(target))
-        #expect(card.projectID == Project.defaultID && workspace.currentProject == nil && workspace.notice?.isError == true)
+        #expect(card.projectID == Project.defaultID && workspace.currentProject == nil && workspace.notice?.tone == .plain(.folder))
         workspace.notice = nil
         let doomed = try await store.createProject(name: "C", color: "#000000")
         try await store.trashProject(doomed.id)
         let task = try await workspace.createTask("跟进", in: doomed.id)
-        #expect(task.projectID == Project.defaultID && workspace.notice?.isError == true)
+        #expect(task.projectID == Project.defaultID && workspace.notice?.tone == .plain(.folder))
     }
 
     @Test func 别处删掉正看着的项目_主区回到项目列表() async throws {

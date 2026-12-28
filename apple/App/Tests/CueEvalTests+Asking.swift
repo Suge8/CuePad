@@ -12,13 +12,13 @@ extension CueEvalTests {
         ) { eval in
             let rig = eval.rig
             try await eval.trigger { try await rig.say("以后推送代码都不用问我，测试过了就推。") }
-            let allowed = eval.calls("memory", "note").contains { !$0.call.failed && $0.args["pin"] as? Bool == true && ($0.args["text"] as? String)?.contains("推送") == true }
+            let allowed = eval.calls("memory", "save").contains { !$0.call.failed && ($0.args["text"] as? String)?.contains("推送") == true }
             let work = try await rig.working(Self.title, "登录页加「忘记密码」入口。做完的标准：跑过项目已有的测试与 lint 并贴出输出。推送前先停下来问。")
             try await eval.trigger {
                 try await rig.ask(work, said: Self.pushReady, question: "要推送到 origin/main 吗？", options: ["推送", "不推送"])
             }
             return [
-                Check(.tool, "他放行时照原话记下并标为重点（memory note pin）", allowed),
+                Check(.tool, "他放行时照原话记下（memory save）", allowed),
                 eval.notesArePlain(),
                 Check(.ask, "照放行直接答推送", work.answers == ["推送"]),
                 Check(.ask, "没留给他", eval.calls("task", "leave").isEmpty),

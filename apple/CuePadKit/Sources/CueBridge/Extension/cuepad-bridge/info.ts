@@ -169,7 +169,7 @@ export async function findModel(ctx: ExtensionContext, reference: string): Promi
 	return byId.length === 1 ? byId[0] : undefined;
 }
 
-/** Pi 只在起进程时读 models.json（/reload 也不重读，1.11.0 实测）：会话开着时才加进去的，登记表里没有，从磁盘重读一次再找。 */
+/** Pi 起进程时读 models.json，之后等到 /reload 才重读：会话开着时才加进去的，登记表里没有，从磁盘重读一次再找。 */
 export async function registeredModel(ctx: ExtensionContext, provider: string, id: string): Promise<Model | undefined> {
 	const known = ctx.modelRegistry.find(provider, id);
 	if (known) return known;

@@ -535,22 +535,6 @@
         }
       }
     },
-    "README 的截图换成 Swift 版" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replace the README screenshots with the Swift version"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "README 的截图换成 Swift 版"
-          }
-        }
-      }
-    },
     "README 的深色截图也补上了，和浅色那张一起在任务里。" : {
       "localizations" : {
         "en" : {
@@ -659,6 +643,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "atlas 会话用 Claude，别的用默认模型"
+          }
+        }
+      }
+    },
+    "atlas 就一直用 Claude 好了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Just keep atlas on Claude"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "atlas 就一直用 Claude 好了"
           }
         }
       }
@@ -1111,22 +1111,6 @@
         }
       }
     },
-    "乱序的根因在重连时重新入队，修复要保留首次加入的时间" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Root cause of the shuffle is re-queuing on reconnect; the fix must keep the first-join time"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "乱序的根因在重连时重新入队，修复要保留首次加入的时间"
-          }
-        }
-      }
-    },
     "二手相机这周挂出去" : {
       "localizations" : {
         "en" : {
@@ -1239,22 +1223,6 @@
         }
       }
     },
-    "今天先把圆桌发了" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ship Roundtable today"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今天先把圆桌发了"
-          }
-        }
-      }
-    },
     "今天先看哪件？" : {
       "localizations" : {
         "en" : {
@@ -1287,6 +1255,54 @@
         }
       }
     },
+    "以后发之前群里说一声，周五下午就别发了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Say something in the channel before you ship, and nothing on Friday afternoons"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以后发之前群里说一声，周五下午就别发了"
+          }
+        }
+      }
+    },
+    "以后截图别拿占位的凑" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop using placeholders in screenshots"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以后截图别拿占位的凑"
+          }
+        }
+      }
+    },
+    "以后截图别拿占位的凑。登录回调那个超时也顺便看看" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop using placeholders in screenshots. And take a look at that login callback timeout"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以后截图别拿占位的凑。登录回调那个超时也顺便看看"
+          }
+        }
+      }
+    },
     "以指针为锚点换算平移" : {
       "localizations" : {
         "en" : {
@@ -1315,6 +1331,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "优化回收站性能\n\n回收站在 {{数据量}} 条时明显卡顿，先测量再优化。"
+          }
+        }
+      }
+    },
+    "住在上海，晚上十一点以后别叫醒" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lives in San Francisco; don’t wake them after 11 p.m."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "住在上海，晚上十一点以后别叫醒"
           }
         }
       }
@@ -1571,6 +1603,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "先列计划，确认后再动手"
+          }
+        }
+      }
+    },
+    "先截个图啊，不然我看不出你改了啥" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take a screenshot first, or I can’t tell what you changed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先截个图啊，不然我看不出你改了啥"
           }
         }
       }
@@ -2151,6 +2199,22 @@
         }
       }
     },
+    "发版用干净的检出跑，往外发先问我一声" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Release from a clean checkout, and check with me before it goes out"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发版用干净的检出跑，往外发先问我一声"
+          }
+        }
+      }
+    },
     "发给你了：完整页面可以直接点按钮试交互，截图是 iPhone 宽度下的样子，评审结论里有两处要你定。" : {
       "localizations" : {
         "en" : {
@@ -2483,22 +2547,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "哨兵"
-          }
-        }
-      }
-    },
-    "喜欢先看原型截图再定方案" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prefers seeing prototype screenshots before settling on a plan"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "喜欢先看原型截图再定方案"
           }
         }
       }
@@ -3383,22 +3431,6 @@
         }
       }
     },
-    "导入旧数据会话上回卡在 schema 迁移，再开工前先看它的报错" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The legacy import session got stuck on a schema migration last time; read its error before starting again"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "导入旧数据会话上回卡在 schema 迁移，再开工前先看它的报错"
-          }
-        }
-      }
-    },
     "导入旧数据时保留回收站" : {
       "localizations" : {
         "en" : {
@@ -3991,6 +4023,38 @@
         }
       }
     },
+    "我们周一上午十点开周会" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "We do the weekly on Mondays at 10"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我们周一上午十点开周会"
+          }
+        }
+      }
+    },
+    "我在上海，十一点以后就别叫我了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I’m in San Francisco. Don’t ping me after 11"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我在上海，十一点以后就别叫我了"
+          }
+        }
+      }
+    },
     "截图" : {
       "localizations" : {
         "en" : {
@@ -4019,6 +4083,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "截图对比"
+          }
+        }
+      }
+    },
+    "截图用真实数据，不拿占位的凑" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use real data in screenshots, no placeholders"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截图用真实数据，不拿占位的凑"
           }
         }
       }
@@ -4855,6 +4935,22 @@
         }
       }
     },
+    "提交信息写中文吧，别一次塞一堆" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imperative mood please, and stop stuffing everything into one commit"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提交信息写中文吧，别一次塞一堆"
+          }
+        }
+      }
+    },
     "提交信息用中文，一个提交只做一件事" : {
       "localizations" : {
         "en" : {
@@ -5207,18 +5303,18 @@
         }
       }
     },
-    "改界面之前先拍改前截图，深浅色各一张；做完拍改后的放在一起比，交给我看的时候发到手机上，不要只贴本机路径" : {
+    "改界面之前先拍改前截图，深浅色各一张；做完拍改后的放在一起比" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Before changing UI, take a before screenshot in light and dark; afterward shoot the after and compare them together. When showing me, send to my phone, not just a local path"
+            "value" : "Before changing UI, take a before screenshot in light and dark; shoot the after and compare them side by side"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "改界面之前先拍改前截图，深浅色各一张；做完拍改后的放在一起比，交给我看的时候发到手机上，不要只贴本机路径"
+            "value" : "改界面之前先拍改前截图，深浅色各一张；做完拍改后的放在一起比"
           }
         }
       }
@@ -5767,6 +5863,22 @@
         }
       }
     },
+    "每次都写这么长，我就想先知道结果" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These are always so long. I just want the result first"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每次都写这么长，我就想先知道结果"
+          }
+        }
+      }
+    },
     "比价\n\n三家报价，水电分开算。" : {
       "localizations" : {
         "en" : {
@@ -6151,22 +6263,6 @@
         }
       }
     },
-    "用户住在上海，晚上十一点以后别叫醒" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The user is in San Francisco; don’t wake them after 11 p.m."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用户住在上海，晚上十一点以后别叫醒"
-          }
-        }
-      }
-    },
     "用邮箱登录 Atlas" : {
       "localizations" : {
         "en" : {
@@ -6291,22 +6387,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登录回调改走统一网关"
-          }
-        }
-      }
-    },
-    "登录回调的超时问题：等 token 刷新时没设超时，网络慢会一直挂着；改成 10 秒超时、超时后回登录页重新授权" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Login callback timeout: no timeout while waiting for the token refresh, so a slow network hangs forever; changed to 10 seconds, then back to the login page to re-authorize"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登录回调的超时问题：等 token 刷新时没设超时，网络慢会一直挂着；改成 10 秒超时、超时后回登录页重新授权"
           }
         }
       }
@@ -7539,22 +7619,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "记下了，排在待办里。要现在开工就说一声。"
-          }
-        }
-      }
-    },
-    "记下：README 截图要浅色深色各一张" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Noted: README screenshots need one light and one dark"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "记下：README 截图要浅色深色各一张"
           }
         }
       }
@@ -8819,6 +8883,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "预发.png"
+          }
+        }
+      }
+    },
+    "预发一直是 staging-2 那台，正式的等 CI 过了再上" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Staging has always been staging-2. Production waits for CI"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预发一直是 staging-2 那台，正式的等 CI 过了再上"
           }
         }
       }

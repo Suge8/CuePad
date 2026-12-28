@@ -6,7 +6,6 @@ import SwiftUI
 /// 人、云与圈由页底那层画（`CueSky`），这里只排位置、接指针（`CueStand`）：有事时、换到对话时它还是同一只，从这里落回去。
 struct CueRest: View {
     @Environment(Workspace.self) private var workspace
-    @Environment(AppServices.self) private var services
     @State private var orbit = CueOrbit()
     @ScaledMetric(relativeTo: .title2) private var line: CGFloat = 36
 
@@ -32,7 +31,7 @@ struct CueRest: View {
 
     /// 名牌上"几件工作中"数的那几件
     private var works: [CueOrbit.Work] {
-        let board = services.sessionFeed.board
+        let board = workspace.lineup.board
         return workspace.cue.now.items.filter(\.kind.isMoving).compactMap { item in
             item.task.map { CueOrbit.Work(id: $0, name: item.name, project: board.item($0)?.project) }
         }

@@ -41,11 +41,11 @@ extension Workspace {
         writeCueLine { try await $0.rescheduleCueLine(id, at: at, repeats: repeats) }
     }
 
-    /// 改一条就是换一条：旧的忘掉、新的算他刚说的，一次写完。号变了，值班的 Cue 随即换班、按新的来（`CueKeeper.outworn`）。
+    /// 改一条就是换一条：旧的忘掉、新的算他刚说的，一次写完。号变了，值班的 Cue 下一次醒来就按新的来（`CueKeeper.wakeUp`）。
     /// 改着的时候旧的已经没了（Cue 换掉、别的设备忘掉），新的照记。
-    func rewriteCueLine(_ line: CueMemoryLine, as new: CueMemoryLine) async throws {
+    func rewriteCueLine(_ line: CueMemoryLine, as text: String) async throws {
         let store = services.store, kept = try await store.cueLine(line.id)?.deletedAt == nil
-        let noted = try await store.noteCueLine(new.text, source: .you, pinned: new.pinned, replacing: kept ? [line.id] : [])
+        let noted = try await store.noteCueLine(text, source: .you, replacing: kept ? [line.id] : [])
         undoable("编辑记忆") { try await store.restoreCueLines(kept ? [line.id] : [], forgetting: noted.id) }
     }
 
@@ -53,13 +53,11 @@ extension Workspace {
         let store = services.store
         attempt {
             try await store.forgetCueLine(id)
-            self.say("已忘记", action: .undo("忘记记忆") { try await store.restoreCueLines([id]) })
+            self.say("已忘记", tone: .plain(.trash), next: .undo("忘记记忆") { try await store.restoreCueLines([id]) })
         }
     }
 
     func stopSchedule(_ id: UUID) { writeCueLine { try await $0.forgetCueLine(id) } }
-
-    func pinCueLine(_ id: UUID, _ pinned: Bool) { writeCueLine { try await $0.pinCueLine(id, pinned) } }
 
     private func writeCueLine(_ write: @escaping @Sendable (CueStore) async throws -> Void) {
         let store = services.store

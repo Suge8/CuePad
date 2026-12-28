@@ -4645,12 +4645,6 @@
       },
       "shouldTranslate" : false
     },
-    "​%@⁠ " : {
-      "localizations" : {
-
-      },
-      "shouldTranslate" : false
-    },
     "••••••" : {
       "localizations" : {
 
@@ -6500,6 +6494,22 @@
         }
       }
     },
+    "会话已停下，消息未发出" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The session was stopped, so this wasn’t sent."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话已停下，消息未发出"
+          }
+        }
+      }
+    },
     "会话已经启动，但连接已断开，不会自动再开一个" : {
       "localizations" : {
         "en" : {
@@ -6945,6 +6955,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用记忆"
+          }
+        }
+      }
+    },
+    "例如对 %@ 说「以后回复都先说结论」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tell %@ “From now on, lead with the conclusion” and it’ll stick"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "例如对 %@ 说「以后回复都先说结论」"
           }
         }
       }
@@ -8062,22 +8088,6 @@
         }
       }
     },
-    "刚保存" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Just saved"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "刚保存"
-          }
-        }
-      }
-    },
     "刚刚" : {
       "localizations" : {
         "en" : {
@@ -9049,22 +9059,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消置顶"
-          }
-        }
-      }
-    },
-    "取消重点" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unpin"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取消重点"
           }
         }
       }
@@ -10968,6 +10962,34 @@
         }
       }
     },
+    "太长了，最多 %lld 字" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Too long: at most %lld character"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Too long: at most %lld characters"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "太长了，最多 %lld 字"
+          }
+        }
+      }
+    },
     "太长了，请拆成几条" : {
       "localizations" : {
         "en" : {
@@ -12486,22 +12508,6 @@
         }
       }
     },
-    "已完成。会话仍在使用，未休眠" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Done. The session is still in use, so it stays awake."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已完成。会话仍在使用，未休眠"
-          }
-        }
-      }
-    },
     "已展开" : {
       "localizations" : {
         "en" : {
@@ -13063,6 +13069,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已让它继续"
+          }
+        }
+      }
+    },
+    "已记住" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remembered"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已记住"
           }
         }
       }
@@ -17246,6 +17268,22 @@
         }
       }
     },
+    "最近记住" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recently remembered"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近记住"
+          }
+        }
+      }
+    },
     "最高" : {
       "localizations" : {
         "en" : {
@@ -17902,22 +17940,6 @@
         }
       }
     },
-    "未送达，" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not delivered. "
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未送达，"
-          }
-        }
-      }
-    },
     "未送达：%@" : {
       "localizations" : {
         "en" : {
@@ -18458,22 +18480,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "标为未完成"
-          }
-        }
-      }
-    },
-    "标为重点" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pin"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "标为重点"
           }
         }
       }
@@ -23298,34 +23304,6 @@
         }
       }
     },
-    "记忆太长，最多 %lld 字节" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "A memory can be at most %lld byte (UTF-8)"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "A memory can be at most %lld bytes (UTF-8)"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "记忆太长，最多 %lld 字节"
-          }
-        }
-      }
-    },
     "设备过热，被系统结束" : {
       "localizations" : {
         "en" : {
@@ -26784,54 +26762,6 @@
         }
       }
     },
-    "重点" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pinned"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重点"
-          }
-        }
-      }
-    },
-    "重点会一直提供给 Cue，已用 %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cue sees pinned memories every time. %@ of the limit used."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重点会一直提供给 Cue，已用 %@"
-          }
-        }
-      }
-    },
-    "重要的事会自动保存到这里" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What matters from what you say gets saved here."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重要的事会自动保存到这里"
-          }
-        }
-      }
-    },
     "重试" : {
       "localizations" : {
         "en" : {
@@ -28097,6 +28027,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "，"
+          }
+        }
+      }
+    },
+    "｢%@｣" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "｢%@｣"
           }
         }
       }

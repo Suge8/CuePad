@@ -1,6 +1,7 @@
 import CueStore
 import Foundation
 import Observation
+import Synchronization
 
 /// 会话、会话条、看板与 Cue 此刻的样子是同一次读取（`Page`）：每次提交读一遍，个数出自同一份 `CueTally`，
 /// 会话条的分组、看板的列头与 Cue 的页头在同一次换上（Cue 那份经 `cueFeed` 交给 `CueWatch` 与小组件）。看板不另读，不在眼前时也跟着换。
@@ -18,11 +19,12 @@ final class SessionFeed {
     private(set) var handoffs: [String: CueHandoff] = [:]
     private(set) var cue: CueDuty?
     private(set) var recentlyEnded: [SessionState] = []
+    /// Cue 刚派出去的；追赶同步带回来的不算：那是不在眼前时发生过的事
     private(set) var flight: CueFlight?
-    /// 带来 `flight` 的那份读出新反映的最早一次提交（`Observed.commit`）
-    @ObservationIgnored private(set) var flightCommit = 0
     private(set) var rail = SessionRailData(waiting: [], advancing: [])
     private(set) var board = TaskBoard.empty
+    /// 会话条里展开着的项目各自底下的行（`list`）
+    private(set) var children: [UUID: RailProjectData] = [:]
     let cueFeed: CueFeed
     private(set) var marks: [String: SessionMarks] = [:]
     /// 他来到这台的时刻（手机回到前台）：更早发生的不提示、不放动效，回来直接是最新的样子
@@ -32,7 +34,11 @@ final class SessionFeed {
     @ObservationIgnored fileprivate var following = false
     @ObservationIgnored private var seen: Date?
     private let launchedAt = Date()
+    private let store: CueStore
     private let host: String?
+    /// 展开着哪几个项目：主线程上改，每次读取时取
+    private let listing: Listing
+    @ObservationIgnored private var listers: [UUID: UUID] = [:]
     @ObservationIgnored private var start: Snapshot<Page>
     @ObservationIgnored private var page: Page
     private nonisolated static let endedWindow = 20
@@ -40,9 +46,11 @@ final class SessionFeed {
     private let widget: Bool
 
     init(store: CueStore, endedOn host: String?, widget: Bool, at moment: Speech.Moment) throws {
+        self.store = store
         self.host = host
         self.widget = widget
-        start = try store.snapshot { [since = launchedAt] in try Page.read(from: $0, endedOn: host, since: since, widget: widget) }
+        listing = Listing(ChildrenAsk(at: moment))
+        start = try store.snapshot { [since = launchedAt, listing] in try Page.read(from: $0, endedOn: host, since: since, widget: widget, children: listing.ask) }
         page = start.value
         cueFeed = CueFeed(start.value.cueRead, version: start.version)
         seen = start.value.relays.latest
@@ -58,10 +66,6 @@ final class SessionFeed {
         cueFeed.restart(start.value.cueRead, version: start.version)
         apply(start.value, at: moment)
     }
-
-    func relays(session: String) -> Bool { flight?.ends.contains { $0.session == session } == true }
-
-    func relays(task: UUID) -> Bool { flight?.ends.contains { $0.task == task } == true }
 
     /// 这一次读取里停下来的会话。
     struct Stops {
@@ -91,8 +95,11 @@ final class SessionFeed {
         var board: TaskBoard
         var cueRead: CueFeed.Read
         var marks: [String: SessionMarks]
+        var children: Children
 
-        static func read(from store: isolated CueStore, endedOn host: String? = nil, since: Date = .now, widget: Bool = false) throws -> Page {
+        static func read(
+            from store: isolated CueStore, endedOn host: String? = nil, since: Date = .now, widget: Bool = false, children: ChildrenAsk = ChildrenAsk(at: .always())
+        ) throws -> Page {
             let items = try store.sessionPage(.current).items
             let tally = try store.cueTally(), done = try store.tasksDoneByDay()
             return Page(
@@ -100,12 +107,58 @@ final class SessionFeed {
                 ended: try host.map { try store.endedSessions(on: $0, since: since, limit: SessionFeed.endedWindow) } ?? [],
                 cue: try store.cueDuty(), handoffs: try store.handoffs(items.map(\.state)), relays: try CueFlight.Facts.read(from: store),
                 rail: try SessionRailData.read(from: store, tally: tally), board: try TaskBoard.read(from: store, tally: tally, done: done),
-                cueRead: try CueFeed.Read.read(from: store, widget: widget, tally: tally, done: done), marks: try store.sessionMarks())
+                cueRead: try CueFeed.Read.read(from: store, widget: widget, tally: tally, done: done), marks: try store.sessionMarks(),
+                children: try Children.read(children, from: store))
         }
     }
 
+    /// 展开着的项目各列几条、按哪一刻读。读出来的那份带着当时问的是什么（`Children.ask`）：问的变了（又展开一个、多看几条、钟面走了）就当场重读。
+    nonisolated struct ChildrenAsk: Sendable, Equatable {
+        var limits: [UUID: Int] = [:]
+        var at: Speech.Moment
+    }
+
+    nonisolated struct Children: Sendable, Equatable {
+        var ask: ChildrenAsk
+        var lists: [UUID: RailProjectData]
+
+        static func read(_ ask: ChildrenAsk, from store: isolated CueStore) throws -> Children {
+            Children(ask: ask, lists: try ask.limits.reduce(into: [:]) { $0[$1.key] = try RailProjectData.read(project: $1.key, limit: $1.value, at: ask.at, from: store) })
+        }
+    }
+
+    private nonisolated final class Listing: Sendable {
+        private let state: Mutex<ChildrenAsk>
+        init(_ ask: ChildrenAsk) { state = Mutex(ask) }
+        var ask: ChildrenAsk {
+            get { state.withLock { $0 } }
+            set { state.withLock { $0 = newValue } }
+        }
+    }
+
+    /// 展开一个项目，或换它列几条。`lister` 是要它的那一处：收起又马上展开时，旧的那处后走，不把新的也收了。
+    func list(_ project: UUID, limit: Int, for lister: UUID) {
+        listers[project] = lister
+        listing.ask.limits[project] = limit
+        settleChildren()
+    }
+
+    func unlist(_ project: UUID, for lister: UUID) {
+        guard listers[project] == lister else { return }
+        listers[project] = nil
+        listing.ask.limits[project] = nil
+        settleChildren()
+    }
+
+    /// 手上这份问的不是此刻要的就当场重读；读不出就留着原来的，跟随照样报出来。
+    private func settleChildren() {
+        let ask = listing.ask
+        if page.children.ask != ask, let next = try? store.snapshot({ try Children.read(ask, from: $0) }) { page.children = next.value }
+        set(\.children, page.children.lists)
+    }
+
     func follow(_ services: AppServices) async throws {
-        let since = launchedAt, host = host, widget = widget, clock = services.speechClock
+        let since = launchedAt, host = host, widget = widget, listing = listing, clock = services.speechClock
         let ticking = Task { for await moment in Observations({ clock.moment }) { self.apply(self.page, at: moment) } }
         defer { ticking.cancel() }
         _ = tracker.alerts(for: live, cue: cue)
@@ -114,7 +167,7 @@ final class SessionFeed {
             start = try snapshot(services.store)
             take(start.value, commit: 0, version: start.version, for: services)
         }
-        for try await page in services.store.observeCommits(from: start, { try Page.read(from: $0, endedOn: host, since: since, widget: widget) }) {
+        for try await page in services.store.observeCommits(from: start, { try Page.read(from: $0, endedOn: host, since: since, widget: widget, children: listing.ask) }) {
             take(page.value, commit: page.commit, version: page.version, for: services)
         }
     }
@@ -130,8 +183,7 @@ final class SessionFeed {
         tell(from: before, to: page, here: here)
         if let next = page.relays.flight(after: seen) {
             seen = page.relays.latest
-            flightCommit = commit
-            flight = next
+            if !services.syncing.fromCatchUp(commit, on: page.cueRead.digest.hostID) { flight = next }
         }
     }
 
@@ -149,11 +201,13 @@ final class SessionFeed {
     }
 
     private func snapshot(_ store: CueStore) throws -> Snapshot<Page> {
-        try store.snapshot { [since = launchedAt, host, widget] in try Page.read(from: $0, endedOn: host, since: since, widget: widget) }
+        try store.snapshot { [since = launchedAt, host, widget, listing] in try Page.read(from: $0, endedOn: host, since: since, widget: widget, children: listing.ask) }
     }
 
     func apply(_ page: Page, at moment: Speech.Moment) {
         self.page = page
+        listing.ask.at = moment
+        settleChildren()
         if page.items != items { items = page.items }
         if page.total != total { total = page.total }
         set(\.recentlyEnded, page.ended)

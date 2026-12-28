@@ -73,7 +73,7 @@ nonisolated struct SessionDigest: Sendable, Equatable {
             defaultModel: try session.flatMap { try $0.model == nil ? store.defaultModel(of: $0) : nil },
             task: item?.task,
             tier: try session.flatMap { session in
-                try session.calledBy != nil || store.cueProfile()?.activeHost == nil ? nil : CueTier.of(session, chosen: store.chosenTiers())
+                try session.calledBy != nil || store.cueProfile()?.activeHost == nil ? nil : store.chosenTiers()[session.sessionID] ?? .yours
             })
     }
 }

@@ -67,13 +67,13 @@ extension CueHostTests {
         let rig = try await Rig(timing: { $0.slowRestarts = [.seconds(3600)] })
         let resets = try await stuckPi(rig, resetsIn: 60, alongside: [.claudeCode])
         rig.model.blockQuota(times: 1)
-        let reminder = try await rig.store.noteCueLine("核对发布结果", source: .you, remindAt: .now)
+        _ = try await rig.store.noteCueLine("核对发布结果", source: .you, remindAt: .now)
         try await rig.message(.cue, containing: "我已换到 Claude Code 继续")
         try await rig.message(.cue, containing: "我启动失败了")
         try await untilReset(rig, resets)
         #expect(try await rig.count("定时到点") == 0)
         rig.jump(to: resets)
-        try await rig.message(.cue, containing: "定时到点：\(reminder.id.uuidString.lowercased()) 核对发布结果")
+        try await rig.message(.cue, containing: "定时到点：核对发布结果")
         try await rig.roundDone()
         #expect(rig.health?.runtime == .pi)
         try await rig.message(.cue, containing: "已恢复工作，使用 Pi")
@@ -111,8 +111,8 @@ extension CueHostTests {
             try await rig.say("你好")
             done = "收到：你好"
         case .schedule:
-            let reminder = try await rig.store.noteCueLine("核对发布结果", source: .you, remindAt: .now)
-            done = "定时到点：\(reminder.id.uuidString.lowercased()) 核对发布结果"
+            _ = try await rig.store.noteCueLine("核对发布结果", source: .you, remindAt: .now)
+            done = "定时到点：核对发布结果"
         }
         try await rig.message(.cue, containing: "我已换到 Claude Code 继续")
         try await eventually("Claude Code 起不来，等着重起") { rig.health?.runtime == .claudeCode && rig.health?.phase == .restarting }

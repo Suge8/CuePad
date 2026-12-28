@@ -58,8 +58,9 @@ struct RailProjectRow: View, Equatable {
                 if running > 0 {
                     HStack(spacing: Spacing.glyph) {
                         StateSign(shown: SessionShown(status: .working(.thinking)), side: Glyph.railMark)
-                        Text(running, format: .number).font(Typography.railNote).foregroundStyle(palette.ink3)
+                        Text(running, format: .number).font(Typography.railNote).foregroundStyle(palette.ink3).counting(running)
                     }
+                    .transition(Motion.pop)
                     .opacity(RailInput.touch || !hovering ? 1 : 0)
                 }
                 if RailInput.touch { Color.clear.frame(width: ControlSize.inline.height - RailHoverTool.overhang) }
@@ -67,6 +68,7 @@ struct RailProjectRow: View, Equatable {
         }
         .buttonStyle(RowStyle(selected: selected))
         .railSpot(.project(project.id))
+        .relaySpot(project: project.id)
         .contextMenu { ProjectActions(project: project) }
         .help(running > 0 ? Text("\(running) 工作中") : Text(verbatim: project.shownName))
         .accessibilityLabel(Text(verbatim: project.shownName))
@@ -110,25 +112,17 @@ struct RailProjectSessions: View {
     let open: (SessionState, SessionRailCell.Opening) -> Void
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
-    @State private var data: RailProjectData?
-    @State private var extra = 0
+    @State private var lister = UUID()
 
     private static let cap = 5
     private static let step = 10
 
-    private struct Reading: Equatable {
-        let project: UUID
-        let limit: Int
-        let moment: Speech.Moment
-    }
-
     var body: some View {
-        let list = data?.list
-        let item = { (value: SessionListItem) in SessionRailRows.Item(value, pulse: workspace.pulse(of: value), wait: nil, at: services.speech) }
+        let data = workspace.lineup.children[project], list = data?.list, extra = (data?.limit ?? Self.cap) - Self.cap
+        let item = { (value: SessionListItem) in SessionRailRows.Item(value, pulse: workspace.shownPulse(of: value), wait: nil, at: services.speech) }
         let live = ((list?.pinned ?? []) + (list?.now ?? [])).map(item)
         let shown = RailTaskRow.rows(live: live, ended: (list?.ended ?? []).map(item), waiting: waiting, cap: Self.cap, extra: extra)
         let hidden = (list?.endedTotal ?? 0) - shown.endedUsed
-        let motion = Motion.nudge
         VStack(spacing: Spacing.hair) {
             VStack(spacing: Spacing.hair) {
                 ForEach(shown.rows) { row in
@@ -139,17 +133,20 @@ struct RailProjectSessions: View {
             .mask { Rectangle().padding(.horizontal, -RowMetrics.bleed) }
             // Mac 悬停行尾有加号，这一行只在项目底下空着时出；触屏没有悬停，一直在
             if list != nil, RailInput.touch || shown.rows.isEmpty && hidden == 0 { fold(.add, Text("新会话")) { workspace.openNewSession(in: project) } }
-            if hidden > 0 { fold(.expand, Text("更早的会话"), count: hidden) { withAnimation(motion) { extra += Self.step } } }
-            if extra > 0 { fold(.collapse, Text("收起")) { withAnimation(motion) { extra = 0 } } }
+            if hidden > 0 { fold(.expand, Text("更早的会话"), count: hidden) { reach(extra + Self.step, Motion.nudge) } }
+            if extra > 0 { fold(.collapse, Text("收起")) { reach(0, Motion.nudge) } }
         }
         .overlay(alignment: .leading) { RailThread(x: Chrome.icon / 2) }
         // 触屏上每个展开的项目底下都有"新会话"那一行，一行接一行分不出哪里换了项目：展开的这一组后面空一档
         .padding(.bottom, RailInput.touch ? Spacing.item : 0)
         .transition(Motion.spatial(.modifier(active: RailCurtain(open: false), identity: RailCurtain(open: true)).combined(with: .opacity)))
-        .observing(services.store, id: Reading(project: project, limit: Self.cap + extra, moment: services.speech), into: $data, animation: motion, onError: workspace.fail) {
-            [project, limit = Self.cap + extra, moment = services.speech] store in
-            try RailProjectData.read(project: project, limit: limit, at: moment, from: store)
-        }
+        .onAppear { reach(0) }
+        .onDisappear { workspace.rearrange { $0.unlist(project, for: lister) } }
+    }
+
+    /// 结束的比平常多列几条
+    private func reach(_ extra: Int, _ animation: Animation? = nil) {
+        workspace.rearrange({ $0.list(project, limit: Self.cap + extra, for: lister) }, animation)
     }
 
     private func fold(_ icon: Icon, _ title: Text, count: Int? = nil, action: @escaping () -> Void) -> some View {
@@ -163,11 +160,13 @@ struct RailProjectSessions: View {
 nonisolated struct RailProjectData: Equatable, Sendable {
     var list: SessionListData
     var steps: [UUID: TaskProgress]
+    /// 结束的最多读几条
+    var limit: Int
 
     static func read(project: UUID, limit: Int, at moment: Speech.Moment, from store: isolated CueStore) throws -> Self {
         let list = try SessionListData.read(text: "", project: project, historyLimit: limit, at: moment, from: store)
         let tasks = Set((list.pinned + list.now).compactMap(\.task?.id))
-        return Self(list: list, steps: tasks.isEmpty ? [:] : try store.subtaskProgress(of: tasks))
+        return Self(list: list, steps: tasks.isEmpty ? [:] : try store.subtaskProgress(of: tasks), limit: limit)
     }
 }
 
@@ -265,7 +264,6 @@ private struct RailTaskHead: View {
             ZStack {
                 if let running { AgentGrain(agent: running.session.agent, shown: running.shown, side: SessionRailCell.mark).transition(Motion.pop) }
             }
-            .animation(Motion.fade, value: running == nil)
         } rest: {
             Text(verbatim: items[0].name.title).foregroundStyle(palette.ink).lineLimit(1).font(Typography.railChild)
             Spacer(minLength: Spacing.item)

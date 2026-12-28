@@ -17,8 +17,9 @@ extension CueKeeper {
             from: store, wake: wake, changes: changes, now: setup.timing.clock(), host: setup.recorder.hostID,
             language: CueInterface.current.writing(after: said), retrying: failure.map(Self.firstLine), related: related))
         var parts = [envelope]
-        if !shift.primed || renewDue(shift, now: now) {
-            if shift.primed {
+        let memory = try await store.cueMemory(), opens = shift.memory == nil || renewDue(shift, now: now)
+        if opens {
+            if shift.memory != nil {
                 do {
                     try await shift.brain.newSession()
                 } catch {
@@ -31,9 +32,9 @@ extension CueKeeper {
                     $0.lastRequest = nil
                 }
             }
-            let views = [CueMemoryView.render(try await store.cueMemory(pinned: false)), CueView.render(try await store.cueMessages(limit: CueView.fetched))]
-            parts.insert(contentsOf: views.compactMap { $0 }, at: 0)
+            if let view = CueView.render(try await store.cueMessages(limit: CueView.fetched)) { parts.insert(view, at: 0) }
         }
+        if opens || memory.map(\.id) != shift.memory { parts.insert(try await CueMemoryView.read(memory, from: store), at: 0) }
         if let said { parts.append(said) }
         let sent = parts.joined(separator: "\n"), sending = UUID()
         guard try await hand(sent, images: images, id: sending, delivering: delivering) else { return false }
@@ -49,7 +50,7 @@ extension CueKeeper {
             }
         }
         updateShift {
-            $0.primed = true
+            $0.memory = memory.map(\.id)
             $0.turn = turn
             $0.taken = []
         }

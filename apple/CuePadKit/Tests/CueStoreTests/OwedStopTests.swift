@@ -53,6 +53,12 @@ import Testing
     #expect(try await owed() == ["second"])
   }
 
+  @Test func 会话那台的钟快一点_归Cue的一问照样当场叫醒它() async throws {
+    _ = try await working()
+    try await asks("ahead", since: clock.now + 2)
+    #expect(try await owed() == ["ahead"])
+  }
+
   @Test func 回答没确认_它还在问_照样欠着() async throws {
     _ = try await working()
     try await asks("only", since: clock.now)
@@ -71,6 +77,31 @@ import Testing
       try await store.finishDelivery(said, outcome, at: clock.now)
       #expect(try await store.sessionsAwaitingReply().map(\.sessionID) == ["x"])
     }
+  }
+
+  /// 他自己在聊的那一轮：停下先归他，一阵没接才轮到 Cue。
+  @Test func 他开的那一轮在问_他还没接时Cue抢不了答_轮到了才答_收回的出等你() async throws {
+    _ = try await working()
+    let his = { TurnOpener(delivery: UUID(), cue: false) }
+    func answer() async throws -> DeliveryRequest { try await store.speak("是", to: "x", host: "mac", answering: "mine", cue: true) }
+    try await recorder.update(sessionID: "x", state: .thinking, turnStartedAt: clock.now, turnOpener: his())
+    try await asks("mine", since: clock.now)
+    #expect(try await owed().isEmpty)
+    await #expect(throws: CueStoreError.questionIsHis("部署")) { _ = try await answer() }
+    #expect(try await store.nextCueTurn(after: clock.now) == clock.now + CueDuty.patience)
+    clock.advance(.seconds(CueDuty.patience))
+    _ = try await store.recordMacPresence(host: "mac", bootID: TestBoot.id) { true }
+    #expect(try await owed() == ["mine"])
+    try await store.finishDelivery(answer(), .succeeded, at: clock.now)
+
+    clock.advance(.seconds(2))
+    try await recorder.update(sessionID: "x", state: .thinking, turnStartedAt: clock.now, turnOpener: his())
+    try await recorder.update(sessionID: "x", state: .settled)
+    try await store.writeTranscript(SessionTranscript(sessionID: "x", messages: [], recap: Recap(lastPrompt: "修首页", lastReply: "修好了", answeredAt: clock.now)))
+    try await store.leaveToYou("x")
+    #expect(try await store.sessionsAwaitingReply().map(\.sessionID) == ["x"])
+    #expect(try await store.takeBack("x"))
+    #expect(try await store.sessionsAwaitingReply().isEmpty)
   }
 
   /// Codex 问完不挡着手上的事：他的话交出去时开轮的记号先换成这句，旧的那一问要到这一轮开始才收起。其间不拿旧的那问叫醒 Cue。

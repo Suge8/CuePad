@@ -20,7 +20,7 @@ struct CaptureDraft {
         let body = StoredBody.make(text: text, files: files)
         let card = if asTask { try await workspace.createTask(body, in: project) } else { try await workspace.createCard(body: body, in: project) }
         let destination = try await store.project(card.projectID)?.shownName ?? ""
-        workspace.say(Dotted(asTask ? CaptureCopy.added(to: destination) : CaptureCopy.saved(to: destination)), link: .project(card.projectID))
+        workspace.say(Dotted(asTask ? CaptureCopy.added(to: destination) : CaptureCopy.saved(to: destination)), next: .go(.project(card.projectID)))
     }
 }
 

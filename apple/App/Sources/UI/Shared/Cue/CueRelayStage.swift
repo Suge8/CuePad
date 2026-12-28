@@ -1,15 +1,14 @@
+import CueStore
 import QuartzCore
 import SwiftUI
 
-/// 接力的光沿弧交棒，两端同一套尺寸、曲线与时长；全 App 唯一不走 `Motion` 几种 token 的长编排，给低频的交棒留出看清两头的时间。
-/// 叫醒（会话 → Cue）：光头到点的那一刻那颗点亮起来，头像这时才醒（光在路上时各处的头像停在起飞那一刻的样子，`CueWatch.beat`），先醒后到读成因果反了。
-/// 这次叫醒的时间线归 `CueWatch.wake`，这里照它画、不回报。不在头像外画环：头像外的环是否决过的"加载进度"。
-/// 开新会话（start）不在写下请求时飞，等开出的会话有了记录（`CueFlight.Handed`）才飞；新行先占好位置、透明着，光落下的那一刻（落点那圈环的动画真的开始时，Core Animation 回调）才淡出来（`relayArrival`、`Stage.arriving`）。
-/// 降级（两个方向同一条规则）：没有一个看得见的东西就不凭空画，也不往屏外飞；两头都不在就什么都不画。追赶同步带回来的（`SyncDriver.fromCatchUp`）不播：那是不在眼前时发生过的事。
-/// 接力只来自库里的事实，只在变了时才写（打开资料库时已有的不算）；它与在做那一列同一份读到，重排那一列的写入与这次接力在同一次更新里到达，等一帧排好就量（`NextFrame`），不猜时长。页面换来换去也不播（挂在窗口根上，不随页面出现）。
-/// 性能：飞行整个交给 Core Animation（渲染服务插值，App 进程不逐帧参与）。不在每一行挂几何读数：只有此刻在接力的会话状态标与任务行挂一个空的锚视图；
+/// Cue 与会话之间的接力：会话停下叫醒 Cue（`CueWatch.wake`），Cue 对会话说话、开新会话（`CueFlight`），你按发送给 Cue（`RelayLaunch`）。画法在 `RelayRun`。
+/// 节奏是一段长编排，不走 `Motion` 的几种：给低频的交棒留出看清两头的时间。叫醒时光头到了头像才醒（光在路上时各处的头像停在起飞那一刻的样子，`CueWatch.beat`），先醒后到读成因果反了。
+/// 光的颜色是那条会话此刻的状态：问你是橙，答完是绿；Cue 派出去的是工作中的蓝。
+/// 开新会话（start）不在写下请求时飞，等开出的会话有了记录（`CueFlight.Handed`）才飞；新行先占好位置、透明着，光落下的那一刻才显出来（`relayArrival`、`Stage.arriving`）。
+/// 接力只来自库里的事实，只在变了时才写（打开资料库时已有的不算）；追赶同步带回来的不播（`SessionFeed.flight`、`CueWatch.noteWake`）。页面换来换去也不播（挂在窗口根上，不随页面出现）。
+/// 不在每一行挂几何读数：只有此刻在接力的卡、行、记号挂一个空的锚视图；
 /// 空锚不做插入转场：继承到父级动画时，默认淡入会让新锚的宿主层首帧透明，把本来可见的落点误判成不在屏上。
-/// 接住的那几圈挂在落点的锚自己的层上（`RelayFlight.Landing`）：量过之后落点又挪了（页头随换句重新居中、列表重排）圈也跟着锚走，且压在锚后面的字底下。
 /// 否决了 SwiftUI 的覆盖层加锚点偏好：偏好过不了 Mac 工具栏与 iOS 导航容器的托管边界，覆盖层也盖不住 Mac 的工具栏。
 struct CueRelayStage: ViewModifier {
     let workspace: Workspace
@@ -26,66 +25,70 @@ struct CueRelayStage: ViewModifier {
         @Environment(\.palette) private var palette
 
         var body: some View {
-            let live = workspace.services.sessionFeed
-            Probe(stage: stage, color: palette.signature)
-                .onChange(of: live.flight?.at) {
-                    guard let flight = live.flight, !workspace.services.syncing.fromCatchUp(live.flightCommit, on: workspace.cue.hostID) else { return }
-                    stage.play(flight, beat: workspace.cue.beat)
+            Probe(stage: stage, palette: palette)
+                .task { await GrainLight.shared.ready() }
+                .onChange(of: workspace.lineup.flight?.at) {
+                    guard let flight = workspace.lineup.flight else { return }
+                    stage.play(.relay, flight.ends.map(placed), beat: workspace.cue.beat) { _ in .moving }
                 }
                 .onChange(of: workspace.cue.wake) { _, wake in
                     guard let wake else { return }
-                    let flight = CueFlight(direction: .wake, at: wake.at, ends: wake.sessions.map { RelayEnd(session: $0) })
-                    stage.play(flight, since: wake.seen, beat: workspace.cue.beat)
+                    stage.play(.wake, wake.sessions.map { placed(RelayEnd(session: $0)) }, since: wake.seen, beat: workspace.cue.beat) { end in
+                        workspace.lineup.pulses[end.session]?.shown?.tone ?? .moving
+                    }
                 }
+        }
+
+        /// 补上它是哪件任务、哪个项目
+        private func placed(_ end: RelayEnd) -> RelayEnd {
+            let feed = workspace.services.sessionFeed
+            var end = end
+            end.task = end.task ?? feed.tasks[end.session]?.id
+            end.project = feed.items.first { $0.state.sessionID == end.session }.map { $0.state.projectID ?? Project.defaultID }
+            return end
         }
     }
 
     @Observable
     final class Stage {
+        /// 在飞的各趟，各牵着哪几头；飞完就撤，挂着的锚跟着走
+        private var flights: [UUID: [RelayEnd]] = [:]
+        /// 光还没落下的新会话
         private(set) var arriving: Set<String> = []
         @ObservationIgnored fileprivate weak var host: RelayAnchorView?
-        @ObservationIgnored fileprivate var color: CGColor?
-        @ObservationIgnored private var flightID = UUID()
-        @ObservationIgnored private var playback: Task<Void, Never>?
+        @ObservationIgnored fileprivate var palette = Palette(dark: false)
 
-        func play(_ flight: CueFlight, since: Date = .now, beat: CueBeat) {
-            let id = UUID()
-            flightID = id
-            arriving = Set(flight.ends.filter(\.opens).map(\.session))
-            playback?.cancel()
-            playback = Task {
+        func relays(_ spot: EndSpot) -> Bool { flights.values.contains { $0.contains(where: spot.stands) } }
+
+        func play(_ direction: CueFlight.Direction, _ ends: [RelayEnd], since: Date = .now, beat: CueBeat, tone: @escaping (RelayEnd) -> CueNow.Tone) {
+            let id = UUID(), ends = Array(ends.prefix(RelayRun.most))
+            flights[id] = ends
+            arriving.formUnion(ends.filter(\.opens).map(\.session))
+            Task {
+                await GrainLight.shared.ready()
                 await NextFrame.drawn()
-                guard !Task.isCancelled, self.flightID == id else { return }
-                guard let window = host?.window, let root = FlightAnchor.rootLayer(of: window), let color else {
-                    arriving = []
+                guard let host, host.window != nil else {
+                    arriving.subtract(ends.map(\.session))
+                    flights[id] = nil
                     return
                 }
-                let anchors = RelayAnchorView.all(in: window)
-                let cue = RelayAnchorView.cue(among: anchors, in: root)
-                let placed = Array(
-                    flight.ends.compactMap { end in Self.place(of: end, among: anchors, in: root, near: cue?.center).map { (end.session, $0) } }
-                        .prefix(RelayFlight.most))
-                arriving.formIntersection(placed.map(\.0))
-                RelayFlight(color: color, beat: beat).play(
-                    flight.direction, cue: cue, ends: placed.map(\.1), in: root, since: flight.direction == .relay ? .now : since) { index in
-                        if self.flightID == id { self.arriving.remove(placed[index].0) }
+                // Cue 派出去的从排好那一刻起飞；叫醒的从事情发生那一刻算起，头像停在起飞那一拍到同一刻为止（`CueWatch`）
+                let since = direction == .wake ? since : .now
+                await withDiscardingTaskGroup { runs in
+                    for (order, end) in ends.enumerated() {
+                        let run = RelayRun(from: direction == .wake ? .end(end) : .cue, to: direction == .wake ? .cue : .end(end), order: order,
+                                           tone: tone(end), palette: palette, beat: beat, on: host, since: since) { self.arriving.remove(end.session) }
+                        runs.addTask { await run.done() }
                     }
+                }
+                flights[id] = nil
             }
-        }
-
-        private static func place(of end: RelayEnd, among anchors: [RelayAnchorView], in root: CALayer, near cue: CGPoint?) -> RelayFlight.Landing? {
-            anchors.compactMap { anchor -> (rank: Int, landing: RelayFlight.Landing)? in
-                guard case .end(let spot) = anchor.role, let rank = spot.rank(for: end),
-                      let frame = anchor.frame(in: root, seesThrough: end.opens && rank <= EndSpot.Row.own.rawValue) else { return nil }
-                return (rank, RelayFlight.Landing(point: frame.center, host: anchor.layer))
-            }
-            .min { ($0.rank, RelayFlight.distance($0.landing.point, cue)) < ($1.rank, RelayFlight.distance($1.landing.point, cue)) }?.landing
         }
     }
 
     fileprivate struct Probe {
         let stage: Stage
-        let color: Color
+        let palette: Palette
 
         func make() -> RelayAnchorView {
             let view = RelayAnchorView(role: .stage)
@@ -97,29 +100,33 @@ struct CueRelayStage: ViewModifier {
 
 final class RelayLaunch {
     fileprivate weak var pad: RelayAnchorView?
-    fileprivate var color: CGColor?
+    fileprivate var palette = Palette(dark: false)
 
     private static let nose = CGSize(width: 0.2, height: 0.2)
 
     func fly(since: Date, beat: CueBeat) {
-        guard let pad, let window = pad.window, let root = FlightAnchor.rootLayer(of: window), let color,
-              let from = pad.frame(in: root) else { return }
-        let cue = RelayAnchorView.cue(among: RelayAnchorView.all(in: window), in: root)
-        let up: CGFloat = RelayFlight.up(in: root)
-        let head = CGPoint(x: from.midX + from.width * Self.nose.width, y: from.midY + up * from.height * Self.nose.height)
-        RelayFlight(color: color, beat: beat).launch(from: head, to: cue, in: root, since: since)
+        guard let pad, let window = pad.window, let root = FlightAnchor.rootLayer(of: window), let from = pad.frame(in: root) else { return }
+        let nose = CGPoint(x: from.midX + from.width * Self.nose.width, y: from.midY + root.up * from.height * Self.nose.height)
+        RelayRun(from: .point(nose), to: .cue, tone: .moving, palette: palette, beat: beat, on: pad, since: since)
     }
 }
 
 extension View {
-    func relayLaunch(_ launch: RelayLaunch, color: Color) -> some View {
-        background(RelayLaunchPad(launch: launch, color: color))
+    func relayLaunch(_ launch: RelayLaunch) -> some View {
+        modifier(RelayLaunchMark(launch: launch))
     }
+}
+
+private struct RelayLaunchMark: ViewModifier {
+    let launch: RelayLaunch
+    @Environment(\.palette) private var palette
+
+    func body(content: Content) -> some View { content.background(RelayLaunchPad(launch: launch, palette: palette)) }
 }
 
 private struct RelayLaunchPad {
     let launch: RelayLaunch
-    let color: Color
+    let palette: Palette
 
     func make() -> RelayAnchorView {
         let view = RelayAnchorView(role: .launch)
@@ -130,6 +137,8 @@ private struct RelayLaunchPad {
 
 struct RelayAnchor {
     let role: RelayAnchorView.Role
+
+    private func update(_ view: RelayAnchorView, _ environment: EnvironmentValues) { (view.role, view.onSky) = (role, environment.afloat) }
 }
 
 final class RelayAnchorView: FlightAnchor {
@@ -138,10 +147,12 @@ final class RelayAnchorView: FlightAnchor {
         case launch
         /// 头像此刻是哪一拍：开门落在它身上时最后一张画这一拍
         case cue(CueSpot, CueBeat)
-        case end(EndSpot)
+        case end(EndSpot, EndEdge)
     }
 
     var role: Role
+    /// 直接待在天上（会话条）
+    var onSky = false
     private static let anchors = NSHashTable<RelayAnchorView>.weakObjects()
 
     init(role: Role) {
@@ -154,44 +165,47 @@ final class RelayAnchorView: FlightAnchor {
 
     static func all(in window: AnyObject) -> [RelayAnchorView] { anchors.allObjects.filter { $0.window === window } }
 
-    static func cue(among anchors: [RelayAnchorView], in root: CALayer) -> CGRect? {
-        anchors.compactMap { anchor -> (spot: CueSpot, frame: CGRect)? in
-            guard case .cue(let spot, _) = anchor.role, let frame = anchor.frame(in: root) else { return nil }
-            return (spot, frame)
-        }.min { $0.spot.rawValue < $1.spot.rawValue }?.frame
+    /// 越小越先认：整张卡、整行，一个记号或一行标题，它的项目
+    var rank: Int {
+        guard case .end(let spot, let edge) = role else { return 0 }
+        if case .project = spot { return 2 }
+        return edge == .mark ? 1 : 0
     }
+
+    /// nil 是两头圆
+    var radius: CGFloat? { if case .end(_, .block(let radius)) = role { radius } else { nil } }
 }
 
 #if os(iOS)
 
 extension RelayAnchor: UIViewRepresentable {
     func makeUIView(context: Context) -> RelayAnchorView { RelayAnchorView(role: role) }
-    func updateUIView(_ view: RelayAnchorView, context: Context) { view.role = role }
+    func updateUIView(_ view: RelayAnchorView, context: Context) { update(view, context.environment) }
 }
 
 extension CueRelayStage.Probe: UIViewRepresentable {
     func makeUIView(context: Context) -> RelayAnchorView { make() }
-    func updateUIView(_ view: RelayAnchorView, context: Context) { stage.color = color.resolve(in: context.environment).cgColor }
+    func updateUIView(_ view: RelayAnchorView, context: Context) { stage.palette = palette }
 }
 
 extension RelayLaunchPad: UIViewRepresentable {
     func makeUIView(context: Context) -> RelayAnchorView { make() }
-    func updateUIView(_ view: RelayAnchorView, context: Context) { launch.color = color.resolve(in: context.environment).cgColor }
+    func updateUIView(_ view: RelayAnchorView, context: Context) { launch.palette = palette }
 }
 #else
 
 extension RelayAnchor: NSViewRepresentable {
     func makeNSView(context: Context) -> RelayAnchorView { RelayAnchorView(role: role) }
-    func updateNSView(_ view: RelayAnchorView, context: Context) { view.role = role }
+    func updateNSView(_ view: RelayAnchorView, context: Context) { update(view, context.environment) }
 }
 
 extension CueRelayStage.Probe: NSViewRepresentable {
     func makeNSView(context: Context) -> RelayAnchorView { make() }
-    func updateNSView(_ view: RelayAnchorView, context: Context) { stage.color = color.resolve(in: context.environment).cgColor }
+    func updateNSView(_ view: RelayAnchorView, context: Context) { stage.palette = palette }
 }
 
 extension RelayLaunchPad: NSViewRepresentable {
     func makeNSView(context: Context) -> RelayAnchorView { make() }
-    func updateNSView(_ view: RelayAnchorView, context: Context) { launch.color = color.resolve(in: context.environment).cgColor }
+    func updateNSView(_ view: RelayAnchorView, context: Context) { launch.palette = palette }
 }
 #endif

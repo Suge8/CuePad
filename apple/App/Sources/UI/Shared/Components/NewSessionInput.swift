@@ -112,7 +112,7 @@ struct LaunchStatusLine: View {
                 HStack(spacing: Spacing.item) {
                     Text(workspace.noAgent(on: agents)).foregroundStyle(palette.ink3)
                     if agents.hostID == workspace.localHost, let connect = workspace.connectAgents {
-                        Button(connect.title) { workspace.run(connect) }.buttonStyle(PressStyle(.inline)).font(Typography.metaBold)
+                        Button(connect.title) { workspace.run(connect) }.buttonStyle(ControlButtonStyle(size: .inline))
                     }
                 }
             case .phase(.failed(let failure)): Text(failure.text).foregroundStyle(palette.failure)

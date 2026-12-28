@@ -153,14 +153,13 @@ final class CueKeeper {
                     for try await _ in store.observe({ store in
                         Signal(
                             toDeliver: try store.cueMessagesToDeliver().map(\.id), lastYou: try store.cueLastYou()?.said,
-                            active: try store.cueBoardActive(), memory: try store.cueMemoryVersion(), profile: try store.cueProfile(),
+                            active: try store.cueBoardActive(), schedules: try store.cueScheduleLines().compactMap(\.remindAt), profile: try store.cueProfile(),
                             written: try store.lastWrite(), runtime: try store.runtimeDeadlines(), stalls: try store.cueStalls())
                     }) { input.yield(.kick) }
                 } catch {
                     Self.log.error("Cue 订阅资料库失败：\(error.localizedDescription, privacy: .public)")
                 }
             }
-            group.addTask { await self.dreams() }
             await publish()
             if progress.marks == nil {
                 do {

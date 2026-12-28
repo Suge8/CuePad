@@ -41,16 +41,3 @@ struct StateGrain: View {
             .readerHidden(true)
     }
 }
-
-extension SessionShown {
-    var tone: CueNow.Tone {
-        switch status {
-        case .asking: .asks
-        case .unread, .awaitsReply: .reply
-        case .failed, .delivery(.failed): .failed
-        case .cueAsking, .delivery(.preparing), .delivery(.inTransit(.unconfirmed)): .quiet
-        case .working, .delivery: .moving
-        case .idle, .resting, .fresh, .interrupted, .unknown, .offline, .ended: .quiet
-        }
-    }
-}

@@ -131,10 +131,7 @@ final class EndRig {
             }
             modelKey = nil
         default:
-            let environment = hosting.pinned.environment(home: root.appending(path: "home"), [
-                "DSH_HOME": root.appending(path: "dsh").path, "DEEPSEEK_API_KEY": "fake-key", "DEEPSEEK_BASE_URL": model.baseURL,
-                "DEEPSEEK_SEARCH_BASE_URL": model.baseURL, "DSH_TELEMETRY_DISABLED": "1",
-            ].merging(commands) { $1 })
+            let environment = try DshRig.environment(model, in: root).merging(commands) { $1 }
             makeRuntime = { [bridge] in
                 DshRuntime(bridge: bridge, paths: AgentPaths(pi: pi, environment: environment), brief: SessionBrief(cuepad: PiProcess.cuepad), dsh: { executable }, locate: { locator }, timing: timing)
             }

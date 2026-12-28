@@ -1,9 +1,9 @@
 import CueStore
 import SwiftUI
 
-/// 会话条里一张等你的卡离开时，收成一行、落到它的项目底下：看得出是同一件。
+/// 会话条里一张等你的卡离开时，收成一行、落到它的项目底下；一行停下来等你时，从那一行长成顶上的卡：看得出是同一件。
 /// 走的是盖在整条内容上面的一份（卡的样子淡成行的样子），真的那一行在原处排好、先藏着，落定了露出来：直接挪那一行的话，它被展开那一组的遮罩裁掉，也压在后面几行底下。
-/// 项目收着、那一行没排出来时落进项目那一行，淡掉。只有这件事此刻有光（`ChangeStage.lights`）才走：卡被删、归档，几十件一起变时照旧淡掉。
+/// 项目收着、那一行没排出来时落进项目那一行，淡掉。卡离开时只有这件事此刻有光（`ChangeStage.lights`）才走：被删、归档，几十件一起变时照旧淡掉。
 @Observable final class RailTrips {
     nonisolated static let space = "railTrips"
 
@@ -12,6 +12,8 @@ import SwiftUI
     struct Trip: Identifiable {
         let card: SessionRailRows.WaitCard
         let from: CGRect
+        /// 行长成卡；否则是卡收成行
+        var rises = false
         var id: UUID { card.id }
         var project: UUID { card.items[0].session.projectID ?? Project.defaultID }
     }
@@ -20,6 +22,7 @@ import SwiftUI
     private struct Held { weak var spot: Spot? }
 
     private(set) var flying: [UUID: Trip] = [:]
+    @ObservationIgnored private var landing: [UUID: Task<Void, Never>] = [:]
     /// 视图走了，它那一处自己就空了
     @ObservationIgnored private var held: [Place: Held] = [:]
 
@@ -29,10 +32,28 @@ import SwiftUI
 
     func left(_ cards: [SessionRailRows.WaitCard], lit: (UUID) -> Bool) {
         guard !Motion.reduced else { return }
-        for card in cards where lit(card.id) { if let from = frame(.card(card.id)) { flying[card.id] = Trip(card: card, from: from) } }
+        for card in cards where lit(card.id) { if let from = frame(.card(card.id)) { fly(Trip(card: card, from: from)) } }
     }
 
-    func land(_ trip: Trip) { flying[trip.id] = nil }
+    func came(_ cards: [SessionRailRows.WaitCard]) {
+        guard !Motion.reduced else { return }
+        for card in cards {
+            let project = card.items[0].session.projectID ?? Project.defaultID
+            guard let from = frame(.row(card.id)).map(SessionRailCell.ground) ?? frame(.project(project)) else { continue }
+            fly(Trip(card: card, from: from, rises: true))
+        }
+    }
+
+    /// 到时就落下，不等 `withAnimation` 的 completion：摆位一次接一次换时系统会漏报（macOS 27.3 实测），漏了真的那一处就一直藏着
+    private func fly(_ trip: Trip) {
+        landing[trip.id]?.cancel()
+        flying[trip.id] = trip
+        landing[trip.id] = Task { [weak self] in
+            guard (try? await Task.sleep(for: .seconds(Motion.Spring.travel.duration))) != nil else { return }
+            self?.flying[trip.id] = nil
+            self?.landing[trip.id] = nil
+        }
+    }
 }
 
 extension EnvironmentValues {
@@ -91,13 +112,13 @@ private struct RailTripView: View {
 
     var body: some View {
         RailTripFrame(trip: trip, trips: trips, along: along)
-            .onAppear { withAnimation(Motion.travel, completionCriteria: .logicallyComplete) { along = 1 } completion: { trips.land(trip) } }
+            .onAppear { withAnimation(Motion.travel) { along = 1 } }
             .allowsHitTesting(false).readerHidden(true)
     }
 }
 
 /// 每一帧照落点此刻的框走：底下的几行这时也在让位。两份字与光都按起点、终点的大小排好，一路只平移、收口（`Closing`）：
-/// 跟着变大小的话，里面那几层（浪、`SweepLayer`）每动一下就要整条重排，一帧里排好几遍。
+/// 跟着变大小的话，里面那几层（浪、`GrainTide`）每动一下就要整条重排，一帧里排好几遍。
 private struct RailTripFrame: View, Animatable {
     let trip: RailTrips.Trip
     let trips: RailTrips
@@ -109,7 +130,10 @@ private struct RailTripFrame: View, Animatable {
     }
 
     var body: some View {
-        let from = trip.from, row = trips.frame(.row(trip.id)).map(SessionRailCell.ground), item = trip.card.items[0]
+        let rises = trip.rises, along = rises ? 1 - along : along, item = trip.card.items[0]
+        // 走的总是卡这一头到行那一头：长成卡时倒着放。卡刚排出来的头一帧还没量到它的框
+        let from = rises ? trips.frame(.card(trip.id)) ?? CGRect(origin: trip.from.origin, size: CGSize(width: trip.from.width, height: RowMetrics.height)) : trip.from
+        let row = rises ? trip.from : trips.frame(.row(trip.id)).map(SessionRailCell.ground)
         let to = row ?? trips.frame(.project(trip.project)) ?? from.offsetBy(dx: 0, dy: from.height)
         let mix = { (a: CGFloat, b: CGFloat) in a + (b - a) * along }, part = { (from: CGFloat, to: CGFloat) in min(max((along - from) / (to - from), 0), 1) }
         // 两份的名字叠在同一处走：卡里它在第一行，行里它在正中

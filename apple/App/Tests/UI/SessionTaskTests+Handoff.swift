@@ -75,7 +75,7 @@ extension SessionTaskTests {
         #expect(!interrupted.isError && interrupted.text.contains("对「修登录」的会话说"))
     }
 
-    @Test func 停下看会话的档_自己来的谁开的轮都不报_交给Cue全权的都报() async throws {
+    @Test func 停下看会话的档_自己来的都不报_交给Cue全权的_他开的那一轮等他没接才报() async throws {
         try await enableCue()
         let task = try await store.createTask("修登录")
         try await store.linkCard(task.id, toSession: "s1")
@@ -93,11 +93,11 @@ extension SessionTaskTests {
             ], recap: Recap(lastPrompt: text, lastReply: "好", answeredAt: .now)))
             return mark
         }
-        func settle(after mark: Int) async throws -> String? {
+        func settle(after mark: Int, later: TimeInterval = 0) async throws -> String? {
             try await recorder.update(sessionID: "s1", state: .settled)
             let envelope = CueEnvelope.render(try await CueEnvelope.read(
-                from: store, wake: .sessionActivity([]), changes: try await store.cueChanges(after: CueMarks(mark)).changes, now: .now, host: TestApp.hostID,
-                language: nil, retrying: nil, related: []))
+                from: store, wake: .sessionActivity([]), changes: try await store.cueChanges(after: CueMarks(mark), at: .now + later).changes, now: .now, host: TestApp.hostID,
+                language: "中文", retrying: nil, related: []))
             return envelope.split(separator: "\n").first { $0.hasPrefix("- [歇下") }.map(String.init)
         }
 
@@ -118,9 +118,19 @@ extension SessionTaskTests {
         try await store.setTier(.full, of: "s1")
         let byPadLater = UUID()
         try await store.recordSend("顺便看下注册页", to: target, delivery: byPadLater)
-        #expect(try await settle(after: try await open(.user, "顺便看下注册页", opener: TurnOpener(delivery: byPadLater, cue: false)))?.hasPrefix("- [歇下] 修登录") == true)
+        let his = try await open(.user, "顺便看下注册页", opener: TurnOpener(delivery: byPadLater, cue: false))
+        #expect(try await settle(after: his) == nil)
+        #expect(try await store.sessionsAwaitingReply().map(\.sessionID) == ["s1"])
+        #expect(try await settle(after: his, later: 15 * 60)?.hasPrefix("- [歇下 · 他开的一轮] 修登录") == true)
         machine = try await open(.machine, returned)
-        #expect(try await settle(after: machine)?.hasPrefix("- [歇下] 修登录") == true)
+        #expect(try await settle(after: machine) == nil)
+        await nextMillisecond()
+        try await store.setTier(.full, of: "s1")
+        #expect(try await settle(after: machine)?.hasPrefix("- [歇下 · 他开的一轮] 修登录") == true, "停下后又交给 Cue，当场归它")
+
+        let byCueLater = UUID()
+        try await store.recordSend("补一张截图", to: target, delivery: byCueLater, origin: .known(.cue))
+        #expect(try await settle(after: try await open(.user, "补一张截图", opener: TurnOpener(delivery: byCueLater, cue: true)))?.hasPrefix("- [歇下] 修登录") == true)
     }
 
     @Test

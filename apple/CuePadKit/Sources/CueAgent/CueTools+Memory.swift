@@ -31,37 +31,37 @@ extension CueTools {
 
   func memory(_ args: Args) async throws -> Result {
     switch try args.required("action") {
-    case "note":
-      let source: CueLineSource = args.bool("his") == true ? .you : .cue
-      let replaced = try await replaced(args)
-      let pin = args.bool("pin") ?? replaced.contains { $0.pinned }
-      let line = try await store.noteCueLine(
-        try args.required("text"), source: source, pinned: pin, replacing: replaced.map(\.id))
-      let gone = replaced.isEmpty ? "" : "，忘掉了 " + Self.identities(replaced)
-      return .ok("记下了 \(line.id.uuidString.lowercased())\(line.pinned ? "，标为重点" : "")\(gone)。")
+    case "save":
+      let heard = try await saidNow(), text = try args.required("text")
+      guard let olds = args.raw["replaces"] == nil ? [] : args.raw["replaces"] as? [[String: Any]] else { throw Failure("replaces 每条写成 {id,text}，没记") }
+      // 同一句再记，换掉旧的那条
+      var replaced = try await store.cueMemory().filter { Self.bare($0.text) == Self.bare(text) }
+      for old in olds {
+        let line = try await references.line(Args(old))
+        guard line.remindAt == nil else { throw Failure("「\(line.text)」是定时，不是记忆，没记：不再定时就 forget 它") }
+        if !replaced.contains(where: { $0.id == line.id }) { replaced.append(line) }
+      }
+      let said = try await quote(try args.required("said"), in: heard, replacing: replaced)
+      let line = try await store.noteCueLine(text, said: said, source: .you, replacing: replaced.map(\.id))
+      return .ok("记住了（\(line.id.shortID)）" + (replaced.isEmpty ? "" : "，换掉了" + replaced.map { "「\($0.text)」" }.joined()) + "。")
+    case "forget":
+      let line = try await references.line(args)
+      if line.remindAt == nil { _ = try await saidNow() }
+      try await store.forgetCueLine(line.id)
+      return .ok("忘掉了「\(line.text)」。")
     case "recall":
       let query = try args.required("query")
       let found = try await store.recallCue(query)
       let words = CueStore.recallWords(query)
-      var lines = found.lines.map { $0.shown() }
-      lines += found.messages.map { "对话 \(iso($0.createdAt)) \($0.author.rawValue)：\(Self.excerpt(CueFormat.plainText($0.text), around: words))" }
+      var lines = found.messages.map { "对话 \(iso($0.createdAt)) \($0.author.rawValue)：\(Self.excerpt(CueFormat.plainText($0.text), around: words))" }
       for card in found.cards { lines.append("\(card.isTask ? "任务" : "灵感")\(try await quoted(card))（\(card.id.shortID)）") }
       lines += found.replies.map { replyLine($0, around: words) }
       let more = found.unlisted
-      let unlisted = [("记忆", more.lines), ("对话", more.messages), ("任务", more.cards), ("会话回复", more.replies)].filter { $0.1 > 0 }
+      let unlisted = [("对话", more.messages), ("任务", more.cards), ("会话回复", more.replies)].filter { $0.1 > 0 }
       if !unlisted.isEmpty {
         lines.append("还有命中没列出：" + unlisted.map { "\($0.0) \($0.1) 条" }.joined(separator: "、") + "。要查全就加上更具体的词、换个说法再查。")
       }
       return .ok(lines.isEmpty ? "没找到。" : lines.joined(separator: "\n"))
-    case "forget":
-      let line = try await line(args)
-      try await store.forgetCueLine(line.id)
-      return .ok("忘掉了 \(line.id.uuidString.lowercased())。")
-    case "pin":
-      let line = try await line(args)
-      guard let pinned = args.bool("pinned") else { throw Failure("pin 要给 pinned: true 或 false") }
-      try await store.pinCueLine(line.id, pinned)
-      return .ok(pinned ? "\(line.id.uuidString.lowercased()) 标为重点。" : "\(line.id.uuidString.lowercased()) 取消重点。")
     case "remind":
       let raw = try args.required("at")
       guard let at = Self.date(raw) else { throw Failure("at 写 ISO 8601（2026-10-15T09:00:00+08:00）或 yyyy-MM-dd HH:mm（本机时区）") }
@@ -79,69 +79,35 @@ extension CueTools {
       let line = try await store.noteCueLine(try args.required("text"), source: .cue, remindAt: at, repeats: repeats, task: task?.id)
       let kind = line.repeats.map(CueScheduleWords.repeats) ?? "一次"
       let on = if let task { "，挂在\(try await quoted(task))上" } else { "" }
-      return .ok("定好了 \(line.id.uuidString.lowercased())（\(kind)\(on)），\(iso(at)) 第一次叫醒你；不再定时就 forget 它。")
+      return .ok("定好了（\(line.id.shortID)，\(kind)\(on)），\(iso(at)) 第一次叫醒你；不再定时就 forget 它。")
     case "schedules":
-      let lines = try await store.cueScheduleLines()
-      guard !lines.isEmpty else { return .ok("没有定时。") }
-      let now = Date()
-      var out: [String] = []
-      for line in lines {
-        var parts = ["\(line.id.uuidString.lowercased()) \(line.text)", "下一次 \(line.remindAt.map { CueScheduleWords.time($0, now: now) } ?? "")"]
-        parts.append(line.repeats.map(CueScheduleWords.repeats) ?? "一次")
-        if let id = line.task, let card = try await store.card(id) { parts.append("挂在\(try await quoted(card))（\(card.id.shortID)）") }
-        out.append(parts.joined(separator: " · "))
-      }
-      return .ok(out.joined(separator: "\n"))
-    case let other: throw Failure("memory 没有 \(other)：可用 note / recall / forget / pin / remind / schedules")
+      let lines = try await CueMemoryView.schedules(in: store)
+      return .ok(lines.isEmpty ? "没有定时。" : lines.joined(separator: "\n"))
+    case let other: throw Failure("memory 没有 \(other)：可用 save / forget / recall / remind / schedules")
     }
   }
 
-  func said(_ args: Args) async throws -> Result {
-    let query = try args.required("query")
-    let found = try await store.recallSaid(query), words = CueStore.recallWords(query)
-    return .ok(found.isEmpty ? "没找到。" : found.map { replyLine($0, around: words) }.joined(separator: "\n"))
-  }
-
-  func keep(_ args: Args) async throws -> Result {
-    let rule = try args.required("rule").trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !rule.isEmpty, rule.count <= Self.ruleLimit, !rule.contains(where: \.isNewline) else {
-      throw Failure("rule 写那条做法本身，一行、≤\(Self.ruleLimit) 字，照他的话")
+  /// 他这一轮说的话。记忆只跟着他的话变：他没在跟 Cue 说话，就不记、不换、不忘；定时不算，Cue 自己能定、能撤。
+  private func saidNow() async throws -> [String] {
+    let said = try await store.cueSaidInHand()
+    guard !said.isEmpty else {
+      throw Failure("他这会儿没在跟你说话，记忆没动：只管一件事的写进那件任务，到点的用 remind，以后要做、要他验的 task add 不开工")
     }
-    let text = try args.required("text"), old = try await replaced(args)
-    guard old.allSatisfy(\.pinned) else { throw Failure("replaces 只写 <pinned> 里的 UUID") }
-    guard old.allSatisfy({ text.contains($0.text) }) else {
-      throw Failure("text 里要照原文引出换掉的：" + old.map { "「\($0.text)」" }.joined(separator: "、"))
-    }
-    try await store.keepHabit(rule, replacing: old.map(\.id), telling: text)
-    return .ok("已记成重点并告诉他。")
+    return said
   }
 
-  static let ruleLimit = 30
-
-  private func line(_ args: Args) async throws -> CueMemoryLine {
-    try await line(args.required("line"))
+  /// 每条记忆都带着他的原话：要原样在他对 Cue 说过的话里，或就是换掉的那条他亲手写的（空白不计）。Cue 替他概括的那句不算他的话。
+  private func quote(_ raw: String, in heard: [String], replacing: [CueMemoryLine]) async throws -> String {
+    let said = raw.trimmingCharacters(in: .whitespacesAndNewlines), key = Self.bare(said)
+    guard CueMemoryLine.fits(said) else { throw Failure("said 太长（最多 \(CueMemoryLine.maxLength) 字），没记：只摘说这条的那几个字") }
+    func quoted(_ texts: [String]) -> Bool { texts.contains { Self.bare($0).contains(key) } }
+    if quoted(heard + replacing.filter { $0.said == nil && $0.source == .known(.you) }.map(\.text)) { return said }
+    guard quoted(try await store.cueHeard()) else { throw Failure("said 的「\(said)」不在他的原话里，没记：只摘抄他说的，一字不改") }
+    return said
   }
 
-  private func line(_ raw: String) async throws -> CueMemoryLine {
-    guard let uuid = UUID(uuidString: raw) else { throw Failure("记忆用完整 UUID：用 recall 找到它") }
-    guard let line = try await store.cueLine(uuid) else { throw Failure("没有记忆 \(raw)：用 recall 找到它") }
-    return line
-  }
-
-  private func replaced(_ args: Args) async throws -> [CueMemoryLine] {
-    guard args.raw["replaces"] != nil else { return [] }
-    guard let refs = args.strings("replaces") else { throw Failure("replaces 要给 UUID 字符串数组") }
-    var found: [CueMemoryLine] = []
-    for ref in refs {
-      let hit = try await line(ref)
-      guard hit.deletedAt == nil else { throw Failure("\(hit.id.uuidString.lowercased()) 已经忘掉了") }
-      guard hit.remindAt == nil else { throw Failure("\(hit.id.uuidString.lowercased()) 是定时，不能替换：改定时先 forget 它再 remind") }
-      if !found.contains(where: { $0.id == hit.id }) { found.append(hit) }
-    }
-    return found
-  }
-
-  static func identities(_ lines: [CueMemoryLine]) -> String { lines.map { $0.id.uuidString.lowercased() }.joined(separator: "、") }
+  /// 比对抄来的话时不计空白
+  static func bare(_ text: String) -> String { text.filter { !$0.isWhitespace } }
 
   private static func date(_ raw: String) -> Date? {
     if let date = try? Date(raw, strategy: .iso8601) { return date }

@@ -41,7 +41,7 @@ struct LaneTools: View {
     @Environment(AppServices.self) private var services
 
     var body: some View {
-        let board = services.sessionFeed.board.only(workspace.scopedProject)
+        let board = workspace.lineup.board.only(workspace.scopedProject)
         if let add = board.archives(column) ? .archive(in: workspace) : LaneAdd.of(column, in: workspace) {
             Button(add.title, icon: add.icon, action: add.action).help(Text(add.title))
         }

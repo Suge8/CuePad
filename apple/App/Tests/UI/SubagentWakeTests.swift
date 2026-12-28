@@ -56,7 +56,7 @@ struct SubagentWakeTests {
         await rig.stop()
     }
 
-    @Test func 在跑的子代理太久没进展_叫醒一次_他那一轮的不报() async throws {
+    @Test func 在跑的子代理太久没进展_叫醒一次_他那一轮的不报_停下他没接才报() async throws {
         let rig = try await CueHostTests.Rig()
         let store = rig.store
         let project = try #require(try await store.projects().first)
@@ -65,6 +65,7 @@ struct SubagentWakeTests {
         try await store.setTier(.full, of: "remote-1")
         let his = try await store.createTask("修好注册页 他那一轮", in: project.id)
         try await store.linkCard(his.id, toSession: "remote-his")
+        try await store.setTier(.full, of: "remote-his")
         let due = rig.clock.now.addingTimeInterval(60)
         let ui = SubagentState(
             name: "ui", role: "工程师", phase: .known(.running), action: "bash · swift test", startedAt: due - 3600,
@@ -77,7 +78,7 @@ struct SubagentWakeTests {
             sessionID: "remote-his",
             messages: [ChatMessage(sessionID: "remote-his", entryID: "u1", seq: 1, role: .user, text: "做到底", at: due - 3600, deliveryID: byHim.delivery)],
             recap: Recap(lastPrompt: "做到底")))
-        try await remote.update(sessionID: "remote-his", state: .delegating, title: "修好注册页", turnOpener: byHim, subagents: [ui])
+        try await remote.update(sessionID: "remote-his", state: .delegating, title: "修好注册页", turnStartedAt: rig.clock.now, turnOpener: byHim, subagents: [ui])
         try await remote.update(sessionID: "remote-1", state: .delegating, title: "修好登录页", subagents: [ui, reviewer])
         try await rig.reconciled()
         rig.jump(to: due)
@@ -95,7 +96,15 @@ struct SubagentWakeTests {
         try await rig.message(.cue, containing: "收到：你好")
         let hello = try #require(rig.rounds.last { $0.wake == .message })
         #expect(hello.sent.first?.contains("变化（上次醒来之后）：无") == true, "\(hello.sent)")
+
+        try await rig.roundDone()
+        try await remote.update(sessionID: "remote-his", state: .settled)
+        try await rig.answered("remote-his")
+        try await rig.reconciled()
+        #expect(try await store.sessionsAwaitingReply().map(\.sessionID) == ["remote-his"], "他开的那一轮停下，先归他")
         #expect(rig.rounds.filter { $0.wake.isSessionActivity }.count == 1)
+        rig.jump(by: .seconds(15 * 60))
+        try await eventually("他一阵没接，轮到 Cue") { rig.rounds.last?.sent.first?.contains("[歇下 · 他开的一轮] 修好注册页") == true }
         await rig.stop()
     }
 
@@ -121,7 +130,7 @@ struct SubagentWakeTests {
         let line = try await store.noteCueLine("核对发布结果", source: .you, remindAt: rig.clock.now.addingTimeInterval(60))
         try await rig.reconciled()
         rig.jump(to: try #require(line.remindAt))
-        try await rig.message(.cue, containing: "定时到点：\(line.id.uuidString.lowercased()) 核对发布结果")
+        try await rig.message(.cue, containing: "定时到点：核对发布结果")
         #expect(rig.rounds.filter { $0.wake.isSessionActivity }.count == 2)
         #expect(try await rig.count("子代理那边停住了") == 0)
         await rig.stop()

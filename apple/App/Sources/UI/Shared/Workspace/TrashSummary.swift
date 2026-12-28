@@ -73,7 +73,7 @@ extension Workspace {
         attempt {
             try await item.restore(store)
             let project = try await item.landing(store)
-            self.say("已恢复到 \(project?.shownName ?? "")", link: project.map { .project($0.id) })
+            self.say("已恢复到 \(project?.shownName ?? "")", next: project.map { .go(.project($0.id)) })
         }
     }
     func purge(_ item: TrashItem) { perform { try await item.purge($0) } }

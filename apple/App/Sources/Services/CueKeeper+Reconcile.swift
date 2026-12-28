@@ -27,8 +27,8 @@ extension CueKeeper {
             let store = self.store
             let (profile, waiting) = try store.snapshot { (try $0.cueProfile() ?? CueProfile(), try $0.cueMessagesToDeliver()) }.value
             await follow(BrainSettings(profile, detour))
-            if let shift, shift.turn == nil, try await outworn(shift) || brainSettings?.needsNewBrain(for: BrainSettings(profile, detour)) == true {
-                Self.log.notice("Cue 换个班次（\(shift.retiring ? "这个大脑不能接着用" : "重点或设置变了", privacy: .public)）")
+            if let shift, shift.turn == nil, shift.retiring || brainSettings?.needsNewBrain(for: BrainSettings(profile, detour)) == true {
+                Self.log.notice("Cue 换个班次（\(shift.retiring ? "这个大脑不能接着用" : "设置变了", privacy: .public)）")
                 await retire(shift)
                 await startShift()
                 input.yield(.kick)
@@ -82,6 +82,7 @@ extension CueKeeper {
             var deadlines: [Date] = []
             if let next = try await store.nextCueSchedule(after: now) { deadlines.append(next) }
             if let stall = try await store.nextCueStall(after: now) { deadlines.append(stall) }
+            if let turn = try await store.nextCueTurn(after: now) { deadlines.append(turn) }
 
             if stuck, let held = setback {
                 guard let at = held.retryAt, now >= at, held.wake != .message else {
@@ -164,14 +165,9 @@ extension CueKeeper {
         if kept != setbacks { setbacks = kept }
     }
 
-    private func outworn(_ shift: Shift) async throws -> Bool {
-        if shift.retiring { return true }
-        return try await store.cueMemory(pinned: true).map(\.id) != shift.pinned
-    }
-
     /// 把你的话插给以为在跑的那一轮（唯一的插话路径）。那一轮可能正好收尾、由下一轮接走：
     /// 哪一轮接走只按大脑报的 `TurnEvent.received`，接走你的话（`delivering`）的那一轮才回答你。
-    /// 重点不经这里：一轮中途插规矩，模型会回应那句插话、盖掉这一轮给你的回复；规矩只在换班次时随系统提示生效（`outworn`）。
+    /// 改了的记忆不经这里：一轮中途插规矩，模型会回应那句插话、盖掉这一轮给你的回复；下一次醒来再带上新的一份（`wakeUp`）。
     /// 插不进去按大脑出了问题处理（`hand`）。
     private func interject(_ text: String, images: [MessageImage], delivering ids: [UUID]) async throws {
         guard try await hand(text, images: images, id: UUID(), delivering: ids) else { return }

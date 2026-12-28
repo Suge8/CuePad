@@ -104,6 +104,7 @@ struct BoardColumn: View {
                     Color.clear.frame(height: 0)
                 case .work(let work):
                     card(work.item, flight: work.id).boardDraggable(.task(work.item.id), flight: work.id, session: work.item.agent?.state.sessionID)
+                        .zIndex(workspace.lineup.movers.contains(work.id) ? 1 : 0)
                 }
             }
             if board.advancing.isEmpty { empty("拖一件待办到这里开始") }
@@ -229,7 +230,7 @@ private enum AdvancingSlot: Identifiable {
         }
     }
 
-    static func slots(_ groups: [Workspace.Attention]) -> [AdvancingSlot] {
+    static func slots(_ groups: [BoardPulse.Attention]) -> [AdvancingSlot] {
         groups.enumerated().flatMap { offset, group -> [AdvancingSlot] in
             let gap = offset > 0 && !(group.pinned && groups[offset - 1].pinned)
             return (gap ? [.gap(pinned: group.pinned, group.tier)] : []) + group.work.map(AdvancingSlot.work)

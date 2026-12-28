@@ -46,6 +46,7 @@ final class CueOpening {
     @ObservationIgnored private var began = false
     @ObservationIgnored private var skyDrawn = false
     @ObservationIgnored private var waiting: CheckedContinuation<Void, Never>?
+    @ObservationIgnored private var curtain: OpeningCurtain?
 
     func drewSky() {
         skyDrawn = true
@@ -63,15 +64,17 @@ final class CueOpening {
         guard !began else { return }
         began = true
         if Motion.reduced { phase = .open }
-        let up = RelayFlight.up(in: root), stage = OpeningDoor.Stage(in: root.bounds, scale: scale, up: up), paint = OpeningLight.Paint.launch
+        let up = root.up, stage = OpeningDoor.Stage(in: root.bounds, scale: scale, up: up), paint = OpeningLight.Paint.launch
         let curtain = OpeningCurtain(
             root: root, world: world, ink: ink, cue: Self.standing(scale: scale), stage: stage, mark: OpeningLight.still(paint), up: up, breathes: !Motion.reduced)
+        self.curtain = curtain
         let pixels = (ink: OpeningDoor.pixel(OpeningDoor.rgb(ink)), edge: OpeningDoor.pixel(OpeningDoor.rgb(edge)))
         // 在外面开：放进下面那个 Task 里再开，调试版一启动就崩在任务分配器上（"freed pointer was not the last allocation"，Swift 6.4）。
         let motion = Motion.reduced ? nil : (
             light: Task.detached { OpeningLight(grid: stage.grid, paint: paint).frames(scale: scale) },
             veils: Task.detached { OpeningDoor.veil(on: stage.grid, from: stage.heart, ink: pixels.ink, edge: pixels.edge) })
         Task {
+            defer { self.curtain = nil }
             let clock = ContinuousClock(), deadline = clock.now + OpeningDoor.patience
             guard let motion else {
                 await sky(by: deadline)
@@ -81,18 +84,25 @@ final class CueOpening {
             curtain.glow(await motion.light.value)
             try? await clock.sleep(for: .seconds(OpeningLight.sweep))
             await sky(by: deadline)
+            let veils = await motion.veils.value
             await NextFrame.drawn()
-            let landing = Self.landing(in: window, root: root)
-            let door = OpeningDoor(bounds: root.bounds, start: stage.cue, up: up, landing: landing)
+            let landing = Self.landing(in: window, under: curtain), scale = scale * curtain.zoom
+            let door = OpeningDoor(start: stage.cue, up: up, landing: landing)
             let reach = landing.map { max(1, $0.frame.width / stage.cue.width) } ?? 1
             let jump = Self.figure(.resting, pose: CueLine.leap, side: stage.cue.width, scale: scale * reach, palette: palette)
             let land = landing.map { Self.figure($0.beat, side: $0.frame.width, scale: scale, palette: palette) }
             phase = .opening(landing: landing?.spot, beat: landing?.beat)
-            await curtain.open(door, veils: await motion.veils.value, jump: jump, land: land)
+            await curtain.open(door, veils: veils, jump: jump, land: land)
             phase = .open
             await NextFrame.drawn()
             curtain.remove()
         }
+    }
+
+    /// 窗口改了大小。门还合着就跟着铺满；门已经开了，落点与镜头都按原来的窗口排好、交给了渲染服务，当场收场，不让 Cue 落错地方。
+    fileprivate func follow(_ root: CALayer) {
+        guard let curtain, curtain.root === root, !curtain.fills else { return }
+        if case .opening = current { curtain.remove() } else { curtain.fill() }
     }
 
     private func sky(by deadline: ContinuousClock.Instant) async {
@@ -107,10 +117,10 @@ final class CueOpening {
     }
 
     /// 落在哪：云上的 Cue 在就落它身上，否则落进看得见的那个头像。
-    private static func landing(in window: AnyObject, root: CALayer) -> OpeningDoor.Landing? {
+    private static func landing(in window: AnyObject, under curtain: OpeningCurtain) -> OpeningDoor.Landing? {
         let spots = RelayAnchorView.all(in: window).compactMap { anchor -> OpeningDoor.Landing? in
-            guard case .cue(let spot, let beat) = anchor.role, let frame = anchor.frame(in: root) else { return nil }
-            return OpeningDoor.Landing(spot: spot, beat: beat, frame: frame)
+            guard case .cue(let spot, let beat) = anchor.role, let frame = anchor.frame(in: curtain.root) else { return nil }
+            return OpeningDoor.Landing(spot: spot, beat: beat, frame: curtain.convert(frame))
         }
         return spots.max { $0.spot.rawValue < $1.spot.rawValue }
     }
@@ -148,6 +158,11 @@ private struct OpeningProbe {
         var palette = Palette(dark: false)
 
         #if os(iOS)
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            if let window { CueOpening.shared.follow(window.layer) }
+        }
+
         override func didMoveToWindow() {
             super.didMoveToWindow()
             guard let window else { return }
@@ -157,6 +172,11 @@ private struct OpeningProbe {
                 palette: palette)
         }
         #else
+        override func layout() {
+            super.layout()
+            if let window, let root = FlightAnchor.rootLayer(of: window) { CueOpening.shared.follow(root) }
+        }
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             guard let window, let root = FlightAnchor.rootLayer(of: window) else { return }

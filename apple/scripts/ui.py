@@ -24,7 +24,7 @@ mac 的命令同名，差别：
   预览那头就成了按住不放；drag 有间隔，没这回事
   tap、drag、key 认 --rec 片.mov（从动作前录 4 秒，打印动作在片里投出的时刻）与 --front
   每个动作印出 bcu 的结论行：worked 是有证据，unverified 是投了、读不到证据，看界面再定，别重做。
-  默认在后台投，不动用户的键盘与指针。--front 占前台（apple/scripts/AGENTS.md「占前台」），只有这两样要它：
+  默认在后台投：窗口用户看不见，也不动他的键盘与指针。--front 占前台（apple/scripts/AGENTS.md「占前台」），只有这两样要它：
   菜单快捷键（⌘⌥←：后台按下去是 unverified、块没挪）；实例不在前台时的拖放。带 --front 的 drag 先把指针停到起点再按下：
   胶囊的把手靠指针进出事件锁住窗口，没悬停就按下，拖走的是整扇窗口。
   系统拖放只验得到拖起、悬停、落点亮起：合成的松手结束不了它（macOS 27.3，只有一对 AppKit 拖放视图的窗口同样），拖着的用 key esc 收掉。
@@ -211,9 +211,14 @@ def act(pid, step, state=None, front=False, rec=None):
 
 def mac(pid, cmd, args, opts, front):
     rec = opts.get("rec")
+
+    def aim(x, y):
+        """占前台时先停在那一点：实例到了前台，窗口才升上来（DebugDesktop），没升上来就按下点到的是用户的窗口。"""
+        return [{"action": "moveMouse", "x": x, "y": y}, {"action": "wait", "ms": 300}] if front else []
+
     if cmd == "tap" and re.fullmatch(r"\d+,\d+", args[0]):
         x, y = map(int, args[0].split(","))
-        act(pid, [{"action": "click", "x": x, "y": y}], observe(pid)[0], front, rec)
+        act(pid, [*aim(x, y), {"action": "click", "x": x, "y": y}], observe(pid)[0], front, rec)
     elif cmd == "tap":
         find = {"name": args[0], **({"role": opts["type"]} if "type" in opts else {}), **({"nth": int(opts["nth"])} if "nth" in opts else {})}
         act(pid, [{"action": "click", "find": find}], None, front, rec)
@@ -221,8 +226,7 @@ def mac(pid, cmd, args, opts, front):
         start, end = ([int(v) for v in a.split(",")] for a in args[:2])
         points = int(args[2]) if len(args) > 2 else 6
         path = [[round(start[i] + (end[i] - start[i]) * step / points) for i in (0, 1)] for step in range(points + 1)]
-        hover = [{"action": "moveMouse", "x": start[0], "y": start[1]}, {"action": "wait", "ms": 300}] if front else []
-        act(pid, [*hover, {"action": "drag", "path": path}], observe(pid)[0], front, rec)
+        act(pid, [*aim(*start), {"action": "drag", "path": path}], observe(pid)[0], front, rec)
     elif cmd in ("type", "key"):
         state, _, focused, window = observe(pid)
         if cmd == "type" and not focused:

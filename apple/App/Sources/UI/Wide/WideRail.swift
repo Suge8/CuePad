@@ -6,7 +6,6 @@ struct WideRail: View {
     let shown: Bool
     let sizes: WideMetrics
     @Environment(Workspace.self) private var workspace
-    @Environment(AppServices.self) private var services
 
     var body: some View {
         rows
@@ -30,7 +29,7 @@ struct WideRail: View {
             RailTopTools(sizes: sizes, floating: false)
             #endif
             RailHome()
-            RailSessions(data: services.sessionFeed.rail, marked: marked, page: page) { session, opening in
+            RailSessions(marked: marked, page: page) { session, opening in
                 workspace.openSession(session.id, sessionID: session.sessionID, in: opening == .beside ? .aside : .main)
             }
             RailTools()

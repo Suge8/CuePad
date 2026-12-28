@@ -27,7 +27,7 @@ public final class GrokRuntime: AgentRuntime {
         host = ACPHost(.grok, bridge: bridge, brief: brief, timing: timing, launching: { _ in
             let grok = try await launchable()
             return ACPHost.Launching(executable: grok.executable, environment: grok.environment, dialect: GrokDialect(), meta: ["rules": .string(brief.text)])
-        }, sessionFile: { cwd, id in Self.sessionFile(in: home, cwd: cwd.path, id: id) })
+        }, sessionFile: { cwd, id, _ in Self.sessionFile(in: home, cwd: cwd.path, id: id) })
     }
 
     public func start() throws { host.start() }

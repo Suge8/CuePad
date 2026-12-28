@@ -192,7 +192,7 @@ private struct CueRecall: View {
         let lines = recent ?? []
         Button(action: open) {
             VStack(alignment: .leading, spacing: Spacing.glyph) {
-                Text("刚保存").font(Typography.label).foregroundStyle(palette.ink3)
+                Text("最近记住").font(Typography.label).foregroundStyle(palette.ink3)
                 ForEach(0..<Self.shown, id: \.self) { index in
                     RecallLine(line: lines.indices.contains(index) ? lines[index] : nil)
                 }
@@ -208,7 +208,7 @@ private struct CueRecall: View {
         .hoverRoomTaken(Self.room)
         .observing(services.store, into: $recent, onError: workspace.fail) { try $0.recentCueMemory(limit: Self.shown) }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Dotted([String(localized: "刚保存")] + lines.map(\.text)).spoken)
+        .accessibilityLabel(Dotted([String(localized: "最近记住")] + lines.map(\.text)).spoken)
         .accessibilityAddTraits(.isButton)
     }
 }
@@ -223,11 +223,7 @@ private struct RecallLine: View {
                 .font(Typography.body).foregroundStyle(palette.ink).lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let line {
-                HStack(spacing: Spacing.hair) {
-                    if line.pinned { Image(.pin).font(Glyph.mark).foregroundStyle(palette.signature) }
-                    Text(DateLabel.short(line.createdAt))
-                }
-                .font(Typography.meta).foregroundStyle(palette.ink3).fixedSize()
+                Text(DateLabel.short(line.createdAt)).font(Typography.meta).foregroundStyle(palette.ink3).fixedSize()
             }
         }
     }

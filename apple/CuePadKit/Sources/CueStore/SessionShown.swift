@@ -94,7 +94,7 @@ extension SessionShown {
   ) {
     let delivery = talk.latest
     let cue = duty?.name
-    let yours = session.asksYou(duty) || session.awaitsReply(duty), state = yours ? session.state : session.runtimeState
+    let yours = session.waitsForYou(duty), state = yours ? session.state : session.runtimeState
     let own = SessionClock.reading(state, stateSince: session.stateSince, busySince: session.busySince)
     let busy = state.isWorking || state == .known(.waitingForUser)
     var reported = session.leaving && state == .known(.waitingForUser) ? .idle : Self.status(of: state, failure: session.failure?.known)
@@ -163,6 +163,9 @@ extension SessionState {
 
   /// 停下来留给你的（歇下的、出错的、被打断的；`CueTally.replies`）：启用了 Cue 才有。同样不看它的 Mac 在不在。
   public func awaitsReply(_ cue: CueDuty?) -> Bool { state.known.map(Self.leftStops.contains) == true && !leaving && cue?.leftToYou(self) == true }
+
+  /// 停在这一刻等着他：问他的，或留给他回的。
+  public func waitsForYou(_ cue: CueDuty?) -> Bool { asksYou(cue) || awaitsReply(cue) }
 
   /// 它的 Mac 没了音信之后的样子（在线记录到期）：灵动岛按它算到点变成什么，和到点重读是同一个推导。
   public var lapsed: SessionState {

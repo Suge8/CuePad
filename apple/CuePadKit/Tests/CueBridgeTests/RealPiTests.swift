@@ -64,7 +64,7 @@ struct RealPiTests {
         }
     }
 
-    /// Pi 只在起进程时读 models.json，/reload 也不重读：会话开着时新出的模型，选了当场就换得过去，不用重启它。
+    /// Pi 起进程时读 models.json：会话开着时新出的模型，选了当场就换得过去，不用重启它、不用先 /reload。
     @Test func aModelAddedWhileTheSessionIsOpenCanBeChosenRightAway() async throws {
         try await withRig { pi, bridge, s in
             let file = pi.paths.agentDirectory.appending(path: "models.json")

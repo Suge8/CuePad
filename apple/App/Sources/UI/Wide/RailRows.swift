@@ -61,7 +61,7 @@ struct RailHome: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let cue = workspace.cue, moving = cue.tally.moving
+        let cue = workspace.cue, moving = workspace.lineup.moving
         HStack(spacing: Spacing.item) {
             tile(Text(verbatim: cue.name), selected: workspace.cueVisible) { workspace.toggleCue() } content: {
                 CueAvatar(cue.beat, size: .card, plate: false, cue: cue).relaySpot(cue: workspace.cueVisible ? nil : .entry)
@@ -74,7 +74,7 @@ struct RailHome: View {
                     .overlay(alignment: .topTrailing) {
                         if moving > 0 {
                             Text(moving, format: .number).font(Typography.captionBold)
-                                .foregroundStyle(TaskBoard.Column.advancing.countInk(palette))
+                                .foregroundStyle(TaskBoard.Column.advancing.countInk(palette)).counting(moving)
                                 .padding(Spacing.group)
                         }
                     }
@@ -113,10 +113,9 @@ private struct TileSurface: ViewModifier {
     }
 }
 
-/// 外层（`WideRail`）随窗口的摆法每变一次就重算一遍，给的动作（`open`）每次都是新的闭包：只比数据，不然整条会话条跟着重算。
+/// 外层（`WideRail`）随窗口的摆法每变一次就重算一遍，给的动作（`open`）每次都是新的闭包：只比给的数据，不然整条会话条跟着重算；各行自己读 `Lineup`。
 /// 动作在各调用处是固定的（只经工作区开会话），不参与比较。
 struct RailSessions: View, Equatable {
-    let data: SessionRailData
     let marked: Set<String>
     /// 窗口里看得见的那一页（`WideRail.page`）：它那一行垫底。手机的侧栏盖着页，不给（在哪一格看底栏）。
     let page: Route?
@@ -132,7 +131,7 @@ struct RailSessions: View, Equatable {
     @State private var trips = RailTrips()
 
     nonisolated static func == (a: Self, b: Self) -> Bool {
-        a.data == b.data && a.marked == b.marked && a.page == b.page && a.waitingCap == b.waitingCap
+        a.marked == b.marked && a.page == b.page && a.waitingCap == b.waitingCap
     }
 
     private var expanded: Set<UUID> { services.settings.railOpenProjects }
@@ -152,19 +151,19 @@ struct RailSessions: View, Equatable {
     }
 
     var body: some View {
-        let rows = SessionRailRows(data, pulse: workspace.pulse, at: workspace.services.speech)
+        let rows = workspace.railRows
         let byProject = rows.byProject
         let cards = rows.waitCards
-        let cap = waitingCap.flatMap { cards.count > $0 + 1 ? $0 : nil }
+        let cap = waitingCap.flatMap { cards.count > $0 + 1 ? $0 : nil }, out = waitingUnfolded ? cards.count : cap ?? cards.count
         let motion = Motion.nudge
         ScrollView {
             VStack(spacing: Spacing.block) {
                 if !rows.waiting.isEmpty {
                     // 浮着的那一条里卡没有投影，挨得近了连成一片
                     VStack(spacing: afloat ? Spacing.item : Spacing.tight) {
-                        SectionHeader(Dotted(TaskBoard.Column.waiting.title), level: .rail, count: data.waitingCount, countInk: TaskBoard.Column.waiting.countInk(palette))
+                        SectionHeader(Dotted(TaskBoard.Column.waiting.title), level: .rail, count: workspace.lineup.rail.waitingCount, countInk: TaskBoard.Column.waiting.countInk(palette))
                             .railGroupHeader()
-                        ForEach(cards.prefix(waitingUnfolded ? .max : cap ?? .max)) { cell($0) }
+                        ForEach(cards.prefix(out)) { cell($0) }
                         if let cap {
                             RailFold(icon: waitingUnfolded ? .collapse : .expand, title: waitingUnfolded ? Text("收起") : Text("其他等你的"), count: waitingUnfolded ? nil : cards.count - cap, lead: Chrome.icon) {
                                 withAnimation(motion) { waitingUnfolded.toggle() }
@@ -177,8 +176,11 @@ struct RailSessions: View, Equatable {
                     projectsHeader
                     ForEach(shownProjects(running: byProject)) { project in
                         let sessions = byProject[project.id] ?? []
-                        projectRow(project, running: sessions.count { $0.pulse.isRunning })
-                        if expanded.contains(project.id) { RailProjectSessions(project: project.id, waiting: Set(rows.waiting.map(\.id)), marked: marked, open: open) }
+                        VStack(spacing: Spacing.hair) {
+                            projectRow(project, running: sessions.count { $0.pulse.isRunning })
+                            if expanded.contains(project.id) { RailProjectSessions(project: project.id, waiting: Set(rows.waiting.map(\.id)), marked: marked, open: open) }
+                        }
+                        .modifier(RailGroupMoves(project: project.id))
                     }
                 }
             }
@@ -186,7 +188,6 @@ struct RailSessions: View, Equatable {
             .padding(.horizontal, RowMetrics.bleed)
             .safeAreaPadding(.bottom, Chrome.fade)
             .animation(motion, value: expanded)
-            .animation(motion, value: rows.waiting.map(\.id))
         }
         .scrollIndicators(.hidden)
         .fades(.bottom)
@@ -194,12 +195,14 @@ struct RailSessions: View, Equatable {
         .onChange(of: cards) { old, new in
             let stays = Set(new.map(\.id))
             trips.left(old.filter { !stays.contains($0.id) }) { services.stage.lights[$0] != nil }
+            let were = Set(old.map(\.id))
+            trips.came(new.prefix(out).filter { !were.contains($0.id) })
         }
         .onChange(of: page) { _, route in
             if case .project(let id)? = route, !expanded.contains(id) { expand { $0.insert(id) } }
         }
         .onChange(of: marked) { old, new in
-            let opened = new.subtracting(old).subtracting(SessionRailRows(data, pulse: workspace.pulse, at: workspace.services.speech).waiting.map(\.id))
+            let opened = new.subtracting(old).subtracting(workspace.railRows.waiting.map(\.id))
             guard !opened.isEmpty else { return }
             let store = services.store
             workspace.attempt {
@@ -219,7 +222,7 @@ struct RailSessions: View, Equatable {
     private static let projectCap = 7
 
     private func shownProjects(running: [UUID: [SessionRailRows.Item]]) -> [Project] {
-        let all = workspace.catalog?.projects ?? []
+        let all = workspace.lineup.projects ?? []
         func kept(_ project: Project) -> Bool {
             running[project.id] != nil || project.isPinned || expanded.contains(project.id) || page == .project(project.id)
         }
@@ -238,7 +241,7 @@ struct RailSessions: View, Equatable {
                 Text("项目").emphasis(selected ? .bold : nil).foregroundStyle(selected ? palette.ink : palette.ink3).lineLimit(1)
                 // 触屏上行尾那一列是展开钮，个数挨着标题、同"等你"一个写法；Mac 上行尾是一列数，个数排进那一列
                 if !RailInput.touch { Spacer(minLength: 0) }
-                Text(workspace.catalog?.projects.count ?? 0, format: .number).foregroundStyle(palette.ink3)
+                Text(workspace.lineup.projects?.count ?? 0, format: .number).foregroundStyle(palette.ink3)
                 if RailInput.touch { Spacer(minLength: 0) }
             }
             .font(Typography.railHead)
@@ -261,6 +264,41 @@ struct RailSessions: View, Equatable {
             relist()
             workspace.openNewSession(in: project.id)
         }
+    }
+}
+
+/// 项目换了位：整组垫着毛玻璃一起走，让路的先变淡，字不叠着字
+private struct RailGroupMoves: ViewModifier {
+    let project: UUID
+    @Environment(Workspace.self) private var workspace
+
+    func body(content: Content) -> some View {
+        let move = workspace.lineup.projectMove, moves = move.projects.contains(project)
+        content.modifier(RailGroupTurn(turn: Double(move.turn), moves: moves)).zIndex(moves ? 1 : 0)
+    }
+}
+
+/// 淡下去、亮回来都由换位走到几成算出来，走到头就是原样。先变淡、走完再变回来的那版是两段动画，后一段打断前一段时偶尔丢掉，有一组就一直淡着。
+private struct RailGroupTurn: ViewModifier, Animatable {
+    /// 第几回换位，两回之间是走到几成
+    var turn: Double
+    let moves: Bool
+
+    var animatableData: Double {
+        get { turn }
+        set { turn = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        let along = turn - turn.rounded(.down), away = max(0, min(along / 0.15, (1 - along) / 0.3, 1))
+        content
+            .background {
+                if moves, away > 0 {
+                    RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(.thickMaterial).padding(.horizontal, -RowMetrics.bleed).opacity(away).transition(.identity)
+                }
+            }
+            .geometryGroup()
+            .opacity(moves ? 1 : 1 - 0.82 * away)
     }
 }
 

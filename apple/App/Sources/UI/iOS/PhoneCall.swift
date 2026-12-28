@@ -129,19 +129,19 @@ struct PhoneVoiceEndings: View {
         Color.clear.onChange(of: workspace.phoneVoiceEnding) { _, ending in
             switch ending {
             case .failed(let issue):
-                workspace.say(issue.message, tone: .failure, action: issue.recovery.map(recovery))
+                workspace.say(issue.message, tone: .failure, next: issue.recovery.map { .act(recovery($0)) })
             case .unsent:
-                workspace.say("通话中有话未送达 Cue", tone: .failure, action: Workspace.NoticeAction(title: String(localized: "查看")) { workspace in
+                workspace.say("通话中有话未送达 Cue", tone: .failure, next: .act(Workspace.NoticeAction(title: String(localized: "查看"), icon: .looked) { workspace in
                     workspace.show(.cue)
                     workspace.voiceDetails = .unanchored
-                })
+                }))
             case nil: break
             }
         }
     }
 
     private func recovery(_ action: VoiceAction) -> Workspace.NoticeAction {
-        Workspace.NoticeAction(title: String(localized: action.title)) { workspace in
+        Workspace.NoticeAction(title: String(localized: action.title), icon: action.icon) { workspace in
             if case .start = action {
                 workspace.show(.cue)
                 workspace.callCue()

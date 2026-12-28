@@ -52,7 +52,7 @@ extension MCPTests {
         complete: true, account: ModelAccount(kind: .oauth, scope: "max-1", name: "Max")),
       host: "mac-a")
     try CueHealth(phase: .running, shiftStartedAt: .now, runtime: .pi, lastFailure: .init(at: .now, text: "429 rate limited")).write(library: sandbox.directory)
-    try await store.noteCueLine("改数据库结构前先问我", source: .you, pinned: true)
+    try await store.noteCueLine("改数据库结构前先问我", source: .you)
     try await store.noteCueLine("发布脚本在 scripts/release.sh", source: .cue)
     let folder = sandbox.directory.appending(path: "site").path
     try await store.setDirectory(folder, for: try await sandbox.project("官网").id)
@@ -61,7 +61,7 @@ extension MCPTests {
       let overview = try await server.call("setup", ["action": "look"])
       for expected in [
         "大脑：Pi · 默认（anthropic/claude-opus-5-5）", "在「工作室」", "健康：值班中", "429 rate limited", "codex 用不了：未登录",
-        "- claude 能用", "anthropic「Max」（吃紧） 5 小时 已过重置时间，等新的观测；本周 已用 86%", "卡着", "记忆 2 条（重点 1 条）",
+        "- claude 能用", "anthropic「Max」（吃紧） 5 小时 已过重置时间，等新的观测；本周 已用 86%", "卡着", "记忆 2 条",
         "官网（\(folder)）",
       ] {
         #expect(overview.contains(expected), "\(expected) 不在：\n\(overview)")
