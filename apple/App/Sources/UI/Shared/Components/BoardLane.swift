@@ -28,7 +28,7 @@ struct LaneAdd {
 
     static func archive(in workspace: Workspace) -> LaneAdd {
         let scope = workspace.catalog?.project(workspace.scopedProject)?.shownName
-        return LaneAdd(title: scope.map { "归档「\($0)」做完的（置顶的留着）" } ?? "全部归档做完的（置顶的留着）", icon: .archive) {
+        return LaneAdd(title: scope.map { "归档「\($0)」已完成的（保留置顶）" } ?? "归档全部已完成（保留置顶）", icon: .archive) {
             workspace.attempt { try await workspace.archiveCompletedTasks() }
         }
     }

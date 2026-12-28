@@ -168,7 +168,7 @@ final class AppServices {
         let store = try CueStore(location: location, timing: mac.timing, host: mac.hostID)
         try Self.launch(store, on: mac.hostID, bridge: mac.bridge)
         self.store = store
-        settings = AppSettings(defaults: defaults)
+        settings = AppSettings(defaults: defaults, soundsByDefault: location.touchesRealWorld)
         store.remote.allow(settings.remoteControl)
         self.location = location
         diagnostics = Diagnostics(directory: location.directory.appending(path: "Diagnostics", directoryHint: .isDirectory))
@@ -210,7 +210,7 @@ final class AppServices {
     ) throws {
         let store = try CueStore(location: location, timing: timing)
         self.store = store
-        settings = AppSettings(defaults: defaults)
+        settings = AppSettings(defaults: defaults, soundsByDefault: location.touchesRealWorld)
         self.location = location
         diagnostics = Diagnostics(directory: location.directory.appending(path: "Diagnostics", directoryHint: .isDirectory))
         let (engine, status) = Self.makeSync(sync, store: store, location: location)

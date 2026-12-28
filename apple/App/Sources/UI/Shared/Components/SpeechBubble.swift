@@ -35,7 +35,7 @@ struct SpeechBubble: View {
                 placed { palette in
                     VStack(alignment: .trailing, spacing: Spacing.tight) {
                         Text(verbatim: reason)
-                        Button("再说一次…") { confirmingAgain = true }.buttonStyle(PressStyle(.inline))
+                        Button("重发…") { confirmingAgain = true }.buttonStyle(PressStyle(.inline))
                     }
                     .font(Typography.caption).foregroundStyle(palette.ink3)
                 }
@@ -44,7 +44,7 @@ struct SpeechBubble: View {
             } else if trip == .sending, !services.speech.reaches(said.host) {
                 placed { heldLine(services.syncing.state.status, $0) }
             } else if trip.inTransit, case .cue(_, let host?) = said, services.speech.knowsAsleep(host) {
-                placed { held(String(localized: "那台 Mac 没开：这句先留着，它一开就自动送到"), $0) }
+                placed { held(String(localized: "那台 Mac 离线，消息会在它上线后自动送达"), $0) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -52,8 +52,8 @@ struct SpeechBubble: View {
         .gapBar(acts == .bar ? actions(trip) : nil)
         #endif
         .transition(.entry)
-        .dialog("再说一次？", isPresented: $confirmingAgain, message: "上一句可能已经执行，再说一次可能让 Agent 重复操作。原请求会保留。", buttons: [
-            DialogButton(title: "再说一次") { workspace.sayAgain(said, restoringInto: box) },
+        .dialog("要重发吗？", isPresented: $confirmingAgain, message: "上一条可能已经执行，重发可能让 Agent 重复操作。原消息会保留。", buttons: [
+            DialogButton(title: "重发") { workspace.sayAgain(said, restoringInto: box) },
         ])
     }
 

@@ -35,7 +35,7 @@ final class StatusItemController: NSObject {
         button.attributedTitle = count > 0
             ? NSAttributedString(string: "\(count)", attributes: [.font: Typography.menuBarCount])
             : NSAttributedString()
-        button.setAccessibilityValue(count > 0 ? String(localized: "\(count) 件要你管") : nil)
+        button.setAccessibilityValue(count > 0 ? String(localized: "\(count) 件等你") : nil)
     }
 
     private static let cue = image(.cue)

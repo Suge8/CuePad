@@ -72,9 +72,12 @@ public enum AlertKind: String, Sendable, CaseIterable {
 public enum AlertTone: String, Sendable {
   case ask, done
 
-  /// "音效"开关：App 的设置与手机的通知扩展读同一个键、同一个默认值
+  /// "音效"开关：App 的设置与手机的通知扩展读同一个键。没设过时，碰真实世界的才出声（`LibraryLocation.touchesRealWorld`），推送只到真机上，总是出声
   public static let enabledKey = "sounds"
-  public static func enabled(in defaults: UserDefaults?) -> Bool { defaults?.object(forKey: enabledKey) as? Bool ?? true }
+  public static func enabled(in defaults: UserDefaults?, byDefault: Bool) -> Bool {
+    guard let defaults, defaults.object(forKey: enabledKey) != nil else { return byDefault }
+    return defaults.bool(forKey: enabledKey)
+  }
 
   /// App 包里的那一声；通知带它，系统才不放默认音
   public var file: String { rawValue + ".caf" }

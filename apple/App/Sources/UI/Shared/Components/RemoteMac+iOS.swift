@@ -21,7 +21,7 @@ struct RemoteMacButton: View {
     private func menu(_ macs: [MacAgents]) -> some View {
         Menu {
             if macs.count > 1 {
-                Section("连这台 Mac") {
+                Section("连接到") {
                     ForEach(macs, id: \.hostID) { mac in Button(mac.shownName) { Task { await workspace.operate(on: mac.hostID) } } }
                 }
                 Menu(LocalizedStringResource("重新选择 Mac", table: "Menu"), icon: .renew) {

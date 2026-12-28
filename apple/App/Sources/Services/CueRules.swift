@@ -18,14 +18,14 @@ nonisolated enum CuePresence: Equatable, Sendable {
         }
         if !digest.hostOnline && moment.hears(digest.hostID) { return .asleep }
         if digest.remoteOff, !moment.isLocal(digest.hostID) {
-            return .unreachable(String(localized: "「\(digest.hostName ?? MacAgents.unnamed)」关了手机遥控"))
+            return .unreachable(String(localized: "「\(digest.hostName ?? MacAgents.unnamed)」已关闭手机遥控"))
         }
         if case .unconfirmed(let reason) = trip { return .unconfirmed(reason) }
         if let trip, trip.inTransit { return .sending(trip == .sent ? .sent : .sending) }
         if !digest.hostOnline { return .unconfirmed(String(localized: "状态未确认")) }
         guard let state = digest.state else { return .idle }
         guard let work = state.runtimeState.known else { return .unconfirmed(String(localized: "状态未确认")) }
-        if work == .error { return .unreachable(state.detail ?? String(localized: "\(digest.name) 起不来了")) }
+        if work == .error { return .unreachable(state.detail ?? String(localized: "\(digest.name) 无法启动")) }
         return work.isWorking ? .working(work, detail: state.detail, step: state.step) : .idle
     }
 
@@ -50,8 +50,8 @@ nonisolated enum CuePresence: Equatable, Sendable {
 
     func line(host: String, ranBefore: Bool) -> String? {
         switch self {
-        case .disabled: ranBefore ? String(localized: "已停用") : String(localized: "还没启用")
-        case .asleep: String(localized: "「\(host)」没开")
+        case .disabled: ranBefore ? String(localized: "已停用") : String(localized: "未启用")
+        case .asleep: String(localized: "「\(host)」离线")
         case .unconfirmed(let reason): reason
         case .unreachable(let reason): reason
         case .idle, .sending, .working: nil
@@ -126,16 +126,16 @@ nonisolated struct CueDigest: Equatable, Sendable {
 
     private static func woke(_ row: CueMessage) -> String {
         switch row.wake! {
-        case .message: return String(localized: "在回你的话")
+        case .message: return String(localized: "正在回复你")
         case .idle: return String(localized: "例行查看")
         case .schedule: return String(localized: "定时到点")
         case .enabled: return String(localized: "刚启用")
         case .sessionActivity(let stirs):
             var seen = Set<String>()
             let sessions = stirs.filter { $0.session.map { seen.insert($0).inserted } ?? false }
-            guard let first = sessions.first else { return String(localized: "有一件做完了") }
+            guard let first = sessions.first else { return String(localized: "有任务完成") }
             let name = row.name(session: first.session!)
-            return sessions.count > 1 ? String(localized: "被 \(name) 等 \(sessions.count) 处叫醒") : String(localized: "被 \(name) 叫醒")
+            return sessions.count > 1 ? String(localized: "由 \(name) 等 \(sessions.count) 处触发") : String(localized: "由 \(name) 触发")
         }
     }
 

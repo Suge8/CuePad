@@ -99,7 +99,7 @@ struct DeliverableTile: View {
         }
         .buttonStyle(PressStyle(.card))
         .accessibilityLabel(Dotted(String(localized: "预览：\(label)"), kind).spoken)
-        .accessibilityHint(file == nil ? "从 iCloud 取来" : "全屏查看")
+        .accessibilityHint(file == nil ? "从 iCloud 下载" : "全屏查看")
         #if os(macOS)
         .help(label)
         #endif

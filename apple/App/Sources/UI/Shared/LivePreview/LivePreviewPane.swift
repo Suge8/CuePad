@@ -92,7 +92,7 @@ struct LivePreviewPane: View {
             .padding(.top, framed ? 0 : Chrome.band)
             .overlay {
                 if preview.phase == .stopped {
-                    LiveStopped(text: trouble?.title ?? "服务停了，等它回来", message: trouble?.message) { LiveTroubleAction(trouble: trouble, preview: preview) }
+                    LiveStopped(text: trouble?.title ?? "已停止，等待恢复", message: trouble?.message) { LiveTroubleAction(trouble: trouble, preview: preview) }
                 }
             }
             .frame(width: width, height: height)
@@ -136,7 +136,7 @@ private struct LivePageAsks: ViewModifier {
         let text = Binding { preview.asks.first?.text ?? "" } set: { if !preview.asks.isEmpty { preview.asks[0].text = $0 } }
         let ok = DialogButton(title: "确定", role: ask?.kind == .alert ? .cancel : nil) { if let ask { preview.answer(ask.id, ask.kind == .prompt ? text.wrappedValue : "") } }
         content.dialog("\(ask?.origin ?? "") 上的网页说", isPresented: shown, message: ask.map { .verbatim($0.message) },
-                       field: ask?.kind == .prompt ? DialogField(prompt: "填写回答", text: text) : nil, buttons: [ok])
+                       field: ask?.kind == .prompt ? DialogField(prompt: "输入回答", text: text) : nil, buttons: [ok])
     }
 }
 
@@ -200,20 +200,20 @@ nonisolated enum LiveTrouble: Equatable, Sendable {
 
     var title: LocalizedStringResource {
         switch self {
-        case .starting: "等开发服务起来"
-        case .asking: "正在连 Mac"
+        case .starting: "等待服务启动"
+        case .asking: "正在连接 Mac"
         case .offline: "Mac 不在线"
-        case .noNetwork: "这台设备没联网，连不上 Mac"
-        case .relayDown: "连不上中转服务器，稍后再试"
+        case .noNetwork: "未联网，无法连接 Mac"
+        case .relayDown: "无法连接通话服务器，请稍后再试"
         case .relayUnsupported: "当前连接不支持预览，请更新手机和 Mac 上的 CuePad"
-        case .noICloud: "这台设备的 iCloud 不可用，连不上 Mac"
-        case .noWiFi: "没连 Wi-Fi"
+        case .noICloud: "iCloud 不可用，无法连接 Mac"
+        case .noWiFi: "未连接 Wi-Fi"
         case .apart: "和 Mac 不在同一个网络"
-        case .isolated: "连不上 Mac，这个 Wi-Fi 可能不让设备互相连接"
-        case .denied: "没有本地网络权限，看不到 Mac 上的网页"
-        case .gone: "服务停了，等它回来"
-        case .taken: "这个端口在这台设备上被占着"
-        case .doorFailed: "Mac 开不了预览的入口，稍后自动再试"
+        case .isolated: "无法连接 Mac，此 Wi-Fi 可能禁止设备互连"
+        case .denied: "没有本地网络权限，无法显示网页"
+        case .gone: "已停止，等待恢复"
+        case .taken: "这台设备上的端口已被占用"
+        case .doorFailed: "Mac 无法打开预览，稍后自动重试"
         }
     }
 
@@ -221,7 +221,7 @@ nonisolated enum LiveTrouble: Equatable, Sendable {
     /// 问不出去的那几种（`LiveRemote.unreached`）：原因没了就回到"正在连 Mac"
     var keepsFromAsking: Bool { [.noNetwork, .relayDown, .relayUnsupported, .noICloud].contains(self) }
 
-    var message: LocalizedStringResource? { reachesByRemote && self != .denied ? "用 UU 远程看 Mac 上的这一页" : nil }
+    var message: LocalizedStringResource? { reachesByRemote && self != .denied ? "可用 UU 远程查看这一页" : nil }
 }
 
 private struct LiveTroubleAction: View {
@@ -246,7 +246,7 @@ private struct LiveTroubleAction: View {
     #if os(iOS)
     @ViewBuilder private var buttons: some View {
         if trouble == .denied, let settings = URL(string: UIApplication.openSettingsURLString) {
-            Button("去设置") { UIApplication.shared.open(settings) }.buttonStyle(ControlButtonStyle(kind: .primary))
+            Button("打开设置") { UIApplication.shared.open(settings) }.buttonStyle(ControlButtonStyle(kind: .primary))
         }
         Button("在 Mac 上操作", icon: .remoteMac) {
             guard !opening else { return }

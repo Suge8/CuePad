@@ -63,8 +63,8 @@ enum ClaudeQuotaError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unreadable(let why): String(localized: "Claude Code 的登录状态没读出来：\(why)")
-        case .signedOut: String(localized: "Claude Code 没有登录")
+        case .unreadable(let why): String(localized: "Claude Code 的登录状态读取失败：\(why)")
+        case .signedOut: String(localized: "未登录 Claude Code")
         }
     }
 }

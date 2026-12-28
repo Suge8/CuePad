@@ -26,7 +26,7 @@ final class CardEditing {
         cardID = card.id
         let unsaved = workspace.unsavedBodies[card.id]
         if let found = unsaved, let base = found.base, card.body != base {
-            workspace.say(Dotted(String(localized: "这条在别处改过，没能保存的字接在了后面")), tone: .failure)
+            workspace.say(Dotted(String(localized: "内容已在别处修改，未保存的文字加在了末尾")), tone: .failure)
         }
         initialText = Self.initialText(card, titled: titled, unsaved: unsaved)
         text = initialText
@@ -99,7 +99,7 @@ enum SaveState: Equatable {
         case .idle: nil
         case .saving: String(localized: "保存中…")
         case .saved: String(localized: "已保存")
-        case .failed: String(localized: "没能保存")
+        case .failed: String(localized: "保存失败")
         }
     }
 }

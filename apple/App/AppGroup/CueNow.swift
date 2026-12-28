@@ -58,6 +58,9 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
             case resting
             case unconfirmed
             case done
+
+            /// 算在"几件工作中"里（`Tally.moving`）
+            var isMoving: Bool { self == .running || self == .delegating }
         }
 
         var id: String
@@ -87,10 +90,15 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
         var label: String? {
             switch status {
             case .failed(let failure): failure.label
-            case .interrupted: String(localized: "被打断")
-            default: stop == Self.silent ? String(localized: "已停下") : kind == .unconfirmed ? nil : kind.label
+            case .interrupted: String(localized: "已中断")
+            default: stop == Self.silent ? String(localized: "已停止") : kind == .unconfirmed ? nil : kind.label
             }
         }
+
+        /// 进行中的一行说的是哪件任务；等你的、做完的另有自己的叫法，不是
+        var task: UUID? { id.hasPrefix(Self.working) ? UUID(uuidString: String(id.dropFirst(Self.working.count))) : nil }
+        static func id(task: UUID) -> String { working + task.uuidString }
+        private static let working = "task/"
 
         var expiry: Date? { kind == .done ? since.addingTimeInterval(CueNow.doneWindow) : nil }
 
@@ -249,10 +257,10 @@ nonisolated extension CueNow.Item.Kind {
         case .asks: String(localized: "等你回答")
         case .reply: String(localized: "新回复")
         case .running: String(localized: "工作中")
-        case .delegating: String(localized: "等子代理")
-        case .resting: String(localized: "歇着")
+        case .delegating: String(localized: "等待子代理")
+        case .resting: String(localized: "空闲")
         case .unconfirmed: String(localized: "状态未确认")
-        case .done: String(localized: "做完")
+        case .done: String(localized: "已完成")
         }
     }
 
@@ -273,8 +281,8 @@ nonisolated extension CueNow.Item.Kind {
 nonisolated extension FailureKind {
     var label: String {
         switch self {
-        case .network: String(localized: "连不上")
-        case .quota: String(localized: "达到用量限制")
+        case .network: String(localized: "无法连接")
+        case .quota: String(localized: "已达额度上限")
         case .login: String(localized: "登录失效")
         case .other: String(localized: "出错")
         case .truncated: String(localized: "回答未完成")

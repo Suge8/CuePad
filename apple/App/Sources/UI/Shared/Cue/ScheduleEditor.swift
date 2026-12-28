@@ -7,7 +7,7 @@ struct ScheduleDraft: Equatable {
 
         var title: LocalizedStringResource {
             switch self {
-            case .once: "一次"
+            case .once: "仅一次"
             case .daily: "每天"
             case .weekly: "每周"
             case .monthly: "每月"
@@ -103,7 +103,7 @@ struct ScheduleEditor: View {
                     .foregroundStyle(palette.ink2).lineLimit(1)
                 Spacer(minLength: Spacing.item)
                 if let end {
-                    Button("不再定时", action: end).buttonStyle(PressStyle(.inline)).foregroundStyle(palette.failure)
+                    Button("取消定时", action: end).buttonStyle(PressStyle(.inline)).foregroundStyle(palette.failure)
                 }
             }
             .font(BubbleMetrics.meta)
@@ -118,7 +118,7 @@ struct ScheduleEditor: View {
         case .once:
             DatePicker("日期", selection: $draft.date, in: Date.now..., displayedComponents: .date)
         case .monthly:
-            Picker("每月几号", selection: $draft.monthDay) {
+            Picker("每月日期", selection: $draft.monthDay) {
                 ForEach(1...31, id: \.self) { Text("\($0) 号").tag($0) }
             }
             .pickerStyle(.menu)
@@ -189,9 +189,9 @@ struct ScheduleStrip: View {
                     }
                 }
                 Spacer(minLength: Spacing.tight)
-                Button { draft = ScheduleDraft(line) } label: { Text("改").chip(size: .compact) }
+                Button { draft = ScheduleDraft(line) } label: { Text("编辑").chip(size: .compact) }
                 .buttonStyle(PressStyle())
-                .accessibilityLabel("改定时")
+                .accessibilityLabel("编辑定时")
             }
             .accessibilityElement(children: .combine)
         }
@@ -200,7 +200,7 @@ struct ScheduleStrip: View {
     private var next: Dotted {
         let host = String(localized: "在 \(workspace.cue.hostName ?? MacAgents.unnamed)")
         if let overdue = ScheduleText.overdue(scheduled.line) { return Dotted(overdue, host) }
-        guard scheduled.line.repeats != nil, let at = scheduled.line.remindAt else { return Dotted(String(localized: "只这一次"), host) }
+        guard scheduled.line.repeats != nil, let at = scheduled.line.remindAt else { return Dotted(String(localized: "仅一次"), host) }
         return Dotted(String(localized: "下一次：\(ScheduleText.moment(at))"), host)
     }
 }
@@ -214,8 +214,8 @@ private struct StopScheduleDialog: ViewModifier {
     @Environment(Workspace.self) private var workspace
 
     func body(content: Content) -> some View {
-        content.dialog("不再定时？", item: $line, message: "到点不再叫醒 \(workspace.cue.name)，找不回来") { line in
-            [DialogButton(title: "不再定时", role: .destructive) { workspace.stopSchedule(line.id) }]
+        content.dialog("取消定时？", item: $line, message: "取消后 \(workspace.cue.name) 不再执行，无法恢复") { line in
+            [DialogButton(title: "取消定时", role: .destructive) { workspace.stopSchedule(line.id) }]
         }
     }
 }

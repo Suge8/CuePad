@@ -215,16 +215,16 @@ enum RejectReason: String {
         switch self {
         case .empty, .noTurn: nil
         case .userTurn: "会话已进入另一轮，Cue 没有打断"
-        case .unconfirmedTurn: "当前轮次的来源尚未确认，Cue 没有打断"
-        case .previousTurnRunning: "正在做的那一轮没能停下，这句没有发出"
-        case .helperBusy: "它正忙着别的，这次没叫成"
-        case .compacting: "已经在压缩上下文，这次没有再压"
-        case .noPrompt, .stalePrompt: "这个问题已经答过了，或 Agent 已经不在等这个问题"
-        case .badAnswer: "答案和问题对不上（选项不在列表里，或类型不对）"
-        case .noAuth: "这个模型的提供方在这台 Mac 上还没有登录或配置密钥"
-        case .unknownCommand: "这个 Agent 会话里没有这个命令（可能已经被移除，或是只能在终端里用）"
+        case .unconfirmedTurn: "无法确认本轮由谁发起，Cue 没有打断"
+        case .previousTurnRunning: "上一轮没有停下，消息未发出"
+        case .helperBusy: "它正忙，这次请求未成功"
+        case .compacting: "正在压缩上下文，无需重复操作"
+        case .noPrompt, .stalePrompt: "这个问题已回答或已失效"
+        case .badAnswer: "回答与问题不匹配"
+        case .noAuth: "这个模型的服务商还没有在这台 Mac 上登录或配置密钥"
+        case .unknownCommand: "这个会话不支持该命令（可能已移除，或只能在终端里使用）"
         case .missingArgument: "这个命令需要带上参数"
-        case .nothingToRetry: "这个会话现在没有出错的一轮可重跑（它正在工作，或最后一轮不是出错结束的）"
+        case .nothingToRetry: "没有可重试的内容：会话正在工作，或上一轮没有出错"
         }
     }
 }
@@ -252,12 +252,12 @@ extension BridgeError: ShownError {
         case .upgradingExtension: DeliveryPreparation.upgrading.value
         case .operationStarted(let reason): "会话操作已经开始，结果尚未确认：\(reason.embedded)"
         case .unsupported: "这个 Agent 会话不支持这样操作"
-        case .notEnded: "尚未确认会话已结束"
+        case .notEnded: "未确认会话是否已结束"
         case .sessionEnded: "与 Agent 的连接已断开，操作结果尚未确认"
         case .ackTimeout: "尚未收到 Agent 的确认；操作可能已经执行，不会自动重试"
         case .unknownModel(let agent): "\(agent.name) 里没有这个模型"
         case .refused(let reason): ShownText.verbatim(reason).value
-        case .notSwitched(let reason): "没换成选好的模型设置，没有发出：\(reason.embedded)"
+        case .notSwitched(let reason): "更换模型设置失败，消息未发出：\(reason.embedded)"
         case .rejected(let reason):
             if let shown = RejectReason(rawValue: reason)?.shown { shown }
             else if reason.hasPrefix(Self.failedPrefix) { ShownText.verbatim(String(reason.dropFirst(Self.failedPrefix.count))).value }

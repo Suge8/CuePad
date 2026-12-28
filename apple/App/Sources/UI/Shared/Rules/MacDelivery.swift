@@ -21,8 +21,8 @@ nonisolated struct MacUnreachable: Hashable {
         (self.mac, remoteOff) = (mac, session.remoteOff(at: moment) != nil)
     }
 
-    var title: String { remoteOff ? String(localized: "「\(mac)」关了手机遥控") : String(localized: "「\(mac)」没开") }
-    var next: String { remoteOff ? String(localized: "在那台 Mac 的设置里打开后再发，写好的先留着") : String(localized: "醒来再发，写好的先留着") }
+    var title: String { remoteOff ? String(localized: "「\(mac)」已关闭手机遥控") : String(localized: "「\(mac)」离线") }
+    var next: String { remoteOff ? String(localized: "请先在那台 Mac 上打开手机遥控，草稿会保留") : String(localized: "唤醒后再发，草稿会保留") }
 }
 
 nonisolated enum ReplyButton: Equatable {
@@ -90,7 +90,7 @@ nonisolated enum MacDelivery {
             case .preparing(let reason): reason
             case .running(let command): String(localized: "正在执行 \(command)…")
             case .unconfirmed(let command, let reason): String(localized: "\(command) 的执行结果尚未确认：\(reason)")
-            case .failed(let command, let failure): String(localized: "\(command) 没执行成功：\(failure.text)")
+            case .failed(let command, let failure): String(localized: "\(command) 执行失败：\(failure.text)")
             }
         }
     }

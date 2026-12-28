@@ -20,8 +20,8 @@ public enum FileFetchFailure: Error, Equatable, Sendable {
 extension FileFetchFailure: LocalizedError {
   public var errorDescription: String? {
     switch self {
-    case .notSyncing: String(localized: "这台现在没在同步，取不了 iCloud 里的文件")
-    case .damaged: String(localized: "iCloud 里的这个文件坏了，取不下来")
+    case .notSyncing: String(localized: "未在同步，无法下载 iCloud 里的文件")
+    case .damaged: String(localized: "iCloud 里的文件已损坏，无法下载")
     }
   }
 }

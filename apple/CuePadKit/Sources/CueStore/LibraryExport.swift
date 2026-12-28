@@ -124,7 +124,7 @@ private struct Writer {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     if !memory.isEmpty {
       let lines = memory.map { "- " + $0.text.replacingOccurrences(of: "\n", with: " ") }
-      try save("# " + String(localized: "Cue 记得的事") + "\n\n" + lines.joined(separator: "\n") + "\n", folder.appending(path: String(localized: "记忆") + ".md"))
+      try save("# " + String(localized: "Cue 的记忆") + "\n\n" + lines.joined(separator: "\n") + "\n", folder.appending(path: String(localized: "记忆") + ".md"))
     }
     if !conversation.isEmpty {
       let entries = conversation.map { message in

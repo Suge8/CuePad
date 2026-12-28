@@ -79,7 +79,7 @@ private struct ContextDetail: View {
                 if let meter {
                     HStack(spacing: Spacing.group) {
                         MarkedBar(fill: meter.fraction, mark: meter.mark, level: meter.level)
-                        if meter.suggestsCompact { RescueDisc(icon: .compacting, title: "现在压缩", action: compact) }
+                        if meter.suggestsCompact { RescueDisc(icon: .compacting, title: "立即压缩", action: compact) }
                     }
                     Text(meter.compactLine ?? meter.summary.visible).font(Typography.meta).foregroundStyle(palette.ink2)
                 }

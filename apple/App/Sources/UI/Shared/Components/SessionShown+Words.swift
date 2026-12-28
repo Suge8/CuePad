@@ -7,21 +7,21 @@ nonisolated extension SessionShown {
         case .delivery(.preparing(let reason)): reason
         case .delivery(.inTransit(let transit)): transit.label
         case .delivery(.delivered): String(localized: "已送达")
-        case .delivery(.failed): String(localized: "没能送达")
+        case .delivery(.failed): String(localized: "未送达")
         case .working(.tool): String(localized: "运行工具")
         case .working(.delegating): String(localized: "子代理工作中")
         case .working(.reviewing): String(localized: "审查中")
         case .working(.compacting): String(localized: "正在压缩上下文")
         case .working: speaking ? String(localized: "输出中") : CueNow.thinking
         case .asking: String(localized: "等你回答")
-        case .awaitsReply, .unread: silent ? String(localized: "已停下") : String(localized: "新回复")
+        case .awaitsReply, .unread: silent ? String(localized: "已停止") : String(localized: "新回复")
         case .cueAsking: String(localized: "等 \(cue ?? "") 回答")
         case .failed(let failure): failure.label
         case .idle, .resting: String(localized: "空闲")
-        case .fresh: String(localized: "新开的会话")
+        case .fresh: String(localized: "新会话")
         case .ended: String(localized: "已休眠")
-        case .interrupted: String(localized: "被打断")
-        case .offline(let mac): String(localized: "「\(mac)」没开")
+        case .interrupted: String(localized: "已中断")
+        case .offline(let mac): String(localized: "「\(mac)」离线")
         case .unknown: String(localized: "状态未确认")
         }
     }
@@ -31,21 +31,21 @@ nonisolated extension SessionShown {
         case .delivery(.preparing(let reason)): reason
         case .delivery(.inTransit(.unconfirmed)): String(localized: "送达未确认")
         case .delivery(.inTransit(.waking)): String(localized: "正在唤醒 Agent")
-        case .delivery(.failed): String(localized: "没能送达 Agent")
+        case .delivery(.failed): String(localized: "未送达 Agent")
         case .delivery: String(localized: "正在发给 Agent")
         case .working(.compacting): String(localized: "Agent 正在压缩上下文")
         case .working: String(localized: "Agent 正在工作")
         case .asking: String(localized: "Agent 等你回答")
-        case .awaitsReply where silent, .unread where silent: String(localized: "Agent 已停下")
-        case .awaitsReply: String(localized: "Agent 有新回复，留给你回")
+        case .awaitsReply where silent, .unread where silent: String(localized: "Agent 已停止")
+        case .awaitsReply: String(localized: "Agent 有新回复，等你回复")
         case .cueAsking: String(localized: "Agent 在等 \(cue ?? "") 回答")
         case .failed: String(localized: "Agent 出错")
         case .unread: String(localized: "Agent 有新回复")
         case .idle, .resting: String(localized: "Agent 空闲")
         case .fresh: String(localized: "Agent 新会话")
         case .ended: String(localized: "Agent 会话已休眠")
-        case .interrupted: String(localized: "Agent 被打断")
-        case .offline(let mac): String(localized: "「\(mac)」没开")
+        case .interrupted: String(localized: "Agent 已中断")
+        case .offline(let mac): String(localized: "「\(mac)」离线")
         case .unknown: String(localized: "Agent 状态尚未确认")
         }
     }

@@ -51,7 +51,7 @@ extension ClaudeHostedSession: HostedSession {
             let status = servers.first { $0["name"]?.string == CueMCPServer.name }?["status"]?.string
             if status == "connected" { return }
             guard status == "pending" || status == nil, ContinuousClock.now < deadline else {
-                throw HostedSessionError.rejected(String(localized: "CuePad 的工具服务没连上（\(status ?? "没有登记")）"))
+                throw HostedSessionError.rejected(String(localized: "CuePad 的工具没有连接（\(status ?? "没有登记")）"))
             }
             try await Task.sleep(for: Self.toolsPoll)
         }

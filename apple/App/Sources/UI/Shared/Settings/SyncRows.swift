@@ -64,7 +64,7 @@ private struct SyncRow: View {
     }
 
     private func state(_ summary: SyncSummary) -> String {
-        if fix == .issues { return String(localized: "\(summary.title)，\(services.syncing.state.issues.count) 条记录没能同步") }
+        if fix == .issues { return String(localized: "\(summary.title)，\(services.syncing.state.issues.count) 条记录未同步") }
         if summary == .syncing, let fraction = services.syncing.state.catchUpProgress { return String(localized: "正在同步 \(SyncPercent.text(fraction))") }
         return summary.title
     }
@@ -111,7 +111,7 @@ private struct SyncRow: View {
     }
 
     private var issuesBubble: some View {
-        SettingBubble(title: "\(services.syncing.state.issues.count) 条记录没能同步", width: 400) {
+        SettingBubble(title: "\(services.syncing.state.issues.count) 条记录未同步", width: 400) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.group) {
                     ForEach(Array(services.syncing.state.issues.enumerated()), id: \.offset) { _, issue in
@@ -145,7 +145,7 @@ private struct ConflictsRow: View {
             title: "同步冲突", tone: .notice,
             status: Dotted(String(localized: "\(services.syncing.conflicts.count) 条灵感或任务有两个版本"))
         ) {
-            Button("选一份…") { workspace.push(.conflicts) }.settingAction()
+            Button("选择一份…") { workspace.push(.conflicts) }.settingAction()
         }
     }
 }

@@ -158,7 +158,7 @@ struct RootShortcuts: View {
             ForEach([ChatStep.previous, .latest], id: \.self) { step in
                 Button(step.title) { workspace.stepChat(step, focused: focus?.current) }.keyboardShortcut(step.key, modifiers: [.command, .option])
             }
-            Button("打断本轮") { workspace.interrupt(focused: nil) }.keyboardShortcut(".")
+            Button("停止本轮") { workspace.interrupt(focused: nil) }.keyboardShortcut(".")
             ForEach(Array(1...9).prefix(workspace.catalog?.projects.count ?? 0), id: \.self) { number in
                 Button("项目 \(number)") { workspace.showProject(number: number) }
                     .keyboardShortcut(KeyEquivalent(Character("\(number)")))

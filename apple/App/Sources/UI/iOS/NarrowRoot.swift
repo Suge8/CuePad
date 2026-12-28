@@ -136,7 +136,7 @@ private struct NarrowStack: View {
             root
                 // 要写在导航栈里面：写在栈外不起作用（iOS 27 实测）
                 .statusBarInk(dark: statusBarDark)
-                .pageActive(workspace.narrowStack(tab).isEmpty)
+                .modifier(ActiveWhileSeen(top: workspace.narrowStack(tab).isEmpty))
                 .navigationDestination(for: Route.self) { RouteView(route: $0) }
         }
         .pageActive(shown)
@@ -177,6 +177,18 @@ struct NarrowBarRoom: UIViewControllerRepresentable {
             super.didMove(toParent: parent)
             navigationController?.additionalSafeAreaInsets.bottom = NarrowTabBar.clearance
         }
+    }
+}
+
+/// 根页看得见就算在前台，不只在它是最上面那页（`top`）时：推进去的那一层还没盖严、从左边拖着返回，底下这页都露着，停着的话整页动画冻住、松手那一下跳。
+private struct ActiveWhileSeen: ViewModifier {
+    let top: Bool
+    @State private var seen = false
+
+    func body(content: Content) -> some View {
+        content.pageActive(top || seen)
+            .onAppear { seen = true }
+            .onDisappear { seen = false }
     }
 }
 

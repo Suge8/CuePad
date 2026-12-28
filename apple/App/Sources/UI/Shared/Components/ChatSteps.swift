@@ -27,7 +27,7 @@ struct ChatSteps<Key: Equatable>: View {
             if previous != nil || down {
                 VStack(spacing: 0) {
                     if previous != nil { button(.previous, label: ChatStep.previous.title) }
-                    if down { button(.latest, label: !away ? "看要你定的" : unseen ? "回到最新，有新内容" : ChatStep.latest.title) }
+                    if down { button(.latest, label: !away ? "查看等你的" : unseen ? "回到最新，有新内容" : ChatStep.latest.title) }
                 }
                 .chatSteps(bottom: bottomInset)
                 .transition(Motion.pop)
@@ -86,16 +86,23 @@ struct ChatStepButton: View {
 
 extension View {
     /// 那一两步待的地方：右下角，回复框上方。
-    func chatSteps(bottom: CGFloat) -> some View {
-        // 不自成一个容器时，玻璃把整块的框记在先来的那颗钮头上：旁白的焦点框罩住两颗，按元素点的中心落在 ↓ 上
-        accessibilityElement(children: .contain)
-            .glass(in: .capsule, interactive: true)
-            .padding(FloatingGlyph.margin)
-            .padding(.trailing, FloatingGlyph.inset).padding(.bottom, FloatingGlyph.inset + bottom)
-    }
+    func chatSteps(bottom: CGFloat) -> some View { modifier(StepsCorner(bottom: bottom)) }
 
     /// 这一处对话的键盘走一步（`Workspace.stepChat`）。
     func onChatStep(at place: ChatPlace, _ take: @escaping (ChatStep) -> Void) -> some View { modifier(KeyedStep(place: place, take: take)) }
+}
+
+private struct StepsCorner: ViewModifier {
+    let bottom: CGFloat
+    @Environment(\.skyPage) private var skyPage
+
+    func body(content: Content) -> some View {
+        // 不自成一个容器时，玻璃把整块的框记在先来的那颗钮头上：旁白的焦点框罩住两颗，按元素点的中心落在 ↓ 上
+        content.accessibilityElement(children: .contain)
+            .glass(in: .capsule, interactive: true)
+            .padding(FloatingGlyph.margin)
+            .padding(.trailing, skyPage ? CuePage.stepsCorner : FloatingGlyph.inset).padding(.bottom, FloatingGlyph.inset + bottom)
+    }
 }
 
 private struct KeyedStep: ViewModifier {
@@ -133,9 +140,9 @@ struct ChatStepRequest: Equatable {
 enum ChatStep: Int {
     case previous, latest
 
-    var title: LocalizedStringResource { self == .previous ? "上一条你说的" : "回到最新" }
+    var title: LocalizedStringResource { self == .previous ? "你的上一条" : "回到最新" }
     var menuTitle: LocalizedStringResource {
-        self == .previous ? LocalizedStringResource("上一条你说的", table: "Menu") : LocalizedStringResource("回到最新", table: "Menu")
+        self == .previous ? LocalizedStringResource("你的上一条", table: "Menu") : LocalizedStringResource("回到最新", table: "Menu")
     }
     var icon: Icon { self == .previous ? .toPrevious : .toLatest }
     var key: KeyEquivalent { self == .previous ? .upArrow : .downArrow }

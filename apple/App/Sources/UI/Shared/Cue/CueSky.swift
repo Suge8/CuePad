@@ -31,6 +31,8 @@ struct CueSky: View {
     let cue: CueWatch
     /// 还没有对话
     let empty: Bool
+    /// 没有等你的事时 Cue 待在哪（`CueRest` 排出来的那一格）；没有就站在云上
+    let stand: CueStand?
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @Environment(\.skyGround) private var ground
@@ -58,14 +60,18 @@ struct CueSky: View {
             let sky = Sky(size, floor: ground.floor(rest ?? inset.bottom), period: CueSky.period(dark: palette.dark))
             ZStack(alignment: .topLeading) {
                 switch ground {
-                case .page: DitherImage(asset: sky.asset, placement: sky.placement, size: size, clouds: sky.perch) { CueOpening.shared.drewSky() }
+                case .page:
+                    DitherImage(asset: sky.asset, placement: sky.placement, size: size, clouds: sky.perch) { image in
+                        CueCloud.Cut.shared.take(from: image, surface: CGPoint(x: size.width / 2, y: sky.perch))
+                        CueOpening.shared.drewSky()
+                    }
                 case .drawer:
                     // 与窗口那张对着同一个右下角：抽屉自己四边各让了一截（`CuePanel.float`）
                     WindowSky(window: CGSize(width: size.width + 2 * CuePanel.float, height: size.height + 2 * CuePanel.float)).offset(x: -CuePanel.float, y: -CuePanel.float)
                 case .window: EmptyView()
                 }
                 if cue.asleep, ground != .window { palette.backdrop }
-                figure(sky)
+                figure(sky, at: stand.map { room[$0.place].offsetBy(dx: inset.leading, dy: inset.top) })
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .offset(x: -inset.leading, y: -inset.top)
@@ -74,17 +80,30 @@ struct CueSky: View {
         .readerHidden(true)
     }
 
-    private func figure(_ sky: Sky) -> some View {
-        let side = Self.side * sky.scale, bottom = sky.perch + Self.sink + side * (1 - Self.feet)
+    @ViewBuilder private func ring(front: Bool) -> some View {
+        if let orbit = stand?.orbit {
+            CueOrbitView(orbit: orbit, front: front).pageActive(cue.face == .hold).modifier(Behind(cue: cue)).transition(.opacity)
+        }
+    }
+
+    private func figure(_ sky: Sky, at place: CGRect?) -> some View {
+        // 取景底在云面以下多少
+        let side = Self.side * sky.scale, below = Self.sink + side * (1 - Self.feet), bottom = sky.perch + below
+        let rest = place.map { Rest(size: $0.width / side, lift: $0.maxY - bottom, room: stand?.room) } ?? Rest(size: 1, lift: 0, room: nil)
         return ZStack {
             // 沉下去也留着：每次翻回来都新建一只，那一下的主线程有六分之一花在它身上
             if perched || workspace.prewarmed {
                 CueAvatar(cue.beat, size: .stage, plate: false, cue: cue)
                     .scaleEffect(sky.scale)
                     .frame(width: side, height: side)
+                    .background { ring(front: false) }
+                    .background(alignment: .bottom) {
+                        if stand != nil { CueCloud().offset(y: CueCloud.size.height - CueCloud.surface - below).transition(.opacity) }
+                    }
+                    .overlay { ring(front: true) }
                     .relaySpot(cue: perched ? .perch : nil)
                     .pageActive(perched)
-                    .modifier(Sinking(cue: cue, stands: empty, ducks: ducks, depth: side))
+                    .modifier(Sinking(cue: cue, stands: empty, ducks: ducks, depth: side, rest: rest))
             }
         }
         .frame(width: side, height: side)
@@ -94,16 +113,27 @@ struct CueSky: View {
     }
 }
 
+/// 没有等你的事时离开云面多远（往上是负）、缩到几成。只在举着等你的那一面：去对话时沉进云里，举记忆时站回云上
+private struct Rest {
+    let size, lift: CGFloat
+    /// 换了地方才走过去；跟着手挪的不算（`CueStand.room`）
+    let room: CGSize?
+}
+
 /// 沉进云里几成，跟着两面走到哪；还没有对话时一直站着。
 private struct Sinking: ViewModifier {
     let cue: CueWatch
     let stands: Bool
     let ducks: Bool
     let depth: CGFloat
+    let rest: Rest
 
     func body(content: Content) -> some View {
         let up = ducks ? 0 : stands ? 1 : 1 - cue.shown(.talk)
-        content.offset(y: Motion.reduced ? 0 : depth * (1 - up)).opacity(Motion.reduced ? up : 1).turning(with: cue)
+        let away = cue.shown(.hold), lift = rest.lift * away
+        content.scaleEffect(1 + (rest.size - 1) * away, anchor: .bottom)
+            .offset(y: Motion.reduced ? lift : depth * (1 - up) + lift).opacity(Motion.reduced ? up : 1).turning(with: cue)
+            .animation(Motion.travel, value: rest.room)
             .animation(Motion.travel ?? Motion.fade, value: ducks)
     }
 }

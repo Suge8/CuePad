@@ -164,7 +164,7 @@ struct MyDataTests {
         await cloud.setLosesEraseReply(true)
         let cut = await #expect(throws: EraseInterrupted.self) { try await mac.services.eraseAllData(mac.services.eraseScope) }
         #expect(try await !Self.cloudNames(cloud).contains(Self.name(shared.id)), "云端其实已经删了")
-        #expect(!AppServices.eraseFailure(try #require(cut)).contains("什么都没删"))
+        #expect(!AppServices.eraseFailure(try #require(cut)).contains("未删除"))
         #expect(try await mac.services.store.card(shared.id) != nil)
         try await eventually("这台认出云端清空了、停下，不把旧的传回去") {
             await mac.services.syncing.syncNow()

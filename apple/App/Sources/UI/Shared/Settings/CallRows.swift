@@ -20,19 +20,19 @@ struct CallRows: View {
         let playing = services.voice.preview.playing
         let pair = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Spacing.group)) : AnyLayout(HStackLayout(spacing: Spacing.group))
         VStack(alignment: .leading, spacing: Spacing.group) {
-            Text("点回复框右边的 \(Image(.call)) 就能和 \(settings.profile.name) 直接说话")
+            Text("点按回复框右边的 \(Image(.call)) 与 \(settings.profile.name) 通话")
                 .font(Typography.secondary)
                 .foregroundStyle(palette.ink2)
                 .fixedSize(horizontal: false, vertical: true)
             pair {
                 CallChoice(
-                    title: "Codex 实时语音", facts: ["自然人声，说完就接话", "声音直接发给 OpenAI"],
-                    blocked: mac?.callsWithCodex == false ? "先在 Mac 上装好 Codex，登录 ChatGPT" : nil,
+                    title: "Codex 实时语音", facts: ["自然人声，即时回应", "声音直接发给 OpenAI"],
+                    blocked: mac?.callsWithCodex == false ? "需要安装 Codex 并登录 ChatGPT" : nil,
                     wave: [0.3, 0.55, 0.9, 0.5, 1, 0.65, 0.35, 0.8, 0.45, 0.25, 0.6, 0.35],
                     chosen: current != .system, playing: playing != nil && playing != .system
                 ) { choose(codex, over: current) } preview: { toggle(codex) }
                 CallChoice(
-                    title: "系统语音", facts: ["苹果朗读，想几秒再答", "声音不出这台设备"],
+                    title: "系统语音", facts: ["系统朗读，回应稍慢", "声音只在这台设备"],
                     wave: Array(repeating: 0.4, count: 12),
                     chosen: current == .system, playing: playing == .system
                 ) { choose(.system, over: current) } preview: { toggle(.system) }

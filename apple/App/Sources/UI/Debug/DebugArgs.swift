@@ -10,7 +10,7 @@ nonisolated struct DebugArgs: Decodable {
     let actsAs: ActsAs?
     /// `-CuePadAgentHome <目录>`（仅 Mac）：Agent 当作装在这个家目录里，给空目录是一家都没装，点安装真跑官方脚本装进它
     let agentHome: URL?
-    /// `-CuePadAgentLibrary clean|agents-map`：技能与规则的演示文件摆成整理好的样子（默认是该整理的样子）；agents-map 是 ~/.agents 当仓库用的样子（仅 Mac）：
+    /// `-CuePadAgentLibrary clean|solo|agents-map`：技能与规则的演示文件摆成整理好的样子（默认是该整理的样子）；solo 是只有 Claude Code 写了规则；agents-map 是 ~/.agents 当仓库用的样子（仅 Mac）：
     /// 它的 AGENTS.md 是一份目录地图，Pi 自己写了全局规则，Claude Code 没有，Codex 的是空文件
     let agentLibrary: String?
     let alertStatus: String?

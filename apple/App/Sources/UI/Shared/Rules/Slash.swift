@@ -95,7 +95,7 @@ nonisolated struct ContextMeter: Equatable {
         guard let compactsAt else { return nil }
         guard mark != nil else { return String(localized: "用满时自动压缩") }
         let left = max(1, Int(((compactsAt - fraction) * 100).rounded()))
-        return fraction < compactsAt ? String(localized: "再用约 \(left)% 自动压缩") : String(localized: "到了压缩线，接着会自动压缩")
+        return fraction < compactsAt ? String(localized: "再用约 \(left)% 自动压缩") : String(localized: "即将自动压缩")
     }
 
     var used: Int { Int((fraction * 100).rounded()) }

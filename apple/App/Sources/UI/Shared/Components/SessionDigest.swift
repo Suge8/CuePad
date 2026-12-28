@@ -49,7 +49,7 @@ nonisolated struct SessionDigest: Sendable, Equatable {
         guard let request, let wanted = request.config, case .failed(let failure) = Speech.trip(request, at: moment),
               !request.isFromCue, request.id == deliveries.last?.id else { return nil }
         let name = wanted.model.map { key in catalog?.models.first { $0.key == key }?.name ?? key.id } ?? wanted.thinking.map { String(localized: "思考 \($0.label)") }
-        return name.map { String(localized: "没换成 \($0)：\(failure.text)") } ?? String(localized: "没换成：\(failure.text)")
+        return name.map { String(localized: "更换 \($0) 失败：\(failure.text)") } ?? String(localized: "更换失败：\(failure.text)")
     }
 
     static func read(_ id: UUID, sessionID: String?, from store: isolated CueStore) throws -> SessionDigest {

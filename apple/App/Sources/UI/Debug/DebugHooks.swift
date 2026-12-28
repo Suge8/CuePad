@@ -66,16 +66,6 @@ enum DebugHooks {
         #endif
     }
 
-    /// 启动参数（`-theme dark` 这类）覆盖已存的设置，只在 Debug 构建生效：视觉验收要用，发布版不能被命令行参数改设置。
-    /// 标准偏好域自带这层覆盖；隔离模式的套件读不到，所以显式传入。
-    static var launchArgumentOverrides: [String: Any] {
-        #if DEBUG
-        UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
-        #else
-        [:]
-        #endif
-    }
-
     /// 发布版不让启动参数改设置：标准偏好域自带一层启动参数覆盖，Release 里把它去掉；Debug 里留着给视觉验收用。
     static func dropLaunchArguments(from defaults: UserDefaults) {
         #if !DEBUG

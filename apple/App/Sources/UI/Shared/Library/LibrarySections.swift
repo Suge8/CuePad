@@ -96,7 +96,7 @@ struct TidySlot: View {
                 LibraryGroup(Dotted(String(localized: "可以整理")), count: tidies.count) {
                     TidyFacts(tidies: tidies, library: library)
                 } action: {
-                    Button { run(tidies) } label: { TidyLabel(title: "一键整理", working: working) }
+                    Button { run(tidies) } label: { TidyLabel(title: "整理", working: working) }
                         .buttonStyle(ControlButtonStyle(kind: .primary, size: .inline))
                         .disabled(working)
                 }
@@ -187,7 +187,7 @@ struct InstructionSection: View {
     }
 
     private func detail(_ instruction: LibraryInstruction) -> String {
-        guard instruction.hash != nil else { return String(localized: "还没有") }
+        guard instruction.hash != nil else { return String(localized: "未创建") }
         let file = URL(filePath: instruction.path).lastPathComponent
         let writers = library.merge(into: instruction.kind)?.writers ?? []
         switch instruction.kind {
@@ -196,8 +196,8 @@ struct InstructionSection: View {
         case .global:
             let reading = library.agents.filter { instruction.readers.contains($0) && !writers.contains($0) }
             return Dotted(
-                file, reading.isEmpty ? nil : String(localized: "\(reading.named) 在读"),
-                writers.isEmpty ? nil : String(localized: "\(writers.named) 另写了一份")
+                file, reading.isEmpty ? nil : String(localized: "\(reading.named) 在用"),
+                writers.isEmpty ? nil : String(localized: "\(writers.named) 有自己的一份")
             ).visible
         case .project:
             let unseen = library.unseen(instruction)

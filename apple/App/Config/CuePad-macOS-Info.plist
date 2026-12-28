@@ -9,15 +9,15 @@
 	<key>CuePadRelayHost</key>
 	<string>$(CUEPAD_RELAY_HOST)</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>在 CuePad 里跑的 Agent 要读写这里的文件。</string>
+	<string>CuePad 里的 Agent 需要读写这里的文件。</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>在 CuePad 里跑的 Agent 要读写这里的文件。</string>
+	<string>CuePad 里的 Agent 需要读写这里的文件。</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>在 CuePad 里跑的 Agent 要读写这里的文件。</string>
+	<string>CuePad 里的 Agent 需要读写这里的文件。</string>
 	<key>NSNetworkVolumesUsageDescription</key>
-	<string>在 CuePad 里跑的 Agent 要读写这里的文件。</string>
+	<string>CuePad 里的 Agent 需要读写这里的文件。</string>
 	<key>NSRemovableVolumesUsageDescription</key>
-	<string>在 CuePad 里跑的 Agent 要读写这里的文件。</string>
+	<string>CuePad 里的 Agent 需要读写这里的文件。</string>
 	<key>SUAutomaticallyUpdate</key>
 	<true/>
 	<key>SUEnableAutomaticChecks</key>

@@ -36,15 +36,15 @@ extension SyncCoordinator {
   static let rejectedPause = Duration.seconds(60)
   static let quotaPause = Duration.seconds(600)
 
-  /// 拉取最早放行的时刻，nil 是此刻就放行：服务器要求等的守到头，别的等待只守服务器给的时刻。
-  var pullOpens: ContinuousClock.Instant? {
+  /// 服务器最早放行的时刻，nil 是此刻就放行：它要求等的守到头，别的等待只守它给的时刻。
+  var serverOpens: ContinuousClock.Instant? {
     guard let hold = facts.holding else { return nil }
     let opens = hold.fault.isWait ? hold.until : hold.notBefore
     return opens > .now ? opens : nil
   }
 
   func admits(_ request: Request) -> Bool {
-    if case .pull = request { return pullOpens == nil }
+    if case .pull = request { return serverOpens == nil }
     let now = ContinuousClock.now
     if case .fileUpload = request, let until = facts.filesHeldUntil, now < until { return false }
     guard let hold = facts.holding, now < hold.until else { return true }
@@ -55,6 +55,12 @@ extension SyncCoordinator {
     case (.fileDownload(urgent: true), .account): true
     case (_, .wait), (_, .account): false
     }
+  }
+
+  /// 交出要上传的那一刻问（`reserveForUpload`、`takeFile`）：开始备的时候问过 `admits`，可对门槛、读库的工夫里，别的路可能刚被限流、账号可能刚换。
+  func cleared() throws {
+    guard canSync else { throw SyncPaused() }
+    guard serverOpens == nil else { throw RetryHeld() }
   }
 
   func hold(_ fault: SyncFault, waiting: Bool) {

@@ -10,7 +10,7 @@ struct CommandLineToolRow: View {
 
     var body: some View {
         let (tone, status) = describe
-        SettingRow(title: "cuepad 命令", tone: tone, status: status) {
+        SettingRow(title: "终端命令 cuepad", tone: tone, status: status) {
             if error == nil {
                 if tool.state == .stale {
                     Button("修复") { apply(true) }.settingAction()
@@ -23,13 +23,9 @@ struct CommandLineToolRow: View {
                     .help("把这一行加进 shell 配置：\(tool.pathExport)")
                 }
             }
-            Toggle("cuepad 命令", isOn: Binding(get: { tool.state == .installed }, set: { apply($0) }))
+            Toggle("终端命令 cuepad", isOn: Binding(get: { tool.state == .installed }, set: { apply($0) }))
                 .labelsHidden()
                 .disabled(!canToggle)
-        } help: {
-            SettingBubble(title: "cuepad 命令") {
-                Text(verbatim: String(localized: "在 \(tool.linkDirectoryDisplay) 建一个指向 App 内命令行工具的 cuepad 链接，不需要管理员权限"))
-            }
         }
         .task { await tool.refresh() }
     }
@@ -46,7 +42,7 @@ struct CommandLineToolRow: View {
         switch tool.state {
         case .notInstalled: return (.calm, nil)
         case .unavailable: return (.calm, Dotted(String(localized: "这个构建里没有命令行工具")))
-        case .stale: return (.notice, Dotted(String(localized: "App 移动过，链接失效了")))
+        case .stale: return (.notice, Dotted(String(localized: "App 已移动，链接失效")))
         case .blocked(let link?):
             return (.failure, Dotted(String(localized: "\(tool.linkDirectoryDisplay)/cuepad 已有一个指向 \(link) 的链接，没有覆盖")))
         case .blocked(nil): return (.failure, Dotted(String(localized: "\(tool.linkDirectoryDisplay)/cuepad 已有一个文件，没有覆盖")))
@@ -54,7 +50,7 @@ struct CommandLineToolRow: View {
             return switch tool.pathIncludesLinkDirectory {
             case true?: (.calm, Dotted("\(tool.linkDirectoryDisplay)/cuepad"))
             case false?: (.notice, Dotted(String(localized: "\(tool.linkDirectoryDisplay) 不在 PATH 里")))
-            case nil: (.notice, Dotted(String(localized: "没能读取 shell 的 PATH，请确认 \(tool.linkDirectoryDisplay) 在其中")))
+            case nil: (.notice, Dotted(String(localized: "无法读取终端的 PATH，请确认其中包含 \(tool.linkDirectoryDisplay)")))
             }
         }
     }

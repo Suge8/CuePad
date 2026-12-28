@@ -68,7 +68,7 @@ import Testing
     let earlier = Recap(lastPrompt: "看看首页", lastReply: "上一轮说的话", answeredAt: .now.addingTimeInterval(-600))
     try await rig.store.writeTranscript(SessionTranscript(sessionID: "s1", messages: [], recap: earlier))
     let unread = try #require(AlertText.content(for: try await record(), kind: .settled))
-    #expect(unread.title == "homepage 新回复" && unread.body == "去看看它说了什么")
+    #expect(unread.title == "homepage 新回复" && unread.body == "点按查看回复")
 
     let recap = Recap(lastPrompt: "改首页", lastReply: "## 结论\n**改好了**，`feed.xml` 没动。\n\n```\nswift test\n```\n- 测试全过", answeredAt: .now.addingTimeInterval(1))
     try await rig.store.writeTranscript(SessionTranscript(sessionID: "s1", messages: [], recap: recap))
@@ -77,7 +77,7 @@ import Testing
 
     try await recorder.update(sessionID: "s1", state: .interrupted)
     let interrupted = try #require(AlertText.content(for: try await record(), kind: .awaitsReply))
-    #expect(interrupted.title == "homepage 被打断" && interrupted.body == "去看看它做到了哪", "那段回答是被打断之前的，同 Mac 上的通知")
+    #expect(interrupted.title == "homepage 已中断" && interrupted.body == "点按查看进展", "那段回答是被打断之前的，同 Mac 上的通知")
   }
 
   @Test func aCueMessageFlaggedForPushIsRewrittenFromTheDecryptedRecord() async throws {
@@ -118,7 +118,7 @@ import Testing
 
     try await rig.store.recordMacPresence(host: "mac") { true }
     try await rig.store.recordViewing(device: "mac", sessionIDs: [], cue: true)
-    #expect(try await flag(rig, reply("合并好了")) == "said")
+    #expect(try await flag(rig, reply("已合并")) == "said")
   }
 
   @Test func sessionAlertsReachThePhoneOnlyWhenTheStopIsHis() async throws {

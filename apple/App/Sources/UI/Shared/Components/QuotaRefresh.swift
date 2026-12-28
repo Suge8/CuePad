@@ -47,7 +47,7 @@ struct QuotaRefreshNote: View {
 
     private func line(_ reason: ShownText, retrying: Bool) -> some View {
         HStack(spacing: Spacing.item) {
-            Text(verbatim: String(localized: "没能查到最新额度：\(reason.text)")).font(Typography.meta).foregroundStyle(palette.failure)
+            Text(verbatim: String(localized: "额度查询失败：\(reason.text)")).font(Typography.meta).foregroundStyle(palette.failure)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Group {
@@ -56,7 +56,7 @@ struct QuotaRefreshNote: View {
                 } else {
                     Button("重试") { Task { await services.refreshQuota(.manual) } }
                         .buttonStyle(ControlButtonStyle(size: .compact))
-                        .accessibilityHint("再查一次额度")
+                        .accessibilityHint("重新查询额度")
                 }
             }
             .fixedSize()

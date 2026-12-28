@@ -27,7 +27,7 @@ struct CueAvatar: View {
     let cue: CueWatch?
     @Environment(\.palette) private var palette
     @Environment(\.cueHeld) private var held
-    @LoopsPlay private var loops
+    @LoopsPlay private var play
 
     init(_ beat: CueBeat, size: Size, plate: Bool = true, cue: CueWatch? = nil) {
         (self.beat, self.size, self.plate, self.cue) = (beat, size, plate, cue)
@@ -46,12 +46,12 @@ struct CueAvatar: View {
         .readerHidden(true)
     }
 
-    /// 会动的那只（`CueLineRigView`）：停着时待机（`LoopsPlay` 为假时不待机）；减弱动态效果时画静止的样子
+    /// 会动的那只（`CueLineRigView`）；减弱动态效果时、藏着等开门落下那张图时画静止的样子
     @ViewBuilder private var face: some View {
         if Motion.reduced {
             CueLineFace(held ?? beat)
         } else {
-            CueLineRigView(beat: held ?? beat, idle: loops, stir: size.lively ? cue?.stir : nil)
+            CueLineRigView(beat: held ?? beat, play: held == nil ? play : .still, stir: size.lively ? cue?.stir : nil)
         }
     }
 

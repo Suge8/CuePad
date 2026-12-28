@@ -26,7 +26,7 @@ enum TaskCopy {
 
     static func hasOpen(_ subtasks: TaskProgress?) -> Bool { subtasks.map { $0.done < $0.total } ?? false }
     static func openSubtasks(_ subtasks: TaskProgress?) -> String {
-        String(localized: "还有 \(subtasks.map { $0.total - $0.done } ?? 0) 个子任务没完成，一起完成？")
+        String(localized: "还有 \(subtasks.map { $0.total - $0.done } ?? 0) 个子任务未完成，一起完成？")
     }
 }
 

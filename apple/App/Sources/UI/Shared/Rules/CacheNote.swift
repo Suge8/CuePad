@@ -23,7 +23,7 @@ nonisolated enum CacheNote: Equatable {
         switch self {
         case .warm(let minutes, let estimated): estimated ? String(localized: "缓存约 \(minutes) 分钟后过期") : String(localized: "缓存 \(minutes) 分钟后过期")
         case .cold(let tokens, let estimated):
-            estimated ? String(localized: "缓存可能已冷，这一句可能重读约 \(CueContext.tokens(tokens))") : String(localized: "缓存已冷，这一句会重读约 \(CueContext.tokens(tokens))")
+            estimated ? String(localized: "缓存可能已过期，约需重读 \(CueContext.tokens(tokens))") : String(localized: "缓存已过期，约需重读 \(CueContext.tokens(tokens))")
         }
     }
 }

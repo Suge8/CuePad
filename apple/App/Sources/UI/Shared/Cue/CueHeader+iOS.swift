@@ -21,19 +21,17 @@ struct CueHeader: View {
     }
 
     private func plate(_ style: PlateStyle) -> some View {
-        let holding = workspace.cue.face != .talk
-        return GrowPanel(open: $expanded, radius: Self.height / 2, bare: holding) {
-            Button(action: toggle) { CuePlate(card: expanded, style: style).yieldsToHold(holding && !expanded).pressFace(.rect(cornerRadius: Self.height / 2)).environment(\.inButton, true) }
+        GrowPanel(open: $expanded, radius: Self.height / 2) {
+            Button(action: toggle) { CuePlate(card: expanded, style: style).pressFace(.rect(cornerRadius: Self.height / 2)).environment(\.inButton, true) }
                 .buttonStyle(.plain)
                 .highPriorityGesture(DragGesture(minimumDistance: 16).onEnded { drag in
                     if expanded, drag.translation.height < -24 { toggle() }
                 })
                 .accessibilityAddTraits(.isHeader)
-                .accessibilityHint(expanded ? "收起" : "换模型，看它刚记下的，去记忆与设置")
+                .accessibilityHint(expanded ? "收起" : "更换模型，打开记忆与设置")
         } panel: {
             CueNowPanel(brain: brain, close: toggle)
         }
-        .animation(workspace.cue.turning, value: holding)
         .padding(.horizontal, style.width == nil && !expanded ? FloatingHeaderLayout.slot : 0)
         .observingCueBrain(into: $brain)
         .debugExposesCuePanel(toggle)

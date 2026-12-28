@@ -102,8 +102,8 @@ struct CueModelUnusableTests {
         try await watch(rig, timeline, for: .seconds(3))
         let talk = try await finish(rig, timeline, since: since)
         #expect(try await rig.store.cueProfile()?.model == nil)
-        #expect(try await rig.count("没换成 nosuchprovider/x") == 1, "\(timeline.lines)")
-        #expect(try await rig.count("我起不来了") == 0)
+        #expect(try await rig.count("更换 nosuchprovider/x 失败") == 1, "\(timeline.lines)")
+        #expect(try await rig.count("我启动失败了") == 0)
         #expect(talk.count(where: { $0.text.contains("收到：在吗") && $0.answeredRequests?.contains(asked) == true }) == 1, "\(timeline.lines)")
         #expect(timeline.pids.count <= 4, "（杀掉的那个、杀后重起的、起不来的、改回后起的）重起了 \(timeline.pids.count) 个大脑：\(timeline.lines)")
         await rig.stop()
@@ -129,7 +129,7 @@ struct CueModelUnusableTests {
         for (text, id) in ids {
             #expect(talk.count(where: { $0.text.contains("收到：\(text)") && $0.answeredRequests?.contains(id) == true }) == 1, "「\(text)」：\(timeline.lines)")
         }
-        #expect(try await rig.count("没换成 fake/fake-model-2") == 1)
+        #expect(try await rig.count("更换 fake/fake-model-2 失败") == 1)
         #expect(try await rig.store.cueProfile()?.model == nil)
         #expect(rig.model.requests.count(where: { $0.model == "fake-model-2" }) == 1, "\(timeline.lines)")
         await rig.stop()
@@ -152,7 +152,7 @@ struct CueModelUnusableTests {
         let asked = try await rig.store.addCueMessage(.you, text: "在吗").id
         try await watch(rig, timeline, for: .seconds(10)) { try await rig.count("收到：在吗") > 0 }
         let talk = try await finish(rig, timeline, since: since)
-        #expect(!talk.contains { $0.text.contains("没换成") }, "\(timeline.lines)")
+        #expect(!talk.contains { $0.text.contains(" 失败：") }, "\(timeline.lines)")
         #expect(try await rig.store.cueProfile()?.model == "fake/fake-model-3")
         #expect(talk.contains { $0.text.contains("收到：在吗") && $0.answeredRequests?.contains(asked) == true })
         #expect(rig.model.requests.last?.model == "fake-model-3")
@@ -173,7 +173,7 @@ struct CueModelUnusableTests {
         let asked = try await rig.store.addCueMessage(.you, text: "在吗").id
         try await watch(rig, timeline, for: .seconds(15)) { try await rig.count("收到：在吗") > 0 }
         let talk = try await finish(rig, timeline, since: since)
-        let reverted = talk.first { $0.text.contains("没换成 fake/no-such-model") }
+        let reverted = talk.first { $0.text.contains("更换 fake/no-such-model 失败") }
         #expect(reverted?.text.contains("改回 fake/fake-model-2") == true, "\(timeline.lines)")
         #expect(try await rig.store.cueProfile()?.model == "fake/fake-model-2")
         #expect(talk.count(where: { $0.text.contains("收到：在吗") && $0.answeredRequests?.contains(asked) == true }) == 1)

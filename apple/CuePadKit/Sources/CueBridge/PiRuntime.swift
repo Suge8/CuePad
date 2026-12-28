@@ -105,8 +105,8 @@ public enum PiHostError: Error, Equatable {
 extension PiHostError: ShownError {
     public var shown: String.LocalizationValue {
         switch self {
-        case .exited(let reason): reason.map { "在后台启动的 Pi 没连上就退出了：\($0)" } ?? "在后台启动的 Pi 没连上就退出了"
-        case .notConnected: "在后台启动的 Pi 一直没连上"
+        case .exited(let reason): reason.map { "Pi 启动失败：\($0)" } ?? "Pi 启动失败：未连接就退出了"
+        case .notConnected: "Pi 启动失败：未能连接"
         }
     }
 }

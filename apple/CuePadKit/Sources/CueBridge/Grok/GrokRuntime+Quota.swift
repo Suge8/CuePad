@@ -41,6 +41,6 @@ extension GrokRuntime {
 enum GrokQuotaError: LocalizedError {
     case unreadable
 
-    var errorDescription: String? { String(localized: "Grok Build 没有报出额度") }
+    var errorDescription: String? { String(localized: "Grok Build 没有返回额度") }
 }
 #endif

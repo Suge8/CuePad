@@ -20,9 +20,9 @@ struct LibraryBusy: LocalizedError {
     let work: LibraryWork
     var errorDescription: String? {
         switch work {
-        case .exporting: String(localized: "正在导出全部内容，导完再试")
-        case .erasing: String(localized: "正在删除数据，删完再试")
-        case .resolving: String(localized: "正在处理 iCloud 同步，处理完再试")
+        case .exporting: String(localized: "正在导出，完成后再试")
+        case .erasing: String(localized: "正在删除数据，完成后再试")
+        case .resolving: String(localized: "正在处理 iCloud 同步，完成后再试")
         }
     }
 }
@@ -92,15 +92,15 @@ extension AppServices {
 
     /// 没删完时说删到了哪、接下来做什么。
     static func eraseFailure(_ error: any Error) -> String {
-        guard let cut = error as? EraseInterrupted else { return String(localized: "没删成：\(error.localizedDescription)。再试一次") }
+        guard let cut = error as? EraseInterrupted else { return String(localized: "删除失败：\(error.localizedDescription)。请重试") }
         let why = cut.underlying.localizedDescription
         return switch (cut.reached, cut.cause) {
-        case (.nothing, .unreachable): String(localized: "连不上 iCloud，这次什么都没删；联网后再试")
-        case (.nothing, .account): String(localized: "iCloud 账号这会儿不可用，这次什么都没删；稍后再试")
-        case (.nothing, .other): String(localized: "没删成：\(why)。再试一次")
-        case (.cloudUnconfirmed, _): String(localized: "iCloud 没确认删完，那里的可能已经删了；这台的还没删。联网后再点一次「删除全部数据」，会接着删完")
-        case (.cloud, _): String(localized: "iCloud 里的已经删了，这台的没删成：\(why)。再点一次「删除全部数据」，会接着删完")
-        case (.library, _): String(localized: "灵感、任务和附件都删了，诊断日志没删掉：\(why)。再点一次「删除全部数据」")
+        case (.nothing, .unreachable): String(localized: "无法连接 iCloud，未删除任何内容。请联网后重试")
+        case (.nothing, .account): String(localized: "iCloud 账号暂时不可用，未删除任何内容。请稍后重试")
+        case (.nothing, .other): String(localized: "删除失败：\(why)。请重试")
+        case (.cloudUnconfirmed, _): String(localized: "iCloud 未确认删除完成，本机数据还在。请联网后再点一次「删除全部数据」")
+        case (.cloud, _): String(localized: "iCloud 数据已删除，本机删除失败：\(why)。请再点一次「删除全部数据」")
+        case (.library, _): String(localized: "灵感、任务和附件已删除，诊断日志删除失败：\(why)。请再点一次「删除全部数据」")
         }
     }
 }

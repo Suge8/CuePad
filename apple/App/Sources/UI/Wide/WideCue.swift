@@ -21,9 +21,9 @@ struct CueButton: View {
         }
         .buttonStyle(PressStyle(.button))
         .glass(in: .circle)
-        .help(shown ? "收起 \(cue.name)" : fits ? "放回 \(cue.name)" : "看 \(cue.name)")
+        .help(shown ? "收起 \(cue.name)" : fits ? "显示 \(cue.name)" : "看 \(cue.name)")
         .accessibilityLabel(cue.name)
-        .accessibilityValue(shown ? Text("开着") : Text("收着"))
+        .accessibilityValue(shown ? Text("已展开") : Text("已收起"))
     }
 
     @ViewBuilder private var avatar: some View {

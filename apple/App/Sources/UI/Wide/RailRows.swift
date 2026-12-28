@@ -164,7 +164,7 @@ struct RailSessions: View, Equatable {
                             .railGroupHeader()
                         ForEach(cards.prefix(waitingUnfolded ? .max : cap ?? .max)) { cell($0) }
                         if let cap {
-                            RailFold(icon: waitingUnfolded ? .collapse : .expand, title: waitingUnfolded ? Text("收起") : Text("其余等你的"), count: waitingUnfolded ? nil : cards.count - cap, lead: Chrome.icon) {
+                            RailFold(icon: waitingUnfolded ? .collapse : .expand, title: waitingUnfolded ? Text("收起") : Text("其他等你的"), count: waitingUnfolded ? nil : cards.count - cap, lead: Chrome.icon) {
                                 withAnimation(motion) { waitingUnfolded.toggle() }
                             }
                         }

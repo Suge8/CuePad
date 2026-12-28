@@ -9,11 +9,11 @@ public struct DeliveryPreparation: Sendable {
     self.wait = wait
   }
 
-  public static let upgrading = ShownText("会话扩展正在升级")
-  public static let attachmentExpired = ShownText("附件到期还没传到这台 Mac，没有发出，可以重发")
-  public static let attachmentMissing = ShownText("附件取过了仍不在这台 Mac 上，没有发出，可以重发")
-  public static let abandoned = ShownText("请求已放弃，尚未派发")
-  public static let ready = ShownText("准备就绪，等待派发")
+  public static let upgrading = ShownText("会话组件正在更新")
+  public static let attachmentExpired = ShownText("附件未及时传到这台 Mac，未发出，可以重发")
+  public static let attachmentMissing = ShownText("附件下载后仍不在这台 Mac 上，未发出，可以重发")
+  public static let abandoned = ShownText("请求已取消，没有发送")
+  public static let ready = ShownText("准备完成，等待发送")
 }
 
 public enum DeliveryAdmission: Sendable {

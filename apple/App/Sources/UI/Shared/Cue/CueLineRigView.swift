@@ -4,11 +4,11 @@ import SwiftUI
 /// 会动的那只头像 Cue，填满给它的方框。两组层叠在 stage 里（stage 把画布缩放到方框那么大）：
 /// - steady：常驻的那组，每笔一层，挂这一拍烘好的一圈关键帧（`CueLineBake`），渲染服务循环放，App 进程不逐帧算；
 /// - overlay：换拍、对事反应那几秒，按 60 帧/秒在后台采样一路的样子放路径关键帧（`CueLineOverlay`），放着时 steady 藏起来，放完再露出来。
-/// 不放（`idle` 为假，调用方按 `LoopsPlay` 给）时停在静止的那一刻，与 `CueLineFace` 画的一样，换拍直接换。
+/// 停着（`LoopPlay.paused`）时停的是 stage 的钟，再放时从停下的那一刻接着走；静止的样子（`.still`）与 `CueLineFace` 画的一样，换拍直接换。
 /// stir：Cue 本人那几件事各自最近一次的时刻（只给 48pt 以上的，调用方按 `Size.lively` 给），变了就反应一下。
 struct CueLineRigView {
     let beat: CueBeat
-    let idle: Bool
+    let play: LoopPlay
     var stir: CueMoments?
 
     final class Host: LoopHost {
@@ -67,18 +67,21 @@ struct CueLineRigView {
         }
 
         private func enact(_ view: CueLineRigView, _ tier: CueLine.Tier, _ paints: Paints) {
-            let now = CACurrentMediaTime(), stirred = stirred
+            let stirred = stirred, drawn = built?.tier == tier && built?.paints == paints
             self.stirred = view.stir
-            guard view.idle else {
+            // 藏着时换了拍、换了大小的接不上，往下走摆成静止的样子，露出来从那儿放起
+            if view.play == .paused, drawn, course?.leg.beat == view.beat { return pause() }
+            let resumed = resume(), now = now
+            guard view.play == .going else {
                 course = nil
                 stop()
                 build(view.beat, tier, paints, since: nil)
                 return
             }
-            guard var course, built?.tier == tier, built?.paints == paints else {
+            guard var course, drawn else {
                 stop()
                 // 停着时摆的那一拍（开门落点藏着时是落地那张图的拍，`cueHeld`）与这次要放的不同：照常换拍过去，不直接跳
-                if let steadyBeat, steadyBeat != view.beat, built?.tier == tier, built?.paints == paints {
+                if let steadyBeat, steadyBeat != view.beat, drawn {
                     var fresh = CueLineCourse(steadyBeat, since: now)
                     fresh.change(to: view.beat, at: now)
                     perform(fresh, from: now, tier, paints)
@@ -88,7 +91,7 @@ struct CueLineRigView {
                 }
                 return
             }
-            var moved = false
+            var moved = resumed
             if let stir = view.stir, let stirred, stir != stirred {
                 for event in CueLine.Stir.allCases {
                     guard let at = stir[event], at != stirred[event], Date.now.timeIntervalSince(at) < 1 else { continue }
@@ -100,6 +103,23 @@ struct CueLineRigView {
                 moved = true
             }
             if moved, course.end > now { perform(course, from: now, tier, paints) }
+        }
+
+        /// stage 的钟：停着的那一段不算。`course` 与各层的动画都按它
+        private var now: Double { stage.convertTime(CACurrentMediaTime(), from: nil) }
+
+        /// 正演着的不再等它演完收掉，接着走时从停下的那一刻重取
+        private func pause() {
+            guard stage.speed > 0 else { return }
+            let now = now
+            if let course, course.end > now { performing?.cancel() }
+            (stage.timeOffset, stage.speed) = (now, 0)
+        }
+
+        private func resume() -> Bool {
+            guard stage.speed == 0 else { return false }
+            (stage.timeOffset, stage.speed) = (stage.timeOffset - root.convertTime(CACurrentMediaTime(), from: nil), 1)
+            return true
         }
 
         /// 演 course 从 now 起的那几秒。样子在后台取，取好之前照旧放着原来的，取好了常驻那组与这一段一起换上；又来一件就从头取，换掉这次
@@ -166,13 +186,13 @@ struct CueLineRigView {
 
         /// 小头像：形状一圈不变、只整组挪动缩放的那几层先叠成一张位图（shouldRasterize），每帧只按变换贴这张图，渲染服务不再逐帧重画各笔
         private func attach(_ bake: CueLineBake, _ beat: CueBeat, _ tier: CueLine.Tier, since: Double) {
-            let begin = steady.convertTime(since, from: nil), rate = CueLine.frameRate(beat)
+            let rate = CueLine.frameRate(beat)
             func add(_ animation: CAAnimation, _ layer: CALayer, _ key: String) {
                 let copy = animation.copy() as! CAAnimation
                 copy.repeatCount = .infinity
                 copy.isRemovedOnCompletion = false
                 copy.preferredFrameRateRange = CAFrameRateRange(minimum: rate, maximum: rate, preferred: rate)
-                copy.beginTime = begin
+                copy.beginTime = since
                 copy.timeOffset = CueLine.still(beat)
                 layer.add(copy, forKey: key)
             }

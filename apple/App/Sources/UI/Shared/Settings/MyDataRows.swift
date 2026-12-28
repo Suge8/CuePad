@@ -35,13 +35,13 @@ final class LibraryExporting {
     func start(_ services: AppServices) {
         Task {
             #if os(macOS)
-            guard let parent = await FilePicker.folder(message: "选一个文件夹，导出的内容放在里面新建的文件夹里") else { return }
+            guard let parent = await FilePicker.folder(message: "选择一个文件夹，导出内容会放在其中的新文件夹里") else { return }
             await run {
                 try await services.exportLibrary(into: parent) { .done(folder: $0.folder, missing: $0.missing) }
             }
             #else
             let files: InspirationFiles
-            do { files = try InspirationFiles() } catch { return phase = .failed(String(localized: "这台设备的临时空间写不进去")) }
+            do { files = try InspirationFiles() } catch { return phase = .failed(String(localized: "这台设备的临时空间无法写入")) }
             await run {
                 let (zip, missing) = try await services.exportLibrary(into: files.directory) { (try await Self.zip($0.folder), $0.missing) }
                 sharing.present(InspirationPayload(files: files, urls: [zip]))
@@ -57,7 +57,7 @@ final class LibraryExporting {
             phase = try await work()
         } catch {
             AppServices.log.error("导出没做成：\(String(describing: error), privacy: .public)")
-            phase = .failed(String(localized: "没导出成：\(error.localizedDescription)"))
+            phase = .failed(String(localized: "导出失败：\(error.localizedDescription)"))
         }
     }
 
@@ -83,7 +83,7 @@ private struct ExportRow: View {
 
     var body: some View {
         let (tone, status) = describe
-        SettingRow(title: "导出全部内容", tone: tone, busy: working, status: status) {
+        SettingRow(title: "导出灵感、任务与附件", tone: tone, busy: working, status: status) {
             #if os(macOS)
             if case .done(let folder?, _) = exporting.phase {
                 Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([folder]) }.settingAction()
@@ -92,11 +92,6 @@ private struct ExportRow: View {
             Button(working ? "正在导出…" : "导出…") { exporting.start(services) }
                 .settingAction()
                 .disabled(services.libraryWork != nil)
-        } help: {
-            SettingBubble(title: "导出全部内容") {
-                Text(verbatim: String(localized: "导出成一个文件夹，离开 CuePad 也读得懂：每个项目一个文件夹，任务是一份勾选清单，每条灵感一个 Markdown 文件，附件是原文件；另有 Cue 记得的事与你们的对话"))
-                Text(verbatim: String(localized: "会话的对话记录在各家 Agent 自己的文件里（比如 ~/.claude、~/.codex），不在导出里；回收站里的也不导出"))
-            }
         }
         #if os(iOS)
         .background {
@@ -111,7 +106,7 @@ private struct ExportRow: View {
         switch exporting.phase {
         case .idle: (.calm, nil)
         case .done(_, let missing) where missing > 0:
-            (.notice, Dotted(String(localized: "\(missing) 个附件没导出：不在这台设备上，也没能从 iCloud 取到，可能还没同步完。等同步完再导一次；正文里的链接照留")))
+            (.notice, Dotted(String(localized: "\(missing) 个附件没有导出：这台设备上没有，也无法从 iCloud 下载。请等同步完成后重新导出")))
         case .done(let folder?, _): (.calm, Dotted(String(localized: "已存到 \(UserHome.shown(folder.path))")))
         case .done(nil, _): (.calm, nil)
         case .failed(let reason): (.failure, Dotted(reason))
@@ -141,16 +136,6 @@ private struct EraseRow: View {
             SettingRow(title: "删除全部数据", tone: tone, busy: services.libraryWork == .erasing, status: status) {
                 if !confirming {
                     Button("删除…", role: .destructive) { confirming = true }.settingAction()
-                }
-            } help: {
-                SettingBubble(title: "删除全部数据") {
-                    if scope == .withCloud {
-                        Text(verbatim: String(localized: "删掉这台设备上的资料库、附件与诊断日志，以及 iCloud 里 CuePad 的全部记录。设置（外观、快捷键、开关）留着"))
-                        Text(verbatim: String(localized: "别的设备下次同步时会停下，问你是跟着清空，还是把它那一份传回 iCloud：不会自己清空，也不会自己传回去"))
-                    } else {
-                        Text(verbatim: consequence)
-                    }
-                    Text(verbatim: String(localized: "会话的对话记录在各家 Agent 自己的文件里，不受影响"))
                 }
             }
             if confirming {
@@ -191,9 +176,9 @@ private struct EraseRow: View {
 
     private var consequence: String {
         switch scope {
-        case .withCloud: String(localized: "这台设备上的灵感、任务、项目、附件与 Cue 的记忆，连同 iCloud 里的这些都会删掉，删了找不回来。别的设备下次同步时会停下来问你")
-        case .notSyncing: String(localized: "iCloud 没在同步，只删这台设备上的灵感、任务、项目、附件与 Cue 的记忆，删了找不回来。iCloud 里若还有，登录那个账号后再删一次")
-        case .accountSwitched: String(localized: "iCloud 账号换了，只清这台设备上的灵感、任务、项目、附件与 Cue 的记忆，还没传到 iCloud 的找不回来。现在登录的这个账号在 iCloud 里的内容不动，清完后这台会换上它的内容")
+        case .withCloud: String(localized: "将删除本机与 iCloud 里的灵感、任务、项目、附件与 Cue 的记忆，无法恢复。Agent 会话记录保留，其他设备同步时会询问你")
+        case .notSyncing: String(localized: "iCloud 未同步，只删除本机的灵感、任务、项目、附件与 Cue 的记忆，无法恢复。iCloud 里如有数据，请登录对应账号再删除")
+        case .accountSwitched: String(localized: "iCloud 账号已更换，只清除本机的灵感、任务、项目、附件与 Cue 的记忆，未上传的无法恢复。之后会换成当前账号的内容")
         }
     }
 
@@ -206,8 +191,8 @@ private struct EraseRow: View {
         if services.libraryWork == .erasing { return Dotted(String(localized: "正在删除…")) }
         return switch phase {
         case .idle: nil
-        case .done(.accountSwitched): Dotted(String(localized: "这台原来的内容已删除，现在登录的 iCloud 账号的内容会陆续出现"))
-        case .done: Dotted(String(localized: "已删除，CuePad 回到了刚装好的样子"))
+        case .done(.accountSwitched): Dotted(String(localized: "原有内容已删除，当前 iCloud 账号的内容会陆续出现"))
+        case .done: Dotted(String(localized: "已删除全部数据"))
         case .failed(let reason): Dotted(reason)
         }
     }

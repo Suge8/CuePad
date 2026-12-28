@@ -30,7 +30,7 @@ import Testing
         await voice.receive(signal.event(.projection(value: .init(session: session, phase: .failed(.codexUnresponsive), requests: [], replies: [])), session: session))
         #expect(media.closed)
         #expect(workspace.phoneVoiceEnding == .failed(.codexUnresponsive))
-        #expect(String(localized: VoiceIssue.codexUnresponsive.message) == "Codex 没响应，看看 Mac 上的提示")
+        #expect(String(localized: VoiceIssue.codexUnresponsive.message) == "Codex 没有响应，请查看 Mac")
         guard case .start? = VoiceIssue.codexUnresponsive.recovery else { Issue.record("没有重新接通"); return }
     }
 

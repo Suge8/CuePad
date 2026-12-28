@@ -172,12 +172,12 @@ extension CueHostTests {
         if let kept, !(kept.hasPrefix("fake/") && CueModel.served.contains(String(kept.dropFirst("fake/".count)))) {
             return "步子 \(moves.map(\.rawValue))，停下时的模型 \(kept) 用不了：\(shown())"
         }
-        if let model, unusable.contains(model), !talk.contains(where: { $0.author == .known(.cue) && $0.text.contains("没换成 \(model)") }) {
+        if let model, unusable.contains(model), !talk.contains(where: { $0.author == .known(.cue) && $0.text.contains("更换 \(model) 失败") }) {
             return "步子 \(moves.map(\.rawValue))，选的 \(model) 用不了被改回却没说：\(shown())"
         }
-        // 提供方有的模型：说过"没换成"它就是中途改回过（之后又被下一次换模型盖住，最后的设置看不出来）
+        // 提供方有的模型：说过" 失败："它就是中途改回过（之后又被下一次换模型盖住，最后的设置看不出来）
         if let wrong = talk.first(where: { line in
-            line.author == .known(.cue) && (line.text.contains("Couldn’t switch") || line.text.contains("没换成") && !unusable.contains { line.text.contains("没换成 \($0)") })
+            line.author == .known(.cue) && (line.text.contains("Couldn’t switch") || line.text.contains(" 失败：") && !unusable.contains { line.text.contains("更换 \($0) 失败") })
         }) {
             return "步子 \(moves.map(\.rawValue))，能用的模型中途被改回过（\(wrong.text)）：\(shown())"
         }

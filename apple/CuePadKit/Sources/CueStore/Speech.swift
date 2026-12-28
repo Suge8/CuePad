@@ -93,7 +93,7 @@ public enum Speech {
   public static func trip(_ request: DeliveryRequest, at moment: Moment) -> Trip {
     if awaitsDispatch(request) {
       if let expires = deadline(request, at: moment), moment.now >= expires { return .unconfirmed(unconfirmedReason.text) }
-      if request.status == .known(.preparing) { return .preparing(ShownText("尚未派发：\((request.reason ?? ShownText("等待目标就绪")).embedded)").text) }
+      if request.status == .known(.preparing) { return .preparing(ShownText("没有发送：\((request.reason ?? ShownText("等待会话就绪")).embedded)").text) }
       return request.reachedServer && !moment.isLocal(request.hostID) ? .sent : .sending
     }
     switch request.status.known {

@@ -69,7 +69,7 @@ struct HandOffInput: View {
 
     var body: some View {
         Composer(
-            draft: box, prompt: "补一句", label: "发给 Agent", focus: $focused,
+            draft: box, prompt: "补充说明", label: "发给 Agent", focus: $focused,
             accepts: chosen == nil ? [.files, .cards] : .reply, cardsFrom: outbox.project, keeps: outbox.card, tooled: tools != nil || launchTools != nil,
             commands: commands, submit: send,
             header: { header.padding(.horizontal, Spacing.group).padding(.top, Spacing.item) },
@@ -83,7 +83,7 @@ struct HandOffInput: View {
             send: {
                 Button(action: send) { SendGlyph(canSend ? .ready : .idle) }
                     .buttonStyle(PressStyle(.button)).disabled(!canSend)
-                    .accessibilityLabel(chosen.map { String(localized: "交给 \(name($0))") } ?? String(localized: "开新会话交给它"))
+                    .accessibilityLabel(chosen.map { String(localized: "交给 \(name($0))") } ?? String(localized: "交给新会话"))
             })
         .composerNotice(launchStatus != nil || config?.failure != nil) {
             if let launchStatus { LaunchStatusLine(status: launchStatus) } else { MacInputNotice(noMac: false, failure: config?.failure) }
@@ -113,7 +113,7 @@ struct HandOffInput: View {
                         fresh = false
                     }
                 }),
-            ], accessibilityLabel: chosen.map { "交给 \(name($0))，点开换会话" } ?? "交给新会话") {
+            ], accessibilityLabel: chosen.map { "交给 \(name($0))，点按更换" } ?? "交给新会话") {
                 DestinationChip(title: Text(verbatim: String(localized: chosen.map { "交给 \(name($0))" } ?? "交给 新会话"))) {
                     if let chosen { StateDot(shown: workspace.shown(chosen), side: 12) }
                 }

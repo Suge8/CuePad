@@ -142,7 +142,7 @@ struct SetupTests {
         try app.offersClaudeInstaller(loginFails: true)
         await workspace.installAgent(.claudeCode)
         await workspace.logIn(.claudeCode)
-        #expect(try await panel(workspace).rows.first == SetupRow(kind: .claudeCode, step: .logIn("没登录成功")))
+        #expect(try await panel(workspace).rows.first == SetupRow(kind: .claudeCode, step: .logIn("登录失败")))
     }
 
     @Test func 换新Mac_还没和iCloud对过_不提议在这台启用_对过发现Cue在别处就只管接入() async throws {

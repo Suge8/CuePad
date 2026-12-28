@@ -75,7 +75,7 @@ final class SpeechClock {
 
 extension AppServices {
     func startSpeechClock() {
-        follow(stopping: { String(localized: "发出去的话不再跟进：送没送到不会自己更新") }, stopsWork: true, restartable: true) {
+        follow(stopping: { String(localized: "消息已停止更新送达状态") }, stopsWork: true, restartable: true) {
             for try await open in self.store.observe({ store in
                 let requests = try store.deliveryRequests().filter(\.isOpen)
                 let cueHost = try store.cueProfile()?.hostID

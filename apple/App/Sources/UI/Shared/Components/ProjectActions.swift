@@ -19,7 +19,7 @@ struct ProjectActions: View {
         if folders {
             Menu(LocalizedStringResource("文件夹", table: "Menu"), icon: .folder) { ProjectFolderItems(project: project) }
         } else {
-            Button(LocalizedStringResource("看进展", table: "Menu"), icon: .task) { workspace.showProgress(of: id) }
+            Button(LocalizedStringResource("查看进展", table: "Menu"), icon: .task) { workspace.showProgress(of: id) }
         }
         if !project.isDefault {
             Divider()
@@ -42,7 +42,7 @@ struct ProjectFolderItems: View {
                 Button(LocalizedStringResource("在访达中显示", table: "Menu"), icon: .folder) { NSWorkspace.shared.activateFileViewerSelecting([URL(filePath: directory, directoryHint: .isDirectory)]) }
             }
             #endif
-            Button(LocalizedStringResource("换文件夹…", table: "Menu"), icon: .folder) { workspace.chooseFolder(for: project) }
+            Button(LocalizedStringResource("更换文件夹…", table: "Menu"), icon: .folder) { workspace.chooseFolder(for: project) }
             let folders = ProjectFolders.menu(for: id, bindings: workspace.catalog?.bindings ?? [], host: workspace.localHost)
             ForEach(folders.unbinds, id: \.binding.id) { unbind in
                 Button { workspace.unbindFolder(unbind.binding, of: project) } label: { Label { Text(unbind.title) } icon: { Image(.unbindFolder) } }

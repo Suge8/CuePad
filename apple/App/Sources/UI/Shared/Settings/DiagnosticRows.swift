@@ -25,20 +25,15 @@ struct DiagnosticRows: View {
     }
 }
 
-/// 后台停了的一块：那句人话是名字，原始错误进问号气泡，发给开发者时能整段复制。
+/// 后台停了的一块：那句人话是名字，原始错误进「详情」，发给开发者时能整段复制。
 private struct IssueRow: View {
     let issue: AppServices.StartupIssue
     @Environment(AppServices.self) private var services
 
     var body: some View {
-        if let detail = issue.detail {
-            SettingRow(title: .verbatim(issue.text), tone: .failure, titleIsState: true) { retry } help: {
-                SettingBubble(title: "详情") {
-                    Text(detail).font(Typography.caption.monospaced()).alwaysSelectable()
-                }
-            }
-        } else {
-            SettingRow(title: .verbatim(issue.text), tone: .failure, titleIsState: true) { retry }
+        SettingRow(title: .verbatim(issue.text), tone: .failure, titleIsState: true) {
+            if let detail = issue.detail { SettingDetails(text: detail) }
+            retry
         }
     }
 
@@ -84,15 +79,13 @@ private struct SendLogsRow: View {
         case failed(String)
     }
 
-    private static let note: LocalizedStringResource = "只有 CuePad 最近 15 分钟的日志，标成私密的内容系统已打码。经你自己的 iCloud 送到你的 Mac（~/Library/Logs/CuePad），不经别人。"
-
     private var status: Dotted? {
         switch phase {
         case .idle: nil
         case .sending: Dotted(String(localized: "正在发送…"))
-        case .sent(let at): Dotted(String(localized: "已发出 \(at.formatted(date: .omitted, time: .shortened))"))
-        case .pending: Dotted(String(localized: "已存下，连上 iCloud 后自动发出"))
-        case .failed(let reason): Dotted(String(localized: "没发出去：\(reason)"))
+        case .sent(let at): Dotted(String(localized: "已发送 \(at.formatted(date: .omitted, time: .shortened))"))
+        case .pending: Dotted(String(localized: "已保存，连接 iCloud 后自动发送"))
+        case .failed(let reason): Dotted(String(localized: "发送失败：\(reason)"))
         }
     }
 
@@ -105,8 +98,6 @@ private struct SendLogsRow: View {
             title: "把最近日志发到 Mac", tone: tone, busy: phase == .sending, status: status
         ) {
             Button("发送", action: send).settingAction().disabled(phase == .sending)
-        } help: {
-            SettingBubble(title: "把最近日志发到 Mac") { Text(verbatim: String(localized: Self.note)) }
         }
     }
 

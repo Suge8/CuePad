@@ -36,7 +36,7 @@ nonisolated struct QuotaMeter: Equatable {
             due = if left <= 0 { .returns(QuotaMeter.moment(window.resetsAt, now: now, .returns)) }
                 else if let exhaustion { .runsOut(QuotaMeter.moment(exhaustion, now: now, .runsOut)) }
                 else { .resets(reset) }
-            spoken = Dotted(String(localized: "\(name)剩 \(Self.percent(left))"), String(localized: "\(reset) 重置"), exhaustion.map { String(localized: "照这速度\(QuotaMeter.moment($0, now: now, .runsOut))") }).spoken
+            spoken = Dotted(String(localized: "\(name)剩 \(Self.percent(left))"), String(localized: "\(reset) 重置"), exhaustion.map { String(localized: "按此速度\(QuotaMeter.moment($0, now: now, .runsOut))") }).spoken
         }
     }
 
@@ -79,11 +79,11 @@ nonisolated struct QuotaMeter: Equatable {
         case .expired: .expired
         }
         message = switch quota.reading(at: now) {
-        case .observed: quota.account?.source != nil && quota.isStale(at: now) ? String(localized: "上次观测，等待更新") : nil
-        case .unsupported: usageURL != nil ? String(localized: "ChatGPT 暂不提供额度数据") : String(localized: "此授权不提供额度或余额查询")
-        case .unobserved: quota.details?.kind == "balance" ? String(localized: "余额未知，等待新观测") : String(localized: "尚未观测到额度")
+        case .observed: quota.account?.source != nil && quota.isStale(at: now) ? String(localized: "数据可能过时") : nil
+        case .unsupported: usageURL != nil ? String(localized: "ChatGPT 暂不提供额度数据") : String(localized: "此登录方式不支持查询额度")
+        case .unobserved: quota.details?.kind == "balance" ? String(localized: "暂无余额数据") : String(localized: "暂无额度数据")
         case .failed: quota.details?.kind == "balance" ? String(localized: "余额查询失败") : String(localized: "额度查询失败")
-        case .expired: String(localized: "额度观测已过期，等待更新")
+        case .expired: String(localized: "额度数据已过期，等待更新")
         }
         windows = quota.windows.map { Window($0, at: now) }.filter { !$0.isScoped || $0.level != .roomy }
         balance = quota.account?.scope != nil && quota.observedAt != nil ? quota.details?.balance : nil
@@ -183,14 +183,14 @@ nonisolated struct QuotaMeter: Equatable {
             return switch event {
             case .resets: clock
             case .runsOut: String(localized: "\(clock) 用完")
-            case .returns: String(localized: "\(clock) 回来")
+            case .returns: String(localized: "\(clock) 恢复")
             }
         }
         let day = date.formatted(.dateTime.weekday(.abbreviated))
         return switch event {
         case .resets: String(localized: "\(day) \(hour) 点")
         case .runsOut: String(localized: "\(day) \(hour) 点用完")
-        case .returns: String(localized: "\(day) \(hour) 点回来")
+        case .returns: String(localized: "\(day) \(hour) 点恢复")
         }
     }
 

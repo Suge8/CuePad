@@ -66,7 +66,7 @@ private struct LaunchStrip: View {
         BubbleStrip(mark: kind.mark.image) {
             HStack(spacing: Spacing.glyph) {
                 Spinner(.small)
-                Text("正在开 \(kind.name) 会话…").font(BubbleMetrics.strong).foregroundStyle(palette.ink).lineLimit(1)
+                Text("正在新建 \(kind.name) 会话…").font(BubbleMetrics.strong).foregroundStyle(palette.ink).lineLimit(1)
             }
         } trailing: {
             Color.clear.frame(width: 0, height: max(ControlSize.compact.height, ControlSize.target))
@@ -111,7 +111,7 @@ private struct AgentStrip: View {
                 }
             }
         } trailing: {
-            Text("去会话").modifier(ControlSurface(kind: shown.needsYou ? .primary : .secondary, size: .compact))
+            Text("打开会话").modifier(ControlSurface(kind: shown.needsYou ? .primary : .secondary, size: .compact))
         }
     }
 }
@@ -170,7 +170,7 @@ private struct StartBar: View {
             Button(action: start) { SendGlyph(outcome != nil ? .retry : .start) }
                 .buttonStyle(PressStyle(.button))
                 .accessibilityLabel(title).help(Text(title))
-                .accessibilityHint("把任务的正文交给 Agent，开始做")
+                .accessibilityHint("把任务交给 Agent 并开始")
         }
         #if os(macOS)
         .confirmsLaunchAgain(launching)
@@ -213,7 +213,7 @@ private struct HandOffChoice: View {
                 : sessions.map { item in
                     ChoiceMenu.Choice(title: .verbatim(name(item)), checked: item.state.sessionID == leaf.piSessionID) { bind(item.state.sessionID) }
                 }),
-        ], accessibilityLabel: "交给谁", value: bound.map(name) ?? String(localized: "新会话")) {
+        ], accessibilityLabel: "选择会话", value: bound.map(name) ?? String(localized: "新会话")) {
             DestinationChip(title: Text(verbatim: String(localized: bound.map { "交给 \(name($0))" } ?? "交给 新会话"))) { EmptyView() }
         }
         .layoutPriority(1)

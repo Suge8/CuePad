@@ -6,21 +6,21 @@ import SwiftUI
 /// 色带从左端的钴蓝长到填满处（`fill`）正好是这一档的颜色；档越高（`energy` 0→1，`ThinkingMeter.energy`）流得越快、多一样东西，前面的都留着：
 /// 最低档星点明灭 → 低档往右漂 → 中档拉成流光 → 高档一阵阵风吹到钮（吹过处流光亮起来）、钮外亮一圈 → 很高档多一层更快的流、风加密 → 最高档整段翻涌、钮边冒金色火花。
 /// 每样东西按能量淡入，换档时在画布里连续地过去（`ThinkingRenderer`）；换档那一下整段亮一下、从钮荡开一圈，档越高越狠。
-/// `running` 为假（减弱动态效果、省电、页不在前台，`LoopsPlay`）时停在一帧；关（`energy` 为 nil）、过渡走完也停，不空转。
+/// 静止的样子（`LoopPlay.still`）是固定的一帧；关（`energy` 为 nil）、过渡走完也停，不空转。
 /// 着色器在运行时编（`ThinkingShaders`），不进构建：项目不另装 Metal 编译工具链（同 `FigureGPU`）；编好之前垫着同一套色的静止渐变。
 /// 否决过：Core Animation 的渐变层叠两团光——只能翻色，做不出一档一个样子的差别；SwiftUI 的网格渐变按帧走——气泡开着时 App 进程一直占约 5% CPU；
 /// 平滑的光带不抖网点——和 Cue 页的天、像素的小 Cue 是两种质感。
 struct ThinkingField: View {
     let energy: Double?
     let fill: Double
-    let running: Bool
+    let play: LoopPlay
     @Environment(\.palette) private var palette
 
     var body: some View {
         LinearGradient(colors: [palette.thinkingLow, palette.thinking(energy ?? 0)], startPoint: .leading, endPoint: .trailing)
             .opacity(energy == nil ? 0 : 1)
             .overlay {
-                ThinkingSurface(energy: energy, fill: fill, running: running, ramp: [palette.thinkingLow, palette.thinkingMid, palette.thinkingHigh, palette.thinkingSpark])
+                ThinkingSurface(energy: energy, fill: fill, play: play, ramp: [palette.thinkingLow, palette.thinkingMid, palette.thinkingHigh, palette.thinkingSpark])
             }
             .allowsHitTesting(false)
             .readerHidden(true)
@@ -72,7 +72,7 @@ final class ThinkingRenderer: NSObject, MTKViewDelegate {
     private var shownFill: Double?
     var off = false
     var ramp: [SIMD4<Float>] = []
-    var running = true
+    var still = false
     private var shown: Double?
     private var last: CFTimeInterval?
     private static let settle = 0.22
@@ -97,17 +97,17 @@ final class ThinkingRenderer: NSObject, MTKViewDelegate {
         let step = last.map { min(now - $0, 0.1) } ?? 0
         last = now
         let from = shown ?? target
-        let keep = running ? exp(-step / Self.settle) : 0
+        let keep = still ? 0 : exp(-step / Self.settle)
         shown = target + (from - target) * keep
         shownFill = fill + ((shownFill ?? fill) - fill) * keep
         let energy = shown ?? target, streak = Self.fade(energy, by: 2)
         let blaze = Self.fade(energy, by: 5)
         let stretch = SIMD2(1 + 3.5 * streak + 2 * blaze, 1 + 5 * streak + 3 * blaze)
-        if running {
+        if !still {
             flow += step * Self.speed(energy) * SIMD2(1, 1.7)
             sweeps += step * Self.sweep(energy)
         }
-        let time = running ? Float(now.truncatingRemainder(dividingBy: 3600)) : 0
+        let time = still ? 0 : Float(now.truncatingRemainder(dividingBy: 3600))
         let size = view.drawableSize, scale = Float(size.width / max(view.bounds.width, 1))
         var uniforms = ThinkingUniforms(
             a: SIMD4(Float(size.width), Float(size.height), time, Float(energy)),
@@ -124,7 +124,7 @@ final class ThinkingRenderer: NSObject, MTKViewDelegate {
         render.endEncoding()
         commands.present(drawable)
         commands.commit()
-        if !running || (off && settled && now - changedAt > 1) {
+        if still || (off && settled && now - changedAt > 1) {
             view.isPaused = true
             last = nil
         }
@@ -134,7 +134,7 @@ final class ThinkingRenderer: NSObject, MTKViewDelegate {
 private struct ThinkingSurface {
     let energy: Double?
     let fill: Double
-    let running: Bool
+    let play: LoopPlay
     let ramp: [Color]
 
     func makeCoordinator() -> ThinkingRenderer { ThinkingRenderer() }
@@ -164,10 +164,10 @@ private struct ThinkingSurface {
             let c = $0.resolve(in: environment)
             return SIMD4(c.red, c.green, c.blue, 1)
         }
-        renderer.running = running
-        view.enableSetNeedsDisplay = !running
-        view.isPaused = !running
-        if !running { redraw(view) }
+        renderer.still = play == .still
+        view.enableSetNeedsDisplay = play != .going
+        view.isPaused = play != .going
+        if play != .going { redraw(view) }
         if ThinkingGPU.ready == nil { Task { await ThinkingGPU.whenReady(); redraw(view) } }
     }
 

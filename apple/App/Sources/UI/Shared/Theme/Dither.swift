@@ -10,7 +10,8 @@ struct DitherImage: View {
     var hazy = false
     /// 云面离上沿多远：网点贴着它最实，越往高处越匀（着色器里的 `calm`）。没给的整片都实
     var clouds: CGFloat?
-    var onDraw: () -> Void = {}
+    /// 画好的那一份，一格一像素
+    var onDraw: (CGImage) -> Void = { _ in }
     @Environment(\.displayScale) private var scale
     @State private var image: CGImage?
     @State private var drawn: DitherGPU.Job?
@@ -33,7 +34,7 @@ struct DitherImage: View {
                 guard !Task.isCancelled else { return }
                 withAnimation(Motion.fade) { image = rendered }
                 drawn = job
-                onDraw()
+                onDraw(rendered)
             }
             .id(job)
         }

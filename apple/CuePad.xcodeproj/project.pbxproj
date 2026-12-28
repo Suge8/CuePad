@@ -804,7 +804,7 @@
 				"INFOPLIST_FILE[sdk=iphone*]" = "App/Config/CuePad-iOS-Info.plist";
 				"INFOPLIST_FILE[sdk=macosx*]" = "App/Config/CuePad-macOS-Info.plist";
 				INFOPLIST_KEY_UIApplicationSupportsMultipleScenes = YES;
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "和 Cue 通话时，CuePad 要听你说话。";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "用于和 Cue 语音通话。";
 				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -845,7 +845,7 @@
 				"INFOPLIST_FILE[sdk=iphone*]" = "App/Config/CuePad-iOS-Info.plist";
 				"INFOPLIST_FILE[sdk=macosx*]" = "App/Config/CuePad-macOS-Info.plist";
 				INFOPLIST_KEY_UIApplicationSupportsMultipleScenes = YES;
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "和 Cue 通话时，CuePad 要听你说话。";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "用于和 Cue 语音通话。";
 				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

@@ -41,7 +41,7 @@ final class MacExecutor {
     func start() async throws {
         guard running == nil else { return }
         let executor = DeliveryExecutor(store: store, hostID: hostID, timing: store.timing, onIssue: { [reportIssue] error in
-            let issue = AppServices.StartupIssue(String(localized: "手机或 iPad 发来的一句没处理完：资料库读写出错"), error)
+            let issue = AppServices.StartupIssue(String(localized: "手机或 iPad 的一条消息未处理完：资料库读写出错"), error)
             Task { @MainActor in reportIssue(issue) }
         }, fetchFile: { [fetchFile] key in _ = try await fetchFile(key) }, recover: { [store, bridge] request in
             await DeliveryConfirmation(store: store, bridge: bridge).recover(request)
@@ -133,7 +133,7 @@ final class MacExecutor {
         do {
             try await store.linkDeliveredCard(request, toSession: session.sessionID)
         } catch {
-            reportIssue(AppServices.StartupIssue(String(localized: "发出去的话没能和它的灵感连上"), error))
+            reportIssue(AppServices.StartupIssue(String(localized: "已发出的消息与灵感关联失败"), error))
         }
         guard !session.confirmsFromHistory else {
             return DeliveryConfirmation(store: store, bridge: bridge).pending(in: session)
@@ -152,7 +152,7 @@ final class MacExecutor {
         do {
             try await store.recordDelivery(request, content: content, to: target)
         } catch {
-            reportIssue(AppServices.StartupIssue(String(localized: "话已经发给 Agent，但没能记进发送记录"), error))
+            reportIssue(AppServices.StartupIssue(String(localized: "消息已发给 Agent，但发送记录保存失败"), error))
         }
     }
 
@@ -179,7 +179,7 @@ final class MacExecutor {
         let line = try content.agentText(from: store.files, imagesAsFiles: true).trimmingCharacters(in: .whitespacesAndNewlines)
         try await bridge.command(line, opener: TurnOpener(delivery: request.id, cue: request.isFromCue), in: id)
         do { try await store.linkDeliveredCard(request, toSession: ref) } catch {
-            reportIssue(AppServices.StartupIssue(String(localized: "发出去的话没能和它的灵感连上"), error))
+            reportIssue(AppServices.StartupIssue(String(localized: "已发出的消息与灵感关联失败"), error))
         }
     }
 

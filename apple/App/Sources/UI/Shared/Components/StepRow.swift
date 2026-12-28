@@ -25,7 +25,7 @@ struct StepRow: View {
                 switch opened {
                 case .ready(let detail), .refreshing(let detail): if beyondTitle(detail).isEmpty { note(Text("这一步没有更多内容")) } else { StepDetail(detail: beyondTitle(detail)) }
                 case .missing(let why): note(Text(why))
-                case .loading: if !services.holdsSteps(of: session) { note(Text("正在从 Mac 取").shimmering()) }
+                case .loading: if !services.holdsSteps(of: session) { note(Text("正在从 Mac 读取").shimmering()) }
                 case nil: EmptyView()
                 }
             }
@@ -94,7 +94,7 @@ struct StepRow: View {
         return rest
     }
 
-    private static var late: String { String(localized: "详情没同步过来，再点一次") }
+    private static var late: String { String(localized: "详情没有同步，请再点一次") }
 
     private func land(_ fetched: Opened, over waited: Opened = .loading) {
         guard opened == .loading || opened?.refreshing == true || opened == waited else { return }

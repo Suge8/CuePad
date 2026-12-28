@@ -12,7 +12,7 @@ struct ArchiveList: View {
             if cards?.isEmpty == true {
                 // 空态不放进列表：列表的行内边距会让纸缩进一层，和页面的边线（Mac 的标题、iPhone 的页边距）对不齐
                 ScrollView {
-                    EmptyState(mascot: .clean, title: "还没有归档的", message: "做完的灵感与任务归档后放在这里")
+                    EmptyState(mascot: .clean, title: "没有归档内容", message: "归档的灵感与任务会显示在这里")
                         #if os(iOS)
                         .padding(.horizontal, Spacing.block)
                         #endif
@@ -56,7 +56,7 @@ struct ArchiveList: View {
                 StoredRow(title: card.title, detail: "", stamp: card.archivedAt) {
                     CardKindMark(card: card)
                 } actions: {
-                    Button("取回", icon: .restore) { workspace.perform { try await $0.unarchive(card.id) } }.help("取回")
+                    Button("恢复", icon: .restore) { workspace.perform { try await $0.unarchive(card.id) } }.help("恢复")
                 }
             }
             .buttonStyle(RowOpenStyle())
@@ -93,7 +93,7 @@ struct ArchiveList: View {
     private func swipes(_ card: Card) -> RowSwipes {
         let id = card.id
         return RowSwipes(
-            leading: [RowAction("取回", menu: LocalizedStringResource("取回", table: "Menu"), icon: .restore, tone: .primary) { workspace.perform { try await $0.unarchive(id) } }],
+            leading: [RowAction("恢复", menu: LocalizedStringResource("恢复", table: "Menu"), icon: .restore, tone: .primary) { workspace.perform { try await $0.unarchive(id) } }],
             trailing: [CardMenu.Item.trash.rowAction(on: card, in: workspace)].compactMap { $0 })
     }
 
