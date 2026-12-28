@@ -25,9 +25,8 @@ import SwiftUI
     private(set) var flight: CueFlight?
     /// 这一次换了位的那几件，走在让路的上面
     private(set) var movers: Set<TaskBoard.Flight> = []
-    /// 这一次整组换了位的项目，走完就空
-    private(set) var movedProjects: Set<UUID> = []
-    @ObservationIgnored private var settling: Task<Void, Never>?
+    /// 项目换位：第几回、这一回整组换了位的是哪几个
+    private(set) var projectMove: (turn: Int, projects: Set<UUID>) = (0, [])
     /// 在眼前的各处看板换上新的一份（`BoardShowing`）：同在这一次里换，走之前记得下每张卡此刻在哪
     @ObservationIgnored var boards: [ObjectIdentifier: (TaskBoard) -> Void] = [:]
 
@@ -53,14 +52,7 @@ import SwiftUI
             if next.flight != now.flight { flight = next.flight }
             let lifted = Self.jumped(from: now.advancing, to: next.advancing)
             if !lifted.isEmpty { movers = lifted }
-            if !jumped.isEmpty { movedProjects = jumped }
-        }
-        guard !jumped.isEmpty else { return }
-        // 不等动画系统说放完了：没画出来的动画它不说，让路的几组就一直淡着
-        settling?.cancel()
-        settling = Task { [weak self] in
-            guard (try? await Task.sleep(for: .seconds(Motion.Spring.travel.duration))) != nil else { return }
-            withAnimation(Motion.fade) { self?.movedProjects = [] }
+            if !jumped.isEmpty { projectMove = (projectMove.turn + 1, jumped) }
         }
     }
 
