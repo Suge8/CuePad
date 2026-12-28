@@ -20,7 +20,6 @@ struct SpeechBubble: View {
     var marksTransit = true
     let look: BubbleLook
     var acts = Acts.platform
-    var arrivesLate = false
     let actions: (Speech.Trip?) -> MessageActions
     @State private var confirmingAgain = false
     @Environment(Workspace.self) private var workspace
@@ -41,7 +40,6 @@ struct SpeechBubble: View {
         #if os(macOS)
         .gapBar(acts == .bar ? actions(trip) : nil)
         #endif
-        .transition(arrivesLate ? .arrival : .entry)
     }
 
     @ViewBuilder private func status(_ underway: Underway, _ trip: Speech.Trip) -> some View {

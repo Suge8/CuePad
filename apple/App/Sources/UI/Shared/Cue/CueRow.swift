@@ -8,10 +8,10 @@ struct CueSegment: View, Equatable {
 
     nonisolated static func == (a: Self, b: Self) -> Bool { a.rows.map(\.key) == b.rows.map(\.key) }
 
-    /// 新到的淡入挂在插进来的那一格上（`equatable()` 外面）：挂在格子里面的过渡不会播。各格用 `equatable()` 包着，带时间的一格也只是一个子视图（`ChatRows` 按一格一个认，`CueRow` 的时间与内容在它自己的竖排里）。
+    /// 新到的淡入由 `ChatRows` 挂在插进来的那一格上（`equatable()` 外面）：挂在格子里面的过渡不会播。各格用 `equatable()` 包着，带时间的一格也只是一个子视图（`ChatRows` 按一格一个认，`CueRow` 的时间与内容在它自己的竖排里）。
     var body: some View {
-        ChatRows(rows, id: \.row.id, spacing: 0) { row in
-            row.equatable().benchSpot(row.row.id).transition(CueRow.arrives(row.row, swapsInPlace: services.cueOnDutyHere) ? .arrival : .identity)
+        ChatRows(rows, id: \.row.id, spacing: 0, enters: { CueRow.arrives($0.row, swapsInPlace: services.cueOnDutyHere) ? .arrival : .identity }) { row in
+            row.equatable().benchSpot(row.row.id)
         }
     }
 }

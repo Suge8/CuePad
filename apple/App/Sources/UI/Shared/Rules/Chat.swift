@@ -43,10 +43,10 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
     /// 你自己说的：Cue 代发的、叫它来的会话说的不算
     var isMine: Bool { role.speaker == .you && !fromCue && caller == nil }
 
-    /// 到的时候等上面让开、再在终位淡入（`AnyTransition.arrival`）：别处发来的一句、一轮被停下的那行字。
+    /// 到的时候等上面让开、再在终位淡入（`AnyTransition.arrival`）：别处发来的一句、你答的、叫来的那一位、一轮被停下的那行字。
     var arrivesLate: Bool {
         switch role {
-        case .user: true
+        case .user, .answer, .call: true
         case .notice(let notice): !notice.changesContext
         default: false
         }

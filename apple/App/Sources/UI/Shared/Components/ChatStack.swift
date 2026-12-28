@@ -24,20 +24,29 @@ struct ChatRows<Item, Row: View>: View {
     let items: [Item]
     let id: KeyPath<Item, UUID>
     let spacing: CGFloat
+    /// 新到的怎么进来。只写在这里：各条自己最外面再写一份 `.transition` 的话，这一份盖不住它
+    let enters: (Item) -> AnyTransition
     @ViewBuilder let row: (Item) -> Row
     @Environment(\.chatAnchor) private var anchor
     @Environment(\.chatRun) private var run
 
-    init(_ items: [Item], id: KeyPath<Item, UUID>, spacing: CGFloat, @ViewBuilder row: @escaping (Item) -> Row) {
-        (self.items, self.id, self.spacing, self.row) = (items, id, spacing, row)
+    init(_ items: [Item], id: KeyPath<Item, UUID>, spacing: CGFloat, enters: @escaping (Item) -> AnyTransition, @ViewBuilder row: @escaping (Item) -> Row) {
+        (self.items, self.id, self.spacing, self.enters, self.row) = (items, id, spacing, enters, row)
     }
 
+    /// 排在排过的前面的，是往上排开的：本来就在，直接摆着。照新到的那样进来的话，刚打开、往上翻时你说的那几颗要晚三分之一秒才淡进来。
+    /// 否决的方案：排开的那一次更新里关掉动画——恰好在同一次里新到的、开合的、回复框变高的也跟着没了动画。
     var body: some View {
-        RecordingStack(spacing: spacing, laid: { [ids = items.map { $0[keyPath: id] }, anchor, run] placed, width in
+        let ids = items.map { $0[keyPath: id] }, unrolled = Set(ids.prefix { anchor?.laid($0) == false })
+        RecordingStack(spacing: spacing, laid: { [anchor, run] placed, width in
             guard let run else { return }
             anchor?.laid(rows: zip(ids, placed).map { ChatAnchor.Span(id: $0, top: $1.top, height: $1.height) }, of: ids, in: run, width: width)
         }) {
-            ForEach(items, id: id) { row($0).environment(\.chatRow, $0[keyPath: id]) }
+            ForEach(items, id: id) { item in
+                let enters = enters(item)
+                row(item).environment(\.chatRow, item[keyPath: id])
+                    .transition(unrolled.contains(item[keyPath: id]) ? .asymmetric(insertion: .identity, removal: enters) : enters)
+            }
         }
     }
 }

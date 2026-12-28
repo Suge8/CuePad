@@ -65,7 +65,6 @@ struct ReplyBlock<Sent: View>: View {
         }
         .environment(\.revealEntry, entry.id)
         .roundBar(actions, bar, newest: newest)
-        .transition(fadesIn ? .entry : .identity)
     }
 
     private var actions: MessageActions { MessageActions(text: entry.text, kind: .reply, session: MessageSession(session)) }
@@ -82,7 +81,6 @@ struct MachineCards: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .transition(.entry)
     }
 }
 

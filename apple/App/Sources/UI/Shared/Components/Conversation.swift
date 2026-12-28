@@ -157,8 +157,18 @@ private struct ChatSegment: View, Equatable {
     private static var turnGap: CGFloat { Spacing.block }
 
     var body: some View {
-        ChatRows(Array(items.enumerated()), id: \.element.id, spacing: Conversation.spacing) { index, item in
+        ChatRows(Array(items.enumerated()), id: \.element.id, spacing: Conversation.spacing, enters: { enters($0.element) }) { index, item in
             row(item, last: !(items.indices.contains(index + 1) && items[index + 1].role.isOutgoing)).benchSpot(item.id)
+        }
+    }
+
+    /// `swapsInPlace`：正在说的那句在原处换成回答，不淡
+    private func enters(_ entry: ChatEntry) -> AnyTransition {
+        if entry.arrivesLate { return .arrival }
+        return switch entry.role {
+        case .pi: swapsInPlace ? .identity : .entry
+        case .outgoing, .machine: .entry
+        default: .identity
         }
     }
 
@@ -201,7 +211,7 @@ extension ChatSegment {
         } else { nil }
         return SpeechBubble(
             id: entry.id, text: entry.text, underway: underway, session: session, fromCue: entry.fromCue, caller: entry.caller, marksTransit: marksTransit,
-            look: .session, arrivesLate: entry.arrivesLate
+            look: .session
         ) { trip in
             guard let underway, let trip else { return MessageActions(text: SkillCall.shown(entry.text), kind: .mine, session: MessageSession(session)) }
             return MessageActions(
@@ -229,7 +239,6 @@ private struct RoundEndNote: View {
         NoteLine(icon: notice.icon) { Text(verbatim: notice.label) }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
-            .transition(.arrival)
     }
 }
 
