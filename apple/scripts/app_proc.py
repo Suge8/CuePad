@@ -1,4 +1,4 @@
-"""调试实例的进程收尾：被打断就退、收掉实例连同它起的子进程、等就绪文件。"""
+"""调试实例的进程收尾：被打断就退、收掉实例、等就绪文件。"""
 import os
 import select
 import signal
@@ -50,7 +50,6 @@ def descendants(pid):
 def quit_mac(proc):
     if proc.poll() is not None:
         return
-    rest = descendants(proc.pid)  # App 退出后它们就挂到 launchd 下了，先记下
     proc.terminate()
     try:
         proc.wait(5)
@@ -58,11 +57,6 @@ def quit_mac(proc):
         print(f"实例 {proc.pid} 5 秒没退出，强制结束", file=sys.stderr, flush=True)
         proc.kill()
         proc.wait()
-    for p in rest:
-        try:
-            os.kill(p, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
 
 
 def wait_ready(path, pid, log="", timeout=READY_TIMEOUT):
