@@ -31,18 +31,16 @@ nonisolated final class ChatAnchor: Sendable {
         let width: CGFloat
     }
 
-    /// 他刚点开、收起了一块钮在底边的（`rises`）：这一小会儿留在原处的不是正在读的那一处，是钮底下的
+    /// 钮在底边的折叠正开合着（`rises`）：留在原处的不是正在读的那一处，是钮底下的
     private struct Hold {
         /// 它那一条；`nil`：在跑的那一轮，在对话最末
         let row: UUID?
-        /// 那一条后面的各条
-        let after: [UUID]
-        var until = Self.soon
-        /// 钮底下的在内容的哪，按先后认：它那一条的下沿；那一条没了（送达后换成落库的那条），后面头一条还在的；都没有，在跑的那一轮从哪起
-        var edges: [CGFloat?] = []
-
-        var foot: CGFloat { edges.lazy.compactMap(\.self).first ?? -.infinity }
-        static var soon: ContinuousClock.Instant { .now + .seconds(Motion.Glide.duration) }
+        /// 那一条的下沿在内容的哪
+        var foot: CGFloat
+        /// 最后一步是排到第几次时说的：再排过一次就交还
+        let ends: Int?
+        /// 走到一半不用折了（改宽后一行放得下），没人来说走完：过一小会儿作罢
+        let until = ContinuousClock.now + .seconds(Motion.Glide.duration)
     }
 
     private struct Segment {
@@ -74,6 +72,8 @@ nonisolated final class ChatAnchor: Sendable {
         var pending: CGFloat = 0
         /// 折叠的下沿挪了、还没取走的。不取整：钮和它底下的该纹丝不动，一步差半点就看得出在抖
         var risen: CGFloat = 0
+        /// 正在读的那一条撤走了，没有原处可留
+        var gone = false
         /// 可见区跟着读到的那一处走，还是停在最新处。换了一种，攒着的作废。
         var keeping = false
         /// 已经取走挪了、读数里还没反映出来的：系统一次更新里常把几次几何变化按同一份快照先后报上来，挪完之后到的那次读数还是挪之前的偏移，
@@ -131,25 +131,23 @@ nonisolated final class ChatAnchor: Sendable {
 
     func eases(_ eased: Bool) { state.withLock { $0.eased = eased } }
 
-    /// 钮在底边的折叠（`RisingFold`）要变高变矮一步：一小会儿里留在原处的是钮底下的（`Hold`），不是正在读的那一处。`row`：它在哪一条里。
+    /// 钮在底边的折叠（`RisingFold`）要变高变矮一步：从这一步到最后一步（`ends`）留在原处的是钮底下的（`Hold`），不是正在读的那一处。`row`：它在哪一条里。
     /// 每走一步说一次，在量高时说：量在摆之前，记着的还是变之前的位置。几块一起开合按最低的那块，不在眼前的不算。
-    /// 管一小会儿、到点自己过期，不等谁来报走完：走到一半它就没了（气泡送达后换了身份、改宽后不用折了）、同一轮里别的先排了一次，都还按它；也没有卡住不放的时候。
     /// `trips`：这一趟开合起步时他去过别处几趟，由它自己带着（起步那一下还没有，返回给它）；开合到一半他又去了别处，就不再听它的。
     /// 否决的方案：报这一步高了多少，加到正在读的挪了多少上。它在正在读的上面时那里已经算过一遍，途中改宽重新折行又分不清哪些是开合长的。
-    func rises(in row: UUID?, since trips: Int?) -> Int {
+    /// 只管这一步：同一轮里别的先排了一次、它走到一半没了，都没人管。只按时间、不说走完：停稳之后别人来的也算成它的，正在读的被推走。
+    func rises(in row: UUID?, since trips: Int?, ends: Bool) -> Int {
         state.withLock { state in
             let trips = trips ?? state.trips
             guard trips == state.trips else { return trips }
             Self.settle(&state)
-            guard let mine = Self.held(Hold(row: row, after: Self.rows(after: row, in: state)), in: state) else { return trips }
-            let other = state.hold.flatMap { Self.held($0, in: state) } ?? mine
-            state.hold = other.foot > mine.foot ? other : mine
-            state.hold?.until = Hold.soon
+            let other = state.hold.flatMap { $0.until > .now ? $0.foot : nil } ?? -.infinity
+            if let foot = Self.foot(of: row, in: state), foot >= other { state.hold = Hold(row: row, foot: foot, ends: ends ? state.layout : nil) }
             return trips
         }
     }
 
-    /// 他去了别处（`ContentLift.travel`），或又点了一块朝下长的（`Fold`）
+    /// 他去了别处（`ContentLift.travel`）
     func leaves() { state.withLock { ($0.trips, $0.hold) = ($0.trips + 1, nil) } }
 
     /// 要去的那一处在内容里的位置；还没真排出来的没有。
@@ -191,16 +189,16 @@ nonisolated final class ChatAnchor: Sendable {
 
     /// 正在读的那一处挪了多少，连同折叠朝上长的（取走就清掉）。`follows`：滚动区要跟过去；停在最新处时不跟，它就是上面长出、收走的那一截，不算末尾的。
     /// 按此刻攒下的取，不按某次读数报的——两次读数可能报着同一段挪动、各调一次 action，按读数取就跟了两遍。
-    /// 先取再挪，挪动当场带来的那次读数才按挪好的位置认。`from`：挪之前可见区的上沿在内容的哪。
+    /// 先取再挪，挪动当场带来的那次读数才按挪好的位置认。`from`：挪之前可见区的上沿在内容的哪。`gone`：正在读的那一条撤走了。
     /// 按整点取、剩下的不超过半点留着（`whole`，半点取偶，取成 0）：半点按四舍五入取成 1，剩 -0.5 又取成 -1，可见区一个像素来回挪、每挪一次再报一次读数，iPad 上主线程卡死。
-    func take() -> (moved: CGFloat, from: CGFloat, follows: Bool) {
+    func take() -> (moved: CGFloat, from: CGFloat, follows: Bool, gone: Bool) {
         state.withLock { state in
-            let whole = Self.whole(state.pending), moved = whole + state.risen, from = state.place
+            let whole = Self.whole(state.pending), moved = whole + state.risen, from = state.place, gone = state.gone
             state.pending -= whole
-            state.risen = 0
+            (state.risen, state.gone) = (0, false)
             // 上面不够滚的挪到头为止：多记的那截读数里永远反映不出来，在不在屏上就一直按偏了的位置认，屏上露出离屏的空白
             if state.keeping { state.inFlight = max(state.inFlight + moved, state.highest - state.lastRead) }
-            return (moved, from, state.keeping)
+            return (moved, from, state.keeping, gone)
         }
     }
 
@@ -209,6 +207,7 @@ nonisolated final class ChatAnchor: Sendable {
             if keeping != state.keeping { (state.pending, state.risen, state.inFlight, state.owing) = (0, 0, 0, 0) }
             state.keeping = keeping
             Self.settle(&state)
+            if let ends = state.hold?.ends, ends != state.layout { state.hold = nil }
             if read != state.lastRead {
                 let was = state.place, landed = state.inFlight != 0 && abs(read - was) < 1
                 // 内容变矮，他原来在的地方越过了新的底、跟上挪的那截又够得着，读数却停在新的底：平台抢先裁到底的（有辅助功能客户端连着时），不是他滚的
@@ -229,13 +228,11 @@ nonisolated final class ChatAnchor: Sendable {
     private static func settle(_ state: inout State) {
         guard state.layout != state.seen else { return }
         state.seen = state.layout
-        let held = state.hold.flatMap { hold in
-            hold.until > .now ? zip(hold.edges, edges(of: hold, in: state)).lazy.compactMap { was, now in was.flatMap { was in now.map { $0 - was } } }.first : nil
-        }
-        if let held {
-            state.risen += held
-        } else if let mark = state.mark, let now = locate(mark, in: state) {
-            state.pending += now - mark.run.top - mark.point
+        if let hold = state.hold, hold.until > .now, let now = span(of: hold.row, in: state) {
+            state.risen += now.top + now.height - hold.foot
+        } else if let mark = state.mark {
+            if let now = locate(mark, in: state) { state.pending += now - mark.run.top - mark.point }
+            if let row = mark.row, span(of: row.id, in: state) == nil { state.gone = true }
         }
         mark(&state)
     }
@@ -243,25 +240,13 @@ nonisolated final class ChatAnchor: Sendable {
     /// 记下留在原处的那一处此刻在哪
     private static func mark(_ state: inout State) {
         state.mark = mark(at: state.top, height: state.height, in: state)
-        state.hold = state.hold.flatMap { held($0, in: state) }
+        if let hold = state.hold, hold.until > .now, let foot = foot(of: hold.row, in: state) { state.hold?.foot = foot } else { state.hold = nil }
     }
 
-    /// 钮底下的此刻在哪；过期了、不在眼前了就不再算
-    private static func held(_ hold: Hold, in state: State) -> Hold? {
-        var hold = hold
-        hold.edges = edges(of: hold, in: state)
-        let from = span(of: hold.row, in: state)?.top ?? hold.foot
-        return hold.until > .now && hold.foot > state.top && from < state.top + state.height ? hold : nil
-    }
-
-    private static func edges(of hold: Hold, in state: State) -> [CGFloat?] {
-        [span(of: hold.row, in: state).map { $0.top + $0.height }] + hold.after.map { span(of: $0, in: state)?.top } + [state.runs.last.map { $0.top + $0.height }]
-    }
-
-    private static func rows(after row: UUID?, in state: State) -> [UUID] {
-        guard let row else { return [] }
-        let rows = state.runs.filter { state.real.contains($0.id) }.flatMap { state.segments[$0.id]?.rows ?? [] }
-        return rows.drop { $0.id != row }.dropFirst().map(\.id)
+    /// 那一条的下沿在内容的哪；不在眼前的没有
+    private static func foot(of row: UUID?, in state: State) -> CGFloat? {
+        guard let span = span(of: row, in: state), span.top + span.height > state.top, span.top < state.top + state.height else { return nil }
+        return span.top + span.height
     }
 
     /// 那一条在内容里从哪起、多高，还没真排出来的没有；`nil`：各段之后的，在跑的那一轮

@@ -8,14 +8,12 @@ struct Fold<Label: View, Content: View>: View {
     @ViewBuilder let label: Label
     @ViewBuilder let content: Content
     @Environment(\.chatStay) private var stay
-    @Environment(\.chatAnchor) private var anchor
     @State private var key = UUID()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             FoldToggle(open: open, toggles: toggles, press: press) {
                 stay?.stay(key, !open)
-                anchor?.leaves()
                 withAnimation(Motion.glide) { open.toggle() }
             } label: {
                 label
@@ -43,7 +41,7 @@ struct RisingFold<Label: View, Content: View>: View {
 
     var body: some View {
         VStack(alignment: alignment, spacing: 0) {
-            Unfolding(phase: open ? 1 : 0, folded: content(false), unfolded: content(true), rises: { [anchor, row] in anchor?.rises(in: row, since: $0) }).clipsFold()
+            Unfolding(phase: open ? 1 : 0, folded: content(false), unfolded: content(true), rises: { [anchor, row] in anchor?.rises(in: row, since: $0, ends: $1) }).clipsFold()
             FoldToggle(open: open, toggles: toggles, press: press) {
                 withAnimation(Motion.glide) { open.toggle() }
             } label: {
@@ -88,7 +86,7 @@ private struct Unfolding<Content: View>: View, Animatable {
     var phase: CGFloat
     let folded: Content
     let unfolded: Content
-    let rises: @Sendable (Int?) -> Int?
+    let rises: @Sendable (Int?, Bool) -> Int?
 
     var animatableData: CGFloat {
         get { phase }
@@ -105,7 +103,7 @@ private struct Unfolding<Content: View>: View, Animatable {
 
 private struct UnfoldingHeight: Layout {
     let phase: CGFloat
-    let rises: @Sendable (Int?) -> Int?
+    let rises: @Sendable (Int?, Bool) -> Int?
 
     /// 上一次量时开到几成，这一趟从何时起（`ChatAnchor.rises`）
     typealias Step = (phase: CGFloat, since: Int?)
@@ -115,9 +113,10 @@ private struct UnfoldingHeight: Layout {
     func updateCache(_ cache: inout Step?, subviews: Subviews) {}
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Step?) -> CGSize {
+        func rests(_ phase: CGFloat) -> Bool { phase == 0 || phase == 1 }
         let last = cache ?? (phase, nil)
         // 停着的起步，是新的一趟
-        if last.phase != phase { cache = (phase, rises(last.phase == 0 || last.phase == 1 ? nil : last.since)) } else { cache = last }
+        cache = last.phase == phase ? last : (phase, rises(rests(last.phase) ? nil : last.since, rests(phase)))
         let sizes = subviews.map { $0.sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)) }
         guard let folded = sizes.first, let unfolded = sizes.last else { return .zero }
         return CGSize(width: max(folded.width, unfolded.width), height: folded.height + (unfolded.height - folded.height) * phase)
