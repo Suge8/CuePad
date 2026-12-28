@@ -15,7 +15,7 @@ final class OpeningCurtain {
     private var filled: CGSize
 
     /// 整幕放大了几倍
-    private(set) var zoom: CGFloat = 1
+    var zoom: CGFloat { canvas.transform.m11 }
 
     /// Cue 在墨色上等门开时一呼一吸地浮着（启动屏上它是静的，从原位起步，接缝看不出）。
     private static let breath = (rise: CGFloat(3), period: 1.4)
@@ -65,7 +65,7 @@ final class OpeningCurtain {
     /// 整幕是按起步那一刻的窗口画好的一张：窗口变大就等比放大、变小就裁掉四边，一直铺满、居中。
     func fill() {
         filled = root.bounds.size
-        zoom = max(1, filled.width / canvas.bounds.width, filled.height / canvas.bounds.height)
+        let zoom = max(1, filled.width / canvas.bounds.width, filled.height / canvas.bounds.height)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         canvas.position = CGPoint(x: root.bounds.midX, y: root.bounds.midY)
