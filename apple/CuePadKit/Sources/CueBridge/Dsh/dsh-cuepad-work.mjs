@@ -150,8 +150,8 @@ export function inProgress(ctx, report) {
     const { inbox } = main, goal = pursuing(ctx, main);
     // 目标停了、改了、又接着做，之前排着的那一轮作废。留着会先取到它，dsh 不认，又把新排的那一轮当成取消了
     for (const { id, source } of inbox.nextTurn.filter(goalRound)) if (source.goalId !== goal?.id || source.revision !== goal.revision) inbox.remove(id);
-    // 目标定下了、它那一轮还没排进来，他的话等它来了一起看
-    const waits = goal && !inbox.nextTurn.some(goalRound), next = due().filter((message) => !(waits && spoken(message)));
+    // 目标定下了、它那一轮还没排进来，等它来了一起看；别人交来的在收件箱里，照旧先看
+    const next = goal && !inbox.nextTurn.some(goalRound) ? [] : due();
     // 停止时不要了的拿掉，他的话还要等的拿出来，该它看的按先来后到并到最前（排到下一轮的，dsh 一轮只取一句）
     for (const { message, due } of book.left()) if (due === "never" || spoken(message) && !next.includes(message)) inbox.remove(message.id);
     if (next.every(({ id }, at) => inbox.nextStep[at]?.id === id)) return;
