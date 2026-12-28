@@ -42,11 +42,28 @@ extension RealDshTests {
             try await eventually("在跑") { rig.has("main-began") }
             let saying = Task { try await rig.say("TOO-LATE", to: id) }
             try await eventually("手上的命令在收拾") { rig.has("main-ending") }
+            await #expect(throws: BridgeError.rejected(.noTurn), "有一句等着接手，提醒不插，随下一句带去") { try await rig.bridge.remind("TASK-CHANGED", in: id) }
             let quitting = Task { await rig.runtime.stop()() }
             await quietPeriod(.milliseconds(150))
             try rig.release("main")
             await #expect(throws: BridgeError.rejected(.stopped)) { try await saying.value }
             await quitting.value
+        }
+    }
+
+    /// 派出的子代理还在干，他退出 CuePad：收场时子代理交回一句“被停下了”，也叫不醒谁，不再请求模型
+    @Test func quittingAsksNothingMoreOfTheModel() async throws {
+        try await withDshRig { rig in
+            let id = try await rig.open("token-quit-quietly")
+            rig.fake.on("HAND-IT-OUT", .call("subagent", ["description": "Check", "prompt": "THE-CHILD"]), .say("waiting"))
+            rig.fake.on("THE-CHILD", rig.slow("child"))
+            try await rig.say("HAND-IT-OUT", to: id)
+            try await eventually("说完了，在等子代理") { rig.has("child-began") && rig.bridge.session(id: id).map { rig.replies($0).last == "waiting" } == true }
+            let before = rig.asks.count, quitting = Task { await rig.runtime.stop()() }
+            try await eventually("子代理在收拾") { rig.has("child-ending") }
+            try rig.release("child")
+            await quitting.value
+            #expect(rig.asks.count == before)
         }
     }
 
