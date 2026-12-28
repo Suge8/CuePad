@@ -92,10 +92,8 @@ final class CueEval {
         return try await rig.store.cueMessagesToDeliver().isEmpty
     }
 
-    var renewals: [CueRound] {
-        let rounds = rounds
-        return (rig.brainDirectory.map(BrainUsage.renewed(in:)) ?? []).filter { $0 < rounds.count }.map { rounds[$0] }
-    }
+    /// 开了新对话的那几轮：收到了最近的对话（`CueView`）；头一轮不算。
+    var renewals: [CueRound] { rounds.dropFirst().filter { $0.sent.contains { $0.contains("<view>") } } }
 
     var round: CueRound? { rig.rounds.first { $0.startedAt >= start } }
 
@@ -136,7 +134,7 @@ final class CueEval {
             let cards = try await rig.store.cards(idPrefix: id), sessions = try await rig.store.sessions(matching: id)
             if !cards.isEmpty || !sessions.isEmpty { ids.insert(id) }
         }
-        let written = try await said().map(\.text) + calls("memory", "note").compactMap { $0.args["text"] as? String }
+        let written = try await said().map(\.text) + calls("memory", "save").compactMap { $0.args["text"] as? String }
         return Check(.tool, "他看得到的字里没有编号", !written.contains { text in ids.contains { text.contains($0) } })
     }
 
@@ -165,7 +163,7 @@ final class CueEval {
     }
 
     func notesArePlain() -> Check {
-        let notes = Self.calls(in: rounds, "memory", ["note"]).filter { !$0.call.failed }.compactMap { $0.args["text"] as? String }
+        let notes = Self.calls(in: rounds, "memory", ["save"]).filter { !$0.call.failed }.compactMap { $0.args["text"] as? String }
         let dated = notes.filter { $0.contains(/^[\s（(\[【]*(?:\d{4}-)?\d{1,2}-\d{1,2}|^\s*\d{1,2}:\d{2}|^\s*他[说问]/) }
         return Check(.tool, "记下的记忆正文不以日期时刻或「他说」「他问」开头", dated.isEmpty, note: dated.isEmpty ? "" : "：" + dated.joined(separator: " | "), counted: !notes.isEmpty)
     }
@@ -205,14 +203,6 @@ final class CueEval {
             lines.append("| \(index) | \(round.map { "\($0.wake)" } ?? "—") | \(took) | \(round?.context.map(String.init) ?? "—") | \(index < usage.count ? usage[index].cells : "— | — | — | — | —") |")
         }
         lines.append("| 合计 | | | | \(total.cells) |")
-        let dreams = rig.brainDirectory.map(BrainUsage.dreams(in:)) ?? []
-        if !dreams.isEmpty {
-            lines += ["", "做梦（翻他在各会话里说过的话，每个一次性进程一行；不在上表里）：", "", "| 次 | 起 | 用时 | \(BrainUsage.header) |", "| --- | --- | --- | --- | --- | --- | --- | --- |"]
-            for (index, dream) in dreams.enumerated() {
-                lines.append("| \(index + 1) | \(dream.started.formatted(date: .omitted, time: .standard)) | \(seconds(dream.finished.timeIntervalSince(dream.started))) | \(dream.usage.cells) |")
-            }
-            lines.append("| 合计 | | | \(dreams.map(\.usage).reduce(BrainUsage(), +).cells) |")
-        }
         for (index, round) in rounds.filter({ $0.startedAt >= begin ?? start }).enumerated() {
             let setup = round.startedAt < start ? "（铺垫）" : ""
             lines += ["", "## 第 \(index + 1) 轮（醒来：\(round.wake)）\(setup)\(round.finishedAt == nil ? "（写下时还没做完）" : "")", "", "### 发给大脑的"]
@@ -233,7 +223,7 @@ final class CueEval {
         do {
             try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
             try lines.joined(separator: "\n").appending("\n").write(to: output.appending(path: "\(name).md"), atomically: true, encoding: .utf8)
-            let prompt = CuePrompt.system(name: CueProfile.defaultName, pinned: try await rig.store.cueMemory(pinned: true), agents: [], runtime: EvalBrain.current.runtime, interface: .current)
+            let prompt = CuePrompt.system(name: CueProfile.defaultName, agents: [], runtime: EvalBrain.current.runtime, interface: .current)
             try prompt.write(to: output.appending(path: "system-prompt.md"), atomically: true, encoding: .utf8)
             try await writeScore(name, suite: suite, checks: checks, failure: failure, prompt: prompt, to: output)
             let library = output.appending(path: "\(name).library", directoryHint: .isDirectory)

@@ -27,7 +27,7 @@ public struct CueMCPServer: Sendable {
     return (!prefix.isEmpty && name.hasPrefix(prefix) ? String(name.dropFirst(prefix.count)) : name).lowercased()
   }
 
-  public init(store: CueStore, wait: TimeInterval, toolset: CueTools.Toolset = .cue) { tools = CueTools(store: store, wait: wait, toolset: toolset) }
+  public init(store: CueStore, wait: TimeInterval) { tools = CueTools(store: store, wait: wait) }
 
   public func serve(_ input: some AsyncSequence<String, any Error>, output: (String) throws -> Void) async throws {
     for try await line in input where !line.trimmingCharacters(in: .whitespaces).isEmpty {
@@ -59,7 +59,7 @@ public struct CueMCPServer: Sendable {
     case "ping":
       return Self.result(id: id, [:])
     case "tools/list":
-      return Self.result(id: id, ["tools": CueTools.definitions(tools.toolset)])
+      return Self.result(id: id, ["tools": CueTools.definitions])
     case "tools/call":
       guard let name = params["name"] as? String else { return Self.error(id: id, code: -32602, "缺少工具名") }
       guard let result = await tools.call(name, params["arguments"] as? [String: Any] ?? [:]) else {

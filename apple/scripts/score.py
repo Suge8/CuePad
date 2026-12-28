@@ -6,7 +6,7 @@
                                             写最后一个 RUN/score.md 并打印路径
 
 短场景、长程、多日改前改后各跑两遍，大脑与模型相同（成绩单的「大脑」一行列出各遍用的）。差值没超过组内差的不算改动的效果，
-结论看两遍以上；改了判定的措辞，它在成绩单里就是另一条。整理场景（m-整理钉着的记忆）过没过另用 memory-judge.py 判。
+结论看两遍以上；改了判定的措辞，它在成绩单里就是另一条。整理场景（m-整理记忆）过没过另用 memory-judge.py 判。
 
 写法同 bench.py 的报告：每一遍一列；两组时多出两组均值与差（改后 − 改前）、组内差（同一设置几遍之间最大减最小，看波动）与翻转。
 """
@@ -36,15 +36,8 @@ METRICS = [
     ("缓存读 token", lambda m: m["usage"]["cacheRead"]),
     ("缓存写 token", lambda m: m["usage"]["cacheWrite"]),
     ("输出 token", lambda m: m["usage"]["output"]),
-    ("费用 $（含做梦）", lambda m: m["usage"]["cost"] + m["dream"]["usage"]["cost"]),
+    ("费用 $", lambda m: m["usage"]["cost"]),
     ("每轮用时中位 s", lambda m: statistics.median(m["roundSeconds"]) if m["roundSeconds"] else 0),
-    ("做梦次数", lambda m: m["dream"]["count"]),
-    ("　用时 s", lambda m: m["dream"]["seconds"]),
-    ("　输入 token", lambda m: m["dream"]["usage"]["input"]),
-    ("　缓存读 token", lambda m: m["dream"]["usage"]["cacheRead"]),
-    ("　缓存写 token", lambda m: m["dream"]["usage"]["cacheWrite"]),
-    ("　输出 token", lambda m: m["dream"]["usage"]["output"]),
-    ("　费用 $", lambda m: m["dream"]["usage"]["cost"]),
 ]
 
 
@@ -61,8 +54,7 @@ def total(scores: list) -> dict:
     """一遍里一套的合计（短场景是各场景相加；每轮用时放在一起取中位）"""
     out = {"wakes": 0, "calls": 0, "overlong": 0, "renewals": 0, "roundSeconds": [],
            "failed": dict.fromkeys(REASONS, 0), "interrupts": dict.fromkeys(["tell", "urgent", "leave", "other", "total"], 0),
-           "usage": dict.fromkeys(["input", "cacheRead", "cacheWrite", "output", "cost"], 0),
-           "dream": {"count": 0, "seconds": 0, "usage": dict.fromkeys(["input", "cacheRead", "cacheWrite", "output", "cost"], 0)}}
+           "usage": dict.fromkeys(["input", "cacheRead", "cacheWrite", "output", "cost"], 0)}
     for s in scores:
         m = s["metrics"]
         for key in ["wakes", "calls", "overlong", "renewals"]:
@@ -71,10 +63,6 @@ def total(scores: list) -> dict:
         for group in ["failed", "interrupts", "usage"]:
             for key, value in m[group].items():
                 out[group][key] = out[group].get(key, 0) + value
-        out["dream"]["count"] += m["dream"]["count"]
-        out["dream"]["seconds"] += m["dream"]["seconds"]
-        for key, value in m["dream"]["usage"].items():
-            out["dream"]["usage"][key] += value
     return out
 
 
@@ -169,7 +157,7 @@ def suite_report(suite: str, groups: list, runs: dict) -> list:
 
 
 def prompt_tokens(suites: dict) -> str:
-    """一遍的系统提示估算 token（各场景同一份提示，记忆不同时取各场景里的最小与最大）"""
+    """一遍的系统提示估算 token"""
     tokens = sorted({s["prompt"]["tokens"] for ss in suites.values() for s in ss if "prompt" in s})
     return "—" if not tokens else f"≈{tokens[0]:,}" if len(tokens) == 1 else f"≈{tokens[0]:,}–{tokens[-1]:,}"
 

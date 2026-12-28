@@ -497,22 +497,6 @@
         }
       }
     },
-    "取消重点" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unpin"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取消重点"
-          }
-        }
-      }
-    },
     "只存为灵感" : {
       "localizations" : {
         "en" : {
@@ -1293,22 +1277,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "标为未读"
-          }
-        }
-      }
-    },
-    "标为重点" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pin"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "标为重点"
           }
         }
       }

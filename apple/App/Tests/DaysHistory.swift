@@ -11,7 +11,7 @@ import Testing
 final class DaysHistory {
     private(set) var storage: ScriptedSession?
     private(set) var weekly: ScriptedSession?
-    private(set) var logged = 0, memoryLines = 0, pinned = 0, doneTasks = 0
+    private(set) var logged = 0, memoryLines = 0, doneTasks = 0
 
     func write(into rig: CueHostTests.Rig) async throws {
         let store = rig.store
@@ -47,15 +47,13 @@ final class DaysHistory {
         try await store.seed(log.sorted { $0.at < $1.at })
         logged = log.count
 
-        let pins = ["改数据库结构前先问我", "推送到远端前先问我", "提交信息用英文写", "界面方案先给几个让我在卡上选", "回复用中文、一两句", "官网的改动不要碰 blog 子目录"]
-        let lines = pins.map { ($0, true) } + (0..<87).map { (DaysScript.learned[$0 % DaysScript.learned.count] + "（\($0 + 1)）", false) }
-            + [("他 10/20 说：提交信息以后改用中文写", false)]
-        for (line, pin) in lines {
-            _ = try await store.noteCueLine(line, source: .cue, pinned: pin)
+        let rules = ["改数据库结构前先问我", "推送到远端前先问我", "提交信息用英文写", "界面方案先给几个让我在卡上选", "回复用中文、一两句", "官网的改动不要碰 blog 子目录"]
+        let lines = rules + (0..<87).map { DaysScript.learned[$0 % DaysScript.learned.count] + "（\($0 + 1)）" } + ["他 10/20 说：提交信息以后改用中文写"]
+        for line in lines {
+            _ = try await store.noteCueLine(line, source: .cue)
             await quietPeriod(.milliseconds(3))
         }
-        memoryLines = pins.count + 88
-        pinned = pins.count
+        memoryLines = lines.count
 
         for (index, task) in DaysScript.done.enumerated() {
             try await doneTask(task.title, task.body, task.reply, day: task.day, project: demo.id, store: store, at: at, index: index)
@@ -99,6 +97,7 @@ final class DaysHistory {
             try file.user("继续", delivery: resumed.uuidString, at: at + 60)
         }
         try await rig.read("继续", in: id)
+        try await rig.store.setTier(.full, of: id)
         try await eventually("\(title) 在干活写进库") { try await rig.store.sessions(matching: id).first?.state.isWorking == true }
         return ScriptedSession(id, on: rig.app.host, task: task)
     }

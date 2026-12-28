@@ -14,48 +14,12 @@ nonisolated struct BrainUsage {
     var cells: String { "\(input) | \(cacheRead) | \(cacheWrite) | \(output) | $\(String(format: "%.4f", cost))" }
 
     static func directory(in root: URL) -> URL { root.appending(path: "usage", directoryHint: .isDirectory) }
-    static func dreamDirectory(in root: URL) -> URL { directory(in: root).appending(path: "dream", directoryHint: .isDirectory) }
-
-    struct Dream {
-        let started, finished: Date
-        let usage: BrainUsage
-    }
-
-    static func dreams(in root: URL) -> [Dream] {
-        files(in: dreamDirectory(in: root)).map { file in
-            let dates = try? file.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
-            let events = events(file), results = claude(events) + codex(events)
-            let usage = (results.isEmpty ? events.compactMap(assistant) : results).reduce(BrainUsage(), +)
-            return Dream(started: dates?.creationDate ?? .distantPast, finished: dates?.contentModificationDate ?? .distantPast, usage: usage)
-        }
-    }
 
     static func rounds(in root: URL) -> [BrainUsage] {
         files(in: directory(in: root)).flatMap { file in
             let events = events(file)
             return claude(events) + pi(events) + codex(events)
         }
-    }
-
-    static func renewed(in root: URL) -> [Int] {
-        var index = 0, out: [Int] = []
-        for (number, file) in files(in: directory(in: root)).enumerated() {
-            var fresh = number > 0, threads = 0
-            for event in events(file) {
-                switch event["type"] as? String ?? event["method"] as? String {
-                case "response" where event["command"] as? String == "new_session": fresh = true
-                case "thread/started":
-                    threads += 1
-                    if threads > 1 { fresh = true }
-                case "result", "agent_settled", "turn/completed":
-                    if fresh { out.append(index) }
-                    fresh = false
-                    index += 1
-                default: break
-                }
-            }
-        }
-        return out
     }
 
     private static func files(in directory: URL) -> [URL] {
@@ -67,7 +31,7 @@ nonisolated struct BrainUsage {
     private static func events(_ file: URL) -> [[String: Any]] {
         ((try? String(contentsOf: file, encoding: .utf8)) ?? "").split(separator: "\n").compactMap { line -> [String: Any]? in
             guard line.contains(#""type":"result""#) || line.contains(#""type":"agent_"#) || line.contains(#""type":"message_end""#)
-                || line.contains(#""command":"new_session""#) || line.contains(/"method":"(turn\/completed|thread\/tokenUsage\/updated|thread\/started)"/)
+                || line.contains(/"method":"(turn\/completed|thread\/tokenUsage\/updated)"/)
             else { return nil }
             return (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any]
         }

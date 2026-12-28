@@ -61,6 +61,8 @@ enum Schema {
     "ALTER TABLE piSessions ADD COLUMN transcribed INTEGER;\n" + transcriptBroken,
     // 116：Cue 的记忆不再并成摘要（`CueMemoryView`），这张缓存没人读了；原文一条不少都在 cueLines
     "DROP TABLE cueSummaries;",
+    // 117：记忆带上他说这条时的原话（`CueMemoryLine.said`）
+    "ALTER TABLE cueLines ADD COLUMN said TEXT;",
   ]
 
   static let syncRecordsTable = """

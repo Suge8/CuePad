@@ -31,8 +31,8 @@ extension CueKeeper {
     struct Shift {
         let id: Int
         let brain: any HostedSession
-        let pinned: [UUID]
-        var primed = false
+        /// 这个大脑看到的记忆是哪几条；还没开过对话是 nil
+        var memory: [UUID]?
         let startedAt: Date
         var turn: Turn?
         var context: CueContext?
@@ -51,7 +51,6 @@ extension CueKeeper {
         var patrolledIdle: Date?
         var warmedIdle: Date?
         var greeted: Date?
-        var heard: Int64?
         /// 每一家上一个确实跑成过一轮的模型（按 `AgentKind` 的原名；用默认跑成的不记）：模型用不了时改回它（`revertUnusable`）
         var worked: [String: String]?
     }
@@ -169,7 +168,7 @@ extension CueKeeper {
         var toDeliver: [UUID]
         var lastYou: Date?
         var active: Bool
-        var memory: CueMemoryVersion
+        var schedules: [Date]
         var profile: CueProfile?
         var written: Int
         var runtime: [Date]

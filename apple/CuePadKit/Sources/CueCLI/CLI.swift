@@ -47,9 +47,8 @@ public enum CLI {
     do {
       if arguments.first == "mcp" {
         let wait = arguments.count == 3 && arguments[1] == "--wait" ? TimeInterval(arguments[2]) : nil
-        let dream = arguments == ["mcp", "--dream"]
-        guard arguments.count == 1 || wait != nil || dream else { throw CLIError.usage("usage: cuepad mcp [--wait <seconds> | --dream]") }
-        let server = CueMCPServer(store: try openStore(environment: environment), wait: wait ?? Speech.cueWait, toolset: dream ? .dream : .cue)
+        guard arguments.count == 1 || wait != nil else { throw CLIError.usage("usage: cuepad mcp [--wait <seconds>]") }
+        let server = CueMCPServer(store: try openStore(environment: environment), wait: wait ?? Speech.cueWait)
         try await server.serve(FileHandle.standardInput.bytes.lines) { line in
           try FileHandle.standardOutput.write(contentsOf: Data((line + "\n").utf8))
         }

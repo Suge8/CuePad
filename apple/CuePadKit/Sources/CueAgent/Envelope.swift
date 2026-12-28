@@ -13,16 +13,16 @@ public enum CueEnvelope {
     public var wake: CueWake
     public var fired: [Fired]
     public var schedules: [CueMemoryLine]
-    /// 这一轮要写的语言不是中文时它的名字（他这句话的语言，他没开口时是界面语言，App 定）：系统提示是中文，只在系统提示里说一次，
-    /// 照着中文句式回的还是中文（实测），所以每一轮在块尾再说一次；中文时为 nil，不写这一行。
-    public var language: String?
+    /// 这一轮要写的语言（他这句话的语言，他没开口时是界面语言，App 定）。只在系统提示里说一次压不住：该写外语时跟着中文提示写回中文，
+    /// 该写中文时也偶尔整段冒英文（Opus 5.6 实测约百句两次），所以每一轮在块尾再说一次。
+    public var language: String
     public var quotas: [AccountQuota]
     public var retrying: String?
     public var related: [String]
   }
 
   public static func read(
-    from store: CueStore, wake: CueWake, changes: [CueChange], now: Date, host: String, language: String?, retrying: String?, related: [String]
+    from store: CueStore, wake: CueWake, changes: [CueChange], now: Date, host: String, language: String, retrying: String?, related: [String]
   ) async throws -> Input {
     Input(
       now: now, projects: try await store.projects(), changes: changes, recaps: try await CueTools(store: store).recaps(for: changes),
@@ -70,7 +70,7 @@ public enum CueEnvelope {
     if let retrying = input.retrying { lines.append("上一轮出错重试：\(clip(retrying, 160))；先 peek 核对上一轮做到哪，做过的不重做") }
     let tight = input.quotas.compactMap { CueQuotaWords.tightLine($0, at: input.now) }
     if !tight.isEmpty { lines += ["额度吃紧："] + tight.map { "- " + $0 } }
-    if let language = input.language { lines.append("这一轮你写下的字都用\(language)（回复、tell、任务、对会话说的话）") }
+    lines.append("这一轮你写下的字都用\(input.language)（回复、tell、任务、对会话说的话）")
     lines.append("</cue>")
     return lines.joined(separator: "\n")
   }
@@ -110,7 +110,7 @@ public enum CueEnvelope {
 
   private static func fired(_ fired: Fired, now: Date) -> String {
     let line = fired.line
-    var parts = ["\(line.id.uuidString.lowercased()) \(line.text)（\(line.repeats.map(CueScheduleWords.repeats) ?? "一次")）"]
+    var parts = ["\(line.text)（\(line.repeats.map(CueScheduleWords.repeats) ?? "一次")）"]
     if let task = fired.task { parts.append("任务「\(task.label)」（\(task.card.id.shortID)）") }
     if CueFire.late(fired.due, at: now) { parts.append("本该 \(CueScheduleWords.time(fired.due, now: now))，错过了，现在补上") }
     return parts.joined(separator: " · ")

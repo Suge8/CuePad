@@ -32,6 +32,15 @@ struct CueReferences {
     throw Failure("找不到任务「\(key)」：用 task peek 看看板上的 id")
   }
 
+  /// 要动的一条记忆或定时：编号认是哪一条（同一句能有几条），原文核对编号没抄串（抄成过旁边那条的，丢了一条发布规矩）。
+  func line(_ args: Args) async throws -> CueMemoryLine {
+    let key = try args.required("id").trimmingCharacters(in: .whitespaces), text = try args.required("text")
+    let hits = key.count < 4 ? [] : try await store.cueLines(idPrefix: key).filter { $0.deletedAt == nil }
+    guard hits.count == 1 else { throw Failure("没有编号 \(key) 的记忆或定时，什么都没动：照 <memory> 或 schedules 里的 id 写") }
+    guard CueTools.bare(hits[0].text) == CueTools.bare(text) else { throw Failure("编号 \(key) 是「\(hits[0].text)」，不是「\(text)」，什么都没动：核对编号") }
+    return hits[0]
+  }
+
   /// 项目里同名、没做完的那件：顶层的在前，没有才是别的任务里的一步。
   func openTask(titled heading: String, in project: UUID) async throws -> Card? {
     let named = try await store.tasks(.todo, .inProgress).flatMap(\.tasks)

@@ -92,17 +92,12 @@ extension CueEval {
         var failed = Dictionary(uniqueKeysWithValues: CallFailure.allCases.map { ($0.rawValue, 0) })
         for call in calls where call.failed { failed[CallFailure(call.result ?? "").rawValue, default: 0] += 1 }
         let usage = (rig.brainDirectory.map(BrainUsage.rounds(in:)) ?? []).reduce(BrainUsage(), +)
-        let dreams = rig.brainDirectory.map(BrainUsage.dreams(in:)) ?? []
         let urgent = spoken.count { $0.args["urgent"] as? Bool == true }
         return [
             "wakes": counted.count, "calls": calls.count, "failed": failed,
             "interrupts": ["tell": spoken.count, "urgent": urgent, "leave": leaves.count, "other": otherPushes.count, "total": spoken.count + leaves.count + otherPushes.count],
             "overlong": overlong, "renewals": renewals.count,
             "usage": usage.json,
-            "dream": [
-                "count": dreams.count, "seconds": dreams.reduce(0) { $0 + $1.finished.timeIntervalSince($1.started) },
-                "usage": dreams.map(\.usage).reduce(BrainUsage(), +).json,
-            ],
             "roundSeconds": counted.compactMap { round in round.finishedAt.map { $0.timeIntervalSince(round.startedAt) } },
         ]
     }

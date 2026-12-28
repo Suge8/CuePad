@@ -97,7 +97,7 @@ extension SessionTaskTests {
             try await recorder.update(sessionID: "s1", state: .settled)
             let envelope = CueEnvelope.render(try await CueEnvelope.read(
                 from: store, wake: .sessionActivity([]), changes: try await store.cueChanges(after: CueMarks(mark), at: .now + later).changes, now: .now, host: TestApp.hostID,
-                language: nil, retrying: nil, related: []))
+                language: "中文", retrying: nil, related: []))
             return envelope.split(separator: "\n").first { $0.hasPrefix("- [歇下") }.map(String.init)
         }
 

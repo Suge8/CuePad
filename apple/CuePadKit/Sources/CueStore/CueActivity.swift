@@ -27,12 +27,14 @@ public enum CueActivity {
     public let name: String
     public let task: UUID?
     public let session: UUID?
+    public let memory: UUID?
 
-    public init(kind: ChatMessage.Tools.Kind, name: String, task: UUID? = nil, session: UUID? = nil) {
+    public init(kind: ChatMessage.Tools.Kind, name: String, task: UUID? = nil, session: UUID? = nil, memory: UUID? = nil) {
       self.kind = kind
       self.name = name
       self.task = task
       self.session = session
+      self.memory = memory
     }
   }
 
@@ -56,8 +58,8 @@ public enum CueActivity {
   public static func touches(_ tools: ChatMessage.Tools?) -> [Touch] {
     var touches: [Touch] = []
     for item in tools?.items ?? [] where !item.failed {
-      guard let name = item.name, item.kind.ownLine || weight.contains(item.kind) else { continue }
-      let touch = Touch(kind: item.kind, name: name, task: item.task, session: item.session)
+      guard let name = item.name, item.memory != nil || item.kind.ownLine || weight.contains(item.kind) else { continue }
+      let touch = Touch(kind: item.kind, name: name, task: item.task, session: item.session, memory: item.memory)
       guard let index = touches.firstIndex(where: { $0.same(touch) }) else {
         touches.append(touch)
         continue
@@ -76,7 +78,7 @@ extension ChatMessage.Tools.Kind {
 
 extension CueActivity.Touch {
   func same(_ other: Self) -> Bool {
-    guard kind.ownLine == other.kind.ownLine, !kind.ownLine || kind == other.kind else { return false }
+    guard memory == other.memory, kind.ownLine == other.kind.ownLine, !kind.ownLine || kind == other.kind else { return false }
     if task != nil || other.task != nil { return task == other.task }
     if session != nil || other.session != nil { return session == other.session }
     return name == other.name
