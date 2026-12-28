@@ -18,7 +18,7 @@ struct RevealedRuns: View {
     let speaking: Bool
     /// Mac 上出字时逐段排、平时整串一个，出完当场换回去才能跨段拖选。iPhone、iPad 两时排法一样，不报：换掉会丢了正按着选的字。
     let done: () -> Void
-    @LoopsPlay private var breathes
+    @LoopsPlay private var play
     @State private var settledAt: Double?
     @State private var reached: Extent?
 
@@ -43,7 +43,7 @@ struct RevealedRuns: View {
                 ForEach(0..<extent.runs, id: \.self) { index in
                     let paragraphs = index == extent.runs - 1 ? extent.paragraphs : nil
                     if case .prose(let text) = runs[index] {
-                        Paragraphs(text, lineSpacing: Typography.readingLineSpacing, revealing: .init(offset: offsets[index], clock: clock, speaking: speaking, breathes: breathes), paragraphs: paragraphs)
+                        Paragraphs(text, lineSpacing: Typography.readingLineSpacing, revealing: .init(offset: offsets[index], clock: clock, speaking: speaking, play: play), paragraphs: paragraphs)
                             .passage(runs, at: index)
                     } else {
                         FadingRun(run: runs[index], offset: offsets[index], clock: clock)
@@ -53,7 +53,7 @@ struct RevealedRuns: View {
             .fixedSize(horizontal: false, vertical: true)
         }
         .background {
-            TimelineView(.animation(minimumInterval: Motion.Reveal.step, paused: settledAt == still && !(speaking && breathes))) { context in
+            TimelineView(.animation(minimumInterval: Motion.Reveal.step, paused: settledAt == still && !(speaking && play == .going))) { context in
                 Color.clear.onChange(of: self.extent(offsets, at: context.date.timeIntervalSinceReferenceDate), initial: true) { _, now in reached = now }
             }
         }
@@ -86,7 +86,7 @@ struct RevealedRuns: View {
 /// 一块正文里出字的那几段：各段的 `Text` 本身只画已经冷却成墨的行（`RevealingText`），上面盖几格画布逐帧画还在长的行与笔尖（`RevealPainter`）。
 /// 两层按整段话里的位置分工（`RevealPage.inked`：它之前的字都已冷却），不按行数：宽度一变行就重排，按位置分不会缺字、也不会提前露字。
 /// 画布不一段一张：一行代码就是一段，追字时二十多张一起逐帧换画面，主线程一秒里有几百毫秒在等渲染服务登记。
-/// 选字、读屏都在 `Text` 上，画布不接点按；这一块的字全冷却了、笔尖也不在这里了，画布的时钟就停。
+/// 选字、读屏都在 `Text` 上，画布不接点按；这一块的字全冷却了、笔尖不在这里或停着不呼吸，画布的时钟就停。
 struct RevealingColumn<Rows: View>: View {
     /// 第一个字、最后一个字之后的位置，都按整段话数（UTF-16）。
     let start: Int
@@ -105,7 +105,7 @@ struct RevealingColumn<Rows: View>: View {
     }
 
     var body: some View {
-        let still = Still(settles: source.clock.settles, end: end, breathing: source.speaking && source.breathes)
+        let still = Still(settles: source.clock.settles, end: end, breathing: source.speaking && source.play == .going)
         rows(page)
             .overlay(alignment: .topLeading) {
                 TimelineView(.animation(paused: stillAt == still)) { context in
@@ -120,7 +120,7 @@ struct RevealingColumn<Rows: View>: View {
                     }
                     .padding(-RevealPainter.bleed)
                     .onChange(of: settled.last?.end ?? 0, initial: true) { _, end in page.inked = end }
-                    .onChange(of: settled.count == lines.count && !lines.isEmpty && !painter.penHere, initial: true) { _, done in
+                    .onChange(of: settled.count == lines.count && !lines.isEmpty && (!painter.penHere || source.speaking && !still.breathing), initial: true) { _, done in
                         if done { stillAt = still }
                     }
                 }
@@ -131,7 +131,7 @@ struct RevealingColumn<Rows: View>: View {
 
     private func painter(at t: Double) -> RevealPainter {
         RevealPainter(
-            frame: RevealFrame(clock: source.clock, t: t, speaking: source.speaking, breathes: source.breathes), start: start, end: end,
+            frame: RevealFrame(clock: source.clock, t: t, speaking: source.speaking, breathes: source.play != .still), start: start, end: end,
             cell: Halftone.cell(scale: scale), hot: palette.thinkingHigh, warm: palette.thinkingMid)
     }
 }
@@ -162,12 +162,12 @@ nonisolated struct RevealStart: LayoutValueKey {
     static let defaultValue: Int? = nil
 }
 
-/// 出字的那份话：这一块在整段话里从哪起，共用的时钟，在不在说、笔尖呼不呼吸。
+/// 出字的那份话：这一块在整段话里从哪起，共用的时钟，在不在说、笔尖怎么放。
 nonisolated struct RevealSource {
     let offset: Int
     let clock: RevealClock
     let speaking: Bool
-    let breathes: Bool
+    let play: LoopPlay
 }
 
 /// 表格这类整块淡入的：淡完就停。

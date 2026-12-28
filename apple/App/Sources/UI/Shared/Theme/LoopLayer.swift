@@ -237,11 +237,19 @@ extension Motion {
     @MainActor static var loops: Bool { !reduced && !LowPowerMode.shared.isOn }
 }
 
-/// 在 App 进程里逐帧画的（角色、出字、思考条）放不放：许放（`Motion.loops`），且页在前台。交给渲染服务的只看 `Motion.loops`，页藏起时自己停（`LoopHost`）。
+enum LoopPlay {
+    case going
+    /// 停在眼前这一刻：页藏起时。那一下它还在滑走、淡出，换成别的样子看得见它跳一下
+    case paused
+    /// 静止的样子：不许放（`Motion.loops`）时
+    case still
+}
+
+/// 自己管停不停的那几处（头像 Cue，与在 App 进程里逐帧画的角色、出字、思考条、声纹取的声音）此刻怎么放。别的只看 `Motion.loops`，页藏起时由 `LoopHost` 停。
 @propertyWrapper struct LoopsPlay: DynamicProperty {
     @PageActive private var pageActive
 
-    var wrappedValue: Bool { pageActive && Motion.loops }
+    var wrappedValue: LoopPlay { !Motion.loops ? .still : pageActive ? .going : .paused }
 }
 
 @Observable private final class LowPowerMode {

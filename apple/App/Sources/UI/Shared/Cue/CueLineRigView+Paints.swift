@@ -90,7 +90,7 @@ extension CueLineRigView {
             flow.repeatCount = .infinity
             flow.isRemovedOnCompletion = false
             flow.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: LoopLayer.frameRate, preferred: LoopLayer.frameRate)
-            flow.beginTime = gradient.convertTime(since, from: nil)
+            flow.beginTime = since
             flow.timeOffset = CueLine.still(beat)
             gradient.add(flow, forKey: "flow")
         }
