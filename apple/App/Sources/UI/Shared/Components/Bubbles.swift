@@ -163,8 +163,8 @@ struct BubbleText: View {
             .padding(look.padding)
             .background(fromCue ? .clear : palette.bubble, in: shape)
             .overlay { BubbleEdge(id: id, shape: shape, trip: trip, fromCue: fromCue) }
-            .opacity(trip.opacity)
-            .animation(Motion.fade, value: trip)
+            // 只补间深浅。整块挂 `animation(_:value:)` 的话连位置也补间：落进对话那一下上面的正好变了高，气泡就从旧位置滑过来
+            .animation(Motion.fade) { $0.opacity(trip.opacity) }
     }
 
     private func words(unfolded: Bool) -> some View {
@@ -212,12 +212,13 @@ private struct BubbleEdge: View {
 
     var body: some View {
         if case .failed = trip {
-            shape.strokeBorder(palette.failure)
+            shape.strokeBorder(palette.failure).transition(.entry)
         } else {
             ZStack {
                 if let edge = fromCue ? palette.track : palette.bubbleEdge { shape.strokeBorder(edge) }
                 if let id, let lit = highlight[id] { shape.strokeBorder(palette.signature, lineWidth: 2).lights(lit) }
             }
+            .transition(.entry)
         }
     }
 }
