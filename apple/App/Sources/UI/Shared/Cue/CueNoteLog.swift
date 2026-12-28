@@ -156,7 +156,7 @@ private struct CueNoteLine: View {
     }
 
     private func glyph(_ places: [CueWakeHeader.Place]) -> Image {
-        if let outcome = round.outcome { return Image(CueTrace.icon(outcome.kind)) }
+        if let outcome = round.outcome { return Image(outcome.icon) }
         if places.count == 1, let kind = places[0].kind { return Image(kind.icon) }
         return Image(round.header?.wake.icon ?? .wakeActivity)
     }

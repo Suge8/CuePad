@@ -5,29 +5,47 @@ import SwiftUI
 
 extension DebugScene {
     static var demoMemory: [SeedCueLine] {
-        let hour: TimeInterval = 3600, day = 24 * hour
-        func ago(_ seconds: TimeInterval) -> Date { .now.addingTimeInterval(-seconds) }
+        let day: TimeInterval = 24 * 3600
         return [
-            SeedCueLine(String(localized: "回复要短，先说结论", table: "Demo"), source: .you, pinned: true, createdAt: ago(80 * day)),
-            SeedCueLine(String(localized: "部署前先在测试群说一声，等有人回了再推；周五下午之后不发版，紧急修复除外", table: "Demo"), source: .you, pinned: true, createdAt: ago(40 * day)),
-            SeedCueLine(String(localized: "提交信息用中文，一个提交只做一件事", table: "Demo"), source: .you, pinned: true, createdAt: ago(9 * day)),
             SeedCueLine(
-                String(localized: "改界面之前先拍改前截图，深浅色各一张；做完拍改后的放在一起比，交给我看的时候发到手机上，不要只贴本机路径", table: "Demo"),
-                source: .cue, pinned: true, createdAt: ago(2 * day)),
-            SeedCueLine(String(localized: "圆桌的预发环境是 staging-2，正式环境要过 CI 才部署", table: "Demo"), source: .cue, createdAt: ago(60 * day)),
-            SeedCueLine(String(localized: "用户住在上海，晚上十一点以后别叫醒", table: "Demo"), source: .cue, createdAt: ago(33 * day)),
-            SeedCueLine(String(localized: "CuePad 的发布只在干净检出里跑 release，对外发布要先问", table: "Demo"), source: .cue, createdAt: ago(21 * day)),
-            SeedCueLine(String(localized: "喜欢先看原型截图再定方案", table: "Demo"), source: .cue, createdAt: ago(12 * day)),
+                String(localized: "回复要短，先说结论", table: "Demo"),
+                said: String(localized: "每次都写这么长，我就想先知道结果", table: "Demo"),
+                source: .you, createdAt: .now.addingTimeInterval(-80 * day)),
             SeedCueLine(
-                String(localized: "登录回调的超时问题：等 token 刷新时没设超时，网络慢会一直挂着；改成 10 秒超时、超时后回登录页重新授权", table: "Demo"),
-                source: .cue, createdAt: ago(6 * day)),
-            SeedCueLine(String(localized: "atlas 会话用 Claude，别的用默认模型", table: "Demo"), source: .you, createdAt: ago(4 * day)),
-            SeedCueLine(String(localized: "周会是每周一上午十点", table: "Demo"), source: .cue, createdAt: ago(3 * day)),
-            SeedCueLine(String(localized: "乱序的根因在重连时重新入队，修复要保留首次加入的时间", table: "Demo"), source: .cue, createdAt: ago(day + 2 * hour)),
-            SeedCueLine(String(localized: "README 的截图换成 Swift 版", table: "Demo"), source: .you, createdAt: ago(20 * hour)),
-            SeedCueLine(String(localized: "导入旧数据会话上回卡在 schema 迁移，再开工前先看它的报错", table: "Demo"), source: .cue, createdAt: ago(5 * hour)),
-            SeedCueLine(String(localized: "测试只用替身，不向别的应用发键鼠事件", table: "Demo"), source: .cue, createdAt: ago(40 * 60)),
-            SeedCueLine(String(localized: "今天先把圆桌发了", table: "Demo"), source: .you, createdAt: ago(3 * 60)),
+                String(localized: "圆桌的预发环境是 staging-2，正式环境要过 CI 才部署", table: "Demo"),
+                said: String(localized: "预发一直是 staging-2 那台，正式的等 CI 过了再上", table: "Demo"),
+                source: .you, createdAt: .now.addingTimeInterval(-60 * day)),
+            SeedCueLine(
+                String(localized: "部署前先在测试群说一声，等有人回了再推；周五下午之后不发版，紧急修复除外", table: "Demo"),
+                said: String(localized: "以后发之前群里说一声，周五下午就别发了", table: "Demo"),
+                source: .you, createdAt: .now.addingTimeInterval(-40 * day)),
+            SeedCueLine(
+                String(localized: "住在上海，晚上十一点以后别叫醒", table: "Demo"),
+                said: String(localized: "我在上海，十一点以后就别叫我了", table: "Demo"),
+                source: .you, createdAt: .now.addingTimeInterval(-33 * day)),
+            SeedCueLine(
+                String(localized: "CuePad 的发布只在干净检出里跑 release，对外发布要先问", table: "Demo"),
+                said: String(localized: "发版用干净的检出跑，往外发先问我一声", table: "Demo"),
+                source: .you, createdAt: .now.addingTimeInterval(-21 * day)),
+            SeedCueLine(
+                String(localized: "测试只用替身，不向别的应用发键鼠事件", table: "Demo"),
+                source: .you, createdAt: .now.addingTimeInterval(-15 * day)),
+            SeedCueLine(
+                String(localized: "提交信息用中文，一个提交只做一件事", table: "Demo"),
+                said: String(localized: "提交信息写中文吧，别一次塞一堆", table: "Demo"),
+                source: .you, createdAt: .now.addingTimeInterval(-9 * day)),
+            SeedCueLine(
+                String(localized: "atlas 会话用 Claude，别的用默认模型", table: "Demo"),
+                said: String(localized: "atlas 就一直用 Claude 好了", table: "Demo"),
+                source: .you, createdAt: .now.addingTimeInterval(-4 * day)),
+            SeedCueLine(
+                String(localized: "周会是每周一上午十点", table: "Demo"),
+                said: String(localized: "我们周一上午十点开周会", table: "Demo"),
+                source: .you, createdAt: .now.addingTimeInterval(-3 * day)),
+            SeedCueLine(
+                String(localized: "改界面之前先拍改前截图，深浅色各一张；做完拍改后的放在一起比", table: "Demo"),
+                said: String(localized: "先截个图啊，不然我看不出你改了啥", table: "Demo"),
+                source: .you, createdAt: .now.addingTimeInterval(-2 * day)),
         ]
     }
 

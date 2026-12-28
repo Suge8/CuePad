@@ -56,8 +56,12 @@ extension CueActivity {
       switch args.line("action") {
       case "recall": return item(.search, args.line("query") ?? "记忆")
       case "save":
-        let replaced = (args.raw["replaces"] as? [Any])?.count ?? 0
-        return item(.other, (replaced > 0 ? "记住（换掉 \(replaced) 条）：" : "记住：") + (args.line("text") ?? ""))
+        let replaced = (args.raw["replaces"] as? [Any])?.count ?? 0, text = args.line("text") ?? ""
+        let kept = Args(args.raw).string("text")?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let line = failed ? nil : try? await store.cueMemory().last { $0.text == kept }
+        return .init(
+          kind: .other, target: ((replaced > 0 ? "记住（换掉 \(replaced) 条）：" : "记住：") + text).clipped(ChatMessage.Tools.targetLimit), failed: failed,
+          name: line?.text, memory: line?.id)
       case "remind":
         let text = args.line("text") ?? ""
         var task: UUID?

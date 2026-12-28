@@ -10,6 +10,8 @@ struct CueTrace: View {
 
     static let rows = 3
 
+    private var rememberedFirst: [CueActivity.Touch] { touches.filter { $0.memory != nil } + touches.filter { $0.memory == nil } }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let stamp { SkyStamp(date: stamp, rail: .below) }
@@ -22,10 +24,10 @@ struct CueTrace: View {
                         .font(Typography.secondary)
                     }
                 } content: { unfolded in
-                    lines(unfolded ? touches : Array(touches.prefix(Self.rows - 1)), more: true)
+                    lines(unfolded ? rememberedFirst : Array(rememberedFirst.prefix(Self.rows - 1)), more: true)
                 }
             } else {
-                lines(touches, more: false)
+                lines(rememberedFirst, more: false)
             }
         }
     }
@@ -38,7 +40,7 @@ struct CueTrace: View {
     }
 
     @ViewBuilder private func line(_ touch: CueActivity.Touch, rail: Rail) -> some View {
-        let row = CueNoteRow(rail: rail) { Image(Self.icon(touch.kind)) } title: { NoteName(text: touch.name) } detail: { touch.verb.map(Text.init) }
+        let row = CueNoteRow(rail: rail) { Image(touch.icon) } title: { NoteName(text: touch.name) } detail: { touch.verb.map(Text.init) }
         if let target = touch.target {
             Button { workspace.open(target) } label: { row }.buttonStyle(.row)
         } else {
@@ -63,16 +65,19 @@ struct CueTrace: View {
 }
 
 extension CueActivity.Touch {
+    var icon: Icon { memory == nil ? CueTrace.icon(kind) : .memory }
+
     var target: CueWakeHeader.Target? {
         if let session { return .session(session, sessionID: nil) }
-        return task.map(CueWakeHeader.Target.task)
+        return memory.map(CueWakeHeader.Target.memory) ?? task.map(CueWakeHeader.Target.task)
     }
 }
 
 extension CueActivity.Touch {
     /// Cue 对这一处做了什么，排在名字底下那一行；只有名字的（跑的命令、搜的词）没有这一行。
     var verb: String? {
-        switch kind {
+        guard memory == nil else { return String(localized: "已记住") }
+        return switch kind {
         case .read: String(localized: "已查看")
         case .talk: String(localized: "已发消息")
         case .add: String(localized: "已创建任务")

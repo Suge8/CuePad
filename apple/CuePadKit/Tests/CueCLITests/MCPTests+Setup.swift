@@ -52,7 +52,7 @@ extension MCPTests {
         complete: true, account: ModelAccount(kind: .oauth, scope: "max-1", name: "Max")),
       host: "mac-a")
     try CueHealth(phase: .running, shiftStartedAt: .now, runtime: .pi, lastFailure: .init(at: .now, text: "429 rate limited")).write(library: sandbox.directory)
-    try await store.noteCueLine("改数据库结构前先问我", source: .you, pinned: true)
+    try await store.noteCueLine("改数据库结构前先问我", source: .you)
     try await store.noteCueLine("发布脚本在 scripts/release.sh", source: .cue)
     let folder = sandbox.directory.appending(path: "site").path
     try await store.setDirectory(folder, for: try await sandbox.project("官网").id)

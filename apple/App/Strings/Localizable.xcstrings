@@ -4645,12 +4645,6 @@
       },
       "shouldTranslate" : false
     },
-    "​%@⁠ " : {
-      "localizations" : {
-
-      },
-      "shouldTranslate" : false
-    },
     "••••••" : {
       "localizations" : {
 
@@ -7029,6 +7023,22 @@
         }
       }
     },
+    "例如对 %@ 说「以后回复都先说结论」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tell %@ “From now on, lead with the conclusion” and it’ll stick"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "例如对 %@ 说「以后回复都先说结论」"
+          }
+        }
+      }
+    },
     "例如对 %@ 说「每天早上 8 点汇总进展」" : {
       "localizations" : {
         "en" : {
@@ -8158,22 +8168,6 @@
         }
       }
     },
-    "刚保存" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Just saved"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "刚保存"
-          }
-        }
-      }
-    },
     "刚刚" : {
       "localizations" : {
         "en" : {
@@ -9145,22 +9139,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消置顶"
-          }
-        }
-      }
-    },
-    "取消重点" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Unpin"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取消重点"
           }
         }
       }
@@ -13171,6 +13149,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已让它继续"
+          }
+        }
+      }
+    },
+    "已记住" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remembered"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已记住"
           }
         }
       }
@@ -17354,6 +17348,22 @@
         }
       }
     },
+    "最近记住" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recently remembered"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近记住"
+          }
+        }
+      }
+    },
     "最高" : {
       "localizations" : {
         "en" : {
@@ -18550,22 +18560,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "标为未完成"
-          }
-        }
-      }
-    },
-    "标为重点" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pin"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "标为重点"
           }
         }
       }
@@ -26848,54 +26842,6 @@
         }
       }
     },
-    "重点" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pinned"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重点"
-          }
-        }
-      }
-    },
-    "重点会一直提供给 Cue，已用 %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cue sees pinned memories every time. %@ of the limit used."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重点会一直提供给 Cue，已用 %@"
-          }
-        }
-      }
-    },
-    "重要的事会自动保存到这里" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What matters from what you say gets saved here."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重要的事会自动保存到这里"
-          }
-        }
-      }
-    },
     "重试" : {
       "localizations" : {
         "en" : {
@@ -28161,6 +28107,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "，"
+          }
+        }
+      }
+    },
+    "｢%@｣" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "｢%@｣"
           }
         }
       }

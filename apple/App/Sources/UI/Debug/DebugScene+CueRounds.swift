@@ -33,6 +33,15 @@ extension DebugScene {
                 step(.stop, String(localized: "停下「billing」", table: "Demo"), session: "billing"), step(.read, String(localized: "看「导入旧数据」的近况", table: "Demo"), importing)))
             _ = try await store.addCueMessage(.cue, text: String(localized: "好，我先让 auth 会话复现一下。", table: "Demo"))
             _ = try await store.addCueMessage(.cue, text: String(localized: "复现了：回调里等 token 刷新时没设超时，网络慢时会一直挂着。改成 10 秒超时、超时后回登录页重新授权，测试在跑。", table: "Demo"))
+        case "remembered":
+            try await you(String(localized: "以后截图别拿占位的凑。登录回调那个超时也顺便看看", table: "Demo"))
+            let line = try await store.noteCueLine(
+                String(localized: "截图用真实数据，不拿占位的凑", table: "Demo"), said: String(localized: "以后截图别拿占位的凑", table: "Demo"), source: .you)
+            let login = try await store.createTask(String(localized: "登录回调超时", table: "Demo"), in: order?.projectID ?? Project.defaultID)
+            _ = try await store.recordCueRound(nil, startedAt: .now, answersYou: true, tools: process(
+                .init(kind: .other, target: line.text, name: line.text, memory: line.id),
+                step(.add, String(localized: "建任务「登录回调超时」", table: "Demo"), login), step(.start, String(localized: "开工「登录回调超时」", table: "Demo"), login)))
+            _ = try await store.addCueMessage(.cue, text: String(localized: "好，我先让 auth 会话复现一下。", table: "Demo"))
         case "thinking":
             try await you(String(localized: "顺便看看登录回调那个超时", table: "Demo"))
             try await store.setDemoCueState(.thinking, context: context)

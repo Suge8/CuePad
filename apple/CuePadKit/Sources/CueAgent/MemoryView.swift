@@ -4,7 +4,7 @@ import Foundation
 /// Cue 记得的全部，开新对话时带上，中途改了再给一份；底下是还没到点的定时。这些话会留在对话里好几天，日期一律写全。
 public enum CueMemoryView {
   public static func read(_ memory: [CueMemoryLine], from store: CueStore) async throws -> String {
-    let bytes = CueMemoryLine.bytes(memory), full = CueMemoryLine.pinnedHard, timed = try await schedules(in: store)
+    let bytes = CueMemoryLine.bytes(memory), full = CueMemoryLine.crowded, timed = try await schedules(in: store)
     let over = bytes > full ? ["记得太多了（\(bytes / 1024)KB，超过 \(full / 1024)KB）：他下次跟你说话时，顺带问一句要不要整理。"] : []
     return (["<memory>"] + over + (memory.isEmpty ? ["还没有。"] : memory.map(line)) + (timed.isEmpty ? [] : ["定时："] + timed) + ["</memory>"])
       .joined(separator: "\n")

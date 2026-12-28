@@ -83,6 +83,7 @@ extension Workspace {
         switch target {
         case .session(let id, let sessionID): openSession(id, sessionID: sessionID)
         case .task(let id): enter(task: id)
+        case .memory(let id): cue.raise(to: id)
         case .schedules: cue.showsSchedules = true
         }
     }

@@ -24,13 +24,13 @@ public struct SeedCard: Sendable {
 }
 
 public struct SeedCueLine: Sendable {
-  public var text: String, source: CueLineSource, pinned: Bool, createdAt: Date
+  public var text: String, said: String?, source: CueLineSource, createdAt: Date
   public var remindAt: Date?, repeats: CueRepeat?, task: UUID?
 
   public init(
-    _ text: String, source: CueLineSource, pinned: Bool = false, createdAt: Date, remindAt: Date? = nil, repeats: CueRepeat? = nil, task: UUID? = nil
+    _ text: String, said: String? = nil, source: CueLineSource, createdAt: Date, remindAt: Date? = nil, repeats: CueRepeat? = nil, task: UUID? = nil
   ) {
-    (self.text, self.source, self.pinned, self.createdAt) = (text, source, pinned, createdAt)
+    (self.text, self.said, self.source, self.createdAt) = (text, said, source, createdAt)
     (self.remindAt, self.repeats, self.task) = (remindAt, repeats, task)
   }
 }
@@ -41,7 +41,7 @@ extension CueStore {
       for line in cueLines {
         try insert(
           CueMemoryLine(
-            id: UUID(), text: line.text, pinned: line.pinned, source: .known(line.source), remindAt: line.remindAt,
+            id: UUID(), text: line.text, said: line.said, pinned: line.remindAt == nil, source: .known(line.source), remindAt: line.remindAt,
             repeats: line.repeats, task: line.task, createdAt: line.createdAt,
             modifiedAt: line.createdAt, deletedAt: nil))
       }

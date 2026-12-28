@@ -162,6 +162,7 @@ extension ChatMessage {
       public var task: UUID?
       public var name: String?
       public var session: UUID?
+      public var memory: UUID?
       public var images: [String]?
       public var cueRequests: [UUID]? = nil
       public var deliveries: [UUID]? = nil
@@ -175,7 +176,7 @@ extension ChatMessage {
 
       public init(
         kind: Kind, target: String, failed: Bool = false, added: Int? = nil, removed: Int? = nil, task: UUID? = nil, name: String? = nil,
-        session: UUID? = nil, images: [String]? = nil
+        session: UUID? = nil, memory: UUID? = nil, images: [String]? = nil
       ) {
         self.kind = kind
         self.target = target
@@ -185,6 +186,7 @@ extension ChatMessage {
         self.task = task
         self.name = name
         self.session = session
+        self.memory = memory
         self.images = images
       }
 

@@ -2,7 +2,7 @@ import CueStore
 import CueText
 import SwiftUI
 
-/// Cue 举着它记得的：一张纸，上面只有字。点哪条改哪条，那一条原地抬起来（`MemorySlip`），取消重点、忘掉、改完都在它自己身上；
+/// Cue 举着它记得的：一张纸，上面只有字。点哪条改哪条，那一条原地抬起来、露出他当时的原话（`MemorySlip`），忘掉、改完都在它自己身上；
 /// 成批的直接跟纸底下的 Cue 说，看着纸上变，它回的那句也在纸底下。
 /// 放下：右上角那颗、往下拉（`PullPast`，上沿跟着手走）、点纸外面、Esc，都回到举起来之前那面。
 struct CueMemorySheet: View {
@@ -25,15 +25,12 @@ struct CueMemorySheet: View {
     @State private var rest = Rest()
     @ScaledMetric(relativeTo: .body) private var spacing = Typography.readingLineSpacing
 
-    /// 抬头那一组已经滚过去，看的是「其余」
-    @State private var past = false
-
     private static let least: CGFloat = 240
     /// 叉离纸的上边与右边一样远
     private static let corner = Spacing.block
     private static let top = corner - MemoryButton.slack
     /// 抬头占的高，字从它底下起
-    private static let head = top + ControlSize.target + Spacing.tight
+    private static let head = top + ControlSize.target + Spacing.group
 
     private var cue: CueWatch { workspace.cue }
     private var up: Bool { cue.face == .memory }
@@ -66,18 +63,14 @@ struct CueMemorySheet: View {
     }
 
     private var sheet: some View {
-        let lines = shown, pinned = lines.filter(\.pinned), others = lines.filter { !$0.pinned }
+        let lines = shown
         return ScrollViewReader { page in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if lines.isEmpty { empty }
-                    rows(pinned, in: page)
-                    if !pinned.isEmpty, !others.isEmpty {
-                        Text("其他").modifier(MemoryHead())
-                            .onGeometryChange(for: Bool.self) { [head = Self.head] in ($0.bounds(of: .scrollView)?.minY ?? 0) + head > 0 } action: { past = $0 }
-                            .padding(.top, Spacing.group)
+                    if memory?.isEmpty == true {
+                        Text("例如对 \(cue.name) 说「以后回复都先说结论」").font(Typography.secondary).foregroundStyle(palette.ink2).padding(.bottom, Spacing.item)
                     }
-                    rows(others, in: page)
+                    rows(lines, in: page)
                 }
                 .padding(.horizontal, MemoryMetrics.margin)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -101,9 +94,12 @@ struct CueMemorySheet: View {
                 if old == nil { rest.before = rest.now }
                 if id == nil { withAnimation(Motion.nudge) { place.scrollTo(y: rest.before) } } else { reveal(in: page) }
             }
+            .onChange(of: up && lines.contains { $0.id == cue.pointed }, initial: true) { _, found in
+                if found, let line = cue.pointed { page.scrollTo(line, anchor: .center) }
+            }
         }
         .frame(maxHeight: length + Self.head + Spacing.block)
-        .overlay(alignment: .top) { head(pinned, others) }
+        .overlay(alignment: .top) { head }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 }
         .modifier(Unrolled(shown: cue.shown(.memory), sunk: cue.shown(.talk), tall: tall))
         .turning(with: cue)
@@ -118,29 +114,20 @@ struct CueMemorySheet: View {
         if let line = cue.editing { withAnimation(Motion.glide) { page.scrollTo(line.id) } }
     }
 
-    /// 纸的抬头，不跟着滚：此刻看的是哪一组，右端放下。字不接点按，手按在上面照样拉得动底下的纸。
-    private func head(_ pinned: [CueMemoryLine], _ others: [CueMemoryLine]) -> some View {
-        let past = pinned.isEmpty || past && !others.isEmpty
-        return ZStack(alignment: .leading) {
-            HStack(spacing: Spacing.group) {
-                Text("重点")
-                PinnedUsage(bytes: CueMemoryLine.bytes(pinned))
+    /// 纸的抬头，不跟着滚，右端放下。字不接点按，手按在上面照样拉得动底下的纸。
+    private var head: some View {
+        Text(memory?.isEmpty == true ? "还没有记忆" : "记忆")
+            .font(Typography.title).foregroundStyle(palette.ink).frame(minHeight: ControlSize.target).accessibilityAddTraits(.isHeader).readerHidden(!up)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .allowsHitTesting(false)
+            .overlay(alignment: .trailing) {
+                MemoryButton("收起", icon: .close, run: putDown).help("收起（Esc）").readerHidden(!up)
+                    .padding(.trailing, Self.corner - MemoryButton.slack - MemoryMetrics.margin)
             }
-            .turnFade(!past).readerHidden(past || !up)
-            Text(pinned.isEmpty ? "已保存" : "其他").turnFade(past && !others.isEmpty).readerHidden(!past || others.isEmpty || !up)
-        }
-        .modifier(MemoryHead())
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .allowsHitTesting(false)
-        .overlay(alignment: .trailing) {
-            MemoryButton("收起", icon: .close, run: putDown).help("收起（Esc）").readerHidden(!up)
-                .padding(.trailing, Self.corner - MemoryButton.slack - MemoryMetrics.margin)
-        }
-        .padding(.horizontal, MemoryMetrics.margin).padding(.top, Self.top)
-        #if os(iOS)
-        .overlay(alignment: .top) { Capsule().fill(palette.track).frame(width: 36, height: 5).padding(.top, Spacing.glyph).readerHidden(true) }
-        #endif
-        .animation(Motion.fade, value: past)
+            .padding(.horizontal, MemoryMetrics.margin).padding(.top, Self.top)
+            #if os(iOS)
+            .overlay(alignment: .top) { Capsule().fill(palette.track).frame(width: 36, height: 5).padding(.top, Spacing.glyph).readerHidden(true) }
+            #endif
     }
 
     /// 正在改的那条被 Cue 换掉、别的设备忘掉了也留在原处，改到一半的字不丢；存下时另记一条（`settle`）。
@@ -152,13 +139,13 @@ struct CueMemorySheet: View {
 
     private func rows(_ lines: [CueMemoryLine], in page: ScrollViewProxy) -> some View {
         ForEach(lines) { line in
-            let actions = RowAction.memory(line, pin: { pin(line) }, forget: { forget(line) })
+            let actions = [RowAction.forget { forget(line) }]
             Group {
                 if cue.editing?.id == line.id {
                     // 最后那条抬起来之前，纸还没有那么长、滚不到位：停稳了再露一次
                     MemorySlip(line: line, draft: $draft, raised: { reveal(in: page) }, save: { settle() }, cancel: { close() }, actions: actions)
                 } else {
-                    let fresh = line.createdAt > cue.raisedAt - Self.recent, date = DateLabel.short(line.createdAt)
+                    let fresh = line.id == cue.pointed || line.createdAt > cue.raisedAt - Self.recent, date = DateLabel.short(line.createdAt)
                     MemoryRow(line: line, about: Dotted(date), hint: "编辑这条", fresh: fresh, edit: { edit(line) }, actions: actions) {
                         MemoryWords(line: line, date: date, fresh: fresh)
                     }
@@ -171,14 +158,6 @@ struct CueMemorySheet: View {
     }
 
     private static let recent: TimeInterval = 600
-
-    private var empty: some View {
-        VStack(alignment: .leading, spacing: Spacing.tight) {
-            Text("还没有记忆").modifier(MemoryHead())
-            Text(verbatim: String(localized: "重要的事会自动保存到这里")).font(Typography.secondary).foregroundStyle(palette.ink2)
-        }
-        .padding(.bottom, Spacing.item)
-    }
 
     /// 纸举着时 Cue 又说了一句：在它头顶、纸底下，不用翻去对话；点它就去。
     private func answer(_ said: CueMessage) -> some View {
@@ -198,31 +177,23 @@ struct CueMemorySheet: View {
     }
 
     /// 收起正在改的那条：字变了就换成新的，清空了就忘掉；太长的留在手上。next 是接着改的那条。
-    private func settle(pinned: Bool? = nil, for next: CueMemoryLine? = nil) {
+    private func settle(for next: CueMemoryLine? = nil) {
         guard let line = cue.editing else { return }
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return forget(line, for: next) }
         guard CueMemoryLine.fits(text) else { return }
-        guard text != line.text else {
-            close(for: next)
-            if let pinned { workspace.pinCueLine(line.id, pinned) }
-            return
-        }
+        guard text != line.text else { return close(for: next) }
         var new = line
-        (new.text, new.pinned) = (text, pinned ?? line.pinned)
+        (new.text, new.said, new.source) = (text, nil, .known(.you))
         // 收起之前就换上：交还键盘的那一下当场重画
         cue.saving = (line, new)
         close(for: next)
         workspace.attempt {
-            do { try await workspace.rewriteCueLine(line, as: new) } catch {
+            do { try await workspace.rewriteCueLine(line, as: text) } catch {
                 cue.saving = nil
                 throw error
             }
         }
-    }
-
-    private func pin(_ line: CueMemoryLine) {
-        if cue.editing?.id == line.id { settle(pinned: !line.pinned) } else { workspace.pinCueLine(line.id, !line.pinned) }
     }
 
     private func forget(_ line: CueMemoryLine, for next: CueMemoryLine? = nil) {
@@ -276,30 +247,6 @@ private struct Unrolled: ViewModifier, Animatable {
             .modifier(DrawnAt(y: Motion.reduced ? 0 : CueSky.side * sunk).ignoredByLayout())
             // 只剩一线时化掉
             .opacity(Motion.reduced ? shown : min(1, shown * 12))
-    }
-}
-
-private struct MemoryHead: ViewModifier {
-    @Environment(\.palette) private var palette
-
-    func body(content: Content) -> some View {
-        content.font(Typography.title).foregroundStyle(palette.ink).fixedSize().frame(minHeight: ControlSize.target).accessibilityAddTraits(.isHeader)
-    }
-}
-
-/// 重点用了几成，紧跟着它量的那两个字；与会话上下文同一只圆弧、同一种读数。
-private struct PinnedUsage: View {
-    let bytes: Int
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        if let meter = ContextMeter(ContextUsage(tokens: bytes, window: CueMemoryLine.pinnedHard)) {
-            HStack(spacing: Spacing.glyph) {
-                ContextArc(meter: meter, side: 14)
-                Text(verbatim: meter.percent).font(Typography.secondary).foregroundStyle(palette.ink2).fixedSize()
-            }
-            .help("重点会一直提供给 Cue，已用 \(meter.percent)")
-        }
     }
 }
 

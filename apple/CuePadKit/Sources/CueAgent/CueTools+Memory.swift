@@ -42,7 +42,7 @@ extension CueTools {
         if !replaced.contains(where: { $0.id == line.id }) { replaced.append(line) }
       }
       let said = try await quote(try args.required("said"), in: heard, replacing: replaced)
-      let line = try await store.noteCueLine(text, said: said, source: .you, pinned: true, replacing: replaced.map(\.id))
+      let line = try await store.noteCueLine(text, said: said, source: .you, replacing: replaced.map(\.id))
       return .ok("记住了（\(line.id.shortID)）" + (replaced.isEmpty ? "" : "，换掉了" + replaced.map { "「\($0.text)」" }.joined()) + "。")
     case "forget":
       let line = try await references.line(args)

@@ -20,7 +20,8 @@ public struct CueMemoryLine: Identifiable, Equatable, Sendable {
 
   public static let maxLength = 200
 
-  public static let pinnedHard = 8192
+  /// 全部记忆超过这么多字节，就让 Cue 问他要不要整理
+  public static let crowded = 8192
 
   public static func bytes(_ lines: some Sequence<CueMemoryLine>) -> Int { lines.reduce(0) { $0 + $1.text.utf8.count } }
 

@@ -56,8 +56,7 @@ extension DebugScene {
                     step(.read, String(localized: "看板", table: "Demo")), step(.read, String(localized: "看「导入旧数据」的近况", table: "Demo"), importing),
                     step(.leave, String(localized: "「billing」留给你回", table: "Demo"), session: "billing"))),
                 (CueWake.schedule(meeting.map { [CueFire(line: $0.id, due: .now)] } ?? []), process(
-                    step(.read, String(localized: "看「README 截图」的近况", table: "Demo"), panel), step(.talk, String(localized: "对「README 截图」说：深色那张也按参考图拍，拍完发给我", table: "Demo"), panel),
-                    step(.other, String(localized: "记下：README 截图要浅色深色各一张", table: "Demo")))),
+                    step(.read, String(localized: "看「README 截图」的近况", table: "Demo"), panel), step(.talk, String(localized: "对「README 截图」说：深色那张也按参考图拍，拍完发给我", table: "Demo"), panel))),
                 (stirred(.settled, "notes"), process(
                     step(.read, String(localized: "看「README 截图」的近况", table: "Demo"), panel), step(.leave, String(localized: "「notes」留给你回", table: "Demo"), session: "notes"))),
                 (.idle, process(step(.read, String(localized: "看板", table: "Demo")))),

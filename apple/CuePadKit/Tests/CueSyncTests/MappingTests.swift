@@ -38,7 +38,7 @@ import Testing
       QuotaReport(provider: "anthropic", windows: [QuotaWindow(seconds: 18_000, used: 0.2, resetsAt: .now)], complete: true,
         account: ModelAccount(kind: .oauth, scope: "mapping-account")), host: "mac")
     try await store.addCueMessage(.cue, text: "1.4 打好了，装机验一下", urgent: true, task: card.id)
-    try await store.noteCueLine("发布前先跑检查", source: .you, pinned: true, remindAt: .now.addingTimeInterval(60))
+    try await store.noteCueLine("发布前先跑检查", source: .you, remindAt: .now.addingTimeInterval(60))
     try await store.updateCueProfile { $0.hostID = "mac" }
     try await store.setCueState(.tool, detail: "建任务 · 修好登录页")
     try await store.mark(.cueRead)

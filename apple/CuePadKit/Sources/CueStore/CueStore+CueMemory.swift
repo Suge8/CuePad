@@ -8,8 +8,7 @@ extension CueStore {
 
   @discardableResult
   public func noteCueLine(
-    _ text: String, said: String? = nil, source: CueLineSource, pinned: Bool = false, remindAt: Date? = nil, repeats: CueRepeat? = nil, task: UUID? = nil,
-    replacing: [UUID] = []
+    _ text: String, said: String? = nil, source: CueLineSource, remindAt: Date? = nil, repeats: CueRepeat? = nil, task: UUID? = nil, replacing: [UUID] = []
   ) throws -> CueMemoryLine {
     let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.isEmpty else { throw CueStoreError.blankTaskContent }
@@ -17,8 +16,9 @@ extension CueStore {
     return try write {
       try supersede(replacing)
       let now = stamp
+      // 旧版 CuePad 只把标了重点的每次都给 Cue
       let line = CueMemoryLine(
-        id: UUID(), text: text, said: said, pinned: pinned, source: .known(source), remindAt: remindAt, repeats: repeats, task: task, createdAt: now,
+        id: UUID(), text: text, said: said, pinned: remindAt == nil, source: .known(source), remindAt: remindAt, repeats: repeats, task: task, createdAt: now,
         modifiedAt: now, deletedAt: nil)
       try insert(line)
       return line
@@ -45,14 +45,6 @@ extension CueStore {
     try write {
       if let newer { try forget([newer]) }
       try revive(ids)
-    }
-  }
-
-  public func pinCueLine(_ id: UUID, _ pinned: Bool) throws {
-    try write {
-      guard let line = try find(CueMemoryLine.self, id), line.deletedAt == nil, line.remindAt == nil else { throw CueStoreError.notFound }
-      guard line.pinned != pinned else { return }
-      try db.run("UPDATE cueLines SET pinned = ?, modifiedAt = ? WHERE id = ?", [pinned, stamp, id])
     }
   }
 

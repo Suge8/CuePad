@@ -55,6 +55,7 @@ nonisolated struct CueWakeHeader: Equatable, Sendable {
     enum Target: Hashable, Sendable {
         case session(UUID, sessionID: String?)
         case task(UUID)
+        case memory(UUID)
         case schedules
     }
 
@@ -69,7 +70,7 @@ nonisolated struct CueWakeHeader: Equatable, Sendable {
             let same = switch target {
             case .session(let id, _): touch.session == id
             case .task(let id): touch.task == id
-            case .schedules: false
+            case .memory, .schedules: false
             }
             return same || touch.name == title
         }
