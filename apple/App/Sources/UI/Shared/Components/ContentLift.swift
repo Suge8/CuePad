@@ -18,13 +18,13 @@ import SwiftUI
     /// 不等系统按底边锚定去放：一帧里接连排了两遍时它有时只改了读数、没动滚动视图，末尾那一截压在回复框底下，到下一次长高才一步跳上来。
     /// 滑多少按屏上画着的算，不按长高了多少（`rising`）：系统会漏报读数，漏掉的那一截已经画在新位置上，照长高的滑就是整段沉下去又上来。
     /// 键盘升降时反过来：系统带着动画挪滚动位置，屏上画着的还在半路，那一段它自己走完，算进来就是先跳开再滑回来。
-    func follow(to y: CGFloat, above: CGFloat, rising: CGFloat, glides: Bool) {
+    func follow(to y: CGFloat, above: CGFloat = 0, rising: CGFloat = 0, glides: Bool) {
         guard let window, let shown else { return }
         let y = max(0, y) - top, drawn = (window.presentation() ?? window).bounds.minY
         let driven = window.animationKeys()?.contains { $0.hasPrefix("bounds") } ?? false, way = driven ? rising : y - drawn - told - above
         if abs(shown.minY - y) > 0.5 { stand(at: y) }
         told = y - drawn
-        if glides { slide(by: way) }
+        if glides { slide(by: way) } else { mark?.anchorPointZ += 1 }
     }
 
     /// 这一帧里由这里挪了多少（`place`），怎么过去都已经安排好：一帧里接连来几次，后一次只管自己的。系统挪的不在内。
@@ -35,12 +35,16 @@ import SwiftUI
     }
     private var mark: CALayer? { probe.flatMap(layer) }
 
+    /// 这一帧里直接归过位（`follow` 不滑的那种），或它还没画出来过：和屏上画着的不连着了，这一帧里再来的也直接放好。
+    /// 刚打开时一帧里要排好几遍（补上更早的、回复框换成真的），拿屏上画着的去减就是整屏从底下滑上来。认这一帧同 `told`
+    private var jumped: Bool { mark.map { $0.presentation()?.anchorPointZ != $0.anchorPointZ } ?? false }
+
     /// 贴着最新、内容在末尾长出来时整段从原处滑上去。
     /// 留在原处的那几块（`Unlifted`：在跑时的角色）在同一次提交里加一段反着的：两段都由渲染端按同一个时钟走，每一帧正好抵掉。
     /// 否决的方案：那一块用 SwiftUI 的动画反着挪——它按主线程这次更新开始的时刻起算，整段上滑按提交的时刻起算，新的一条到的那一拍主线程正忙，
     /// 两条曲线错开几十毫秒，那一块先被带下去一截再回来。
     func slide(by height: CGFloat) {
-        guard height != 0, !Motion.reduced, let content, let shown else { return }
+        guard height != 0, !jumped, !Motion.reduced, let content, let shown else { return }
         let duration = Motion.Glide.duration(screens: abs(height) / shown.height)
         for (view, height) in [(content, height)] + still.allObjects.map({ ($0, -height) }) { trail(height, over: duration, in: view, as: .slide) }
     }

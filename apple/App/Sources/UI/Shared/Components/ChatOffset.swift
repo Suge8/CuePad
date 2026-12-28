@@ -50,6 +50,7 @@ nonisolated final class ChatOffset: Sendable {
     private var now: Place { place.withLock { $0 } }
     var read: CGFloat { now.read }
     var end: CGFloat { now.end }
+    var newest: CGFloat { now.newest }
     var near: Bool { now.near }
     var container: CGFloat { now.container }
 

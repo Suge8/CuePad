@@ -94,5 +94,9 @@ extension ChatScroll {
     /// 不写进滚动位置（`position`）：那里存着的点
     /// 内容一变就过时了，之后哪次更新滚动区把它再用一遍，整段就退回那时的最新处（Mac 上发出一句后退回发送前、之后的全在下面看不见）；
     /// 每长一下改记一次又要多排一遍版。也不用滚动位置的"滚到底边"：存着它时内容一变高滚动区自己就一下跳过去，在对的期间、跳去某一条之后都不该跟。
-    func toEnd(_ reader: ScrollViewProxy) { reader.scrollTo(Self.end, anchor: .bottom) }
+    /// 它到下一次更新才生效，所以当场也放一次，并记下这一帧归过位（`ContentLift.jumped`）。
+    func toEnd(_ reader: ScrollViewProxy) {
+        reader.scrollTo(Self.end, anchor: .bottom)
+        lift.follow(to: offset.newest, glides: false)
+    }
 }
