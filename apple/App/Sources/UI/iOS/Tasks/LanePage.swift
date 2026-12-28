@@ -6,12 +6,11 @@ import SwiftUI
 struct LanePage: View {
     let column: TaskBoard.Column
     @Environment(Workspace.self) private var workspace
-    @Environment(AppServices.self) private var services
     @State private var shown: TaskBoard?
     @State private var showsEarlier = DebugHooks.showsDone
 
     var body: some View {
-        BoardColumn(column: column, board: (shown ?? services.sessionFeed.board).only(workspace.scopedProject), earlier: $showsEarlier, headed: false)
+        BoardColumn(column: column, board: (shown ?? workspace.lineup.board).only(workspace.scopedProject), earlier: $showsEarlier, headed: false)
             .padding(.horizontal, Spacing.page - BoardCardMetrics.inset)
             .frame(maxWidth: Spacing.reading)
             .frame(maxWidth: .infinity, maxHeight: .infinity)

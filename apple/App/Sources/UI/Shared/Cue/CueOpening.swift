@@ -64,7 +64,7 @@ final class CueOpening {
         guard !began else { return }
         began = true
         if Motion.reduced { phase = .open }
-        let up = RelayFlight.up(in: root), stage = OpeningDoor.Stage(in: root.bounds, scale: scale, up: up), paint = OpeningLight.Paint.launch
+        let up = root.up, stage = OpeningDoor.Stage(in: root.bounds, scale: scale, up: up), paint = OpeningLight.Paint.launch
         let curtain = OpeningCurtain(
             root: root, world: world, ink: ink, cue: Self.standing(scale: scale), stage: stage, mark: OpeningLight.still(paint), up: up, breathes: !Motion.reduced)
         self.curtain = curtain

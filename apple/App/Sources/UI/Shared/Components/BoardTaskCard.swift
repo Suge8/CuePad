@@ -10,13 +10,14 @@ struct BoardTaskCard: View {
     @Binding var opened: PreviewOpening?
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
+    @Namespace private var card
 
     private var task: Card { item.task }
     private var name: TaskName { task.name(step: item.leaf, session: item.agent?.sessionTitle(at: workspace.services.speech), launch: item.launch) }
     private var advancing: Bool { column == .advancing }
 
     var body: some View {
-        let now = workspace.pulse(of: item.agent)
+        let now = workspace.shownPulse(of: item.agent)
         let next = workspace.next(for: item, shown: now.shown)
         let pulse = advancing ? now : BoardPulse()
         framed {
@@ -46,8 +47,9 @@ struct BoardTaskCard: View {
             }
             .padding(.vertical, advancing ? BoardCardMetrics.pad : BoardCardMetrics.compactPad)
         }
+        .environment(\.gaugeCard, card)
         .boardCard(running: pulse.isRunning)
-        .boardRescue(advancing ? item.agent?.state : nil)
+        .boardRescue(pulse.session)
     }
 
     /// 在跑的标题大一档，说到哪了在它底下单独一块（`BoardNow`）；待办、做完的收紧，那一句跟着标题。
@@ -75,7 +77,7 @@ struct BoardTaskCard: View {
             Spacer(minLength: 0)
             if advancing {
                 BoardVitals(pulse: pulse)
-                if let session = item.agent?.state, SessionRescue.of(session) != nil { BoardRescue(session: session, reserves: true).hidden().frame(height: 0) }
+                if let session = pulse.session, SessionRescue.of(session) != nil { BoardRescue(session: session, reserves: true).hidden().frame(height: 0) }
             } else {
                 HStack(spacing: Spacing.glyph) {
                     if let steps = item.steps { Text(verbatim: "\(steps.done)/\(steps.total)").foregroundStyle(palette.ink3) }
@@ -101,7 +103,6 @@ struct BoardTaskCard: View {
     private func title(ink: Color) -> some View {
         BoardCardTitle(name.title).emphasis(column.titleWeight)
             .foregroundStyle(ink)
-            .relaySpot(task: task.id)
     }
 
     private var note: String? {

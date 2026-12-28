@@ -145,7 +145,7 @@ private struct BoardWaitAside: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let pulse = workspace.pulse(of: agent)
+        let pulse = workspace.shownPulse(of: agent)
         HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
             if let shown = pulse.shown { StateDot(shown: shown) }
             Text(verbatim: Self.step(of: agent, at: workspace.services.speech)).foregroundStyle(palette.ink2)

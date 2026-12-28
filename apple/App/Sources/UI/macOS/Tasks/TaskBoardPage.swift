@@ -9,7 +9,7 @@ struct TaskBoardPage: View {
     @State private var shown: TaskBoard?
 
     var body: some View {
-        let scope = workspace.scopedProject, board = shown ?? services.sessionFeed.board
+        let scope = workspace.scopedProject, board = shown ?? workspace.lineup.board
         let alert = SyncAlertSlot.needed(services) ? Spacing.item + ControlMetrics.height : 0
         BoardColumns(board: board.only(scope), leading: inset.leading, trailing: inset.trailing + alert, scoped: true)
             // 换范围是整块换内容：列里按卡挪位的动画与列头数字滚动都不跟着走（跟着走时四列每帧重排、数字每帧在 CPU 上重画，掉帧半秒）。

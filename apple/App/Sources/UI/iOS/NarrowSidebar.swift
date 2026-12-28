@@ -6,11 +6,10 @@ import SwiftUI
 /// 没有自己的板：压在蒙住那一页的一片天色上（`NarrowRoot` 的 `SidebarVeil`）。只占左边一列，右边空着、不接点按（落到底下那层上，收回）。
 struct NarrowSidebar: View {
     @Environment(Workspace.self) private var workspace
-    @Environment(AppServices.self) private var services
 
     var body: some View {
         VStack(spacing: Chrome.groupGap) {
-            RailSessions(data: services.sessionFeed.rail, marked: Set(workspace.shownSessions.compactMap(\.sessionID)), page: nil, waitingCap: 3) { session, _ in
+            RailSessions(data: workspace.lineup.rail, marked: Set(workspace.shownSessions.compactMap(\.sessionID)), page: nil, waitingCap: 3) { session, _ in
                 workspace.openSession(session.id, sessionID: session.sessionID)
             }
             // 顶上是状态栏、没有栏头：列表滚上去时淡出，停在顶上时第一行在淡出的那一截底下

@@ -75,6 +75,7 @@ final class Workspace {
     var cueFocusPending = false
     var chatStep: ChatStepRequest?
     let cue: CueWatch
+    let lineup = Lineup()
     private(set) var catalog: ProjectCatalog?
     var isLibraryReady: Bool { catalog != nil }
     /// 预热开始了（`Prewarm` 置真，之后不回）：各容器把藏着的页挂上、读好，第一次打开不现建。
@@ -298,6 +299,7 @@ final class Workspace {
         MainThreadWatch.shared.page(navigation.trail)
         readCatalog()
         if let catalog { reconcileNavigation(projects: Set(catalog.projects.map(\.id))) }
+        lineup.show(Lineup.Frame(self))
         readLibrary()
         for name in AppSettings.savePoints {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -326,6 +328,7 @@ final class Workspace {
 
     func follow() async {
         async let catalog: Void = followCatalog()
+        async let lineup: Void = followLineup()
         async let links: Void = followAgentLinks()
         async let launches: Void = followUnresolvedLaunches()
         async let cue: Void = followCue()
@@ -349,7 +352,7 @@ final class Workspace {
         #if os(iOS)
         await returns
         #endif
-        _ = await (catalog, links, launches, cue, opens, library, quota, stopped, cards, files)
+        _ = await (catalog, lineup, links, launches, cue, opens, library, quota, stopped, cards, files)
     }
 
     private func followFilesQuota() async {

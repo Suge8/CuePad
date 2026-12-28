@@ -159,7 +159,7 @@ final class CueWatch {
 
     func sent(_ event: Send) {
         stir.mark(.said, at: event.at)
-        hold(event.beat, until: event.at.addingTimeInterval(RelayFlight.launchLanding))
+        hold(event.beat, until: event.at.addingTimeInterval(RelayRun.flight))
     }
 
     /// 读出当场交来（`CueFeed.watch`），钟面与本机的情形变了再按手上这份读出重算。
@@ -217,7 +217,7 @@ final class CueWatch {
         guard let sessions = woke.sessions, !catchingUp else { return }
         let next = Wake(at: woke.at, seen: .now, sessions: sessions)
         wake = next
-        hold(beat, until: next.seen.addingTimeInterval(RelayFlight.wakeLanding))
+        hold(beat, until: next.seen.addingTimeInterval(RelayRun.landing))
     }
 
     private func hold(_ snapshot: CueBeat, until end: Date) {
