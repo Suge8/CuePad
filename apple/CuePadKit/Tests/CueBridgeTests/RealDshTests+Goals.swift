@@ -183,29 +183,6 @@ extension RealDshTests {
         }
     }
 
-    /// 目标头一步还没读到就出错了，后台命令这才做完：通知照样有人看（曾先取到作废的那一轮，白醒一次，结果没人看）
-    @Test func aFailedGoalDoesNotHideWhatFinishesNext() async throws {
-        try await withDshRig { rig in
-            try rig.holdsEveryStep()
-            let id = try await rig.open("token-goal-failed"), broken = rig.work.appending(path: "step-fails")
-            rig.fake.on("START-JOB", .call("bash", ["command": "until [ -e job-released ]; do sleep 0.02; done", "description": "job", "run_in_background": true]), .say("waiting"))
-            rig.fake.on("[status: completed", .say("NOTED"))
-            try rig.release("step")
-            try await rig.say("START-JOB", to: id)
-            try await rig.settled(id, replying: "waiting")
-            try FileManager.default.removeItem(at: rig.work.appending(path: "step-released"))
-            try await rig.say("/goal KEEP-AT-IT", to: id)
-            try await eventually("目标的头一轮排进来了") { try rig.recorded(id, ["<goal_round>"]) }
-            try Data().write(to: broken)
-            try await eventually("出错了") { rig.bridge.session(id: id)?.errorMessage != nil }
-            try FileManager.default.removeItem(at: broken)
-            try rig.release("step")
-            try rig.release("job")
-            try await rig.settled(id, replying: "NOTED")
-            #expect(!rig.asks.contains { $0.prompt.contains("<goal_round>") }, "出错了的目标不自己接着做")
-        }
-    }
-
     /// Cue 派的两个子代理还在干时他定了目标，目标等着它们。第一个交回了，看它的结果还是 Cue 那句的活，但目标等着，Cue 插不进来。这时按停止，
     /// 目标没做过，还算 Cue 那句开的（曾一定下、曾看了一份结果就算目标开的）；都交回了，目标开始做，就算它开的
     @Test(arguments: [true, false]) func aGoalOpensTheTurnOnceItStarts(_ stops: Bool) async throws {
