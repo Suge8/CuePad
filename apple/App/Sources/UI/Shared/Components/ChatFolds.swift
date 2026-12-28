@@ -1,8 +1,8 @@
 import CueStore
 import SwiftUI
 
-/// 对话里点开了哪些。记在对话这一层（`ChatColumn`），不记在折叠自己的视图里：前面补进一条、它换到另一段（`ChatSegments`），
-/// 翻远了那一段换成空白再翻回来，视图都是重建的，记在自己那里就合上了。
+/// 对话里点开了哪些，由对话这一层（`ChatColumn`）记着。折叠自己的视图记不住：前面补进一条、它换到另一段（`ChatSegments`），
+/// 翻远了那一段换成空白再翻回来，都是重建的，记在自己那里就合上了。
 /// 一轮的过程按这一轮各项的身份认（`Chat.keys`），气泡按那一条的编号认。
 @MainActor @Observable
 final class ChatFolds {

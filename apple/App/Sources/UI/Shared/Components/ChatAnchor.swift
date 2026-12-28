@@ -190,10 +190,11 @@ nonisolated final class ChatAnchor: Sendable {
     /// 正在读的那一处挪了多少，连同折叠朝上长的（取走就清掉）。`follows`：滚动区要跟过去；停在最新处时不跟，它就是上面长出、收走的那一截，不算末尾的。
     /// 按此刻攒下的取，不按某次读数报的——两次读数可能报着同一段挪动、各调一次 action，按读数取就跟了两遍。
     /// 先取再挪，挪动当场带来的那次读数才按挪好的位置认。`from`：挪之前可见区的上沿在内容的哪。`gone`：正在读的那一条撤走了。
-    /// 按整点取、剩下的不超过半点留着（`whole`，半点取偶，取成 0）：半点按四舍五入取成 1，剩 -0.5 又取成 -1，可见区一个像素来回挪、每挪一次再报一次读数，iPad 上主线程卡死。
+    /// 要跟过去的按整点取、剩下的不超过半点留着（`whole`，半点取偶，取成 0）：半点按四舍五入取成 1，剩 -0.5 又取成 -1，可见区一个像素来回挪、每挪一次再报一次读数，iPad 上主线程卡死。
+    /// 停在最新处的不挪，全取走：也留零头的话，它和总高取整差的凑到一点以上，被当成末尾收走了一截，底下多垫一两点空白。
     func take() -> (moved: CGFloat, from: CGFloat, follows: Bool, gone: Bool) {
         state.withLock { state in
-            let whole = Self.whole(state.pending), moved = whole + state.risen, from = state.place, gone = state.gone
+            let whole = state.keeping ? Self.whole(state.pending) : state.pending, moved = whole + state.risen, from = state.place, gone = state.gone
             state.pending -= whole
             (state.risen, state.gone) = (0, false)
             // 上面不够滚的挪到头为止：多记的那截读数里永远反映不出来，在不在屏上就一直按偏了的位置认，屏上露出离屏的空白
