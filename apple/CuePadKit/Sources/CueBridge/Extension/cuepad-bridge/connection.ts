@@ -110,6 +110,7 @@ function handleCommand(session: Session, socket: net.Socket, command: Command | 
 	try {
 		// 格式跨扩展版本不变、不回 ack（CueBridge README「协议」）：CuePad 读不懂的旧扩展也要收得到
 		if (command?.t === "upgrade") return session.reload.check();
+		if (command?.t === "brief" && typeof command.text === "string") return void (session.brief = command.text);
 		if (command?.t === "send") return void handleSend(session, command, ack, reject).catch((error) => reject(`failed: ${reason(error)}`));
 		if (command?.t === "remind") return handleRemind(session, command, ack, reject);
 		if (command?.t === "command") return void handleSlash(session, command, ack, reject).catch((error) => reject(`failed: ${reason(error)}`));

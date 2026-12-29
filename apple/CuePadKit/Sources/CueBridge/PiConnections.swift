@@ -8,6 +8,7 @@ import os
 final class PiConnections {
     private static let log = Logger(subsystem: AppIdentity.id, category: "bridge")
     private let directory: URL
+    private let brief: SessionBrief?
     weak var bridge: Bridge?
     private var links: [String: PiConnection] = [:]
     private var watcher: DirectoryWatcher?
@@ -16,8 +17,9 @@ final class PiConnections {
     private var orphanExitWatchers: [String: ProcessExitWatcher] = [:]
     private var incompatible: [String: SocketDirectory.FileIdentity] = [:]
 
-    init(directory: URL, timing: Timing) {
+    init(directory: URL, brief: SessionBrief?, timing: Timing) {
         self.directory = directory
+        self.brief = brief
         self.timing = timing
     }
 
@@ -139,6 +141,7 @@ final class PiConnections {
             hello.info.apply(to: &session)
             session.launchToken = hello.launchToken
             link.extensionVersion = hello.extensionVersion
+            if let brief { link.connection.write(try PiWire.brief(brief.text)) }
             appear(session, on: link)
             link.offerUpgrade(from: hello.extensionVersion)
         case .upgrading(let hello):

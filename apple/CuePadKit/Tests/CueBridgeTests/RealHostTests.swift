@@ -20,7 +20,7 @@ struct RealHostTests {
     }
 
     private func host(_ pi: PiProcess, _ bridge: Bridge, idleLimit: Duration = .seconds(120)) -> PiRuntime {
-        PiRuntime(bridge: bridge, paths: AgentPaths(pi: pi.paths), brief: SessionBrief(cuepad: PiProcess.cuepad), pi: { pinnedPi.executable }, idleLimit: idleLimit, timing: noDeadline)
+        PiRuntime(bridge: bridge, paths: AgentPaths(pi: pi.paths), pi: { pinnedPi.executable }, idleLimit: idleLimit, timing: noDeadline)
     }
 
     private func resume(_ host: PiRuntime, _ file: URL, in pi: PiProcess, on bridge: Bridge) async throws -> Session {
@@ -191,7 +191,7 @@ struct RealHostTests {
 
     @Test func aHostedSessionOutlivesCuePadAndIsSeenAgainByTheNextOne() async throws {
         let pi = try await PiProcess()
-        let first = Bridge(socketDirectory: pi.paths.socketDirectory)
+        let first = Bridge(socketDirectory: pi.paths.socketDirectory, brief: SessionBrief(cuepad: URL(filePath: "/old/cuepad")))
         defer { pi.stop() }
         try first.start()
         var host: PiRuntime? = host(pi, first)
@@ -206,7 +206,7 @@ struct RealHostTests {
         first.stop()
         gate.open()
 
-        let next = Bridge(socketDirectory: pi.paths.socketDirectory)
+        let next = Bridge(socketDirectory: pi.paths.socketDirectory, brief: SessionBrief(cuepad: URL(filePath: "/new/cuepad")))
         defer { stopHostedProcesses(next); next.stop() }
         try next.start()
         try await eventually("新的桥看到它做完了这一轮") {
@@ -218,6 +218,9 @@ struct RealHostTests {
         try await next.send(SessionMessage(text: "新的 CuePad 认回之后"), to: again.id)
         let file = try #require(again.sessionFile)
         try await eventually("认回的进程接着收话、有回答") { fileTexts("assistant", in: file).last == "ECHO 新的 CuePad 认回之后" }
+        let told = { (said: String) in pi.model.requests.last { $0.prompt.contains(said) }?.system ?? "" }
+        #expect(told("跑到一半 CuePad 退出").contains("/old/cuepad show"))
+        #expect(told("新的 CuePad 认回之后").contains("/new/cuepad show"), "更新后读到的还是旧说明")
     }
 
     @Test func anOldHostedProcessComesBackOnTheNewExtension() async throws {

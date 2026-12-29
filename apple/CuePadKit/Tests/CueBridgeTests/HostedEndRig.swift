@@ -38,7 +38,7 @@ final class EndRig {
     let model: FakeModel
     let bridge: Bridge
     private(set) var runtime: any AgentRuntime
-    private var makeRuntime: (() throws -> any AgentRuntime)?
+    private var makeRuntime: ((_ cuepad: URL) throws -> any AgentRuntime)?
     let work: URL
     let wrapper: URL
     private let root: URL
@@ -107,9 +107,9 @@ final class EndRig {
                 "CODEX_HOME": home.path, "CUEPAD_PI_SOCKET_DIR": sockets.path, "CUEPAD_FAKE_MODEL_KEY": "fake",
                 "XDG_CONFIG_HOME": root.appending(path: "xdg/config").path, "XDG_STATE_HOME": root.appending(path: "xdg/state").path,
             ].merging(commands) { $1 })
-            makeRuntime = { [bridge] in
+            makeRuntime = { [bridge] cuepad in
                 let codex = CodexRuntime(
-                    bridge: bridge, paths: AgentPaths(pi: pi, environment: environment), brief: SessionBrief(cuepad: PiProcess.cuepad), codex: { executable }, locate: { locator }, timing: timing)
+                    bridge: bridge, paths: AgentPaths(pi: pi, environment: environment), brief: SessionBrief(cuepad: cuepad), codex: { executable }, locate: { locator }, timing: timing)
                 try codex.start()
                 return codex
             }
@@ -122,9 +122,9 @@ final class EndRig {
                 "XAI_API_KEY": "fake-xai-key", "GROK_AUTH_PATH": home.appending(path: "no-login.json").path, "GROK_DISABLE_AUTOUPDATER": "1",
                 "NO_PROXY": "127.0.0.1,localhost", "no_proxy": "127.0.0.1,localhost", "CUEPAD_PI_SOCKET_DIR": sockets.path,
             ].merging(commands) { $1 }
-            makeRuntime = { [bridge] in
+            makeRuntime = { [bridge] cuepad in
                 let grok = GrokRuntime(
-                    bridge: bridge, paths: AgentPaths(pi: pi, environment: environment), brief: SessionBrief(cuepad: PiProcess.cuepad), grok: { executable }, locate: { locator },
+                    bridge: bridge, paths: AgentPaths(pi: pi, environment: environment), brief: SessionBrief(cuepad: cuepad), grok: { executable }, locate: { locator },
                     timing: timing)
                 try grok.start()
                 return grok
@@ -132,18 +132,18 @@ final class EndRig {
             modelKey = nil
         default:
             let environment = try DshRig.environment(model, in: root).merging(commands) { $1 }
-            makeRuntime = { [bridge] in
-                DshRuntime(bridge: bridge, paths: AgentPaths(pi: pi, environment: environment), brief: SessionBrief(cuepad: PiProcess.cuepad), dsh: { executable }, locate: { locator }, timing: timing)
+            makeRuntime = { [bridge] cuepad in
+                DshRuntime(bridge: bridge, paths: AgentPaths(pi: pi, environment: environment), brief: SessionBrief(cuepad: cuepad), dsh: { executable }, locate: { locator }, timing: timing)
             }
             modelKey = ModelKey(provider: "deepseek-official", id: "deepseek-flash")
         }
-        runtime = try makeRuntime!()
+        runtime = try makeRuntime!(PiProcess.cuepad)
     }
 
-    func restartRuntime() async throws -> Bool {
+    func restartRuntime(cuepad: URL = PiProcess.cuepad) async throws -> Bool {
         guard let makeRuntime else { return false }
         await runtime.stop()()
-        runtime = try makeRuntime()
+        runtime = try makeRuntime(cuepad)
         return true
     }
 

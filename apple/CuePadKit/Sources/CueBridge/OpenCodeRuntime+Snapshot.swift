@@ -57,7 +57,10 @@ extension OpenCodeRuntime {
                 agent.role = child.agent ?? ""
             }
         }
-        for (id, tracked) in sessions where tracked.online { try await refreshLive(id, tracked, client) }
+        for (id, tracked) in sessions where tracked.online {
+            try await attachBrief(to: id, connection)
+            try await refreshLive(id, tracked, client)
+        }
         guard self.connection === connection else { return }
         for (id, tracked) in sessions where tracked.online && tracked.firstMessage == nil {
             sessions[id]?.firstMessage = try await checkpoint(of: id)?.history.firstMessage

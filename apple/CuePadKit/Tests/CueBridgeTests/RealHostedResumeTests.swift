@@ -36,7 +36,7 @@ struct RealHostedResumeTests {
             try await eventually("第一轮答完") { rig.bridge.session(id: id)?.state == .settled }
             try await rig.bridge.end(id)
             try await eventually("下线") { rig.bridge.session(id: id) == nil }
-            _ = try await rig.restartRuntime()
+            _ = try await rig.restartRuntime(cuepad: URL(filePath: "/new/cuepad"))
 
             let resumed = try await rig.runtime.resume(rig.indexed(first))
             let back = try #require(rig.bridge.session(id: resumed))
@@ -58,6 +58,10 @@ struct RealHostedResumeTests {
                 let earlier = said.lastIndex { $0.contains("Remember the word PAPAYA.") }
                 #expect(said.last?.contains("Which word?") == true && earlier.map { $0 < said.count - 1 } == true, "恢复后模型看到先前的对话：\(said)")
             }
+            guard hosting == .codex || hosting == .dsh else { return }
+            _ = try await rig.converse("PING-AGAIN", in: resumed)
+            let told = try #require(rig.model.requests.last { !$0.tools.isEmpty && $0.prompt.contains("PING-AGAIN") }).system
+            #expect(told.components(separatedBy: "/new/cuepad show <file").count == 2, "更新后的说明该有一份、只有一份")
         }
     }
 

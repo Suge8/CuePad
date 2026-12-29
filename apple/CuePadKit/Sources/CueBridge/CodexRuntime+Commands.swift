@@ -133,8 +133,11 @@ extension CodexRuntime {
         processes.retire(id, link: self)
     }
 
+    /// 说明（`brief`）随每一轮给，Codex 按名字存着，没变就不再写进对话。不经 `developerInstructions`：接着的会话只认开它时的那份，
+    /// `thread/resume` 新给的不进对话（0.180.0 实测）。
     func turnStart(_ session: Tracked, _ input: [JSONValue], options: [String: JSONValue] = [:]) async throws {
         session.sentAt = .now
+        let options = options.merging(["additionalContext": ["cuepad": ["value": .string(brief.text), "kind": "application"]]]) { $1 }
         do {
             try await session.driver.startTurn(input, options: options)
         } catch {

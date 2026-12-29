@@ -63,13 +63,15 @@ public final class Bridge {
     @ObservationIgnored let turns = SessionGate()
     @ObservationIgnored private var subscribers: [UUID: (waking: Bool, sink: AsyncStream<SessionChange>.Continuation)] = [:]
 
+    /// `brief`：连上 Pi 的会话就交给它（Pi 的进程不随 CuePad 退出，起进程时给的会过时）；别家由各自的 `AgentRuntime` 在开、接会话时交。
     public init(
-        socketDirectory: URL = PiPaths().socketDirectory, paths: AgentPaths? = nil, hostedIdle: Duration = AgentTimeouts.hostedIdle, timing: Timing = .system
+        socketDirectory: URL = PiPaths().socketDirectory, paths: AgentPaths? = nil, brief: SessionBrief? = nil, hostedIdle: Duration = AgentTimeouts.hostedIdle,
+        timing: Timing = .system
     ) {
         self.hostedIdle = hostedIdle
         self.timing = timing
         self.paths = paths
-        connections = PiConnections(directory: socketDirectory, timing: timing)
+        connections = PiConnections(directory: socketDirectory, brief: brief, timing: timing)
         connections.bridge = self
     }
 

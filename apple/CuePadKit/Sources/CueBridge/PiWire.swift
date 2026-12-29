@@ -269,6 +269,14 @@ enum PiWire {
         try encodeLine(Command(t: "command", id: id, text: line, deliveryId: opener?.delivery.uuidString, cue: opener?.cue))
     }
 
+    private struct Brief: Encodable {
+        var t = "brief"
+        var text: String
+    }
+
+    /// 不带 `id`，扩展不回 `ack`。
+    static func brief(_ text: String) throws -> Data { try encodeLine(Brief(text: text)) }
+
     static func remindCommand(id: String, _ note: String) throws -> Data { try encodeLine(Command(t: "remind", id: id, text: note)) }
 
     private struct Bare: Encodable {

@@ -34,10 +34,11 @@ struct MacDependencies {
             environment.merging(["HOME": home.path, "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"]) { $1 }
         } ?? environment)
         let timing = Timing.system
-        let bridge = Bridge(socketDirectory: paths.pi.socketDirectory, paths: paths, timing: timing)
         let commandLineTool = isolated && !paths.pi.isExplicit
             ? CommandLineToolInstaller(linkDirectory: location.directory.appending(path: "bin", directoryHint: .isDirectory))
             : CommandLineToolInstaller(linkDirectory: paths.pi.binDirectory)
+        let brief = SessionBrief(cuepad: commandLineTool.helper)
+        let bridge = Bridge(socketDirectory: paths.pi.socketDirectory, paths: paths, brief: brief, timing: timing)
         let agents = AgentIntegrations(AgentIntegration(
             paths: paths,
             locate: { @Sendable in
@@ -45,7 +46,6 @@ struct MacDependencies {
                 return await .system
             },
             isolated: isolated))
-        let brief = SessionBrief(cuepad: commandLineTool.helper)
         let hostID = isolated ? DebugHooks.host.map { "mac-\($0)" } ?? Self.isolatedHostID : HostIdentity.current()
         if isolated { precondition(hostID != HostIdentity.current(), "隔离实例不能用这台 Mac 的标识（-CuePadHost 换个名字）") }
         return MacDependencies(
@@ -61,7 +61,7 @@ struct MacDependencies {
             updater: AppIdentity.isRelease ? SparkleUpdater() : DebugHooks.updater,
             runtimes: { store in [
                 .pi: PiRuntime(
-                    bridge: bridge, paths: paths, brief: brief, pi: { await agents.executable(.pi) }, hostedSessionsOutliveApp: !DebugHooks.scripted),
+                    bridge: bridge, paths: paths, pi: { await agents.executable(.pi) }, hostedSessionsOutliveApp: !DebugHooks.scripted),
                 .claudeCode: ClaudeCodeRuntime(bridge: bridge, paths: paths, store: store, brief: brief, claude: { await agents.executable(.claudeCode) }),
                 .codex: CodexRuntime(bridge: bridge, paths: paths, brief: brief, codex: { await agents.executable(.codex) }),
                 .opencode: OpenCodeRuntime(

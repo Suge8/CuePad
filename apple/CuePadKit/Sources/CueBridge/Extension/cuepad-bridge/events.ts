@@ -22,7 +22,10 @@ export function follow(session: Session): (() => void)[] {
 			refreshContext();
 		}),
 		pi.on("thinking_level_select", () => session.updateInfo({ thinking: ctx.model ? pi.getThinkingLevel() : null })),
-		pi.on("before_agent_start", () => session.refreshCommands()),
+		pi.on("before_agent_start", (event) => {
+			event.systemPromptOptions.sections.cuepad = session.brief;
+			return session.refreshCommands();
+		}),
 		pi.on("turn_end", refreshContext),
 		pi.on("context", stripFromRequest),
 		pi.on("turn_end", omitFromContext),
