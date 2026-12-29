@@ -97,7 +97,8 @@ struct ArchiveList: View {
             trailing: [CardMenu.Item.trash.rowAction(on: card, in: workspace)].compactMap { $0 })
     }
 
-    private func open(_ card: Card) { workspace.open(card) }
+    /// 归档的任务没有任务卡可开（`BubbleData.gone`）：有会话的进会话看，没有的说一声。
+    private func open(_ card: Card) { if card.isTask { workspace.enter(task: card.id) } else { workspace.open(card) } }
 }
 
 struct CardKindMark: View {

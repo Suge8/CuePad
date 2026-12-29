@@ -20,7 +20,7 @@ nonisolated enum CardMenu {
     }
 
     static func swipeMore(for card: Card, opens: Bool) -> [Item] {
-        (opens ? [.open] : []) + [card.status == .done ? .reopen : .complete] + pin(card) + [.copy] + (card.status == .done ? [] : [.archive])
+        (opens ? [.open] : []) + [card.status == .done ? .reopen : .complete] + pin(card) + [.copy, .archive]
     }
 
     static func sections(for card: Card, selectable: Bool = false, opens: Bool = false) -> [[Item]] {
@@ -28,7 +28,7 @@ nonisolated enum CardMenu {
         let head: [[Item]] = opens ? [[.open]] : []
         return switch card.status {
         case nil: [[.move, .archive], (selectable ? [.select] : []) + [.trash]]
-        case .done: head + [pin(card) + [.reopen, .copy], [.trash]]
+        case .done: head + [pin(card) + [.reopen, .copy], [.archive, .trash]]
         case .todo, .inProgress: head + [pin(card) + [.complete, .copy], [.archive, .trash]]
         }
     }

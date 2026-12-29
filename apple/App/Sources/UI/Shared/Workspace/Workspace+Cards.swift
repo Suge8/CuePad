@@ -97,8 +97,9 @@ extension Workspace {
         let store = services.store
         attempt {
             guard let card = try await store.card(id), card.deletedAt == nil else { return self.say("这件任务已删除", tone: .plain(.trash)) }
-            guard card.archivedAt == nil else { return self.say("这件任务已归档", tone: .plain(.archive)) }
-            self.enter(card, session: try await store.boardItems([card]).first?.session)
+            let session = try await store.boardItems([card]).first?.session
+            guard card.archivedAt == nil || session != nil else { return self.say("这件任务已归档", tone: .plain(.archive)) }
+            self.enter(card, session: session)
         }
     }
 
