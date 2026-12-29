@@ -19,6 +19,9 @@ nonisolated enum Said: Equatable, Sendable {
         }
     }
 
+    /// 他说的话，退回框里的就是它：不带只给 Agent 看的那几行。
+    var text: String { if case .request(let request) = self { request.said } else { content } }
+
     var host: String? {
         switch self {
         case .cue(_, let host): host

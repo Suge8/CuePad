@@ -15,19 +15,26 @@ nonisolated struct Work: Equatable, Identifiable, Sendable {
     var kind: PreviewKind? { item?.kind ?? PreviewKind(fileName: path) }
 }
 
-/// 一个会话做过的全部。话里写到的按哪段话、哪个路径找，只有摆着它的那一处来读：新到一份，别的正文不重画。
+/// 一个会话做过的全部，哪几份摆在哪段话里只问这里。只有摆着它的那一处来读：新到一份，别的正文不重画。
 nonisolated struct SessionWorks: Equatable, Sendable {
     let session: UUID
     private let items: [UUID: PreviewItem]
+    /// 更新前的会话用命令发来的，没写在哪段话里：排在那一轮最后那条回答的末尾（到期一起删：#932）
+    private let unwritten: [UUID?: [Work]]
 
-    init(session: UUID, _ items: [PreviewItem]) {
+    init(session: UUID, _ items: [PreviewItem], in messages: [ChatMessage]) {
         self.session = session
         self.items = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+        let loose = items.filter(\.isUnwritten)
+        let ends = loose.isEmpty ? [] : messages.split { $0.role == .known(.user) }.compactMap { round in round.last { $0.role == .known(.pi) } }
+        unwritten = Dictionary(grouping: loose) { item in (ends.first { $0.at >= item.createdAt } ?? ends.last)?.id }.mapValues { $0.map(Work.init) }
     }
 
     func written(_ references: [WorkReference], in spoken: UUID) -> [Work] {
         references.map { Work($0, items[PreviewItem.id(of: $0.path, in: spoken)]) }
     }
+
+    func unwritten(in reply: UUID) -> [Work] { unwritten[reply] ?? [] }
 }
 
 extension EnvironmentValues {
@@ -64,31 +71,18 @@ nonisolated struct WorkLog: Equatable, Sendable {
         guard let session = try store.sessionItem(id)?.state else { return WorkLog(session: nil, days: []) }
         let previews = try store.previews(of: session.sessionID).filter { !$0.isMissing }
         let messages = try previews.isEmpty ? [] : store.chatMessages(of: session.sessionID)
-        let works = SessionWorks(session: id, previews), sent = Chat.unwritten(previews, in: messages)
+        let works = SessionWorks(session: id, previews, in: messages)
         var listed: Set<String> = []
         func groups(_ spoken: ChatMessage.Spoken, entry: UUID) -> [Group] {
-            WorkReference.told(in: spoken.text).compactMap { told in
-                let kept = works.written(told.works, in: spoken.id).filter { $0.item.map { listed.insert($0.hash).inserted } == true }
-                return kept.isEmpty ? nil : Group(entry: entry, at: spoken.at, said: told.said, works: kept)
+            let written = WorkReference.told(in: spoken.text).map { (said: $0.said, works: works.written($0.works, in: spoken.id)) }, unwritten = works.unwritten(in: spoken.id)
+            return (written + (unwritten.isEmpty ? [] : [(MarkdownBlock.firstSentence(spoken.text), unwritten)])).compactMap { said, works in
+                let kept = works.filter { $0.item.map { listed.insert($0.hash).inserted } == true }
+                return kept.isEmpty ? nil : Group(entry: entry, at: spoken.at, said: said, works: kept)
             }
         }
         let running = (Chat.running(session.pendingTools, after: messages)?.spoken ?? []).reversed().flatMap { groups($0, entry: $0.id) }
-        let answered = messages.reversed().flatMap { message in
-            message.spoken.reversed().flatMap { groups($0, entry: message.id) }
-                + (sent[message.id].map { [Group(entry: message.id, at: message.at, said: MarkdownBlock.firstSentence(message.text), works: $0.map(Work.init))] } ?? [])
-        }
+        let answered = messages.reversed().flatMap { message in message.spoken.reversed().flatMap { groups($0, entry: message.id) } }
         let days = Dictionary(grouping: running + answered) { Calendar.current.startOfDay(for: $0.at) }
         return WorkLog(session: session, days: days.keys.sorted(by: >).map { Day(id: $0, groups: days[$0]!) })
-    }
-}
-
-extension Chat {
-    /// 更新前的会话用命令发来的，没写在哪段话里：归它之后的第一条回答。
-    nonisolated static func unwritten(_ previews: [PreviewItem], in messages: [ChatMessage]) -> [UUID: [PreviewItem]] {
-        let unwritten = previews.filter(\.isUnwritten)
-        guard !unwritten.isEmpty else { return [:] }
-        let replies = messages.filter { $0.role == .known(.pi) }
-        return Dictionary(grouping: unwritten) { item in (replies.first { $0.at >= item.createdAt } ?? replies.last)?.id }
-            .reduce(into: [:]) { sent, group in if let reply = group.key { sent[reply] = group.value } }
     }
 }

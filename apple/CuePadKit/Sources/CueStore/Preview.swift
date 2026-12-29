@@ -104,7 +104,7 @@ extension PreviewItem {
   /// `spoken` 那段话里写到的 `path` 那一份。只由这两样算出，哪台设备算都一样：话里哪一处对着哪一份，不另记。
   public static func id(of path: String, in spoken: ChatMessage.Spoken.ID) -> UUID { DeterministicID.uuid("work/\(spoken.uuidString.lowercased())/\(path)") }
 
-  /// 更新前的会话用命令发来的：编号是随机的，没有哪段话写着它。
+  /// 更新前的会话用命令发来的：编号是随机的，没有哪段话写着它（#932）。
   public var isUnwritten: Bool { !DeterministicID.made(id) }
 }
 

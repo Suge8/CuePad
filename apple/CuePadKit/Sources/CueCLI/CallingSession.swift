@@ -15,7 +15,7 @@ extension Command {
     AgentKind.sessionVariables.lazy.compactMap { call.environment[$0] }.first { !$0.isEmpty }
   }
 
-  /// 去掉的命令，不列在帮助里。更新前就开着的会话还照旧的说明运行它（Grok 与 Antigravity 的说明只在开会话时收）：当场告诉它改成了什么，不为此问用户。
+  /// 去掉的命令，不列在帮助里。更新前就开着的会话还照旧的说明运行它（Grok 与 Antigravity 的说明只在开会话时收）：当场告诉它改成了什么，不为此问用户（#932）。
   static let show = Command(path: ["show"], summary: "gone: files go in your reply", options: [Opt("title", "ignored", value: "title")], preapproved: true) { _ in
     throw CLIError.invalid("cuepad show is gone and nothing was sent. Put the file in your last reply instead, right under the sentence about it: ![name](/absolute/path)")
   }

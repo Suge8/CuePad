@@ -21,7 +21,6 @@ extension Chat {
                 }
                 if entry.role == .pi {
                     entry.past = past
-                    entry.sent = past.flatMap(\.sent) + entry.sent
                     folded.formUnion(past.lazy.map(\.id))
                     past = []
                 }

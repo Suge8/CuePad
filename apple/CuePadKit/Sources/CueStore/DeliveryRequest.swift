@@ -176,6 +176,9 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
 
   public var attachmentKeys: [String] { CueFormat.attachmentKeys(in: launch?.prompt ?? content) }
 
+  /// 他说的话，不带后面只给 Agent 看的那几行（`AgentNote`）。
+  public var said: String { AgentNote.removed(from: content) }
+
   public var bind: BindRequest? { mode == .known(.bind) ? BindRequest(stored: content) : nil }
 
   public var tidyOrders: [TidyOrder]? { mode == .known(.tidy) ? JSONColumn.decode([TidyOrder].self, from: content) : nil }

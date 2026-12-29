@@ -26,10 +26,10 @@ extension CueStore {
   ) throws -> SendRecord {
     let now = stamp
     let record = SendRecord(
-      id: UUID(), content: content, targetKind: target.kind, targetName: target.name,
+      id: UUID(), content: AgentNote.removed(from: content), targetKind: target.kind, targetName: target.name,
       targetRef: target.ref, cardID: card, sentAt: said ?? now, modifiedAt: now, deliveryID: delivery, origin: origin)
     try insert(record)
-    try registerAttachments(in: content)
+    try registerAttachments(in: record.content)
     return record
   }
 

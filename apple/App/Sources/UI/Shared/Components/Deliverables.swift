@@ -186,7 +186,7 @@ struct DeliverableTile: View {
     }
 
     private var caption: some View {
-        Text(verbatim: label).font(Typography.caption).foregroundStyle(palette.ink2).lineLimit(2)
+        Text(unwidowed: label).font(Typography.caption).foregroundStyle(palette.ink2).lineLimit(2)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
     }

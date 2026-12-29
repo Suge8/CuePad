@@ -5,17 +5,16 @@ extension Workspace {
     @discardableResult
     func speak(
         to listener: Listener, from box: Binding<ComposerDraft>, keeping: (ComposerDraft) -> ComposerDraft = { _ in ComposerDraft() },
-        saying: Dotted? = nil, as id: UUID = UUID(), answering: Answering? = nil, content: @escaping (ComposerDraft) -> String
+        saying: Dotted? = nil, as id: UUID = UUID(), answering: Answering? = nil, content: @escaping (ComposerDraft) async throws -> String
     ) -> Task<Void, Never> {
         let taken = box.wrappedValue
         let kept = keeping(taken)
         let claim = claimImports(taken.withImports(notIn: kept))
         box.wrappedValue = kept
         if let saying { say(saying) }
-        return write(to: listener, as: id, answering: answering, taking: {
-            let sent = await claim.settled()
-            return (sent, content(sent))
-        }, restore: { sent in box.wrappedValue = sent.followed(by: box.wrappedValue, keeping: kept) })
+        return write(
+            to: listener, as: id, answering: answering, taking: { await claim.settled() }, content: content,
+            restore: { sent in box.wrappedValue = sent.followed(by: box.wrappedValue, keeping: kept) })
     }
 
     /// 他看着的那一问，连同在卡上选好的（`picks`）；会话问的已经换了，这句不发、退回框里，仍算答那一问的（`DraftAnswer`），回复框自己看得出对不上。
@@ -34,9 +33,11 @@ extension Workspace {
         if let line = Slash.line(of: box.wrappedValue.accepting(kinds), in: commands, agent: session.agent) {
             return speak(to: .session(session, mode: .command, card: card), from: box, keeping: { ComposerDraft(notes: $0.notes) }, saying: saying) { _ in line }
         }
-        return speak(to: .session(session, mode: mode, card: card), from: box, saying: saying, as: id) { draft in
-            let draft = draft.accepting(kinds)
-            return Slash.said(draft, in: commands, agent: session.agent) ?? draft.stored
+        return speak(to: .session(session, mode: mode, card: card), from: box, saying: saying, as: id) { [store = services.store] draft in
+            let draft = draft.accepting(kinds), said = Slash.said(draft, in: commands, agent: session.agent) ?? draft.stored
+            // 早已清掉的没有，照样只说名字
+            let works = ReplyNote.works(draft.notes).compactMap(\.preview), kept = try await store.previews(works)
+            return ([said] + AgentNote.showing(works.compactMap { kept[$0] })).joined(separator: "\n")
         }
     }
 
@@ -72,7 +73,7 @@ extension Workspace {
             do {
                 try await services.withdraw(said)
                 await self.write(said.content, to: said.listener) {
-                    box.wrappedValue.append(stored: said.content)
+                    box.wrappedValue.append(stored: said.text)
                 }.value
             } catch { fail(error) }
         }
@@ -80,7 +81,7 @@ extension Workspace {
 
     @discardableResult
     func sayAgain(_ said: Said, restoringInto box: Binding<ComposerDraft>) -> Task<Void, Never> {
-        write(said.content, to: said.listener) { box.wrappedValue.append(stored: said.content) }
+        write(said.content, to: said.listener) { box.wrappedValue.append(stored: said.text) }
     }
 
     func remove(_ said: Said) {
@@ -89,20 +90,20 @@ extension Workspace {
     }
 
     private func write(_ stored: String, to listener: Listener, restore: @escaping () -> Void) -> Task<Void, Never> {
-        write(to: listener, as: UUID(), answering: nil, taking: { (ComposerDraft(), stored) }, restore: { _ in restore() })
+        write(to: listener, as: UUID(), answering: nil, taking: { ComposerDraft() }, content: { _ in stored }, restore: { _ in restore() })
     }
 
     private func write(
-        to listener: Listener, as id: UUID, answering: Answering?, taking: @escaping () async -> (draft: ComposerDraft, body: String),
-        restore: @escaping (ComposerDraft) -> Void
+        to listener: Listener, as id: UUID, answering: Answering?, taking: @escaping () async -> ComposerDraft,
+        content: @escaping (ComposerDraft) async throws -> String, restore: @escaping (ComposerDraft) -> Void
     ) -> Task<Void, Never> {
         let services = services
         if listener == .cue { cue.spokenTo() }
         if listener.says { launching.begin(id, to: listener.orderKey, answering: answering) }
         return services.sendOrder.enqueue(listener.orderKey) { [self] in
-            let (sent, body) = await taking()
+            let sent = await taking()
             do {
-                try await services.recordSpeech(body, to: listener, as: id, answering: answering?.question.promptID, picks: answering?.picks ?? [])
+                try await services.recordSpeech(content(sent), to: listener, as: id, answering: answering?.question.promptID, picks: answering?.picks ?? [])
                 if listener.says { releaseWhenGone(id) }
                 #if os(iOS)
                 await services.alerts?.askForReply()

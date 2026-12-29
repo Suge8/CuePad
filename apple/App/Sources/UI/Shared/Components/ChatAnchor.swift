@@ -127,6 +127,9 @@ nonisolated final class ChatAnchor: Sendable {
         }
     }
 
+    /// 对话末尾（在跑的那一轮）在不在眼前
+    var showsEnd: Bool { state.withLock { $0.live <= $0.top + $0.height } }
+
     var laidRuns: Set<UUID> { state.withLock { Set($0.runs.lazy.map(\.id)) } }
 
     /// 那一条排没排过

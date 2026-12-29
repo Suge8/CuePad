@@ -329,7 +329,7 @@ struct PreviewOpens: ViewModifier {
     func body(content: Content) -> some View {
         content.task(id: items.count) {
             let openings = items.flatMap { entry in
-                let batch = (works?.written(WorkReference.all(in: entry.text), in: entry.id).compactMap(\.item) ?? []).filter { !$0.isMissing } + entry.sent
+                let batch = works.map { $0.written(WorkReference.all(in: entry.text), in: entry.id) + $0.unwritten(in: entry.id) }?.compactMap(\.item).filter { !$0.isMissing } ?? []
                 return batch.map { PreviewOpening(preview: $0, batch: batch, group: entry.id.uuidString) }
             }
             func named(_ name: String?) -> PreviewOpening? { openings.first { $0.preview.title == name || $0.preview.name == name } }
