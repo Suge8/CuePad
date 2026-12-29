@@ -136,12 +136,19 @@ import Testing
       try await recorder.update(sessionID: "s1", state: .settled)
     }
 
-    try await round()
-    #expect(try await flag(rig, session) == "settled")
+    func left() async throws -> UUID? {
+      try await rig.store.flagLeftToYou(CueLeft(stopOf: try #require(try await rig.store.allSessionStates().first)), host: "mac")
+    }
+
+    try await round(his: "修登录页")
+    #expect(try await flag(rig, session) == nil, "回答读到了才报，不报两遍")
+    #expect(try await left() == session)
+    #expect(try await flag(rig, session) == "awaitsReply", "没启用 Cue，停下的都归他")
     try await rig.simulatePush()
     try await rig.store.recordMacPresence(host: "mac", bootID: TestBoot.id) { true }
     try await rig.store.recordViewing(device: "mac", sessionIDs: ["s2", "s1"], cue: false)
-    try await round()
+    try await round(his: "再改一处")
+    #expect(try await left() == session)
     #expect(try await flag(rig, session) == "wake")
     try await rig.simulatePush()
     try await rig.store.recordViewing(device: "mac", sessionIDs: [], cue: false)
@@ -154,8 +161,7 @@ import Testing
     #expect(try await flag(rig, session) == nil)
     try await round(his: "顺便把限流加上")
     #expect(try await flag(rig, session) == nil)
-    let left = CueLeft(stopOf: try #require(try await rig.store.allSessionStates().first))
-    #expect(try await rig.store.flagLeftToYou(left, host: "mac") == session)
+    #expect(try await left() == session)
     let record = try #require(try await rig.coordinator.record(for: rig.recordID(session)))
     #expect(record["notify"] as? String == "awaitsReply")
     #expect(AlertText.content(for: record, kind: .awaitsReply).map { [$0.title, $0.body] } == ["登录页 新回复", "改好了 细节见下"])

@@ -45,7 +45,8 @@ extension CueStore {
     let yours = switch alert {
     case .waitingForUser: try state.asksYou(cue) && !notEnding([state]).isEmpty
     case .awaitsReply: try state.awaitsReply(cue) && !notEnding([state]).isEmpty
-    case .settled: cue?.shift != .on && !state.settledForCaller
+    // 归 Cue、它睡着了接不了的才在停下时报；归他的等回答读到，报成 `.awaitsReply`
+    case .settled: cue.shift == .asleep && cue.covers(state) && !state.settledForCaller
     }
     guard yours, try alert == .waitingForUser || !cueAssignment().stoppedByYou(state) else { return nil }
     return try watchedOnMac { $0.sessionIDs.contains(state.sessionID) } ? .wake : .alert(alert)

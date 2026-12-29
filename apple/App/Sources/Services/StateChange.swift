@@ -70,6 +70,7 @@ extension StateChange.Kind {
     /// 停下来的这一停是哪一种
     nonisolated init(stopOf session: SessionState) {
         self = switch session.state {
+        case _ where session.stranded != nil: .failed
         case .known(.waitingForUser): .asks
         case .known(.error), .known(.interrupted): .failed
         default: .replied

@@ -52,6 +52,8 @@ public struct CueStop: Hashable, Sendable {
 
 extension SessionState {
   static let leftStops: [WorkState] = [.settled, .error, .interrupted]
+  /// 他说的话没送到时停在这几处的算等他。在问他的另算在问他里
+  static let strandedStops = leftStops + [.ended]
 
   func stop(after arrival: CueArrival?) -> CueStop {
     let arrived: Date? =

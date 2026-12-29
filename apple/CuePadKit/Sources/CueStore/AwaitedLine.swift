@@ -37,5 +37,6 @@ public enum AwaitedLine: Equatable, Sendable {
 }
 
 extension SessionState {
-  public var awaited: AwaitedLine? { AwaitedLine(state: state, question: question, detail: detail, reply: lastReply) }
+  /// 他的话没送到、停在原处的没有：那段回答他已经回过了。
+  public var awaited: AwaitedLine? { stranded != nil ? nil : AwaitedLine(state: state, question: question, detail: detail, reply: lastReply) }
 }

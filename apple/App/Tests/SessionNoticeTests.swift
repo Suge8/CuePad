@@ -20,21 +20,21 @@ struct SessionNoticeTests {
         let recorder = recorder()
         var tracker = SessionAlertTracker()
         try await recorder.update(sessionID: "s1", state: .thinking, title: "homepage", turnStartedAt: .now)
-        #expect(tracker.alerts(for: try await live(), cue: nil, since: .distantPast).isEmpty)
+        #expect(tracker.alerts(for: try await live(), cue: .off, since: .distantPast).isEmpty)
 
         try await recorder.update(sessionID: "s1", state: .settled)
-        #expect(tracker.alerts(for: try await live(), cue: nil, since: .distantPast).isEmpty)
+        #expect(tracker.alerts(for: try await live(), cue: .off, since: .distantPast).isEmpty)
         let recap = Recap(lastPrompt: "修首页", lastReply: "## 结论\n**修好了**，`feed.xml` 没动。\n\n```\nswift test\n```\n- 测试全过", answeredAt: .now)
         try await store.writeTranscript(SessionTranscript(sessionID: "s1", messages: [], recap: recap))
         let settled = try await live()
-        let done = tracker.alerts(for: settled, cue: nil, since: .distantPast)
-        #expect(done.map(\.kind) == [.settled] && done.first?.content.body.hasPrefix("修好了") == true)
+        let done = tracker.alerts(for: settled, cue: .off, since: .distantPast)
+        #expect(done.map(\.kind) == [.awaitsReply] && done.first?.content.body.hasPrefix("修好了") == true)
         #expect(done.first?.session == settled.first?.id)
-        #expect(tracker.alerts(for: settled, cue: nil, since: .distantPast).isEmpty)
+        #expect(tracker.alerts(for: settled, cue: .off, since: .distantPast).isEmpty)
 
         let question = Question(promptID: "p", kind: .select, text: "要覆盖 feed.xml 吗？\n会丢掉手写的条目", options: ["覆盖", "取消"])
         try await recorder.update(sessionID: "s1", state: .waitingForUser, question: question)
-        let waiting = try #require(tracker.alerts(for: try await live(), cue: nil, since: .distantPast).first)
+        let waiting = try #require(tracker.alerts(for: try await live(), cue: .off, since: .distantPast).first)
         #expect(waiting.kind == .waitingForUser && waiting.content.body.hasPrefix("要覆盖 feed.xml 吗"))
     }
 
@@ -42,13 +42,13 @@ struct SessionNoticeTests {
         let recorder = recorder()
         var tracker = SessionAlertTracker()
         try await recorder.update(sessionID: "s1", state: .thinking, title: "homepage", turnStartedAt: .now)
-        _ = tracker.alerts(for: try await live(), cue: nil, since: .distantPast)
+        _ = tracker.alerts(for: try await live(), cue: .off, since: .distantPast)
         try await recorder.update(sessionID: "s1", state: .settled)
-        _ = tracker.alerts(for: try await live(), cue: nil, since: .distantPast)
+        _ = tracker.alerts(for: try await live(), cue: .off, since: .distantPast)
 
         try await recorder.update(sessionID: "s1", state: .thinking, turnStartedAt: .now)
         try await store.writeTranscript(SessionTranscript(sessionID: "s1", messages: [], recap: Recap(lastPrompt: "修首页", lastReply: "修好了", answeredAt: .now)))
-        #expect(tracker.alerts(for: try await live(), cue: nil, since: .distantPast).isEmpty)
+        #expect(tracker.alerts(for: try await live(), cue: .off, since: .distantPast).isEmpty)
     }
 
     @Test func 回到前台之前就发生的转换不补报_之后的照常提示() async throws {
@@ -56,18 +56,18 @@ struct SessionNoticeTests {
         var tracker = SessionAlertTracker()
         let start = Date(timeIntervalSinceNow: -600)
         try await recorder.update(sessionID: "s1", state: .thinking, title: "notes", times: SessionTimes(stateSince: start, busySince: start))
-        _ = tracker.alerts(for: try await live(), cue: nil, since: .distantPast)
+        _ = tracker.alerts(for: try await live(), cue: .off, since: .distantPast)
 
         let away = start.addingTimeInterval(60), active = start.addingTimeInterval(120)
         try await recorder.update(sessionID: "s1", state: .settled, times: SessionTimes(stateSince: away, busySince: nil))
-        #expect(tracker.alerts(for: try await live(), cue: nil, since: active).isEmpty)
+        #expect(tracker.alerts(for: try await live(), cue: .off, since: active).isEmpty)
 
         let again = active.addingTimeInterval(10)
         try await recorder.update(sessionID: "s1", state: .thinking, times: SessionTimes(stateSince: again, busySince: again), turnStartedAt: again)
-        _ = tracker.alerts(for: try await live(), cue: nil, since: active)
+        _ = tracker.alerts(for: try await live(), cue: .off, since: active)
         try await store.writeTranscript(SessionTranscript(sessionID: "s1", messages: [], recap: Recap(lastPrompt: "记一下", lastReply: "记好了", answeredAt: again.addingTimeInterval(5))))
         try await recorder.update(sessionID: "s1", state: .settled, times: SessionTimes(stateSince: active.addingTimeInterval(20), busySince: nil))
-        #expect(tracker.alerts(for: try await live(), cue: nil, since: active).map(\.kind) == [.settled])
+        #expect(tracker.alerts(for: try await live(), cue: .off, since: active).map(\.kind) == [.awaitsReply])
     }
 
     // MARK: 早就停下的不当成新的一停
@@ -77,7 +77,7 @@ struct SessionNoticeTests {
         var tracker = SessionAlertTracker()
         func alerts() async throws -> [AlertKind] {
             let live = try await live()
-            return tracker.alerts(for: live, cue: nil).map(\.kind)
+            return tracker.alerts(for: live, cue: .off).map(\.kind)
         }
         try await answered("s1", by: recorder)
         #expect(try await alerts().isEmpty)
@@ -92,7 +92,7 @@ struct SessionNoticeTests {
 
         await nextMillisecond()
         try await answered("s1", by: recorder)
-        #expect(try await alerts() == [.settled], "两次读取之间开工又做完的一轮也认得出")
+        #expect(try await alerts() == [.awaitsReply], "两次读取之间开工又做完的一轮也认得出")
     }
 
     private func cueOnDuty() async throws {

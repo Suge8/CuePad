@@ -138,7 +138,7 @@ import Testing
     _ = try await store.recordMacPresence(host: "mac", bootID: TestBoot.id) { true }
     try await turn(1, "数到五", "数到了 5。")
     try await turn(2, "再数一遍", "")
-    #expect(SessionShown(try #require(try await store.sessionState("x"))).silent)
+    #expect(SessionShown(try #require(try await store.sessionState("x")), cue: .off).silent)
   }
 
   @Test func 上一轮一句没说_这一轮刚歇下回答还没读到_不写已停下() async throws {
@@ -146,6 +146,6 @@ import Testing
     try await turn(1, "数到五", "")
     try await turn(2, "再数一遍", "数到了 5。", read: false)
     let settled = try #require(try await store.sessionState("x"))
-    #expect(!settled.answered && !SessionShown(settled).silent)
+    #expect(!settled.answered && !SessionShown(settled, cue: .off).silent)
   }
 }

@@ -138,11 +138,18 @@ public struct CueHeard: Equatable, Sendable {
   let work: UUID?
 }
 
-/// 停下来的会话归谁，只问这里：归 Cue、留给了他，或本来就是他的。没启用 Cue 时没有这一份（`CueStore.cueDuty`）。
+/// 停下来的会话归谁，只问这里：归 Cue、留给了他，或本来就是他的。没启用 Cue 时也问这里：班次是 `off`，停下的都归他。
 public struct CueDuty: Equatable, Sendable {
-  /// Cue 此刻接不接得了活：它的 Mac 睡着、关了是 `asleep`，起不来是 `down`。
-  /// 停下的那一停归谁不随它变（等他的不会因为 Mac 合盖就不等了）；只管等 Cue 答的来得及不来得及等（`inTime`）、新停下的有没有人接着管（`CueStore.push`）。
-  public enum Shift: String, Sendable { case on, asleep, down }
+  /// Cue 此刻接不接得了活：它的 Mac 睡着、关了是 `asleep`，起不来是 `down`，没启用是 `off`。
+  /// 睡着的醒来会接着管，停下的归谁不变（等他的不会因为 Mac 合盖就不等了），只是问它的来不来得及等另算（`inTime`）；起不来、没启用的没人接，停下的都归他。
+  public enum Shift: String, Sendable {
+    case on, asleep, down, off
+
+    var takesOver: Bool { self == .on || self == .asleep }
+  }
+
+  /// 没启用 Cue，也没有它留下的记录。
+  public static let off = CueDuty(name: "", shift: .off)
 
   /// 停下来的会话等的不是他：等 Cue 回话，或等 Cue 让它等的那条。
   public enum Wait: Equatable, Sendable {
@@ -180,8 +187,8 @@ public struct CueDuty: Equatable, Sendable {
 
   public func tier(of session: SessionState) -> CueTier { tiers[session.sessionID]?.tier ?? .yours }
 
-  /// 一停下就归 Cue：交给了它，也不是他自己在聊的那一轮。
-  func covers(_ session: SessionState) -> Bool { handedOver(session) && !yourRound(session) }
+  /// 一停下就归 Cue：它接得了活，会话交给了它，也不是他自己在聊的那一轮。
+  func covers(_ session: SessionState) -> Bool { shift.takesOver && handedOver(session) && !yourRound(session) }
 
   /// 他交给了 Cue：没叫停，档位也管此刻这一停。
   private func handedOver(_ session: SessionState) -> Bool {
@@ -260,12 +267,13 @@ public struct CueDuty: Equatable, Sendable {
     switch shift {
     case .on: true
     case .asleep: session.hostID == host
-    case .down: false
+    case .down, .off: false
     }
   }
 
   /// 不是他开的那一轮，怎么停都不会在他手里的：交给了 Cue，没留给他，他也没叫停过。列「等你」时按它先排掉，其余照 `leftToYou` 认。
   var neverYours: [String] {
+    guard shift.takesOver else { return [] }
     let held = Set(left.map(\.sessionID)).union(stops.keys)
     return tiers.filter { $0.value.tier != .yours && !held.contains($0.key) }.map(\.key)
   }

@@ -102,7 +102,8 @@ extension CueHostTests {
         default: session.setState(["kind": stop, "title": "要换个做法吗？", "error": "500 Internal server error"])
         }
         try await eventually("他那一轮的停下留给他回") {
-            guard let state = try await rig.store.sessionState(session.sessionID), let duty = try await rig.store.cueDuty() else { return false }
+            guard let state = try await rig.store.sessionState(session.sessionID) else { return false }
+            let duty = try await rig.store.cueDuty()
             return state.asksYou(duty) || duty.leftToYou(state)
         }
         try await rig.reconciled()

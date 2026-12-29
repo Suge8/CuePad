@@ -56,7 +56,7 @@ struct BoardWaitGreat: View {
                 .fixedSize()
             }
             .lineLimit(1)
-            line(ask.session.awaited?.line ?? shown.label)
+            line(ask.session.awaited?.line ?? Dotted(shown.label, shown.undelivered?.text).visible)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .padding(.vertical, Spacing.panel)

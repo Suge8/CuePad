@@ -17,7 +17,7 @@ final class SessionFeed {
     private(set) var undelivered: [String: Int] = [:]
     private(set) var tasks: [String: SessionTask] = [:]
     private(set) var handoffs: [String: CueHandoff] = [:]
-    private(set) var cue: CueDuty?
+    private(set) var cue = CueDuty.off
     private(set) var recentlyEnded: [SessionState] = []
     /// Cue 刚派出去的；追赶同步带回来的不算：那是不在眼前时发生过的事
     private(set) var flight: CueFlight?
@@ -88,7 +88,7 @@ final class SessionFeed {
         var items: [SessionListItem]
         var total: Int
         var ended: [SessionState] = []
-        var cue: CueDuty?
+        var cue = CueDuty.off
         var handoffs: [String: CueHandoff]
         var relays: CueFlight.Facts
         var rail: SessionRailData
