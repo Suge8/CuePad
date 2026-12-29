@@ -7,8 +7,10 @@ import SwiftUI
 struct AgentGrain: View {
     let agent: Open<AgentKind>
     let shown: SessionShown
-    var side: CGFloat = 15
+    var side = Self.side
     var announces = false
+
+    static let side: CGFloat = 15
 
     var body: some View { GrainMark(shape: agent.known.map { .brand($0.mark) } ?? .state(shown.status.symbol), shown: shown, side: side, announces: announces) }
 }

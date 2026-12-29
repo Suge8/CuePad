@@ -54,14 +54,16 @@ struct BoardPin: View {
 
 struct BoardProjectTag: View {
     let project: Project
+    /// 标题前有图标的卡：项目图标与它同一列，项目名与标题同一条左缘
+    var under: CGFloat?
     #if os(macOS)
     @Environment(Workspace.self) private var workspace
     #endif
     @Environment(\.palette) private var palette
 
     var body: some View {
-        HStack(spacing: Spacing.hair) {
-            ProjectGlyph(project: project, size: TaskMetrics.cardGlyph)
+        HStack(spacing: under == nil ? Spacing.glyph : Spacing.item) {
+            ProjectGlyph(project: project, size: TaskMetrics.cardGlyph).padding(.horizontal, -ProjectGlyph.margin / 2).frame(width: under)
             Text(project.shownName).font(TaskMetrics.caption).foregroundStyle(palette.ink3).lineLimit(1).fact()
         }
         .frame(maxWidth: BoardCardMetrics.tagMax, alignment: .leading)

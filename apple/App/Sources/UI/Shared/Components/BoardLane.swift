@@ -111,7 +111,7 @@ struct BoardColumnHeader: View {
 
     var body: some View {
         let add = board.archives(column) ? .archive(in: workspace) : LaneAdd.of(column, in: workspace)
-        let side = TaskMetrics.cardPadding, button = add == nil ? side : Self.edge + Self.add
+        let side = TaskMetrics.cardPadding, button = add == nil ? side : Self.edge + Self.add + Spacing.glyph
         return ViewThatFits(in: .horizontal) {
             row.padding(.horizontal, button)
             row.padding(.leading, side).padding(.trailing, button)

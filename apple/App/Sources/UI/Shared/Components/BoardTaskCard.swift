@@ -39,7 +39,7 @@ struct BoardTaskCard: View {
                 head(pulse, ink: titleInk(resting: pulse.tier == .resting && advancing))
                 if advancing, pulse.speaks || pulse.shown?.isOffline == false || note != nil { BoardNow(pulse: pulse, said: note) }
                 BoardFoot(glyph: BoardCardMetrics.footGlyph) {
-                    if let project { BoardProjectTag(project: project) } else { Color.clear.frame(width: 0) }
+                    if let project { BoardProjectTag(project: project, under: pulse.shown == nil ? nil : AgentGrain.side) } else { Color.clear.frame(width: 0) }
                     facts(pulse, next: next)
                 }
                 .boardFootHeight(advancing ? BoardCardMetrics.vitals : BoardCardMetrics.foot)

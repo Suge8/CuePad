@@ -18,6 +18,4 @@ extension TaskBoard.Column {
         case .todo, .done: palette.ink3
         }
     }
-
-    var share: CGFloat { light ? 0.85 : 1.15 }
 }
