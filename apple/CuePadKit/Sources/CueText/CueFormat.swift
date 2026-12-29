@@ -141,13 +141,13 @@ public enum CueFormat {
     }
 
     /// 附件引用换成普通的 Markdown 链接（导出用）：图片 `![](路径)`，文件 `[名字](路径)`；路径里有空白或括号时包进尖括号（CommonMark 的写法）。
-    public static func linked(_ stored: String, to destination: (_ key: String, _ name: String?) -> String) -> String {
+    public static func linked(_ stored: String, to destination: (_ key: String, _ name: String?) throws -> String) rethrows -> String {
         guard hasAttachments(stored) else { return stored }
-        return parse(stored).map { token in
+        return try parse(stored).map { token in
             switch token {
             case .text(let text): text
-            case .image(let key): "![](" + destinationText(destination(key, nil)) + ")"
-            case .file(let key, let name): "[" + name + "](" + destinationText(destination(key, name)) + ")"
+            case .image(let key): try "![](" + destinationText(destination(key, nil)) + ")"
+            case .file(let key, let name): try "[" + name + "](" + destinationText(destination(key, name)) + ")"
             }
         }.joined()
     }

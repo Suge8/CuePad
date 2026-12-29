@@ -66,7 +66,7 @@ nonisolated struct ChatCaller: Equatable, Sendable {
 private nonisolated extension ChatEntry {
     static func outgoing(_ request: DeliveryRequest, callers: [String: String]) -> ChatEntry {
         ChatEntry(
-            id: request.id, role: .outgoing(request), text: request.content, fromCue: request.isFromCue,
+            id: request.id, role: .outgoing(request), text: request.said, fromCue: request.isFromCue,
             caller: ChatCaller(request.origin?.known, names: callers))
     }
 }
