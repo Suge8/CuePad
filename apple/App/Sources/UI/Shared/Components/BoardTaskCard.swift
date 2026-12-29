@@ -67,7 +67,7 @@ struct BoardTaskCard: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if pulse.speaks || pulse.shown?.isOffline == false || note != nil { BoardNow(pulse: pulse, said: note, lines: 3, leads: true) }
+            if pulse.tells(note) { BoardNow(pulse: pulse, said: note, lines: 3, leads: true) }
             BoardFoot(glyph: BoardCardMetrics.footGlyph) {
                 if let project { BoardProjectTag(project: project, under: pulse.shown == nil ? nil : AgentGrain.side) } else { Color.clear.frame(width: 0) }
                 HStack(spacing: 0) {
