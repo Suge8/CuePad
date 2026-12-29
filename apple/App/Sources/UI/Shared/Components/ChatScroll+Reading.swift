@@ -56,8 +56,12 @@ extension ChatScroll {
         let defers = following && grown > 0 && next.deferGrowth(holding: holding)
         if next != follow.wrappedValue { follow.wrappedValue = next }
         land()
-        // 它挪的时候管不管位置，看那一刻满没满一屏、贴没贴着底，又没有回报：到头了核对一次
-        if eased { return settle(reader, after: Motion.Glide.duration) }
+        if eased {
+            // 从头看时系统不贴底，上面的图、折叠一帧帧变高变矮：头一行每一帧都放回顶上
+            if following, !follows, place.start != nil { lift.follow(to: place.newest, glides: false) }
+            // 它挪的时候管不管位置，看那一刻满没满一屏、贴没贴着底，又没有回报：到头了核对一次
+            return settle(reader, after: Motion.Glide.duration)
+        }
         // 底下收走的，画面（连同跟着上面挪的）越过新的底多少就留多少空白：跟不跟着，眼前的都不动。正在读的那一条自己撤走的不留，停到新的底。
         // 跟着最新的系统已经先挪到新的底，还在一帧帧挪的此刻的底又不是挪完的：这两种还要看平台此刻离底多远，按越过得多的那个
         let over = place.scrolled + moved - spare - place.bottom.rounded(), past = min(-grown, following || easing ? max(over, -grown - lift.room) : over)

@@ -64,13 +64,14 @@ extension ChatScroll {
     }
 
     /// 补滚到了没有：读数报的最新处比滚动区真用上的内容高早一步（回复框一帧里接连长高两次，第二次补滚按旧的内容高被截在半路），
-    /// 下一帧还没到最新处、或越过了底，就再过去。越没越过问滚动视图自己：带着动画收起的途中，读数报的已经是收完后的底。只补一次，不轮询。`after`：带着动画变的，等它走完再核对。
+    /// 下一帧还没到最新处、或越过了底，就再过去。越没越过问滚动视图自己：带着动画收起的途中，读数报的已经是收完后的底；停在头一行上的底下还有，只能看读数。
+    /// 只补一次，不轮询。`after`：带着动画变的，等它走完再核对。
     /// 在上面排开一段后停回最新处（`prepending`）也会被截在半路（打开时排开的那一段与上一次上滑挤在相邻两帧），那时不带动画：正在读的就是最新处，不该看到一段滑动。
     func settle(_ reader: ScrollViewProxy, animated: Bool = true, after delay: TimeInterval = 0) {
         Task {
             try? await Task.sleep(for: .seconds(delay))
             await NextFrame.wait()
-            guard pinned, sliding == nil, offset.read < offset.end || lift.room < -1 else { return }
+            guard pinned, sliding == nil, offset.starts ? !offset.placed : offset.read < offset.end || lift.room < -1 else { return }
             if animated { lift.travel(to: newest, over: anchor) } else { toEnd(reader) }
         }
     }

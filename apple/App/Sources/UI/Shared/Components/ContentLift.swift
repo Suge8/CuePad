@@ -19,12 +19,14 @@ import SwiftUI
     /// 滑多少按屏上画着的算，不按长高了多少（`rising`）：系统会漏报读数，漏掉的那一截已经画在新位置上，照长高的滑就是整段沉下去又上来。
     /// 键盘升降时反过来：系统带着动画挪滚动位置，屏上画着的还在半路，那一段它自己走完，算进来就是先跳开再滑回来。
     func follow(to y: CGFloat, above: CGFloat = 0, rising: CGFloat = 0, glides: Bool) {
-        guard let window, let shown else { return }
-        let y = max(0, y) - top, drawn = (window.presentation() ?? window).bounds.minY
-        let driven = window.animationKeys()?.contains { $0.hasPrefix("bounds") } ?? false, way = driven ? rising : y - drawn - mark.told - above
+        guard let shown else { return }
+        let y = max(0, y) - top, drawn = window.map { ($0.presentation() ?? $0).bounds.minY }, told = mark.told
+        let driven = window?.animationKeys()?.contains { $0.hasPrefix("bounds") } ?? false
         if abs(shown.minY - y) > 0.5 { stand(at: y) }
+        // Mac 上刚打开、第一帧还没画时没有层：位置照放，屏上还没有画着的可滑
+        guard let drawn else { return }
         mark.told = y - drawn
-        if glides { slide(by: way) } else { mark.jump() }
+        if glides { slide(by: driven ? rising : y - drawn - told - above) } else { mark.jump() }
     }
 
     private var mark: Mark { Mark(layer: probe.flatMap(layer)) }

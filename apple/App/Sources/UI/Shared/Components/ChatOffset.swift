@@ -49,6 +49,8 @@ nonisolated final class ChatOffset: Sendable {
         var below: Bool
         /// 可见区的边分几趟才定下来（刚打开时），系统按前一趟放的位置就越过了：越过不多仍算贴着，不单报的话没人知道
         var past: Bool
+        /// 真停在那里了：由它报这一趟停好了（`ChatScroll.land`），差得不多、`nearNewest` 一直没变的也报得到
+        var placed: Bool
         var nearOldest: Bool
         var height: CGFloat
         var floating: CGFloat
@@ -84,7 +86,7 @@ nonisolated final class ChatOffset: Sendable {
         now.shift = tracked.shift
         place.withLock { $0 = now }
         return Reading(
-            nearNewest: now.near, below: now.below, past: now.past, nearOldest: seen.minY + now.shift < seen.height, height: now.height, floating: floating,
+            nearNewest: now.near, below: now.below, past: now.past, placed: now.placed, nearOldest: seen.minY + now.shift < seen.height, height: now.height, floating: floating,
             anchor: tracked, sideways: seen.minX.rounded())
     }
 
