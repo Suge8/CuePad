@@ -33,7 +33,7 @@ nonisolated enum Icon: Hashable, Sendable {
     case duplicate, connect
     case send, save, checked, stop, endSession, wakeSession, handOff, delivered, retry, toPrevious, toLatest, fetching, renew
     case cold, warm
-    case declined, mac, yourAnswer, above, floated, earlier, recent
+    case declined, mac, yourAnswer, above, earlier, recent
     case reply, remoteMac
     case livePreview, phoneWidth, external, pickElement, enlarge, shrink
     case call, microphone, muted
@@ -140,7 +140,7 @@ nonisolated enum Icon: Hashable, Sendable {
         case .declined: .ink("hand")
         case .mac: .ink("mac")
         case .yourAnswer: .ink("restore")
-        case .above, .floated, .earlier, .toPrevious: .ink("arrow.up")
+        case .above, .earlier, .toPrevious: .ink("arrow.up")
         case .attachment: .ink("clip")
         case .photo: .ink("photo")
         case .photoLibrary: .ink("photos")

@@ -11,7 +11,7 @@ struct ProjectScreen: View {
     @State private var data: ProjectPageData?
     @State private var position = ScrollPosition()
     @State private var anchor = TaskFoldAnchor()
-    @State private var board = WallBoard()
+    @State private var arrangement: WallArrangement?
     @State private var pane = Pane.work
     @State private var sessions: SessionListData?
     @State private var moreSessions = 0
@@ -42,12 +42,7 @@ struct ProjectScreen: View {
 
     var body: some View {
         ScrollView {
-            ScrollViewReader { proxy in
-                if let data, board.arrangement != nil {
-                    content(data)
-                }
-                Color.clear.frame(height: 0).debugScrollsToOlder(proxy, ready: board.arrangement != nil)
-            }
+            if let data, let arrangement { content(data, arrangement) }
         }
         .scrollPosition($position)
         .taskFoldScroll(anchor)
@@ -66,7 +61,7 @@ struct ProjectScreen: View {
     private var sessionLimit: Int { ProjectSessions.cap + moreSessions }
 
     @ViewBuilder
-    private func content(_ data: ProjectPageData) -> some View {
+    private func content(_ data: ProjectPageData, _ arrangement: WallArrangement) -> some View {
         // 任务区不进懒加载栈：在懒加载栈的一格里时，收起后按 id 滚回"收起"那一行会偏出一屏（`TaskFoldAnchor`）
         let paned = sizeClass == .compact && data.project != nil
         VStack(alignment: .leading, spacing: Spacing.part) {
@@ -81,7 +76,7 @@ struct ProjectScreen: View {
                 } else {
                     ProjectSplit(project: paned ? nil : data.project, gap: Spacing.section) {
                         if data.project != nil { ProjectTasks(data: data, position: $position, doneShown: $doneShown, anchor: anchor) }
-                        ProjectWallSections(data: data, board: board)
+                        ProjectWall(data: data, arrangement: arrangement)
                     }
                     .transition(Motion.turn(from: .leading))
                 }
@@ -123,7 +118,7 @@ struct ProjectScreen: View {
     }
 
     private func rearrange() {
-        if let data { WallBoard.rearrange($board, with: data, project: projectID) }
+        if let data { WallArrangement.rearrange($arrangement, with: data) }
     }
 }
 #endif

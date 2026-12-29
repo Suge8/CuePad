@@ -82,7 +82,7 @@ extension View {
         overlay(alignment: alignment) { HoverReveal(shows: shows, fills: alignment.vertical == .center, actions: actions()) }.compositingGroup()
     }
 
-    func yieldsToReveal(when shows: Bool = true) -> some View { modifier(RevealYield(shows: shows)) }
+    func yieldsToReveal() -> some View { modifier(RevealYield()) }
 
     func rowContainer(_ shape: some RoundedRectangularShape, flush: Bool = false) -> some View {
         containerShape(shape).environment(\.rowFit, RowFit(flush: flush))
@@ -109,10 +109,9 @@ extension EnvironmentValues {
 }
 
 private struct RevealYield: ViewModifier {
-    let shows: Bool
     @Environment(\.rowHovered) private var hovered
 
-    func body(content: Content) -> some View { content.opacity(shows && hovered ? 0 : 1) }
+    func body(content: Content) -> some View { content.opacity(hovered ? 0 : 1) }
 }
 
 private struct HoverReveal<Actions: View>: View {

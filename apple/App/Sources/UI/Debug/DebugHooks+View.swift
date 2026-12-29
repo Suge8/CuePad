@@ -167,14 +167,6 @@ extension View {
         #endif
     }
 
-    func debugScrollsToOlder(_ proxy: ScrollViewProxy, ready: Bool) -> some View {
-        #if DEBUG
-        onChange(of: ready) { if ready { DebugScene.scrollIfNeeded(proxy) } }
-        #else
-        self
-        #endif
-    }
-
     #if os(macOS)
     /// 画面自己给了整窗的样子（`DebugScene.Entry.stage`）就换掉主窗口里的内容。
     @ViewBuilder func debugStage(_ workspace: Workspace) -> some View {

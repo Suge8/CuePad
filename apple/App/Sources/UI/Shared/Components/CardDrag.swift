@@ -51,7 +51,7 @@ extension View {
     func cardDragStage() -> some View { modifier(CardDragStage()) }
 
     /// 不给 `shape` 时预览是直角矩形，圆角的卡与行四角露出直角的底。
-    /// `chip`：没有底的行（任务行、"更早"的行）给它的标题。手机拖起时系统把整行缩小、垫一块直角的白底，改拖一张写着标题的小纸（`DragChip`）；
+    /// `chip`：没有底的行（任务行）给它的标题。手机拖起时系统把整行缩小、垫一块直角的白底，改拖一张写着标题的小纸（`DragChip`）；
     /// 自己有纸的卡不给，拖的就是它自己。Mac 拖的是行原样的影子，不用。
     func cardDraggable(_ card: DraggedCard, flight: TaskBoard.Flight? = nil, session: String? = nil, chip: String? = nil, shape: some Shape) -> some View {
         modifier(CardDraggable(card: card, flight: flight ?? card.flight, session: session, chip: chip, shape: shape))
@@ -143,7 +143,7 @@ private struct CardDraggable<S: Shape>: ViewModifier {
             } else {
                 #if os(iOS)
                 if let chip {
-                    content.draggable(carried(card)) { DragChip(title: chip, task: card.task != nil, palette: palette) }
+                    content.draggable(carried(card)) { DragChip(title: chip, palette: palette) }
                 } else {
                     content.draggable(carried(card))
                 }
@@ -163,13 +163,12 @@ private struct CardDraggable<S: Shape>: ViewModifier {
 /// 拖起的那张小纸。预览画在系统的拖放层里、读不到 App 的环境，颜色由拖起的那一行带进来。
 private struct DragChip: View {
     let title: String
-    let task: Bool
     let palette: Palette
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Radius.card)
         HStack(spacing: Spacing.item) {
-            Image(task ? .task : .idea).foregroundStyle(palette.ink3)
+            Image(.task).foregroundStyle(palette.ink3)
             Text(title).font(Typography.bodyBold).foregroundStyle(palette.ink).lineLimit(1)
         }
         .padding(.horizontal, Spacing.block).padding(.vertical, Spacing.item)
