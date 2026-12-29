@@ -10,7 +10,7 @@ struct CardActions: View {
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
-        let sections = more ? CardMenu.more(for: card) : CardMenu.sections(for: card, selectable: selectable, opens: opens)
+        let sections = CardMenu.sections(for: card, more: more, selectable: selectable, opens: opens)
         ForEach(sections.indices, id: \.self) { index in
             if index > 0 { Divider() }
             ForEach(sections[index], id: \.self, content: item)
