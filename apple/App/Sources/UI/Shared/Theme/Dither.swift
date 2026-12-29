@@ -28,16 +28,13 @@ struct DitherImage: View {
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .debugSettling(drawn != job)
-        // 换一份就换一个视图起任务，不用 task(id:)：它靠 onChange，同一帧里变两次（气泡量出高、云跟着挪）第二次被丢掉，停在旧的一份上
-        .background {
-            Color.clear.task { [job] in
-                if image != nil { do { try await Task.sleep(for: .milliseconds(120)) } catch { return } }
-                guard let rendered = try? await DitherGPU.shared.render(job), !Task.isCancelled else { return }
-                withAnimation(Motion.fade) { image = rendered }
-                drawn = job
-                onDraw(rendered)
-            }
-            .id(job)
+        // 气泡量出高、云跟着挪，同一帧里会接连变几次
+        .task(latest: job) { [job] in
+            if image != nil { do { try await Task.sleep(for: .milliseconds(120)) } catch { return } }
+            guard let rendered = try? await DitherGPU.shared.render(job), !Task.isCancelled else { return }
+            withAnimation(Motion.fade) { image = rendered }
+            drawn = job
+            onDraw(rendered)
         }
     }
 
