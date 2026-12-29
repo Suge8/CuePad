@@ -46,7 +46,7 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
                     .environment(\.chatMargin, margin)
             }
             .overlay(alignment: .bottomTrailing) {
-                ChatSteps(place: place, ids: ids, mine: mine, followKey: followKey, reading: reading, below: below?.go, follow: $follow)
+                ChatSteps(place: place, ids: ids, mine: mine, followKey: followKey, reading: reading, below: below?.go, follow: $follow).yieldsToLine()
             }
             .onChange(of: ids, initial: true) {
                 let index = self.first ?? ids.count - self.window(size)
