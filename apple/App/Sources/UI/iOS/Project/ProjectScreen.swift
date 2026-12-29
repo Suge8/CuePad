@@ -118,7 +118,7 @@ struct ProjectScreen: View {
     }
 
     private func rearrange() {
-        if let data { WallArrangement.rearrange($arrangement, with: data) }
+        if let data { WallArrangement.rearrange($arrangement, with: data.wall) }
     }
 }
 #endif

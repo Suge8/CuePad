@@ -4,8 +4,8 @@ import Observation
 import SwiftUI
 
 extension Workspace {
-    func createCard(body: String = "", in project: UUID) async throws -> Card {
-        let card = try await services.store.createCard(in: project, body: body, ifProjectMissing: .useDefault)
+    func createCard(body: String = "", in project: UUID, folder: UUID? = nil) async throws -> Card {
+        let card = try await services.store.createCard(in: project, folder: folder, body: body, ifProjectMissing: .useDefault)
         return await created(card, requested: project)
     }
 
@@ -136,10 +136,30 @@ extension Workspace {
         attempt { self.undoable("移动", try await store.moving(id, to: slot, after: previous)) }
     }
 
+    /// 灵感放进、拿出文件夹，灵感与文件夹换项目。
+    func move(_ ids: [UUID], to slot: CardSlot) {
+        let store = services.store
+        let place: String? = switch slot {
+        case .folder(let id): catalog?.folder(id)?.name
+        case .top(let project): catalog?.project(project)?.shownName
+        case .under: nil
+        }
+        attempt { self.say("已移到「\(place ?? "")」", next: .undo("移动", try await store.moving(ids, to: slot))) }
+    }
+
+    func createFolder(_ name: String, in project: UUID, holding ideas: [UUID]) {
+        let store = services.store
+        attempt {
+            let (folder, undo) = try await store.creatingFolder(name, in: project, holding: ideas)
+            self.say("已新建文件夹「\(folder.body)」", next: .undo("新建文件夹", undo))
+        }
+    }
+
     func archive(_ id: UUID) async throws {
         let store = services.store
         let change = try await store.archive(id)
         leave(.card(id))
+        leave(.folder(id))
         say("已归档", tone: .plain(.archive), next: .undo("归档") { try await store.undo(change) })
     }
 
@@ -155,12 +175,16 @@ extension Workspace {
 
     private func trashNow(_ ids: [UUID]) async throws {
         let undo = try await services.store.trashing(ids)
-        for id in ids { leave(.card(id)) }
+        let folder = ids.contains { catalog?.folder($0) != nil }
+        for id in ids {
+            leave(.card(id))
+            leave(.folder(id))
+        }
         #if os(macOS)
         // 卡从墙上拿走时收不到鼠标移出：不再算停在它上面（⌘⌫ 删的是鼠标停着的那张）
         ids.forEach { presses.hover($0, inside: false) }
         #endif
-        say(ids.count > 1 ? "已删除 \(ids.count) 条" : "已删除", tone: .plain(.trash), next: .undo("删除", undo))
+        say(folder ? "已删除，灵感留在项目里" : ids.count > 1 ? "已删除 \(ids.count) 条" : "已删除", tone: .plain(.trash), next: .undo("删除", undo))
     }
 
     /// `says`：按下的那颗钮自己就地说了复制好了的，不再另出提示

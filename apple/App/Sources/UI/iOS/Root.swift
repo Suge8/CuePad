@@ -42,6 +42,7 @@ struct IOSRoot: View {
                 }
             }
             .sheet(item: $workspace.projectForm) { ProjectFormSheet($0) }
+            .namesFolders(workspace)
             .sheet(item: Binding(get: { workspace.folderPicker }, set: { workspace.folderPicker = $0 })) { FolderPickerSheet(project: $0) }
             .overlay { TaskBubbleSlot() }
             .overlay { CardMoreSlot() }
@@ -119,6 +120,7 @@ struct RouteView: View {
         switch route {
         case .shelf: ShelfScreen()
         case .project(let id): ProjectScreen(projectID: id)
+        case .folder(let id): FolderPage(folderID: id).zoomed(from: id, in: zoom)
         case .archive: ArchiveList().floatingHeader("归档")
         case .trash: if workspace.layout == .wide { TrashPage().floatingHeader("回收站") } else { TrashScreen() }
         case .settings: SettingsPage()
@@ -130,12 +132,7 @@ struct RouteView: View {
         case .library: LibraryScreen()
         case .libraryFile(let file): LibraryFileScreen(file: file)
         case .session(let route): SessionPage(route, column: column)
-        case .card(let id):
-            if let zoom {
-                CardEditorScreen(cardID: id).navigationTransition(.zoom(sourceID: id, in: zoom))
-            } else {
-                CardEditorScreen(cardID: id)
-            }
+        case .card(let id): CardEditorScreen(cardID: id).zoomed(from: id, in: zoom)
         }
     }
 }

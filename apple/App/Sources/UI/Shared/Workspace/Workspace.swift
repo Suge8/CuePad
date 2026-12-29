@@ -72,6 +72,9 @@ final class Workspace {
     /// 原样换回去时照它摆回，不从这一边重新推；这一边动过导航就不认了。
     @ObservationIgnored var layoutPair: (narrow: NarrowNavigation, wide: WideNavigation, overlay: Overlay?)?
     var projectForm: ProjectFormRequest?
+    var folderForm: FolderForm?
+    /// 刚在墙上点开的文件夹（`FolderPage.deal`）。
+    @ObservationIgnored var unpacking: UUID?
     var cueFocusPending = false
     var chatStep: ChatStepRequest?
     let cue: CueWatch
@@ -300,7 +303,7 @@ final class Workspace {
         #endif
         MainThreadWatch.shared.page(navigation.trail)
         readCatalog()
-        if let catalog { reconcileNavigation(projects: Set(catalog.projects.map(\.id))) }
+        if let catalog { leaveGonePages(in: catalog) }
         lineup.show(Lineup.Frame(self))
         readLibrary()
         for name in AppSettings.savePoints {
@@ -420,12 +423,11 @@ final class Workspace {
 
     private func observeCatalog() async {
         guard let start = catalogStart else { return }
-        reconcileNavigation(projects: Set(start.value.projects.map(\.id)))
+        leaveGonePages(in: start.value)
         do {
             for try await next in services.store.observe(from: start, { try ProjectCatalog.read(from: $0) }) {
-                let membershipChanged = catalog.map { Set($0.projects.map(\.id)) != Set(next.projects.map(\.id)) } ?? true
+                leaveGonePages(in: next)
                 catalog = next
-                if membershipChanged { reconcileNavigation(projects: Set(next.projects.map(\.id))) }
             }
         } catch is CancellationError {
         } catch {
@@ -442,20 +444,19 @@ final class Workspace {
 
     func reconcileCurrentProject() async {
         do {
-            reconcileNavigation(projects: Set(try await services.store.projects().map(\.id)))
+            leaveGonePages(in: try await ProjectCatalog.read(from: services.store))
         } catch {
             fail(error)
         }
     }
 
-    private func reconcileNavigation(projects ids: Set<UUID>) {
-        for case .project(let id) in shownRoutes where !ids.contains(id) { leave(.project(id)) }
+    /// 项目、文件夹没了，开着的那一页跟着退。在换上 `next` 之前调：文件夹退回它的项目，要从旧目录里认是哪一个；那个项目也没了就接着退。
+    private func leaveGonePages(in next: ProjectCatalog) {
+        while let gone = shownRoutes.first(where: next.lacks) { leave(gone) }
         // 宽窄互换记下的另一边里还有删掉的项目：不认它了，换回去时从眼下这一边推（灵感与文件由盯着它们的那两条观察在换回后退掉）
-        if let pair = layoutPair, (pair.narrow.routes + pair.wide.panes.compactMap(\.route)).contains(where: { if case .project(let id) = $0 { !ids.contains(id) } else { false } }) {
-            layoutPair = nil
-        }
+        if let pair = layoutPair, (pair.narrow.routes + pair.wide.panes.compactMap(\.route)).contains(where: next.lacks) { layoutPair = nil }
         #if os(macOS)
-        pages.forget(projectsNotIn: ids)
+        pages.forget(where: next.lacks)
         #endif
     }
 }

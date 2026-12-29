@@ -8,10 +8,11 @@ public struct SearchQuery: Sendable, ExpressibleByStringLiteral {
   public var sent: SendCondition
   public var modifiedIn: ClosedRange<Date>?
   public var inTrash: Bool
+  public var folders: Bool
 
   public init(
     text: String = "", projects: Set<UUID>? = nil, hasAttachments: Bool? = nil, isTask: Bool? = nil, sent: SendCondition = .any,
-    modifiedIn: ClosedRange<Date>? = nil, inTrash: Bool = false
+    modifiedIn: ClosedRange<Date>? = nil, inTrash: Bool = false, folders: Bool = true
   ) {
     self.text = text
     self.projects = projects
@@ -20,6 +21,7 @@ public struct SearchQuery: Sendable, ExpressibleByStringLiteral {
     self.sent = sent
     self.modifiedIn = modifiedIn
     self.inTrash = inTrash
+    self.folders = folders
   }
 
   public init(stringLiteral value: String) { self.init(text: value) }

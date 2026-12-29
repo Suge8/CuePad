@@ -17,6 +17,13 @@ struct SelectionBar: View {
             Spacer(minLength: Spacing.item)
             Button("完成") { presses.clearSelection() }
                 .keyboardShortcut(.cancelAction)
+            Menu("移到", icon: .folder) {
+                if let project = workspace.currentProject {
+                    MoveItems(ideas: presses.picked, project: project, folder: workspace.currentFolder) { presses.clearSelection() }
+                }
+            }
+            .menuStyle(ButtonMenu()).fixedSize()
+            .disabled(count == 0)
             Button(role: .destructive) { delete() } label: {
                 Label("删除", icon: .trash)
                     .font(Typography.secondaryBold).foregroundStyle(palette.onFill)
@@ -37,7 +44,7 @@ struct SelectionBar: View {
     }
 
     private func delete() {
-        let ids = Array(workspace.presses.selected)
+        let ids = workspace.presses.picked
         workspace.presses.clearSelection()
         workspace.attempt { try await workspace.trash(ids) }
     }

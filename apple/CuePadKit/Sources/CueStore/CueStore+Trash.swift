@@ -67,6 +67,16 @@ extension CueStore {
     try write { for change in changes.reversed() { try undoRow(change) } }
   }
 
+  /// 撤回一批移动：有一条已不在移过去的地方（又挪过、删了）就都不动。
+  public func undo(_ changes: [CardChange], of ids: [UUID], stillIn slot: CardSlot) throws {
+    try write {
+      for id in ids {
+        guard let current = try link(of: id), try position(of: id, current).slot == slot else { throw CueStoreError.changedSinceUndo }
+      }
+      for change in changes.reversed() { try undoRow(change) }
+    }
+  }
+
   public func undo(_ change: CardChange, of id: UUID, stillAt slot: CardSlot, after previous: UUID?) throws {
     try write {
       guard let current = try link(of: id), try position(of: id, current) == (slot, previous) else { throw CueStoreError.changedSinceUndo }
@@ -98,6 +108,7 @@ extension CueStore {
         _ = try trashRow(card, at: stamp)
       }
       try restoreRow(idea)
+    case .folder(let id): _ = try purgeCards(where: "id = ?", [id])
     }
   }
 

@@ -286,8 +286,9 @@ extension CueStore {
 
   /// 后写的赢、两边正文不同时，输的那一边真的改过它自己的正文、置顶（本机的：`contentChangedHere`；拉到的：`contentChangedThere`）
   /// 才给它留一份冲突副本（"两个版本"）；只拿着旧内容的那一边（只调过顺序、换过项目、标过完成、在下面加了一步）没有东西会丢。
+  /// 文件夹的正文只是名字，两边都改了名照后写的，不留副本。
   private func keepLosingEdit(local: SyncRow, remote: SyncRow, remoteWins: Bool) throws {
-    guard let localBody = local.text("body"), let remoteBody = remote.text("body"), localBody != remoteBody,
+    guard (local.fields["folderAt"] ?? .null) == .null, let localBody = local.text("body"), let remoteBody = remote.text("body"), localBody != remoteBody,
       try remoteWins ? contentChangedHere(local) : contentChangedThere(remote) else { return }
     try insertConflictCopy(of: remoteWins ? local : remote, keeping: remoteWins ? remote : local)
   }
@@ -300,6 +301,7 @@ extension CueStore {
     var fields = loser.fields
     fields["id"] = .text(id)
     fields["projectID"] = winner.fields["projectID"] ?? .null
+    fields["folderID"] = winner.fields["folderID"] ?? .null
     fields["conflictOf"] = .text(winner.id)
     fields["sortKey"] = .text(SortKey.before(first))
     fields["deletedAt"] = .null

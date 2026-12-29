@@ -33,6 +33,12 @@ struct WideColumnHead: View {
                     ProjectActions(project: project, folders: false)
                 }, tools: { ProjectHeadTools(project: project) })
             }
+        case .folder(let id):
+            if let folder = workspace.catalog?.folder(id) {
+                PaneTitle(crumb: .init(workspace.catalog?.project(folder.projectID), in: workspace), title: folder.name, handle: .page(page), close: close, menu: {
+                    CardActions(card: folder.card)
+                })
+            }
         case .shelf:
             PaneTitle(title: String(localized: "项目"), handle: .page(page), close: close, tools: {
                 NewProjectButton()

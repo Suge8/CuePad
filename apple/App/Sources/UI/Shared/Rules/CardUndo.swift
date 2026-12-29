@@ -18,6 +18,16 @@ extension CueStore {
         return { try await self.undo(change, of: id, stillAt: slot, after: previous) }
     }
 
+    func moving(_ ids: [UUID], to slot: CardSlot) async throws -> Undo {
+        let changes = try moveCards(ids, to: slot)
+        return { try await self.undo(changes, of: ids, stillIn: slot) }
+    }
+
+    func creatingFolder(_ name: String, in project: UUID, holding ideas: [UUID]) async throws -> (folder: Card, undo: Undo) {
+        let (folder, changes) = try createFolder(name, in: project, holding: ideas)
+        return (folder, { try await self.undo(changes, of: ideas, stillIn: .folder(folder.id)) })
+    }
+
     func pinning(_ id: UUID, _ pinned: Bool) async throws -> Undo {
         try updateCard(id) { $0.isPinned = pinned }
         return {

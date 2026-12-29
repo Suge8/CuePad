@@ -18,6 +18,8 @@ public enum CueStoreError: Error, Equatable {
   case unsupportedSchemaVersion(Int)
   case schemaTooOld(Int)
   case invalidParent
+  case blankFolderName
+  case onlyIdeasInFolders
   case taskTooDeep
   case notALeaf
   case notATask
@@ -73,6 +75,8 @@ extension CueStoreError: LocalizedError {
     case .unsupportedSchemaVersion(let version): String(localized: "资料库由更新版本的 CuePad 创建（版本 \(version)），当前版本无法打开")
     case .schemaTooOld(let version): String(localized: "资料库由更早版本的 CuePad 创建（版本 \(version)），当前版本无法升级")
     case .invalidParent: String(localized: "只能挂到任务下，不能挂到自己或自己的下级下")
+    case .blankFolderName: String(localized: "文件夹名不能为空")
+    case .onlyIdeasInFolders: String(localized: "文件夹里只能放灵感")
     case .taskTooDeep: String(localized: "任务最多 \(Card.maxTaskDepth) 级（任务 → 子任务）")
     case .notALeaf: String(localized: "有子任务的任务不能直接关联会话，请关联它的子任务")
     case .notATask: String(localized: "灵感没有状态。请新建任务，或把它合并到任务里")

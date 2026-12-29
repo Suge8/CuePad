@@ -3,7 +3,17 @@ extension CueStore {
     deletedAt IS NULL AND projectID IN (SELECT id FROM projects WHERE deletedAt IS NULL)
     """
 
-  static let cardActive = "(\(cardVisible)) AND archivedAt IS NULL"
+  /// 归档文件夹只写它自己：里面的跟着不算在用。
+  static let cardActive = "(\(cardVisible)) AND archivedAt IS NULL AND NOT \(filed(where: "f.archivedAt IS NOT NULL"))"
+
+  /// 灵感在不在文件夹里只由它自己的 `folderID` 说了算：指着的文件夹没删、与它在同一个项目，才算放在里面，否则在墙上。
+  /// 所以删除、恢复、归档文件夹都只写文件夹那一条。手上已有卡与文件夹时用 `IdeaFolder.holds`，是同一条规则。
+  static func filed(where condition: String = "1") -> String {
+    """
+    (cards.folderID IS NOT NULL AND EXISTS (SELECT 1 FROM cards f WHERE f.id = cards.folderID AND f.projectID = cards.projectID
+      AND f.folderAt IS NOT NULL AND f.deletedAt IS NULL AND \(condition)))
+    """
+  }
 
   static func taskOnBoard(_ alias: String? = nil) -> String {
     let c = alias.map { "\($0)." } ?? ""

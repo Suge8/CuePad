@@ -116,9 +116,9 @@ struct CardPicker: View {
         var shown: Int { pins.count + own.count + rest.count }
 
         static func read(text: String, project: UUID?, limit: Int, from store: isolated CueStore) throws -> Page {
-            let all = try store.search(SearchQuery(text: text), limit: limit)
+            let all = try store.search(SearchQuery(text: text, folders: false), limit: limit)
             guard let project else { return Page(own: [], rest: all.cards.map(CardEntry.init), total: all.totalCards) }
-            let own = try store.search(SearchQuery(text: text, projects: [project]), limit: limit).cards
+            let own = try store.search(SearchQuery(text: text, projects: [project], folders: false), limit: limit).cards
             let rest = all.cards.filter { $0.projectID != project }
             return Page(
                 pins: own.filter(\.isPinned).map(CardEntry.init), own: own.filter { !$0.isPinned }.map(CardEntry.init),
@@ -147,9 +147,9 @@ struct CardRow: View {
     var highlight = ""
     var pick: ((Card) -> Void)?
     @Environment(\.palette) private var palette
+    @Environment(Workspace.self) private var workspace
     #if os(iOS)
     @Environment(\.zoomNamespace) private var zoom
-    @Environment(Workspace.self) private var workspace
     #endif
     private static let ring: CGFloat = 18
 
@@ -158,8 +158,8 @@ struct CardRow: View {
             Button { pick(entry.card) } label: { row }.buttonStyle(.row)
         } else {
             #if os(iOS)
-            if entry.card.isTask {
-                Button { workspace.openTask(entry.card) } label: { row }
+            if entry.card.isTask || entry.card.isFolder {
+                Button { workspace.open(entry.card) } label: { row }
                     .buttonStyle(.row)
                     .contextMenu { CardActions(card: entry.card) }
             } else {
@@ -177,7 +177,7 @@ struct CardRow: View {
         return HStack(alignment: .top, spacing: Spacing.group) {
           HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
             Group {
-                if card.isTask { TaskRingView(status: card.status, size: Self.ring) } else { Image(.idea).font(Glyph.small).foregroundStyle(palette.ink3) }
+                if card.isTask { TaskRingView(status: card.status, size: Self.ring) } else { Image(card.isFolder ? .folder : .idea).font(Glyph.small).foregroundStyle(palette.ink3) }
             }
             .frame(width: Self.ring).readerHidden(true)
             VStack(alignment: .leading, spacing: Spacing.tight) {
@@ -185,6 +185,7 @@ struct CardRow: View {
                     Text(marked(text.label)).font(Typography.bodyStrong).foregroundStyle(palette.ink).lineLimit(2)
                 } meta: {
                     HStack(spacing: Spacing.item) {
+                        if let folder = workspace.catalog?.folders.holding(card) { FolderMark(folder: folder) }
                         if text.files > 0 { AttachmentMark(count: text.files) }
                         Text(DateLabel.short(card.modifiedAt))
                     }
@@ -218,6 +219,16 @@ struct CardRow: View {
 
     private func marked(_ string: String) -> AttributedString {
         Highlight.matches(string, highlight, base: VariableText.styled(string, palette))
+    }
+}
+
+/// 一行灵感放在哪个文件夹里。
+struct FolderMark: View {
+    let folder: IdeaFolder
+
+    var body: some View {
+        Label { Text(verbatim: folder.name).lineLimit(1) } icon: { Image(.folder) }.labelStyle(.titleAndIcon)
+            .accessibilityElement(children: .ignore).accessibilityLabel("在文件夹「\(folder.name)」里")
     }
 }
 

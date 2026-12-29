@@ -32,6 +32,7 @@ struct PageStack: View {
         switch page {
         case .shelf: ProjectShelf().safeAreaPadding(.top, Bars.contentGap).underGlass()
         case .project(let id): ProjectPage(projectID: id)
+        case .folder(let id): FolderPage(folderID: id)
         case .archive: ArchivePage()
         case .trash: TrashPage().safeAreaPadding(.top, Bars.contentGap).underGlass()
         case .library: LibraryPage()

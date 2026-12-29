@@ -4055,6 +4055,38 @@
         }
       }
     },
+    "想法" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ideas"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想法"
+          }
+        }
+      }
+    },
+    "想法：" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idea:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想法："
+          }
+        }
+      }
+    },
     "想法：TextKit 编辑器\n\n%@\n编辑器的附件也许可以按视口懒加载，只挂缩略图。" : {
       "localizations" : {
         "en" : {
@@ -8007,6 +8039,22 @@
         }
       }
     },
+    "评审" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reviews"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "评审"
+          }
+        }
+      }
+    },
     "评审结论.md" : {
       "localizations" : {
         "en" : {
@@ -8067,6 +8115,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "评审要看的都在这里：复盘、首页配色，和上周导出的日志。"
+          }
+        }
+      }
+    },
+    "评审：" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "评审："
           }
         }
       }

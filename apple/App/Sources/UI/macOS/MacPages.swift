@@ -41,9 +41,8 @@ final class MacPages {
 
     func isPremounted(_ page: Route) -> Bool { lastSeen[page] == nil }
 
-    func forget(projectsNotIn ids: Set<UUID>) {
-        let gone = kept.filter { if case .project(let id) = $0 { !ids.contains(id) } else { false } }
-        if !gone.isEmpty { kept.removeAll { gone.contains($0) } }
+    func forget(where gone: (Route) -> Bool) {
+        if kept.contains(where: gone) { kept.removeAll(where: gone) }
     }
 
     private func scheduleTrim() {

@@ -26,6 +26,20 @@ extension Call {
     return try await unique(ref, kind: "card", lister: "cuepad search", describe: { $0.body }) { try await store.cards(idPrefix: ref) }
   }
 
+  func folder(in scope: Scope) async throws -> IdeaFolder? {
+    guard let ref = args.value("folder") else { return nil }
+    let live = try await store.folders().filter { !$0.isArchived && scope.contains($0.projectID) }
+    let hits = live.filter { $0.name.caseInsensitiveCompare(ref) == .orderedSame }
+    let found = hits.isEmpty ? live.filter { matches(ref, $0.id) } : hits
+    if found.count == 1 { return found[0] }
+    guard found.isEmpty else {
+      throw CLIError(
+        kind: .ambiguous, message: "\(found.count) folders match \"\(ref)\"; use an id or add --project:\n" + found.map { "  \($0.id.shortID)  \($0.name)" }.joined(separator: "\n"))
+    }
+    throw CLIError.notFound(
+      "no folder \"\(ref)\". Folders: \(live.isEmpty ? "none" : live.map(\.name).joined(separator: ", ")) (make one with cuepad card folder <name>)")
+  }
+
   func task(_ ref: String) async throws -> Card {
     let all = try await store.tasks(.todo, .inProgress, .done).flatMap(\.tasks)
     if let id = UUID(uuidString: ref) {

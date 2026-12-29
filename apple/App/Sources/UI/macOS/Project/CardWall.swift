@@ -85,6 +85,28 @@ private struct DeleteGlyph: View {
     }
 }
 
+extension View {
+    /// 这一页在眼前时，全选选的是这几条灵感。
+    func selectsCards(_ ids: [UUID]?) -> some View { modifier(SelectableCards(ids: ids)) }
+}
+
+private struct SelectableCards: ViewModifier {
+    let ids: [UUID]?
+    @Environment(Workspace.self) private var workspace
+    @PageActive private var active
+
+    private struct Key: Equatable {
+        let active: Bool
+        let ids: [UUID]?
+    }
+
+    func body(content: Content) -> some View {
+        content.onChange(of: Key(active: active, ids: ids), initial: true) { _, key in
+            if key.active, let ids = key.ids { workspace.presses.selectable = ids }
+        }
+    }
+}
+
 private struct SelectedCard: ViewModifier {
     @Environment(\.cardSelected) private var selected
     @Environment(\.palette) private var palette

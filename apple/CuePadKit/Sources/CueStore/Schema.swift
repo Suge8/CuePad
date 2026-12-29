@@ -74,6 +74,11 @@ enum Schema {
     ) STRICT;
     CREATE INDEX thumbs_modified ON thumbs(id, modifiedAt);
     """ + thumbsFollowAttachments,
+    // 121：装灵感的文件夹（`folderAt`）与灵感放在哪个文件夹里（`folderID`，`CueStore.filed`）
+    """
+    ALTER TABLE cards ADD COLUMN folderAt INTEGER;
+    ALTER TABLE cards ADD COLUMN folderID TEXT;
+    """,
   ]
 
   static let syncRecordsTable = """

@@ -28,7 +28,7 @@ extension Workspace {
     func selectNarrow(_ route: Route) {
         guard case .narrow(var state) = navigation else { return }
         remember(route)
-        state.select(route)
+        state.select(route, over: parent(of: route))
         navigation = .narrow(state)
     }
 

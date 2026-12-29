@@ -63,6 +63,7 @@ struct ProjectView {
 struct CardView {
   let card: Card
   let project: String
+  var folder: IdeaFolder?
   var session: SessionState?
   var launch: DeliveryRequest?
 
@@ -73,8 +74,9 @@ struct CardView {
   static let mark: [TaskStatus: String] = [.todo: "[ ] ", .inProgress: "[~] ", .done: "[x] "]
 
   static let fields = OutputFields<CardView>(fields: [
-    ("id", { uuid($0.card.id) }), ("kind", { $0.card.isTask ? "task" : "idea" }), ("status", { nullable($0.card.status?.rawValue) }),
+    ("id", { uuid($0.card.id) }), ("kind", { $0.card.isTask ? "task" : $0.card.isFolder ? "folder" : "idea" }), ("status", { nullable($0.card.status?.rawValue) }),
     ("projectId", { uuid($0.card.projectID) }), ("project", { $0.project }), ("parentId", { uuid($0.card.parentID) }),
+    ("folderId", { uuid($0.folder?.id) }), ("folder", { nullable($0.folder?.name) }),
     ("body", { $0.card.body }), ("pinned", { $0.card.isPinned }), ("conflictOf", { uuid($0.card.conflictOf) }),
     ("startedAt", { iso($0.card.startedAt) }), ("completedAt", { iso($0.card.completedAt) }),
     ("archivedAt", { iso($0.card.archivedAt) }), ("deletedAt", { iso($0.card.deletedAt) }),
@@ -85,7 +87,7 @@ struct CardView {
   var json: JSONObject { Self.fields.json(self) }
 
   var line: String {
-    "\(card.status.flatMap { Self.mark[$0] } ?? "")\(card.id.shortID)  \(project)  \(card.isPinned ? "★ " : "")\(clipped(title))"
+    "\(card.status.flatMap { Self.mark[$0] } ?? "")\(card.id.shortID)  \(project)\(folder.map { " / \($0.name)" } ?? "")  \(card.isPinned ? "★ " : "")\(clipped(title))\(card.isFolder ? "/" : "")"
       + (card.parentID.map { "  ↳ \($0.shortID)" } ?? "") + (working.map { _ in "  ← session \(asleep ? "asleep" : "on it")" } ?? "")
   }
 
@@ -93,6 +95,8 @@ struct CardView {
     var rows = ["id: \(card.id.uuidString.lowercased())", "project: \(project)"]
     if let status = card.status { rows.append("task: \(status.rawValue)") }
     if let parent = card.parentID { rows.append("parent: \(parent.uuidString.lowercased())") }
+    if card.isFolder { rows.append("folder: yes") }
+    if let folder { rows.append("in folder: \(folder.name)") }
     if card.isPinned { rows.append("pinned: yes") }
     if let original = card.conflictOf { rows.append("conflict copy of: \(original.uuidString.lowercased())") }
     if let deleted = card.deletedAt { rows.append("deleted: \(minutes(deleted))") }
@@ -115,14 +119,14 @@ extension Call {
   }
 
   func cardViews(_ cards: [Card]) async throws -> [CardView] {
-    let names = try await projectNames()
+    let names = try await projectNames(), folders = try await store.folders()
     var sessions: [String: SessionState] = [:]
     for id in Set(cards.filter { $0.status == .inProgress || $0.isTask && CueSummary.plainTitle(of: $0.body).isEmpty }.compactMap(\.piSessionID)) {
       sessions[id] = try await store.sessionState(id)
     }
     let launches = try await store.pendingLaunches(of: cards.filter { $0.isTask && $0.piSessionID == nil }.map(\.id))
     return cards.map {
-      CardView(card: $0, project: names[$0.projectID] ?? "", session: $0.piSessionID.flatMap { sessions[$0] }, launch: launches[$0.id])
+      CardView(card: $0, project: names[$0.projectID] ?? "", folder: folders.holding($0), session: $0.piSessionID.flatMap { sessions[$0] }, launch: launches[$0.id])
     }
   }
 

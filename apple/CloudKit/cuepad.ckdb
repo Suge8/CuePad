@@ -35,6 +35,8 @@ DEFINE SCHEMA
         archivedAt             INT64,
         formerSessionIDs       STRING,
         sessionBindingRevision STRING,
+        folderAt               INT64,
+        folderID               STRING,
         cueFollows             INT64,
         isFavorite             INT64,
         numbering              STRING,

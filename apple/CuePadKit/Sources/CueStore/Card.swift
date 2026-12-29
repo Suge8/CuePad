@@ -20,10 +20,13 @@ public struct Card: Identifiable, Equatable, Sendable {
   public internal(set) var sessionBindingRevision: SessionBindingRevision?
   public internal(set) var archivedAt: Date?
   public internal(set) var formerSessionIDs: [String] = []
+  public internal(set) var folderAt: Date?
+  public internal(set) var folderID: UUID?
 
   public static let maxTaskDepth = 2
 
   public var isTask: Bool { todoAt != nil }
+  public var isFolder: Bool { folderAt != nil }
   public var isBlank: Bool { body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
   public var status: TaskStatus? {
@@ -92,6 +95,7 @@ public enum AgentHandoff: Hashable, Sendable {
 public enum CardSlot: Hashable, Sendable {
   case top(project: UUID)
   case under(UUID)
+  case folder(UUID)
 }
 
 public enum CardChange: Sendable, Equatable {
@@ -100,6 +104,7 @@ public enum CardChange: Sendable, Equatable {
   case move(id: UUID, from: CardSlot, after: UUID?)
   case merge(idea: UUID, task: UUID, body: String, modifiedAt: Date)
   case spawn(idea: UUID, task: UUID, modifiedAt: Date)
+  case folder(UUID)
 }
 
 extension Card {
@@ -117,6 +122,7 @@ extension UUID {
 
 /// conflictOf：冲突副本指向原卡。todoAt 有值是任务（灵感为 NULL），parentID 是上级任务。
 /// formerSessionIDs：叶子以前用过的会话（换下来的仍属于它），记着的卡只占一小部分（部分索引）。
+/// folderAt 有值是装灵感的文件夹，正文就是它的名字；folderID 是这条灵感放在哪个文件夹里，算不算数看 `CueStore.filed`。
 extension Card: Record {
   static let table = Table.cards
   static let columns = RecordColumns<Card>(
@@ -125,7 +131,8 @@ extension Card: Record {
     .plain("deletedAt", \.deletedAt), .plain("createdAt", \.createdAt), .plain("modifiedAt", \.modifiedAt), .plain("parentID", \.parentID),
     .plain("todoAt", \.todoAt), .plain("startedAt", \.startedAt), .plain("completedAt", \.completedAt), .plain("piSessionID", \.piSessionID),
     .plain("archivedAt", \.archivedAt), .plain("formerSessionIDs", \.formerSessionIDs),
-    .plain("sessionBindingRevision", \.sessionBindingRevision), .maintained("writeSeq", "INTEGER NOT NULL DEFAULT 0"),
+    .plain("sessionBindingRevision", \.sessionBindingRevision), .plain("folderAt", \.folderAt), .plain("folderID", \.folderID),
+    .maintained("writeSeq", "INTEGER NOT NULL DEFAULT 0"),
   )
   static var selection: String { selection(as: "cards") }
 
@@ -141,7 +148,7 @@ extension Card: Record {
       conflictOf: row[\.conflictOf], sortKey: row[\.sortKey], deletedAt: row[\.deletedAt], createdAt: row[\.createdAt],
       modifiedAt: row[\.modifiedAt], parentID: row[\.parentID], todoAt: row[\.todoAt], startedAt: row[\.startedAt],
       completedAt: row[\.completedAt], piSessionID: row[\.piSessionID], sessionBindingRevision: row[\.sessionBindingRevision],
-      archivedAt: row[\.archivedAt], formerSessionIDs: row[\.formerSessionIDs])
+      archivedAt: row[\.archivedAt], formerSessionIDs: row[\.formerSessionIDs], folderAt: row[\.folderAt], folderID: row[\.folderID])
   }
 
   private static func variables(_ stored: String) -> [String: String] {

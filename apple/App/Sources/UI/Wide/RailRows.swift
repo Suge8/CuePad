@@ -199,7 +199,7 @@ struct RailSessions: View, Equatable {
             trips.came(new.prefix(out).filter { !were.contains($0.id) })
         }
         .onChange(of: page) { _, route in
-            if case .project(let id)? = route, !expanded.contains(id) { expand { $0.insert(id) } }
+            if let id = workspace.catalog?.home(of: route), !expanded.contains(id) { expand { $0.insert(id) } }
         }
         .onChange(of: marked) { old, new in
             let opened = new.subtracting(old).subtracting(workspace.railRows.waiting.map(\.id))
@@ -222,9 +222,9 @@ struct RailSessions: View, Equatable {
     private static let projectCap = 7
 
     private func shownProjects(running: [UUID: [SessionRailRows.Item]]) -> [Project] {
-        let all = workspace.lineup.projects ?? []
+        let all = workspace.lineup.projects ?? [], home = workspace.catalog?.home(of: page)
         func kept(_ project: Project) -> Bool {
-            running[project.id] != nil || project.isPinned || expanded.contains(project.id) || page == .project(project.id)
+            running[project.id] != nil || project.isPinned || expanded.contains(project.id) || home == project.id
         }
         var room = Self.projectCap - all.count(where: kept)
         return all.filter { project in
@@ -251,7 +251,7 @@ struct RailSessions: View, Equatable {
     }
 
     private func projectRow(_ project: Project, running: Int) -> some View {
-        RailProjectRow(project: project, running: running, selected: page == .project(project.id), open: expanded.contains(project.id)) {
+        RailProjectRow(project: project, running: running, selected: workspace.catalog?.home(of: page) == project.id, open: expanded.contains(project.id)) {
             relist()
             workspace.show(.project(project.id))
             expand { $0.insert(project.id) }

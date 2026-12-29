@@ -17,9 +17,10 @@ public struct SeedCard: Sendable {
   public var pinned: Bool
   public var modifiedAt: Date
   public var kind: Kind
+  public var folder: String?
 
-  public init(project: Int?, body: String, pinned: Bool = false, modifiedAt: Date, kind: Kind = .idea) {
-    (self.project, self.body, self.pinned, self.modifiedAt, self.kind) = (project, body, pinned, modifiedAt, kind)
+  public init(project: Int?, body: String, pinned: Bool = false, modifiedAt: Date, kind: Kind = .idea, folder: String? = nil) {
+    (self.project, self.body, self.pinned, self.modifiedAt, self.kind, self.folder) = (project, body, pinned, modifiedAt, kind, folder)
   }
 }
 
@@ -60,14 +61,22 @@ extension CueStore {
             createdAt: created, modifiedAt: created))
         return id
       }
+      var folders: [[String]: UUID] = [:]
+      for card in cards {
+        let project = card.project.map { ids[$0] } ?? Project.defaultID
+        guard let name = card.folder, folders[[project.uuidString, name]] == nil else { continue }
+        folders[[project.uuidString, name]] = try insertCard(name, project: project, parent: nil, todo: false, sortKey: SortKey.before(firstTopKey(in: project)), isFolder: true).id
+      }
       for kind in [SeedCard.Kind.idea, .task] {
         let group = cards.filter { ($0.kind == .idea) == (kind == .idea) }
         for (card, key) in zip(group, SortKey.sequence(count: group.count)) {
+          let project = card.project.map { ids[$0] } ?? Project.defaultID
           try insert(
             Card(
-              id: UUID(), projectID: card.project.map { ids[$0] } ?? Project.defaultID, body: card.body, isPinned: card.pinned, variableValues: [:],
+              id: UUID(), projectID: project, body: card.body, isPinned: card.pinned, variableValues: [:],
               conflictOf: nil, sortKey: key, deletedAt: nil, createdAt: card.modifiedAt, modifiedAt: card.modifiedAt,
-              todoAt: card.kind == .idea ? nil : card.modifiedAt, completedAt: card.kind == .doneTask ? card.modifiedAt : nil))
+              todoAt: card.kind == .idea ? nil : card.modifiedAt, completedAt: card.kind == .doneTask ? card.modifiedAt : nil,
+              folderID: card.folder.flatMap { folders[[project.uuidString, $0]] }))
         }
       }
     }

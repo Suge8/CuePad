@@ -13,6 +13,14 @@ struct CueReferences {
     throw Failure("没有项目「\(ref)」。现有：" + (all.isEmpty ? "无" : all.map(\.name).joined(separator: "、")))
   }
 
+  func folder(_ ref: String, in project: Project?) async throws -> IdeaFolder {
+    let all = try await store.folders().filter { !$0.isArchived && (project == nil || $0.projectID == project?.id) }
+    let hits = all.filter { $0.name.caseInsensitiveCompare(ref) == .orderedSame }
+    if hits.count == 1 { return hits[0] }
+    if hits.count > 1 { throw Failure("有 \(hits.count) 个文件夹叫「\(ref)」：写上 project") }
+    throw Failure("没有文件夹「\(ref)」。现有：" + (all.isEmpty ? "无" : all.map(\.name).joined(separator: "、")))
+  }
+
   func addProject(_ args: Args) async throws -> UUID {
     try await addProject(args, session: args.string("session").asyncMap(session))
   }
