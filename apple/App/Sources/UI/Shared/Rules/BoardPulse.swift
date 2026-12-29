@@ -27,13 +27,16 @@ nonisolated struct BoardPulse: Equatable {
         agent = (launch?.launch?.agent).map(Open.known)
     }
 
-    /// 上下文快满、又没有更要紧的状态要写
+    /// 上下文快满、又没有更要紧的状态要写。看板上只有这一条线：过了才亮读数、给压缩钮、排到要管的那一档
     @MainActor var fullContext: ContextMeter? {
         speaks ? nil : session?.notableContext.flatMap { $0.level == .critical ? $0 : nil }
     }
 
     /// 多久了。和项目名同排时，告警顶替它，项目名才写得下
     @MainActor func clock(beside project: Project?) -> SessionClock? { project != nil && fullContext != nil ? nil : shown?.clock }
+
+    /// 卡底就地处理的那颗
+    @MainActor var rescue: SessionRescue? { session.flatMap(SessionRescue.of) ?? (fullContext == nil ? nil : .compact) }
 
     @MainActor var word: SessionShown? { shown.flatMap { $0.speaksOnTask ? $0 : nil } }
 

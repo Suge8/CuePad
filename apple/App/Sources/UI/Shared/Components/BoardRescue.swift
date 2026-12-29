@@ -4,11 +4,11 @@ import SwiftUI
 /// 卡底行尾就地处理的那颗，没有要处理的不占地方
 struct BoardRescue: View {
     let session: SessionState
+    let rescue: SessionRescue?
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let rescue = SessionRescue.of(session)
         TurnCell(shows: rescue, alignment: .trailing) { button(rescue).padding(.leading, Spacing.item) }
     }
 
