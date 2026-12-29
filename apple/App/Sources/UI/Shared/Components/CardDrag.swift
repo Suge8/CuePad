@@ -41,6 +41,9 @@ final class CardDrags {
     fileprivate(set) var current: DraggedCard?
     /// 看板上拖的是哪一张：同一任务的几张等你卡拖起来是同一个 `current`。
     fileprivate(set) var flight: TaskBoard.Flight?
+    #if os(iOS)
+    @ObservationIgnored weak var anchor: UIView?
+    #endif
 }
 
 extension EnvironmentValues {
@@ -53,12 +56,13 @@ extension View {
     /// 不给 `shape` 时预览是直角矩形，圆角的卡与行四角露出直角的底。
     /// `chip`：没有底的行（任务行）给它的标题。手机拖起时系统把整行缩小、垫一块直角的白底，改拖一张写着标题的小纸（`DragChip`）；
     /// 自己有纸的卡不给，拖的就是它自己。Mac 拖的是行原样的影子，不用。
-    func cardDraggable(_ card: DraggedCard, flight: TaskBoard.Flight? = nil, session: String? = nil, chip: String? = nil, shape: some Shape) -> some View {
+    func cardDraggable(_ card: DraggedCard, flight: TaskBoard.Flight? = nil, session: String? = nil, chip: (() -> String)? = nil, shape: some Shape) -> some View {
         modifier(CardDraggable(card: card, flight: flight ?? card.flight, session: session, chip: chip, shape: shape))
     }
 
-    func cardDrop(isEnabled: Bool = true, hover: @escaping (CGPoint?) -> Void = { _ in }, perform: @escaping (DraggedCard, CGPoint) -> Void) -> some View {
-        modifier(CardDrop(isEnabled: isEnabled, hover: hover, perform: perform))
+    /// `accepts`：放在这一处算不算数，不算的飞回原处。
+    func cardDrop(isEnabled: Bool = true, accepts: @escaping (CGPoint) -> Bool = { _ in true }, hover: @escaping (CGPoint?) -> Void = { _ in }, perform: @escaping (DraggedCard, CGPoint) -> Void) -> some View {
+        modifier(CardDrop(isEnabled: isEnabled, accepts: accepts, hover: hover, perform: perform))
     }
 }
 
@@ -68,13 +72,14 @@ private struct CardDragStage: ViewModifier {
     func body(content: Content) -> some View {
         content.environment(\.cardDrags, drags)
             #if os(iOS)
-            .background { DropRelayAnchor() }
+            .background { DropRelayAnchor(drags: drags) }
             #endif
     }
 }
 
 private struct CardDrop: ViewModifier {
     let isEnabled: Bool
+    let accepts: (CGPoint) -> Bool
     let hover: (CGPoint?) -> Void
     let perform: (DraggedCard, CGPoint) -> Void
     @Environment(\.cardDrags) private var drags
@@ -83,6 +88,8 @@ private struct CardDrop: ViewModifier {
     // 挂着不看的页（Mac 的 `PageStack`）不认任何类型：透明、点不到的页上的落点照样接拖放，叠在当前页的落点上把拖进来的抢走
     func body(content: Content) -> some View {
         content.onDrop(of: active ? [.cuepadCard] : [], delegate: Delegate(drop: self, drags: drags))
+            // 在落点上取消时收不到"拖走了"
+            .onChange(of: drags?.current == nil) { if $1 { hover(nil) } }
     }
 
     private struct Delegate: DropDelegate {
@@ -93,12 +100,17 @@ private struct CardDrop: ViewModifier {
         func dropEntered(info: DropInfo) { drop.hover(info.location) }
         func dropUpdated(info: DropInfo) -> DropProposal? {
             drop.hover(info.location)
+            #if os(macOS)
+            // Mac 上答过一次不接，这一场就不再来问，挪到接的地方也收不到（macOS 27 实测）：一直答接，放下时才说不算
             return DropProposal(operation: .move)
+            #else
+            return DropProposal(operation: drop.accepts(info.location) ? .move : .cancel)
+            #endif
         }
         func dropExited(info: DropInfo) { drop.hover(nil) }
         func performDrop(info: DropInfo) -> Bool {
             defer { drop.hover(nil) }
-            guard let card = drags?.current else { return false }
+            guard let card = drags?.current, drop.accepts(info.location) else { return false }
             drop.perform(card, info.location)
             return true
         }
@@ -109,7 +121,7 @@ private struct CardDraggable<S: Shape>: ViewModifier {
     let card: DraggedCard
     let flight: TaskBoard.Flight?
     let session: String?
-    let chip: String?
+    let chip: (() -> String)?
     let shape: S
     @Environment(\.cardDrags) private var drags
     @Environment(Workspace.self) private var workspace
@@ -127,36 +139,38 @@ private struct CardDraggable<S: Shape>: ViewModifier {
         if !dragging, drags.current == card, drags.flight == flight { (drags.current, drags.flight) = (nil, nil) }
     }
 
-    /// 写在 `.draggable(…)` 的括号里：系统拖起时才取。
-    private func carried<T>(_ payload: T) -> T {
-        #if os(iOS)
-        DragLift.carry(payload, as: wide, workspace: workspace, also: report)
-        #else
-        payload
-        #endif
+    #if os(iOS)
+    private func lift() -> NSItemProvider {
+        if let anchor = drags?.anchor { DropRelay.install(above: anchor) }
+        if let session, workspace.layout == .wide {
+            return DragLift.provider(DraggedTaskSession(card: card, session: DraggedSession(sessionID: session)), as: wide, workspace: workspace, also: report)
+        }
+        return DragLift.provider(card, as: wide, workspace: workspace, also: report)
     }
 
     func body(content: Content) -> some View {
         Group {
-            if let session, workspace.layout == .wide {
-                content.draggable(carried(DraggedTaskSession(card: card, session: DraggedSession(sessionID: session))))
+            if let chip, session == nil || workspace.layout == .narrow {
+                content.onDrag(lift) { DragChip(title: chip(), palette: palette) }
             } else {
-                #if os(iOS)
-                if let chip {
-                    content.draggable(carried(card)) { DragChip(title: chip, palette: palette) }
-                } else {
-                    content.draggable(carried(card))
-                }
-                #else
-                content.draggable(card)
-                #endif
+                content.onDrag(lift)
             }
         }
-            .contentShape(.dragPreview, shape)
-            #if os(macOS)
-            .reportsWideDrag(wide, also: report)
-            #endif
+        .contentShape(.dragPreview, shape)
     }
+    #else
+    func body(content: Content) -> some View {
+        Group {
+            if let session, workspace.layout == .wide {
+                content.draggable(DraggedTaskSession(card: card, session: DraggedSession(sessionID: session)))
+            } else {
+                content.draggable(card)
+            }
+        }
+        .contentShape(.dragPreview, shape)
+        .reportsWideDrag(wide, also: report)
+    }
+    #endif
 }
 
 #if os(iOS)

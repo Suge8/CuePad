@@ -13,7 +13,7 @@ struct DeliveryConfirmation {
                 if let file = session.sessionFile {
                     try await store.seedSession(IndexedSession(
                         id: session.sessionID, path: file.path, cwd: session.cwd.path, title: session.displayName,
-                        lastActivityAt: session.stateSince, agent: session.agent), host: request.hostID)
+                        lastActivityAt: session.snapshot(title: session.displayName, projectID: nil).times.stateSince, agent: session.agent), host: request.hostID)
                 }
                 return await verify(request, session: session.sessionID, agent: session.agent, connection: session.id, file: session.sessionFile, reason: reason)
             } catch { return await unresolved(error) }

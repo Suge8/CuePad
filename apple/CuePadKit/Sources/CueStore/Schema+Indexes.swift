@@ -8,8 +8,9 @@ extension Schema {
     """
   }
 
+  static let cardProgressIndex = "CREATE INDEX cards_projectID_progress ON cards(projectID, \(CueStore.cardProgress));"
   static let progressIndexes = """
-    CREATE INDEX cards_projectID_progress ON cards(projectID, \(CueStore.cardProgress));
+    \(cardProgressIndex)
     CREATE INDEX piSessionStates_projectID_turn ON piSessionStates(projectID, \(CueStore.turnProgress));
     """
 

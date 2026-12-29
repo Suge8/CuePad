@@ -27,6 +27,11 @@ package struct SyncRow: Codable, Equatable, Sendable {
     if case .int(let value)? = fields["modifiedAt"] { value } else { 0 }
   }
 
+  /// 同 `Card.edited`。
+  var edited: Int64 {
+    if case .int(let value)? = fields["editedAt"] { value } else { modifiedAt }
+  }
+
   func text(_ column: String) -> String? {
     if case .text(let value)? = fields[column] { value } else { nil }
   }

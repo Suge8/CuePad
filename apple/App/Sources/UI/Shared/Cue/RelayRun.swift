@@ -287,5 +287,5 @@ private struct CueRing {
 }
 
 extension CGRect {
-    var center: CGPoint { CGPoint(x: midX, y: midY) }
+    nonisolated var center: CGPoint { CGPoint(x: midX, y: midY) }
 }
