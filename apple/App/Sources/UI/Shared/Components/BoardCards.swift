@@ -85,6 +85,25 @@ struct BoardProjectTag: View {
     }
 }
 
+/// 末行右头写着哪个项目的一段字。`words` 把交给它的那一截接在句尾：看不见、和项目名一样宽，只有末行给项目名让开，别的行照样排满；截开头时也留得住。
+struct BoardSigned<Words: View>: View {
+    let project: Project?
+    var font = TaskMetrics.caption
+    @ViewBuilder let words: (Text) -> Words
+    @State private var room: CGFloat = 0
+
+    var body: some View {
+        words(project == nil ? Text(verbatim: "") : Text(Image(size: CGSize(width: room, height: 1)) { _ in }))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .trailingLastTextBaseline) {
+                if let project {
+                    BoardProjectTag(project: project, font: font, edge: .trailing).fixedSize()
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = $0 }
+                }
+            }
+    }
+}
+
 #if os(macOS)
 extension Workspace {
     /// 出去时还是它才清掉：指针从一处直接挪到另一处时，先进后出的顺序不定。
