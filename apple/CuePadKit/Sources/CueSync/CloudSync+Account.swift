@@ -172,6 +172,7 @@ extension CloudSync {
     accountChecks.yield(())
     if settled { await coordinator.accountSettled() }
     await coordinator.gateChanged()
+    if outcome == .confirmed { transfers.resumed() } else { await parts?.fileFetcher.retry() }
     return outcome == .confirmed
   }
 

@@ -57,9 +57,9 @@ enum DeliverableLooks {
         memory.object(forKey: key(preview, box) as NSString)?.look
     }
 
-    static func load(_ preview: PreviewItem, file: URL, box: LookBox, scale: CGFloat, caches: URL) async -> DeliverableLook {
+    static func load(_ preview: PreviewItem, file: URL, box: LookBox, scale: CGFloat, _ services: AppServices) async -> DeliverableLook {
         if let cached = cached(preview, box: box) { return cached }
-        let key = key(preview, box)
+        let key = key(preview, box), caches = services.store.files.caches, thumb = services.thumbs[preview.key]?.image
         async let detail = detail(preview, file: file)
         var look = DeliverableLook()
         if let stored = await LookFiles.image(key, in: caches) {
@@ -67,7 +67,7 @@ enum DeliverableLooks {
         } else {
             await NextFrame.drawn()
             if var made = await image(preview, file: file, box: box, scale: scale, caches: caches) {
-                if box.framed { made = await made.cropping(to: detailRegion(made, aspect: CGFloat(box.width) / CGFloat(box.height))) ?? made }
+                if box.framed { made = await framed(made, box, like: thumb) }
                 look.image = made
                 await LookFiles.store(made, as: key, in: caches)
             }
@@ -76,6 +76,12 @@ enum DeliverableLooks {
         look.aspect = look.image.flatMap { $0.height > 0 ? CGFloat($0.width) / CGFloat($0.height) : nil }
         memory.setObject(Entry(look), forKey: key as NSString, cost: look.image.map { $0.bytesPerRow * $0.height } ?? 0)
         return look
+    }
+
+    @concurrent private static func framed(_ image: CGImage, _ box: LookBox, like thumb: CGImage?) async -> CGImage {
+        let measured = thumb ?? image, region = detailRegion(measured, aspect: CGFloat(box.width) / CGFloat(box.height))
+        let scale = CGAffineTransform(scaleX: CGFloat(image.width) / CGFloat(measured.width), y: CGFloat(image.height) / CGFloat(measured.height))
+        return image.cropping(to: region.applying(scale)) ?? image
     }
 
     private static func image(_ preview: PreviewItem, file: URL, box: LookBox, scale: CGFloat, caches: URL) async -> CGImage? {
@@ -109,7 +115,7 @@ enum DeliverableLooks {
     /// 沿长的那一边挪到细节最多的地方：截图与页面上有字、有控件的地方细节多，空白的底没有，页面的标题与表单、几张方案图各自不同的那一块都落在框里。
     /// 不用 Vision 的注意力显著热图：白底页面上它热成一大片，按重心居中常落在两块内容之间的空白上；模拟器上请求出错，截图、录屏里全落到兜底。
     /// Mac 全屏页飞回点名图时照它算缩略图露出的是整张的哪一块（`PreviewCrop.detail`）。
-    @concurrent static func detailRegion(_ image: CGImage, aspect: CGFloat) async -> CGRect {
+    nonisolated static func detailRegion(_ image: CGImage, aspect: CGFloat) -> CGRect {
         let width = image.width, height = image.height
         let tall = CGFloat(width) / CGFloat(height) < aspect
         let cropWidth = tall ? width : Int(CGFloat(height) * aspect)
@@ -236,5 +242,39 @@ enum DeliverableLooks {
         guard seconds.isFinite, seconds > 0 else { return nil }
         let pattern: Duration.TimeFormatStyle.Pattern = seconds >= 3600 ? .hourMinuteSecond : .minuteSecond
         return Duration.seconds(seconds.rounded()).formatted(.time(pattern: pattern))
+    }
+}
+
+extension View {
+    func look(of preview: PreviewItem, in box: LookBox, into look: Binding<DeliverableLook?>) -> some View {
+        modifier(LookLoader(preview: preview, box: box, look: look))
+    }
+}
+
+private struct LookLoader: ViewModifier {
+    let preview: PreviewItem
+    let box: LookBox
+    @Binding var look: DeliverableLook?
+    @Environment(AppServices.self) private var services
+    @Environment(\.displayScale) private var scale
+    @State private var file: URL?
+
+    private struct Request: Equatable {
+        let file: URL?
+        let box: LookBox
+    }
+
+    func body(content: Content) -> some View {
+        let covered = services.thumbs[preview.key].map { Thumb.covers(box.longestSide(of: $0.size)) } == true
+        content
+            .original(of: preview.key, covered ? nil : .visible, into: $file)
+            .task(id: Request(file: file, box: box)) {
+                guard let file else { return }
+                let waited = DeliverableLooks.cached(preview, box: box) == nil
+                let loaded = await DeliverableLooks.load(preview, file: file, box: box, scale: scale, services)
+                guard !Task.isCancelled else { return }
+                withAnimation(waited ? Motion.fade : nil) { look = loaded }
+            }
+            .debugSettling(file != nil && look == nil)
     }
 }

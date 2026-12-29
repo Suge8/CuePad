@@ -201,6 +201,9 @@ public actor CueStore {
     return rows
   }
 
+  /// 最近写进这张表的那条。认编号不认行号：最后一行删掉后，下一条会用回它的行号。
+  func newest(_ table: Table) throws -> String? { try db.first("SELECT id FROM \(table.rawValue) ORDER BY rowid DESC LIMIT 1") { $0.text(0) } }
+
   func find<R: Record>(_ type: R.Type, _ id: any SQLBindable) throws -> R? {
     try select(type, where: "id = ?", [id]).first
   }

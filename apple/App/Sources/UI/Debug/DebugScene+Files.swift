@@ -32,10 +32,11 @@ extension DebugScene {
         }
         let delay = args.fileArrives
         guard delay > 0, store.files.fileURL(for: away) == nil else { return }
+        arriving.withLock { $0 = store.files }
         Task {
             await Task.wait(for: .seconds(delay))
             for step in 1...20 {
-                transfers.continuation.yield([away: FileTransfer(direction: .download, fraction: Double(step) / 20)])
+                transfers.continuation.yield([away: .downloading(Double(step) / 20)])
                 await Task.wait(for: .milliseconds(150))
             }
             let url = FileManager.default.temporaryDirectory.appending(path: "export.zip")

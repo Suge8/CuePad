@@ -23,6 +23,14 @@ public final class CueTextView: NSTextView, CueEditorHost {
         get { core.fileIcon }
         set { core.fileIcon = newValue }
     }
+    public var thumb: (_ key: String) -> (image: CGImage, size: CGSize)? {
+        get { core.thumb }
+        set { core.thumb = newValue }
+    }
+    public var wantsOriginal: (_ key: String) -> Void {
+        get { core.wantsOriginal }
+        set { core.wantsOriginal = newValue }
+    }
     /// ⌘↩ 的主动作（任务正文的"开始"）：编辑器自己接，不靠外面按钮的快捷键——浮层开着时窗口不接 ⌘ 组合键，
     /// 只交给主菜单与焦点所在的视图（`PanelHost`）。nil 时 ⌘↩ 照常往下传。
     public var onSubmit: (() -> Void)?

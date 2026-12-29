@@ -1,4 +1,5 @@
 import CueStore
+import CueSync
 import SwiftUI
 
 struct PreviewOpening: Identifiable, Equatable {
@@ -58,8 +59,9 @@ struct PreviewContent: View {
     static let page = CGSize(width: 1024, height: 768)
 
     let preview: PreviewItem
-    let file: URL?
+    @Binding var file: URL?
     var active = true
+    @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -72,11 +74,56 @@ struct PreviewContent: View {
                 default: PreviewPage(preview: preview, file: file, active: active)
                 }
             } else {
-                PreviewUnreadable()
+                PreviewWaiting(preview: preview)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .original(of: preview.key, active ? .needed : .visible, into: $file)
+        .task(id: active) { if active { services.syncing.retryFile(preview.key) } }
         .background(DeliverableLooks.drawn(preview.kind) ? palette.paper : palette.desk)
+    }
+}
+
+private struct PreviewWaiting: View {
+    let preview: PreviewItem
+    @Environment(AppServices.self) private var services
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let thumb = services.thumbs[preview.key], transfer = services.syncing.fileTransfers[preview.key]
+        ZStack {
+            if let thumb {
+                Image(decorative: thumb.image, scale: 1).resizable().interpolation(.high).aspectRatio(thumb.aspect, contentMode: .fit)
+            }
+            VStack(spacing: Spacing.group) {
+                if case .failed = transfer {
+                    Button { services.syncing.retryFile(preview.key) } label: { mark }.buttonStyle(PressStyle()).accessibilityLabel("重试")
+                } else {
+                    mark
+                }
+                if let line = Self.line(transfer) {
+                    Text(verbatim: line).font(Typography.secondary).multilineTextAlignment(.center)
+                        .foregroundStyle(thumb == nil ? palette.ink2 : palette.onMedia)
+                        .padding(.horizontal, Spacing.group).padding(.vertical, Spacing.item)
+                        .background(thumb == nil ? .clear : palette.mediaScrim, in: .rect(cornerRadius: Radius.block))
+                        .transition(.opacity)
+                }
+            }
+            .padding(Spacing.page)
+            .animation(Motion.fade, value: transfer)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .debugSettling(transfer == nil)
+    }
+
+    private var mark: some View { MediaMark(key: preview.key, kind: preview.kind, size: .page) }
+
+    private static func line(_ transfer: FileTransfer?) -> String? {
+        switch transfer {
+        case .offline: String(localized: "离线，联网后自动下载")
+        case .failed(let failure): failure.localizedDescription
+        case .uploading, .downloading, nil: nil
+        }
     }
 }
 

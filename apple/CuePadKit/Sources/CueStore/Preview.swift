@@ -126,7 +126,7 @@ public struct PreviewAdded: Equatable, Sendable {
 }
 
 extension CueStore {
-  public func addPreviews(_ sent: [(url: URL, title: String)], sessionID: String) throws -> [PreviewAdded] {
+  public func addPreviews(_ sent: [(url: URL, title: String)], sessionID: String) async throws -> [PreviewAdded] {
     var titles: [String] = []
     for file in sent {
       let title = file.title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -147,11 +147,13 @@ extension CueStore {
       guard size <= PreviewItem.maxBytes else { throw PreviewRejection.tooLarge(path: url.path, bytes: size) }
       return (url: url, kind: kind, size: size)
     }
-    let hashes = try checked.map { file in
+    var hashes: [String] = []
+    for file in checked {
       guard let key = try? files.store(fileAt: file.url), let hash = AttachmentKey.parts(key)?.hash else {
         throw PreviewRejection.unreadable(path: file.url.path)
       }
-      return hash
+      if try thumb(hash) == nil { await files.keepFilm(of: key) }
+      hashes.append(hash)
     }
     let ids = urls.map { _ in UUID() }.sorted { $0.uuidString < $1.uuidString }
     let previews = try write {

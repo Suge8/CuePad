@@ -13,7 +13,8 @@ nonisolated protocol SyncControlling: Sendable {
     func resolve(_ resolution: SyncResolution) async throws
     func eraseEverything() async throws
     var fileTransfers: AsyncStream<[String: FileTransfer]> { get }
-    func fetchFile(_ key: String, awaitsRecord: Bool) async throws -> URL
+    func fetchFile(_ key: String, _ urgency: FileUrgency, waits: Bool) async throws -> URL
+    func retryFile(_ key: String)
 }
 
 extension CloudSync: SyncControlling {}
@@ -21,8 +22,8 @@ extension CloudSync: SyncControlling {}
 typealias FileFetching = @Sendable (String) async throws -> URL
 
 nonisolated extension Optional where Wrapped == any SyncControlling {
-    func fetchFile(_ key: String, awaitsRecord: Bool = true) async throws -> URL {
+    func fetchFile(_ key: String, _ urgency: FileUrgency = .needed, waits: Bool = true) async throws -> URL {
         guard let self else { throw FileFetchFailure.notSyncing }
-        return try await self.fetchFile(key, awaitsRecord: awaitsRecord)
+        return try await self.fetchFile(key, urgency, waits: waits)
     }
 }

@@ -18,7 +18,8 @@ final class CueImageAttachment: NSTextAttachment {
     let key: String
     private(set) var fileURL: URL?
     weak var core: EditorCore?
-    private lazy var pointSize: CGSize? = fileURL.flatMap(Thumbnails.pointSize(at:))
+    /// 先从小图知道的不再改：原件到了，正文不挪。
+    private var pointSize: CGSize?
 
     init(key: String, fileURL: URL?) {
         self.key = key
@@ -31,15 +32,16 @@ final class CueImageAttachment: NSTextAttachment {
 
     func relocate(_ url: URL?) -> Bool {
         guard fileURL == nil else { return false }
-        if let url {
-            fileURL = url
-            pointSize = Thumbnails.pointSize(at: url)
-        }
+        fileURL = url
         return true
     }
 
     func size(fitting width: CGFloat) -> CGSize {
         let available = max(width, 1)
+        if pointSize == nil {
+            let core = core, key = key
+            pointSize = MainActor.assumeIsolated { core?.thumb(key)?.size } ?? fileURL.flatMap(Thumbnails.pointSize(at:))
+        }
         guard let natural = pointSize else {
             return CGSize(width: min(Self.placeholderSize.width, available), height: Self.placeholderSize.height)
         }
@@ -61,7 +63,7 @@ final class CueImageAttachment: NSTextAttachment {
         let core = core, url = fileURL, key = key
         return MainActor.assumeIsolated {
             guard let core else { return nil }
-            guard let url else { return CueImageRendering.placeholder(size: bounds.size, style: core.style, label: core.missingImageLabel(key)) }
+            guard let url else { return core.missingImage(key, size: bounds.size) }
             return core.thumbnails.image(key: key, at: url, size: bounds.size)
         }
     }

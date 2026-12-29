@@ -21,7 +21,7 @@ final class PreviewZoom: NSScrollView, PreviewShowing {
     private var moving = false
     private var wheeling: Task<Void, Never>?
 
-    init(file: URL) {
+    init(file: URL, thumb: Thumbs.Drawn?) {
         self.file = file
         super.init(frame: .zero)
         drawsBackground = false
@@ -43,6 +43,10 @@ final class PreviewZoom: NSScrollView, PreviewShowing {
         }
         for name in [NSScrollView.didEndLiveMagnifyNotification, NSScrollView.didEndLiveScrollNotification] {
             center.addObserver(self, selector: #selector(settle), name: name, object: self)
+        }
+        if let thumb {
+            original = thumb.size
+            canvas.layer?.contents = thumb.image
         }
         Task { await load() }
     }

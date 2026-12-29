@@ -71,6 +71,22 @@ import Testing
     #expect(store.files.fileURL(for: key) == nil)
   }
 
+  @Test func aFullCacheDropsWhatWasUnusedLongestAndNeverWhatICloudLacks() async throws {
+    func arrived(_ size: Int) throws -> String {
+      let data = Data(repeating: UInt8(size % 251), count: size), key = sha256(data) + ".bin"
+      try store.files.adopt(fileAt: file(named: "a.bin", data), key: key)
+      return key
+    }
+    let seen = try arrived(1000), unseen = try arrived(1001), draft = try store.files.store(Data(repeating: 9, count: 1002))
+    _ = await store.files.used(unseen)
+    _ = await store.files.used(seen)
+    try await store.files.trim(to: 1100)
+    #expect(store.files.fileURL(for: seen) != nil && store.files.fileURL(for: unseen) == nil)
+
+    try await store.files.trim(to: 0)
+    #expect(store.files.fileURL(for: seen) == nil && store.files.fileURL(for: draft) != nil)
+  }
+
   @Test func storingUploadedContentAgainKeepsNoBackupOnceReferenced() async throws {
     let key = try store.files.store(pngData(width: 7, height: 7))
     _ = try await store.createCard(body: "![](cuepad://file/\(key))")

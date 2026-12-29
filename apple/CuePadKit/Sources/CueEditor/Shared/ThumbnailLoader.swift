@@ -34,7 +34,16 @@ final class ThumbnailLoader {
             self?.rendered.setObject(image, forKey: id)
             self?.latest[url] = image
         }
-        return latest[url] ?? CueImageRendering.placeholder(size: size, style: core.style, label: nil)
+        return latest[url] ?? thumb(key, size: size) ?? CueImageRendering.placeholder(size: size, style: core.style, label: nil)
+    }
+
+    func thumb(_ key: String, size: CGSize) -> CueImage? {
+        let id = "\(key)@thumb@\(Int(size.width))x\(Int(size.height))" as NSString
+        if let cached = rendered.object(forKey: id) { return cached }
+        guard let pixels = core.thumb(key).flatMap({ RoundedThumbnail.render($0.image, size: size, cornerRadius: core.style.imageCornerRadius, scale: 1) }) else { return nil }
+        let image = CueImageRendering.image(pixels, size: size)
+        rendered.setObject(image, forKey: id)
+        return image
     }
 
     func chip(key: String, at url: URL) -> CGImage? {

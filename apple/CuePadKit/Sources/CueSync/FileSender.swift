@@ -118,8 +118,8 @@ actor FileSender {
   private func finish(_ records: [CKRecord], _ upload: @escaping @Sendable (@escaping @Sendable (Double) -> Void) async throws -> SentRecords) async {
     let keys = records.compactMap { RecordMapper.row(from: $0)?.attachmentKey }
     let board = board, generation = generation, zoneEpoch = await coordinator.zoneEpoch
-    for key in keys { board.set(key, .upload, 0) }
-    let job = Task { try await upload { fraction in if !generation.isOver { keys.forEach { board.set($0, .upload, fraction) } } } }
+    for key in keys { board.set(key, .uploading(0)) }
+    let job = Task { try await upload { fraction in if !generation.isOver { keys.forEach { board.set($0, .uploading(fraction)) } } } }
     do {
       var sent = try await generation.outcome(of: job)
       guard !stopped else { return await release(records) }

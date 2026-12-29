@@ -24,6 +24,14 @@ public final class CueTextView: UITextView, CueEditorHost {
         get { core.fileIcon }
         set { core.fileIcon = newValue }
     }
+    public var thumb: (_ key: String) -> (image: CGImage, size: CGSize)? {
+        get { core.thumb }
+        set { core.thumb = newValue }
+    }
+    public var wantsOriginal: (_ key: String) -> Void {
+        get { core.wantsOriginal }
+        set { core.wantsOriginal = newValue }
+    }
 
     var pasteboard: UIPasteboard = .general
     private(set) var core: EditorCore!

@@ -9,7 +9,7 @@ enum InspirationShare {
     private static let longestSide: CGFloat = 16_000
     private static let pixelBudget: CGFloat = 32_000_000
 
-    static func prepare(_ source: String, originals: Bool, files: AttachmentFiles, colorScheme: ColorScheme) async throws -> InspirationPayload {
+    static func prepare(_ source: String, originals: Bool, services: AppServices, colorScheme: ColorScheme) async throws -> InspirationPayload {
         let title = filenameTitle(source)
         let artifacts = try InspirationFiles()
         let keys = MarkdownMedia.imageKeys(in: source)
@@ -26,10 +26,13 @@ enum InspirationShare {
                 else { pictures[key] = asset.image }
                 continue
             }
-            guard let file = files.fileURL(for: key) else { throw Failure.missing }
+            guard let file = try? await services.original(key, .needed, waits: false) else {
+                try Task.checkCancellation()
+                throw Failure.missing
+            }
             if originals { originalsFiles.append(file) }
             else {
-                guard let image = await Thumbnail.picture(key, height: Spacing.reading, scale: scale, in: files) else { throw Failure.image }
+                guard let image = await AttachmentLooks.picture(key, pixels: Thumbnail.pixels(height: Spacing.reading, scale: scale), services) else { throw Failure.image }
                 pictures[key] = image
             }
         }
@@ -94,7 +97,7 @@ enum InspirationShare {
         var errorDescription: String? {
             switch self {
             case .noImages: String(localized: "这条灵感没有可分享的图片")
-            case .missing: String(localized: "图片未下载，请在正文中点按下载后重试")
+            case .missing: String(localized: "图片下载失败，请联网后重试")
             case .image: String(localized: "图片生成失败，请检查内容后重试")
             case .tooLong: String(localized: "内容太长，无法排成一张清晰的图片，请分成几条灵感后重试")
             }

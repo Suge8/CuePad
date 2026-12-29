@@ -27,7 +27,7 @@ public actor CloudSync {
     case stopped
   }
   var phase = Phase.idle
-  private let transfers = TransferBoard()
+  let transfers = TransferBoard()
   private var stopping: Task<Void, Never>?
   private var startWaiters: [Promise<Bool>] = []
   let accountChecks = Broadcast<Void>(bufferingPolicy: .bufferingNewest(1))
@@ -61,18 +61,25 @@ public actor CloudSync {
 
   public nonisolated var fileTransfers: AsyncStream<[String: FileTransfer]> { transfers.stream }
 
-  /// `awaitsRecord`：附件记录还没同步到时等不等它。记录要等那台把文件传完才有，可能一直不来：等的那一方得自己有时限或能放弃。
-  public func fetchFile(_ key: String, awaitsRecord: Bool = true) async throws -> URL {
-    guard await started() else {
-      try Task.checkCancellation()
-      throw FileFetchFailure.notSyncing
+  /// 等得起的（`waits`）连上之前也等着，等着时说得出在等什么（`fileTransfers`）；没在同步（没登录、停着）就抛 `notSyncing` 并记着，
+  /// 再连上时划掉（`TransferBoard.resumed`），要的人看到了再要一次。
+  public func fetchFile(_ key: String, _ urgency: FileUrgency, waits: Bool) async throws -> URL {
+    let checks = accountChecks.stream()
+    while await started() {
+      if await connectNow(), let fileFetcher = parts?.fileFetcher {
+        do { return try await fileFetcher.fetch(key, urgency, waits: waits) } catch FileFetchFailure.notSyncing { break }
+      }
+      guard waits, await !coordinator.halted else { break }
+      transfers.set(key, await coordinator.unreachable ? .offline : .downloading(0))
+      for await _ in checks { break }
+      if Task.isCancelled { transfers.clear(key) }
     }
-    guard await connectNow(), let fileFetcher = parts?.fileFetcher else {
-      try Task.checkCancellation()
-      throw FileFetchFailure.notSyncing
-    }
-    return try await fileFetcher.fetch(key, awaitsRecord: awaitsRecord)
+    try Task.checkCancellation()
+    transfers.set(key, .failed(.notSyncing))
+    throw FileFetchFailure.notSyncing
   }
+
+  public nonisolated func retryFile(_ key: String) { if transfers.failure(key) != nil { transfers.clear(key) } }
 
   private func started() async -> Bool {
     switch phase {

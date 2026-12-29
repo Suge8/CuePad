@@ -14,12 +14,15 @@ extension SyncBench {
             let store = services.store
             Task {
                 var last: [String: FileTransfer] = [:]
-                for await transfers in Observations({ services.syncing.fileTransfers }) {
+                guard let sync = services.sync else { return }
+                for await transfers in sync.fileTransfers {
                     for (key, transfer) in transfers where last[key] != transfer {
-                        mark("transfer", ["key": key, "dir": transfer.direction == .upload ? "up" : "down", "f": transfer.fraction])
+                        guard let (dir, fraction) = moving(transfer) else { continue }
+                        mark("transfer", ["key": key, "dir": dir, "f": fraction])
                     }
                     for (key, transfer) in last where transfers[key] == nil {
-                        mark("transfer-end", ["key": key, "dir": transfer.direction == .upload ? "up" : "down"])
+                        guard let (dir, _) = moving(transfer) else { continue }
+                        mark("transfer-end", ["key": key, "dir": dir])
                     }
                     last = transfers
                 }
@@ -40,6 +43,14 @@ extension SyncBench {
                 } catch {
                     mark("bench-error", ["what": "读灵感：\(error.localizedDescription)"])
                 }
+            }
+        }
+
+        private static func moving(_ transfer: FileTransfer) -> (dir: String, fraction: Double)? {
+            switch transfer {
+            case .uploading(let fraction): ("up", fraction)
+            case .downloading(let fraction): ("down", fraction)
+            case .offline, .failed: nil
             }
         }
 

@@ -1,29 +1,47 @@
 import CueEditor
 import CueStore
+import CueSync
+import CueText
 import SwiftUI
 
 @MainActor
 enum AttachmentLooks {
-    static func awayLine(_ key: String, _ services: AppServices) -> String {
-        FileStatus.line(name: "", file: nil, transfer: services.syncing.fileTransfers[key]).detail
-    }
-
     static func follow(_ services: AppServices, in view: CueTextView) -> Task<Void, Never> {
+        let (wanted, want) = AsyncStream<String>.makeStream()
         view.fileIcon = { Icon.file(named: $0).platformImage }
         view.fileStatus = { [services] key, name, file in FileStatus.line(name: name, file: file, transfer: services.syncing.fileTransfers[key]) }
+        view.thumb = { [thumbs = services.thumbs] key in thumbs[key].map { ($0.image, $0.size) } }
+        view.wantsOriginal = { want.yield($0) }
         return Task { [weak view] in
-            for await _ in Observations({ services.syncing.fileTransfers }) { view?.refreshAttachments() }
+            let redraws = Task {
+                for await _ in Observations({ (services.syncing.fileTransfers, services.thumbs.latest) }) { view?.refreshAttachments() }
+            }
+            var fetches: [String: Task<Void, Never>] = [:]
+            for await key in wanted where fetches[key] == nil {
+                fetches[key] = Task {
+                    if (try? await services.original(key, .visible)) != nil { view?.refreshAttachments() }
+                    fetches[key] = nil
+                }
+            }
+            redraws.cancel()
+            fetches.values.forEach { $0.cancel() }
         }
+    }
+
+    static func picture(_ key: String, pixels: Int = 1200, _ services: AppServices) async -> CGImage? {
+        if let file = services.store.files.fileURL(for: key), let image = await decode(file, pixels: pixels) { return image }
+        return services.thumbs[key]?.image
+    }
+
+    @concurrent fileprivate static func decode(_ file: URL, pixels: Int) async -> CGImage? {
+        if AttachmentKey.isImage(file.lastPathComponent) { return Thumbnails.image(at: file, maxPixel: pixels) }
+        return await Thumbnails.system(at: file, fitting: CGSize(width: pixels, height: pixels), scale: 2, icons: false)
     }
 }
 
 extension Workspace {
-    func fetchFile(_ key: String) { attempt { _ = try await self.services.syncing.fetchFile(key) } }
-
     func openAttachment(_ file: DraftFile, among files: [DraftFile] = [], group: String, with opener: PreviewOpener?) {
-        let store = services.store.files, files = files.isEmpty ? [file] : files
-        guard store.fileURL(for: file.key) != nil else { return fetchFile(file.key) }
-        let batch = files.filter { $0 == file || store.fileURL(for: $0.key) != nil }.compactMap(PreviewItem.init(attachment:))
+        let batch = (files.isEmpty ? [file] : files).compactMap(PreviewItem.init(attachment:))
         guard let opened = batch.first(where: { $0.key == file.key }) else { return }
         let opening = PreviewOpening(preview: opened, batch: batch, group: group)
         if let opener { return opener(opening) }
@@ -34,45 +52,129 @@ extension Workspace {
     }
 }
 
-enum AttachmentPlace: Equatable {
-    case unchecked
-    case here(URL)
-    case away
-
-    func file(_ key: String, in files: AttachmentFiles) -> URL? {
-        switch self {
-        case .here(let url): url
-        case .away: nil
-        case .unchecked: files.fileURL(for: key)
-        }
-    }
-
-    var isAway: Bool { self == .away }
-}
-
 extension View {
-    func observingArrival(of key: String, in services: AppServices, into place: Binding<AttachmentPlace>) -> some View {
-        modifier(Arrival(key: key, services: services, place: place))
+    /// 画着一份附件的地方（懒加载的列表里是快滚到时）都经这里要原件：到了写进 `file`，滑走就不要了。`urgency` 为 nil 是小图已够清楚，不取。
+    /// 没取成的停着，等失败划掉（他点了再试、又同步上了）再要一次。
+    func original(of key: String, _ urgency: FileUrgency? = .visible, into file: Binding<URL?>) -> some View {
+        modifier(Original(key: key, urgency: urgency, file: file))
+    }
+
+    func picture(of key: String, pixels: Int, covered: Bool, into image: Binding<CGImage?>) -> some View {
+        modifier(PictureLoader(key: key, pixels: pixels, covered: covered, image: image))
     }
 }
 
-private struct Arrival: ViewModifier {
+private struct Original: ViewModifier {
     let key: String
-    let services: AppServices
-    @Binding var place: AttachmentPlace
+    let urgency: FileUrgency?
+    @Binding var file: URL?
+    @Environment(AppServices.self) private var services
+    @State private var asked: String?
 
-    private struct Run: Equatable {
+    private struct Ask: Equatable {
         let key: String
-        let moving: Bool
+        let urgency: FileUrgency?
+        let failed: Bool
     }
 
     func body(content: Content) -> some View {
-        content.task(id: Run(key: key, moving: services.syncing.fileTransfers[key] != nil)) {
-            place = await Self.place(of: key, in: services.store.files)
+        let failed = if case .failed = services.syncing.fileTransfers[key] { true } else { false }
+        content.task(id: Ask(key: key, urgency: urgency, failed: failed)) {
+            if let asked, asked != key { file = nil }
+            asked = key
+            guard let urgency, !failed, let url = try? await services.original(key, urgency), !Task.isCancelled else { return }
+            file = url
+        }
+    }
+}
+
+private struct PictureLoader: ViewModifier {
+    let key: String
+    let pixels: Int
+    let covered: Bool
+    @Binding var image: CGImage?
+    @State private var file: URL?
+
+    private struct Request: Equatable {
+        let file: URL?
+        let pixels: Int
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .original(of: key, covered ? nil : .visible, into: $file)
+            .task(id: Request(file: file, pixels: pixels)) {
+                guard let file else { return image = nil }
+                let decoded = await AttachmentLooks.decode(file, pixels: pixels)
+                guard !Task.isCancelled else { return }
+                withAnimation(Motion.fade) { image = decoded }
+            }
+            .debugSettling(file != nil && image == nil)
+    }
+}
+
+/// 同一个画面的两层：小图垫在下面，清楚的那张在原位淡进来。两层照同一个比例排，变清晰时不移位；有透明的不垫着，不然边上透出模糊的一圈。
+struct Sharpening: View {
+    let thumb: CGImage?
+    let sharp: CGImage?
+    let aspect: CGFloat?
+    let mode: ContentMode
+
+    var body: some View {
+        ZStack {
+            if let thumb, sharp == nil || thumb.isOpaque { layer(thumb) }
+            if let sharp { layer(sharp) }
         }
     }
 
-    @concurrent private static func place(of key: String, in files: AttachmentFiles) async -> AttachmentPlace {
-        files.fileURL(for: key).map(AttachmentPlace.here) ?? .away
+    private func layer(_ image: CGImage) -> some View {
+        Image(decorative: image, scale: 1).resizable().interpolation(.high).aspectRatio(aspect, contentMode: mode).transition(.opacity)
+    }
+}
+
+private extension CGImage {
+    var isOpaque: Bool { [.none, .noneSkipFirst, .noneSkipLast].contains(alphaInfo) }
+}
+
+struct MediaMark: View {
+    enum Size { case corner, page }
+
+    let key: String
+    let kind: PreviewKind?
+    var size = Size.corner
+    @Environment(AppServices.self) private var services
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let transfer = services.syncing.fileTransfers[key]
+        ZStack {
+            if let icon = icon(transfer) {
+                Image(icon).font(size == .corner ? Glyph.small : Glyph.large).foregroundStyle(palette.onMedia)
+                    .contentTransition(.opacity)
+                    .padding(size == .corner ? Spacing.item : Spacing.block)
+                    .overlay {
+                        if case .downloading(let fraction) = transfer {
+                            Circle().inset(by: 2.5).trim(from: 0, to: max(fraction, Self.started))
+                                .stroke(palette.onMedia, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
+                                .transition(.opacity)
+                        }
+                    }
+                    .background(palette.mediaScrim, in: .circle)
+                    .transition(.opacity)
+            }
+        }
+        .animation(Motion.fade, value: transfer)
+    }
+
+    private static let started = 0.04
+
+    private func icon(_ transfer: FileTransfer?) -> Icon? {
+        switch transfer {
+        case .downloading: kind == .video ? .play : .toLatest
+        case .offline: .syncOff
+        case .failed: .retry
+        case .uploading, nil: kind == .video && size == .corner ? .play : nil
+        }
     }
 }

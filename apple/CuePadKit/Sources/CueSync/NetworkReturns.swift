@@ -9,7 +9,10 @@ public enum NetworkReturns {
   /// 有没有网（路径可用）：订阅时先给此刻的，之后每次路径更新给一次（值可能与上次相同）
   public static func online() -> AsyncStream<Bool> { monitor.online.stream() }
 
-  static var isMetered: Bool { monitor.metered.load(ordering: .relaxed) }
+  /// 此刻的网络用起来贵不贵：`metered` 是蜂窝与个人热点，`constrained` 是系统的省流量模式（哪种网络都可能开）。
+  enum Cost: Int { case free, metered, constrained }
+
+  static var cost: Cost { Cost(rawValue: monitor.cost.load(ordering: .relaxed)) ?? .free }
 
   static var isOnline: Bool { monitor.isOnline }
 
@@ -27,7 +30,7 @@ public enum NetworkReturns {
   private final class Monitor: Sendable {
     let returns = Broadcast<Void>(bufferingPolicy: .bufferingNewest(1))
     let online = Broadcast<Bool>(latest: true, bufferingPolicy: .bufferingNewest(1))
-    let metered = Atomic(false)
+    let cost = Atomic(Cost.free.rawValue)
     let cut = Atomic(false)
     private let satisfied = Atomic(true)
     private let path = NWPathMonitor()
@@ -36,7 +39,8 @@ public enum NetworkReturns {
 
     init() {
       path.pathUpdateHandler = { update in
-        self.metered.store(update.isExpensive || update.isConstrained, ordering: .relaxed)
+        let cost: Cost = update.isConstrained ? .constrained : update.isExpensive ? .metered : .free
+        self.cost.store(cost.rawValue, ordering: .relaxed)
         self.satisfied.store(update.status == .satisfied, ordering: .relaxed)
         self.publish()
         let first = !self.started.exchange(true, ordering: .relaxed)

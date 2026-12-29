@@ -45,6 +45,7 @@ private struct PreviewPager: View {
     @Environment(\.closePanel) private var close
     @State private var insets = EdgeInsets()
     @State private var finds = PreviewFinds()
+    @State private var arrived: [UUID: URL] = [:]
 
     private var batch: [PreviewItem] { opening.batch }
     private var index: Int { opening.index(of: current) }
@@ -86,10 +87,10 @@ private struct PreviewPager: View {
                 // 头一份拖过头回弹时，隔壁那页正好重建，系统当成换了一页，把位置归零，剩下的回弹停在两份中间
                 ZStack {
                     // 分页铺满整屏、页里拿不到安全区：栏占的边在这里给回去，会滚的页再自己铺到栏后面（`previewInsets`）
-                    PreviewContent(preview: page, file: file(of: page), active: page.id == current).safeAreaPadding(insets)
+                    PreviewContent(preview: page, file: Binding { file(of: page) } set: { arrived[page.id] = $0 }, active: page.id == current).safeAreaPadding(insets)
                 }
                 .tag(page.id)
-                .environment(\.previewLook, PreviewLook(sources: sources, key: PreviewZoomKey(group: opening.group, preview: page.id)))
+                .environment(\.previewLook, PreviewLook(sources: sources, key: PreviewZoomKey(group: opening.group, preview: page.id), thumb: services.thumbs[page.key]))
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))
@@ -120,7 +121,7 @@ private struct PreviewPager: View {
     private var findable: URL? { preview.kind == .pdf ? file(of: preview) : nil }
 
     private func file(of preview: PreviewItem) -> URL? {
-        services.store.files.fileURL(for: preview.key)
+        arrived[preview.id] ?? services.store.files.fileURL(for: preview.key)
     }
 }
 

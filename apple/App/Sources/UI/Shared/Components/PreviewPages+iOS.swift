@@ -174,8 +174,7 @@ struct PreviewStill: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: file) {
             look = await DeliverableLooks.load(
-                preview, file: file, box: LookBox(width: Int(Self.side * scale), height: Int(Self.side * scale), fills: false), scale: scale,
-                caches: services.store.files.caches)
+                preview, file: file, box: LookBox(width: Int(Self.side * scale), height: Int(Self.side * scale), fills: false), scale: scale, services)
         }
         .quickLookPreview($inspecting)
     }

@@ -105,8 +105,10 @@ extension CueStore {
   }
 
   package func pendingAttachments() throws -> [String] {
-    try pendingSaves(.attachments, where: "1").map(\.id)
+    try pendingSaves(.attachments, where: "1").map(\.id).reversed()
   }
+
+  package func latestAttachment() throws -> String? { try newest(.attachments) }
 
   package func attachments() throws -> [Attachment] { try select(Attachment.self) }
 
