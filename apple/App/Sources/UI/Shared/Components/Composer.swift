@@ -33,6 +33,7 @@ struct Composer<Header: View, Tools: View, Send: View>: View {
     @Environment(\.sendFlight) private var flight
     /// 跟着焦点、带动画：UIKit 文字区拿到焦点时的那次更新不带动画，直接读焦点时展开会一帧跳到位
     @State private var focused = false
+    @State private var openHeight: CGFloat = 0
     @State var source: ComposerSource?
     @State var previewing: Outbox?
     @State private var highlighted = 0
@@ -102,7 +103,12 @@ struct Composer<Header: View, Tools: View, Send: View>: View {
     var body: some View {
         field
         .animation(Motion.glide, value: shrunk)
-        .preference(key: ReplyShrunk.self, value: shrunk)
+        .background {
+            GeometryReader { box in
+                Color.clear.preference(key: ReplyShrinkage.self, value: shrunk ? max(0, openHeight - box.size.height) : 0)
+                    .onChange(of: shrunk ? nil : box.size.height, initial: true) { _, open in if let open { openHeight = open } }
+            }
+        }
         .onChange(of: focus.wrappedValue, initial: true) { _, now in
             // 一直展开时焦点不改形状，不起动画：Mac 会话页打开即聚焦，白跑的一段动画每帧都要 AppKit 重算整窗的跟踪区
             if form == .open { focused = now } else { withAnimation(Motion.glide) { focused = now } }
