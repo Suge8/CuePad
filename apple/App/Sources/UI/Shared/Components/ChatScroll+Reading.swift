@@ -57,8 +57,8 @@ extension ChatScroll {
         if next != follow.wrappedValue { follow.wrappedValue = next }
         land()
         if eased {
-            // 从头看时系统不贴底，上面的图、折叠一帧帧变高变矮：头一行每一帧都放回顶上
-            if following, !follows, place.start != nil { lift.follow(to: place.newest, glides: false) }
+            // 从头看时系统不贴底：栏跟着旁边那一块变宽变窄、上面的折叠开合，头一行都放回顶上
+            if following, !follows, sliding == nil, place.start != nil { lift.follow(to: place.newest, glides: false) }
             // 它挪的时候管不管位置，看那一刻满没满一屏、贴没贴着底，又没有回报：到头了核对一次
             return settle(reader, after: Motion.Glide.duration)
         }

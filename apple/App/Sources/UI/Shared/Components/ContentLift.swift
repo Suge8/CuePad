@@ -22,6 +22,10 @@ import SwiftUI
         guard let shown else { return }
         let y = max(0, y) - top, drawn = window.map { ($0.presentation() ?? $0).bounds.minY }, told = mark.told
         let driven = window?.animationKeys()?.contains { $0.hasPrefix("bounds") } ?? false
+        #if os(macOS)
+        // 已经在那里的不用挪，先前等着文档长高再挪的那次（`owe`）也不算了
+        owed = nil
+        #endif
         if abs(shown.minY - y) > 0.5 { stand(at: y) }
         // Mac 上刚打开、第一帧还没画时没有层：位置照放，屏上还没有画着的可滑
         guard let drawn else { return }
