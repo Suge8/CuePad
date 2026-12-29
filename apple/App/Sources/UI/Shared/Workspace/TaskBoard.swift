@@ -125,15 +125,6 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         }
     }
 
-    func draggables(_ column: Column) -> [(flight: Flight, card: DraggedCard)] {
-        switch column {
-        case .todo: todo.map { ($0.flight, .task($0.id)) }
-        case .advancing: advancing.map { ($0.id, .task($0.item.id)) }
-        case .waiting: held.map { ($0.id, .task($0.item.id)) }
-        case .done: []
-        }
-    }
-
     /// 做完那一列数的是今天做完几件，与浪上今天那一格同一个数：早做完、置顶留在列里的（`done`）算在它做完的那天，今天做完又归档了的也还算。
     func count(_ column: Column) -> Int {
         switch column {

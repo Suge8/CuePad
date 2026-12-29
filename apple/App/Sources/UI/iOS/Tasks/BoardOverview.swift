@@ -38,8 +38,8 @@ struct BoardOverview: View {
                         }
                         if !lines.isEmpty { running(lines, shown: shown) }
                         HStack(spacing: Spacing.item) {
-                            BoardTile(column: .todo, board: board, face: face)
-                            BoardTile(column: .done, board: board, face: face)
+                            BoardTile(column: .todo, board: board)
+                            BoardTile(column: .done, board: board)
                         }
                         .padding(.horizontal, Self.margin)
                     }
@@ -49,10 +49,9 @@ struct BoardOverview: View {
                     .frame(maxWidth: Self.widest).frame(maxWidth: .infinity)
                 }
             }
+            .boardLane(.advancing)
             .scrollBounceBehavior(.basedOnSize)
             .scrollIndicators(.never)
-            .boardLane(.advancing)
-            .boardLift(board.draggables(.advancing) + board.draggables(.waiting), on: board, face: face)
             .boardStage()
         }
         .animation(Motion.nudge, value: whole - rows)
@@ -84,14 +83,7 @@ struct BoardOverview: View {
             .padding(.horizontal, -BoardLine.bleed)
         }
         .padding(.horizontal, Self.margin + Spacing.tight)
-        .boardArea(.advancing, on: board, face: face)
-    }
-
-    private func face(_ flight: TaskBoard.Flight) -> AnyView? {
-        if let work = board.advancing.first(where: { $0.id == flight }) {
-            return AnyView(BoardTaskCard(item: work.item, look: .line, opened: .constant(nil)).paper())
-        }
-        return board.held.first { $0.id == flight }.map { AnyView(BoardWaitCard(held: $0, great: true)) }
+        .boardArea(.advancing, on: board)
     }
 }
 
@@ -143,11 +135,11 @@ private struct WaitShelf: View {
             }
             .scrollTargetLayout()
         }
+        .boardLane(.waiting)
         .safeAreaPadding(.horizontal, BoardOverview.margin)
         .scrollTargetBehavior(.viewAligned)
         .scrollIndicators(.never)
         .scrollClipDisabled()
-        .boardLane(.waiting)
         .frame(height: height)
     }
 }
@@ -156,7 +148,6 @@ private struct WaitShelf: View {
 private struct BoardTile: View {
     let column: TaskBoard.Column
     let board: TaskBoard
-    let face: (TaskBoard.Flight) -> AnyView?
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @Environment(\.boardMoves) private var moves
@@ -177,7 +168,7 @@ private struct BoardTile: View {
         .buttonStyle(PressStyle(.card))
         .accessibilityLabel(title).accessibilityValue("\(count)")
         .animation(Motion.fade, value: moves?.over == column)
-        .boardArea(column, on: board, face: face)
+        .boardArea(column, on: board)
     }
 
     @ViewBuilder private func picture(_ size: CGSize) -> some View {
