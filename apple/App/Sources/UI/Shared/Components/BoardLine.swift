@@ -50,7 +50,7 @@ struct BoardLine: View {
 
     private var stacks: Bool { typeSize.isAccessibilitySize }
 
-    private var vitals: some View { BoardVitals(meter: pulse.fullContext, clock: stacks ? pulse.roomyClock : pulse.shown?.clock).font(Typography.doingName) }
+    private var vitals: some View { BoardVitals(meter: pulse.fullContext, clock: pulse.clock(beside: stacks ? project : nil)).font(Typography.doingName) }
 
     @ViewBuilder private var tag: some View {
         if let project { BoardProjectTag(project: project, font: Typography.doingName, edge: stacks ? .leading : .trailing) }

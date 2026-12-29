@@ -67,24 +67,25 @@ import SwiftUI
 
     /// 画好的图标，一列里同一家、同一种状态的共用
     private(set) var marks: [Mark: CGImage] = [:]
+    @ObservationIgnored private var asked: Set<Mark> = []
 
-    func render(_ mark: Mark) async throws {
+    /// 一种只画一次：几行同时要的，后来的等先来的那一次画好；要它的那一行走了也照画完，留给别的行
+    func want(_ mark: Mark) {
+        guard asked.insert(mark).inserted else { return }
+        Task { try? await render(mark) }
+    }
+
+    private func render(_ mark: Mark) async throws {
         let pipeline = await icon.value
-        guard marks[mark] == nil else { return }
         let width = mark.side * mark.columns, height = mark.side * mark.rows
         let stencil = Self.stencil(mark), sheet = device.makeBuffer(length: width * height * 4, options: .storageModeShared)!
         var uniforms = MarkUniforms(
             side: UInt32(mark.side), columns: UInt32(mark.columns), frames: UInt32(mark.columns * mark.rows), scale: mark.scale, rough: mark.rough ? 1.5 : 0.85)
-        try await GPUWork.untilDrawn {
-            let commands = queue.makeCommandBuffer()!, encoder = commands.makeComputeCommandEncoder()!
-            encoder.setComputePipelineState(pipeline)
+        try await queue.compute(pipeline, width: width, height: height) { encoder in
             encoder.setBytes(&uniforms, length: MemoryLayout<MarkUniforms>.stride, index: 0)
             encoder.setBuffer(sheet, offset: 0, index: 1)
             encoder.setBuffer(device.makeBuffer(bytes: stencil, length: stencil.count)!, offset: 0, index: 2)
             encoder.setBytes(mark.ramp, length: mark.ramp.count * MemoryLayout<SIMD4<Float>>.stride, index: 3)
-            encoder.dispatchThreads(MTLSize(width: width, height: height, depth: 1), threadsPerThreadgroup: MTLSize(width: 16, height: 16, depth: 1))
-            encoder.endEncoding()
-            try await commands.finish()
         }
         marks[mark] = sheet.image(width: width, height: height)
     }
@@ -93,16 +94,11 @@ import SwiftUI
         let pipeline = await hills.value
         let sheet = device.makeBuffer(length: job.width * job.height * 4, options: .storageModeShared)!
         var uniforms = HillsUniforms(width: UInt32(job.width), height: UInt32(job.height), count: UInt32(job.crest.count), grain: job.grain, deep: job.deep)
-        try await GPUWork.untilDrawn {
-            let commands = queue.makeCommandBuffer()!, encoder = commands.makeComputeCommandEncoder()!
-            encoder.setComputePipelineState(pipeline)
+        try await queue.compute(pipeline, width: job.width, height: job.height) { encoder in
             encoder.setBytes(&uniforms, length: MemoryLayout<HillsUniforms>.stride, index: 0)
             encoder.setBuffer(sheet, offset: 0, index: 1)
             encoder.setBytes(job.crest, length: job.crest.count * MemoryLayout<SIMD2<Float>>.stride, index: 2)
             encoder.setBytes(job.ramp, length: job.ramp.count * MemoryLayout<SIMD4<Float>>.stride, index: 3)
-            encoder.dispatchThreads(MTLSize(width: job.width, height: job.height, depth: 1), threadsPerThreadgroup: MTLSize(width: 16, height: 16, depth: 1))
-            encoder.endEncoding()
-            try await commands.finish()
         }
         return sheet.image(width: job.width, height: job.height)
     }

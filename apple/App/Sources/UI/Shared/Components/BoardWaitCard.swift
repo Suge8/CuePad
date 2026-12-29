@@ -76,7 +76,7 @@ struct BoardWaitCard: View {
     #endif
 }
 
-/// 够宽时右边一列对齐：上面是哪家 Agent、等了多久，下面是哪个项目，左边的字到它跟前换行；
+/// 够宽时右边一列对齐：上面是哪家 Agent、等了多久，下面是哪个项目，写在问的那句的末行右头；
 /// 窄了（iPad 并排的几列）标题会被挤得只剩几个字，时间与项目落到最底下一行。
 private struct BoardWaitFace: View {
     let held: TaskBoard.Held
@@ -109,10 +109,7 @@ private struct BoardWaitFace: View {
             }
             ForEach(Array(held.asks.enumerated()), id: \.element.id) { index, ask in
                 if index == 0 {
-                    HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-                        BoardWaitAsk(ask: ask)
-                        if beside, let project { BoardProjectTag(project: project, edge: .trailing).fixedSize() }
-                    }
+                    BoardWaitAsk(ask: ask, project: beside ? project : nil)
                 } else {
                     BoardRule()
                     BoardLink(to: ask.session, role: .part) { BoardWaitAsk(ask: ask) }
@@ -145,14 +142,17 @@ private struct BoardWaitFace: View {
 /// 在问你的那一步：做的是其中一步时先写步骤名（正文墨，比标题小一档），下面是它问的那句。
 private struct BoardWaitAsk: View {
     let ask: TaskBoard.Held.Ask
+    var project: Project?
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.hair) {
             if let step = ask.agent.name(at: workspace.services.speech).step { BoardStep(step, ink: palette.ink) }
-            Text(line).font(TaskMetrics.caption).foregroundStyle(palette.ink2)
-                .lineLimit(Self.lines).truncationMode(.head).multilineTextAlignment(.leading)
+            BoardSigned(project: project) { tail in
+                Text("\(Text(line)) \(tail)").font(TaskMetrics.caption).foregroundStyle(palette.ink2)
+                    .lineLimit(Self.lines).truncationMode(.head).multilineTextAlignment(.leading)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
