@@ -151,8 +151,8 @@ public struct FakeRequest: Sendable {
       let calls = (message["tool_calls"] as? [[String: Any]] ?? []).compactMap { ($0["function"] as? [String: Any])?["name"] as? String }
       switch message["role"] as? String {
       case "system", "developer": system.append(text)
-      // 宿主补的说明，不算你的话：CuePad 给 Pi 会话的，OpenCode 改了指令条目时的
-      case "user" where text.hasPrefix("<cuepad>") || text.hasPrefix("<system-update>"): system.append(text)
+      // OpenCode 改了指令条目时补的，不算你的话
+      case "user" where text.hasPrefix("<system-update>"): system.append(text)
       case "user": messages.append(Message(role: .user, text: text, images: images, calls: []))
       case "assistant": messages.append(Message(role: .assistant, text: text, images: [], calls: calls))
       case "tool": messages.append(Message(role: .tool, text: text, images: images, calls: []))

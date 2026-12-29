@@ -46,11 +46,12 @@ final class PiProcess: @unchecked Sendable {
     /// - Parameter firecode: 把 FireCode 与测试配置装进临时 agent 目录（它的子代理是进程内子会话，只加载 agent 目录里的扩展、只认 `models.json` 里的模型）。
     /// - Parameter alongside: 与它共用同一个临时 agent 目录、连接目录、工作目录与假模型（同一会话的第二个进程）。
     /// - Parameter settings: 另外写进临时 agent 目录 Pi 设置（`settings.json`）的项，如压缩阈值（隔离的那几项见 `writeSettings`）。
+    /// - Parameter compat: 假模型的供应商声明自己收得下什么（`models.json` 的 `compat`），缺省什么都不声明，同自己配的网关。
     /// - Parameter model: 剧本要在 Pi 起来之前写好时（一起来就发请求的 print 模式）先建好交进来。
     init(bridgeExtension: URL = PiExtensionBundle.url, socketDirectory: URL? = nil, extraExtensions: [String] = ["ui-confirm.ts"],
          oneShotPrompt: String? = nil, firecode: Bool = false,
          alongside other: PiProcess? = nil, sessionFile: URL? = nil, env: [String: String] = [:], extraArguments: [String] = [], settings: [String: Any]? = nil,
-         model: FakeModel? = nil) async throws {
+         compat: [String: Any] = [:], model: FakeModel? = nil) async throws {
         try pinnedPi.require()
         let (exit, ended) = AsyncStream<Void>.makeStream()
         process.terminationHandler = { _ in ended.finish() }
@@ -65,7 +66,7 @@ final class PiProcess: @unchecked Sendable {
             self.model = other.model
         } else {
             if let model { self.model = model } else { self.model = try await FakeModel() }
-            try Self.writeModels(self.model, into: paths.agentDirectory)
+            try Self.writeModels(self.model, compat: compat, into: paths.agentDirectory)
             try Self.writeSettings(settings ?? [:], into: paths.agentDirectory)
             self.model.onTitle { .say("\($0.model)：\($0.prompt)") }
         }
@@ -99,13 +100,13 @@ final class PiProcess: @unchecked Sendable {
     private final class Anchor {}
     static var cuepad: URL { Bundle(for: Anchor.self).bundleURL.deletingLastPathComponent().appending(path: "cuepad") }
 
-    static func writeModels(_ model: FakeModel, into agent: URL) throws {
+    static func writeModels(_ model: FakeModel, compat: [String: Any] = [:], into agent: URL) throws {
         func entry(_ id: String, reasoning: Bool = false, images: Bool = true, cost: (Double, Double)) -> [String: Any] {
             ["id": id, "name": id, "reasoning": reasoning, "input": images ? ["text", "image"] : ["text"], "contextWindow": 100_000, "maxTokens": 4096,
              "cost": ["input": cost.0, "output": cost.1, "cacheRead": 0, "cacheWrite": 0]]
         }
         let provider: [String: Any] = [
-            "baseUrl": "\(model.baseURL)/v1", "api": "openai-completions", "apiKey": "fake",
+            "baseUrl": "\(model.baseURL)/v1", "api": "openai-completions", "apiKey": "fake", "compat": compat,
             "models": [entry("echo", cost: (1, 2)), entry("echo-think", reasoning: true, cost: (3, 4)), entry("echo-b", images: false, cost: (0.1, 0.5))],
         ]
         try FileManager.default.createDirectory(at: agent, withIntermediateDirectories: true)

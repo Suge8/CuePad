@@ -5,7 +5,7 @@ import Foundation
 
 /// CuePad 托管的会话里交给 Agent 的那段说明（`text`），与它教 Agent 用的 CuePad 命令行（`command`，CuePad 包里那份的绝对路径）。
 /// 每次接上会话都交一遍：CuePad 更新后，更新前开着的会话读到的也是新的。系统提示在整段对话的最前面，改一个字后面的缓存全作废，
-/// 所以改了的只接在对话后面（Pi 的 `brief.ts`，Codex 与 OpenCode 自己就这样做）。Claude Code 与 dsh 的在起进程时放进系统提示，
+/// 所以 Codex 与 OpenCode 把改了的接在对话后面，Pi 接不了时等缓存凉了才换（`brief.ts`）。Claude Code 与 dsh 的在起进程时放进系统提示，
 /// 说明改了、缓存还热着的会话会重写一次；Grok 与 Antigravity 只在开会话时收，换不了。
 /// 只运行这个命令行里不用批准的命令（`CLI.preapproved`）时各家都替你放行（`preapproves`，Claude Code 是 `claudeRules`）。
 public struct SessionBrief: Sendable {

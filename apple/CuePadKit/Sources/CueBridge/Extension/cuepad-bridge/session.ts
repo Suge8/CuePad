@@ -23,7 +23,7 @@ export class Session {
 	readonly tracker = new StateTracker();
 	readonly lifetime = new AbortController();
 	fast: boolean;
-	/** CuePad 此刻的说明，每次连上都交来；进不进对话看 `brief.ts` */
+	/** CuePad 此刻的说明（`SessionBrief`），每次连上都交来；什么时候换上看 `brief.ts` */
 	brief = "";
 	readonly clients = new Set<net.Socket>();
 	/** 主会话最后一次模型回合开始的时间（`turn_start` 的时刻）：CuePad 据此认出歇下时这一轮的回答读到没有。
