@@ -12,7 +12,7 @@ struct ChatSteps<Key: Equatable>: View {
     let below: (() -> Void)?
     @Binding var follow: ChatFollow
     @State private var leftAt: Key?
-    @Environment(\.chatBottomInset) private var bottomInset
+    @Environment(\.replyHeight) private var replyHeight
 
     private var previous: UUID? {
         guard let above = reading.above, let at = ids.firstIndex(of: above) else { return nil }
@@ -29,7 +29,7 @@ struct ChatSteps<Key: Equatable>: View {
                     if previous != nil { button(.previous, label: ChatStep.previous.title) }
                     if down { button(.latest, label: !away ? "查看等你的" : unseen ? "回到最新，有新内容" : ChatStep.latest.title) }
                 }
-                .chatSteps(bottom: bottomInset)
+                .chatSteps(bottom: replyHeight)
                 .transition(Motion.pop)
             }
         }

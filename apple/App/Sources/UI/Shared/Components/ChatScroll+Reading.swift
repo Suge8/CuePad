@@ -44,8 +44,7 @@ extension ChatScroll {
         // 跟着最新时它还没挪完、画面又正贴着底：它带着画面一起走，这时来的只管滑，碰留白会把它停在半路（iPhone）。没贴着底的它不管，照平常放
         let carried = easing && following && stood > place.container + 1 && lift.room <= 1, rising = eased || carried ? grown : fill(grown)
         var next = follow.wrappedValue
-        // 算用户滚走的只有偏移真的挪了的那次：手指按着、甩着的期间可见区变高矮（键盘、输入框随贴底状态收起与展开）、内容边距变了，
-        // 离最新处也会越线，那不是用户滚的。算进去的话贴底状态改了回复框，回复框又改回可见区，一次排版里来回翻、永不收敛，主线程卡死
+        // 算用户滚走的只有偏移真的挪了的那次：手指按着、甩着的期间可见区变高矮（键盘）、内容边距变了（草稿、卡片变高），离最新处也会越线，那不是用户滚的
         next.scrolled(atNewest: reading.nearNewest || following, nearOldest: reading.nearOldest, byUser: scrolling && before?.place.scrolled != place.scrolled)
         let defers = following && grown > 0 && next.deferGrowth(holding: holding)
         if next != follow.wrappedValue { follow.wrappedValue = next }
