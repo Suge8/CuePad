@@ -25,8 +25,9 @@ nonisolated struct SessionWorks: Equatable, Sendable {
     init(session: UUID, _ items: [PreviewItem], in messages: [ChatMessage]) {
         self.session = session
         self.items = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
-        let ends = messages.split { $0.role == .known(.user) }.compactMap { round in round.last { $0.role == .known(.pi) } }
-        unwritten = Dictionary(grouping: items.filter(\.isUnwritten)) { item in (ends.first { $0.at >= item.createdAt } ?? ends.last)?.id }.mapValues { $0.map(Work.init) }
+        let loose = items.filter(\.isUnwritten)
+        let ends = loose.isEmpty ? [] : messages.split { $0.role == .known(.user) }.compactMap { round in round.last { $0.role == .known(.pi) } }
+        unwritten = Dictionary(grouping: loose) { item in (ends.first { $0.at >= item.createdAt } ?? ends.last)?.id }.mapValues { $0.map(Work.init) }
     }
 
     func written(_ references: [WorkReference], in spoken: UUID) -> [Work] {
