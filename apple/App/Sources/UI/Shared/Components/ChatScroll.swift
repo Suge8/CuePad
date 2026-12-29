@@ -27,6 +27,7 @@ struct ChatScroll<Content: View>: View {
     let reading: ChatReading
     @ViewBuilder let content: Content
     @Environment(\.chatBottomInset) var bottomInset
+    @Environment(\.replyHeight) private var replyHeight
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.legibilityWeight) private var typeWeight
     @State var anchor = ChatAnchor()
@@ -70,7 +71,7 @@ struct ChatScroll<Content: View>: View {
                     #else
                     .contentMargins(.horizontal, -margin(proxy.size.width), for: .scrollIndicators)
                     .contentMargins(.top, -ChatLayout.edge, for: .scrollIndicators)
-                    .contentMargins(.bottom, bottomInset - ChatLayout.edge, for: .scrollIndicators)
+                    .contentMargins(.bottom, replyHeight - ChatLayout.edge, for: .scrollIndicators)
                     #endif
                     .onScrollPhaseChange { _, phase in
                         // 带动画的滚动只有系统的（点状态栏回顶、旁白翻页），也是他要滚的。惯性不算他又动了手：走着时上面补排一段，系统会"停、惯性"来回报好几遍
@@ -113,7 +114,7 @@ struct ChatScroll<Content: View>: View {
                         }
                     }
                     #if os(iOS)
-                    .passageBar(bottom: bottomInset)
+                    .passageBar(bottom: replyHeight)
                     #endif
             }
         }
