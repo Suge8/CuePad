@@ -1,9 +1,9 @@
 {
-  "pi": {"version": "1.7.0", "npm": "@earendil-works/pi-coding-agent", "with": {"pi-firecode": "1.18.0"}, "tools": {"typescript": "7.0.2", "@types/node": "22.19.19"}},
+  "pi": {"version": "1.12.0", "npm": "@earendil-works/pi-coding-agent", "with": {"pi-firecode": "1.21.0"}, "tools": {"typescript": "7.0.2", "@types/node": "22.19.19"}},
   "claude": {"version": "2.1.358", "npm": "@anthropic-ai/claude-code"},
-  "codex": {"version": "0.172.0", "npm": "@openai/codex"},
+  "codex": {"version": "0.180.0", "npm": "@openai/codex"},
   "grok": {"version": "1.0.122", "npm": "@xai-official/grok"},
   "dsh": {"version": "0.4.0-rc.1", "npm": "@deepseek-ai/dsh"},
-  "opencode": {"version": "2.4.1", "npm": "@opencode/cli"},
+  "opencode": {"version": "2.6.7", "npm": "@opencode/cli"},
   "bun": {"version": "1.4.4", "npm": "bun", "tools": {"typescript": "7.0.2", "bun-types": "1.4.4", "@types/node": "22.19.19"}, "held": "中转服务器上的不低于这一版（relay/README.md），随服务器抬"}
 }
