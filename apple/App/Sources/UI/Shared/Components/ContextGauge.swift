@@ -106,19 +106,11 @@ struct ContextArc: View {
 
     private var line: CGFloat { side * 0.2 }
 
-    private var ink: Color {
-        switch meter.level {
-        case .critical: palette.failure
-        case .tight: palette.ink
-        case .roomy: palette.ink2
-        }
-    }
-
     var body: some View {
         let round = StrokeStyle(lineWidth: line, lineCap: .round)
         ZStack {
             arc(0, 1).stroke(palette.track, style: round)
-            arc(0, max(meter.fraction, Self.least)).stroke(ink, style: round)
+            arc(0, max(meter.fraction, Self.least)).stroke(meter.level.ink(palette), style: round)
         }
         .offset(y: side * 0.06)
         .frame(width: side, height: side)

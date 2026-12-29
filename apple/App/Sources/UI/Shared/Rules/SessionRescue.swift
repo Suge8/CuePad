@@ -7,7 +7,7 @@ nonisolated enum SessionRescue: Hashable {
     static func of(_ session: SessionState) -> Self? {
         if let url = session.usageURL { return .usage(url) }
         if session.canRetry { return .retry }
-        if session.context.flatMap(ContextMeter.init)?.suggestsCompact == true { return .compact }
+        if session.notableContext?.suggestsCompact == true { return .compact }
         return nil
     }
 }
