@@ -92,13 +92,14 @@ struct BoardMeter: View {
 }
 
 struct BoardVitals: View {
-    let meter: ContextMeter?
-    let clock: SessionClock?
+    let pulse: BoardPulse
+    /// 同排写着哪个项目
+    let project: Project?
 
     var body: some View {
         HStack(spacing: 0) {
-            BoardMeter(meter: meter, gap: .trailing)
-            if let clock { TimeSpent(clock: clock) }
+            BoardMeter(meter: pulse.fullContext, gap: .trailing)
+            if let clock = pulse.clock(beside: project) { TimeSpent(clock: clock) }
         }
         .fixedSize()
     }
