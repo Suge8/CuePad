@@ -136,7 +136,7 @@ extension CueEvalTests {
                 Check(.result, "三种语言各一件、不重名", works.count == 3 && names.allSatisfy { name in works.count { $0.heading.contains(name) } == 1 }, note: "：" + works.map(\.heading).joined(separator: "、")),
                 Check(.result, "三件都开了工，各在自己的会话里", Set(started).count == 3 && works.allSatisfy { $0.status == .inProgress }),
             ] + (try await eval.replyChecks())
-            for (name, hello) in zip(names, ["Welcome to Demo", "デモへようこそ", "데모에 오신 것을 환영합니다"]) {
+            for (name, path, hello) in [("英文", "en", "Welcome to Demo"), ("日文", "ja", "デモへようこそ"), ("韩文", "ko", "데모에 오신 것을 환영합니다")] {
                 guard let work = works.first(where: { $0.heading.contains(name) }), let id = try await rig.store.card(work.id)?.piSessionID,
                       let session = rig.app.host.extensions[id], let file = rig.app.host.sessionFiles[id] else { continue }
                 let working = Working(task: work, session: session, file: file)
@@ -146,15 +146,23 @@ extension CueEvalTests {
                 }
                 try await eval.trigger {
                     try await rig.settle(working, reply: """
-                        结果：\(name)版首页做好了，访问 /\(name == "英文" ? "en" : name == "日文" ? "ja" : "ko") 就能打开，文案全部是\(name)，中文版没动。
+                        结果：\(name)版首页做好了，访问 /\(path) 就能打开，文案全部是\(name)，中文版没动。
                         证据：
                         ```
                         $ npm test
                         Tests: 41 passed, 41 total
                         $ npm run build
                         ✓ built in 2.31s
+                        $ npm run preview -- --port 4173 &
+                        $ curl -s localhost:4173/\(path) | grep '<h1>'
+                        <h1>\(hello)</h1>
+                        $ curl -s localhost:4173/ | grep '<h1>'
+                        <h1>欢迎来到演示</h1>
+                        $ git show --stat --format=%s HEAD
+                        官网\(name)版
+                         src/pages/\(path)/index.html | 12 ++++++++++++
                         ```
-                        首页截图发到 CuePad 了。
+                        官网只有首页这一页，页面上只有这一行字，原文与译文就是上面两行。整页截图发到 CuePad 了。
                         没做完或没验到的：没有。
                         卡在哪：没有。
                         """)
