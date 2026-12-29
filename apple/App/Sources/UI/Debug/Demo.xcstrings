@@ -3799,6 +3799,22 @@
         }
       }
     },
+    "已完成页按天分组后，旧的按项目分组还要保留一个切换吗？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With the Done page grouped by day, should there still be a switch back to grouping by project?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已完成页按天分组后，旧的按项目分组还要保留一个切换吗？"
+          }
+        }
+      }
+    },
     "已补完 README 的同步一节" : {
       "localizations" : {
         "en" : {
@@ -6679,6 +6695,22 @@
         }
       }
     },
+    "登录回调的超时修好了：重试时沿用同一个令牌，三个用例都过了。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixed the login callback timeout: retries now reuse the same token, and all three cases pass."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录回调的超时修好了：重试时沿用同一个令牌，三个用例都过了。"
+          }
+        }
+      }
+    },
     "登录回调超时" : {
       "localizations" : {
         "en" : {
@@ -9395,6 +9427,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "预发核对发言顺序"
+          }
+        }
+      }
+    },
+    "额度用完了，明早 9 点恢复" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Out of quota until 9 AM tomorrow"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "额度用完了，明早 9 点恢复"
           }
         }
       }

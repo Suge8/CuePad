@@ -24,7 +24,8 @@ final class WaveSea {
     static let shared = WaveSea()
 
     /// 在动的那几张；空了就不再画。画着时进程占着约 80 MB 显卡命令内存（驱动的固定开销，与画多大、几帧无关），停了才还
-    private var riding: Set<WaveView.Host> = []
+    /// 只记着，不攥着：窗口关掉时它们跟着页一起走，不等谁来注销
+    private let riding = NSHashTable<WaveView.Host>.weakObjects()
     private var timer: Timer?
     /// 所有浪同一个钟，停着时不走：接着动时从停下的样子起
     private var clock = 0.0
@@ -56,15 +57,19 @@ final class WaveSea {
     }
 
     func ride(_ host: WaveView.Host, _ rides: Bool) {
-        if rides { riding.insert(host) } else { riding.remove(host) }
-        guard riding.isEmpty != (timer == nil) else { return }
-        timer?.invalidate()
-        timer = nil
-        guard !riding.isEmpty else { return sheets = [] }
+        if rides { riding.add(host) } else { riding.remove(host) }
+        guard !riding.allObjects.isEmpty else { return rest() }
+        guard timer == nil else { return }
         let timer = Timer(timeInterval: Self.frame, repeats: true) { _ in MainActor.assumeIsolated { WaveSea.shared.tick() } }
         timer.tolerance = Self.frame / 5
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
+    }
+
+    private func rest() {
+        timer?.invalidate()
+        timer = nil
+        sheets = []
     }
 
     /// 停着的一张：单独画一次
@@ -83,14 +88,16 @@ final class WaveSea {
         guard UIApplication.shared.applicationState != .background else { return }
         #endif
         clock += Self.frame
-        let hosts = riding.filter { $0.size != nil }
+        let live = riding.allObjects
+        guard !live.isEmpty else { return rest() }
+        let hosts = live.filter { $0.size != nil }
         guard !hosts.isEmpty else { return }
         let width = hosts.map { $0.size!.width }.max()!, height = hosts.reduce(0) { $0 + $1.size!.height }
         if sheets.first?.holds(width, height) != true { sheets = (0..<3).map { _ in Sheet(width: width, height: height) } }
         // 三张都还在屏上：这一帧跳过
         guard let sheet = sheets.first(where: { !$0.surface.isInUse }) else { return }
         // 没画成的一帧不放上去，下一帧接着画
-        Task { try? await draw(Array(hosts), on: sheet) }
+        Task { try? await draw(hosts, on: sheet) }
     }
 
     private func draw(_ hosts: [WaveView.Host], on sheet: Sheet) async throws {
