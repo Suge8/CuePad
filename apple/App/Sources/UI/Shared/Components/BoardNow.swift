@@ -92,12 +92,13 @@ struct BoardMeter: View {
 }
 
 struct BoardVitals: View {
-    let pulse: BoardPulse
+    let meter: ContextMeter?
+    let clock: SessionClock?
 
     var body: some View {
         HStack(spacing: 0) {
-            BoardMeter(meter: pulse.session?.notableContext, gap: .trailing)
-            if let clock = pulse.shown?.clock { TimeSpent(clock: clock) }
+            BoardMeter(meter: meter, gap: .trailing)
+            if let clock { TimeSpent(clock: clock) }
         }
         .fixedSize()
     }

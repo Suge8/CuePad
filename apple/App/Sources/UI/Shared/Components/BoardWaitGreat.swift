@@ -7,6 +7,8 @@ import SwiftUI
 struct BoardWaitGreat: View {
     let ask: TaskBoard.Held.Ask
     let since: Date
+    let project: Project?
+    @State private var tag: CGFloat = 0
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @Environment(\.skyPage) private var sky
@@ -58,16 +60,33 @@ struct BoardWaitGreat: View {
             .lineLimit(1)
             line(ask.session.awaited?.line ?? Dotted(shown.label, shown.undelivered?.text).visible)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            if stacks, let named { projectTag(named).frame(maxWidth: .infinity, alignment: .trailing) }
         }
         .padding(.vertical, Spacing.panel)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
+    /// 天上举着的那一摞不写项目
+    private var named: Project? { sky ? nil : project }
+
+    private func projectTag(_ project: Project) -> some View { BoardProjectTag(project: project, font: Typography.secondary, edge: .trailing).fixedSize() }
+
+    /// 项目写在末行的右头。句尾接一块看不见的、和它一样宽的空：只有末行给它让开，别的行照样排满；截开头时这块空也留得住。
+    private func signed(_ text: String, font: Font) -> some View {
+        let beside = typeSize.isAccessibilitySize ? nil : named, words = Text(unwidowed: text)
+        return (beside == nil ? words : Text("\(words) \(Text(Image(size: CGSize(width: tag, height: 1)) { _ in }))"))
+            .font(font)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .trailingLastTextBaseline) {
+                if let beside { projectTag(beside).onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tag = $0 } }
+            }
+    }
+
     /// 一句话有多长就写多大：放得下写最大的一档，不然退一档；最小的一档还放不下时截末行的开头（要你定什么多半在句尾）。
     private func line(_ text: String) -> some View {
         ViewThatFits(in: .vertical) {
-            Text(unwidowed: text).font(Typography.wait)
-            Text(unwidowed: text).font(Typography.body).truncationMode(.head)
+            signed(text, font: Typography.wait)
+            signed(text, font: Typography.body).truncationMode(.head)
         }
         .foregroundStyle(palette.ink)
         .lineSpacing(Typography.lineSpacing)

@@ -65,7 +65,7 @@ private struct GrainMark: View {
             .debugSettling(GrainGPU.shared.marks[sheet] == nil)
             // 换一份就换一个视图起任务，不用 task(id:)，理由同 `DitherImage`
             .background {
-                Color.clear.task { await GrainGPU.shared.render(sheet) }.id(sheet)
+                Color.clear.task { try? await GrainGPU.shared.render(sheet) }.id(sheet)
             }
         // 只给读屏：每行一个悬停提示会让整页每行都挂一块跟踪区，滚动时跟着重算
         Group { if announces { mark.iconLabel(shown.presence) } else { mark.readerHidden(true) } }

@@ -7,14 +7,13 @@ import SwiftUI
 /// `great`：占住一大块时（总览里横着翻的、Cue 举着的）只写最先等你的那一步（`BoardWaitGreat`），整张卡是一颗钮。
 struct BoardWaitCard: View {
     let held: TaskBoard.Held
-    var project: Project?
     var great = false
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
         link {
             if great {
-                BoardWaitGreat(ask: held.asks[0], since: held.session.waitsSince)
+                BoardWaitGreat(ask: held.asks[0], since: held.session.waitsSince, project: project)
             } else {
                 BoardWaitFace(held: held, project: project)
                 // 列量完高又照那个高提一次，竖排把它平分给几块：要两行的那句只分到一行、截掉开头，卡底下空出一截
@@ -29,6 +28,8 @@ struct BoardWaitCard: View {
         .contextMenu { menu }
         .boardDim(project: held.project)
     }
+
+    private var project: Project? { workspace.named(held.item.project) }
 
     private var spoken: String {
         let moment = workspace.services.speech
@@ -68,7 +69,7 @@ struct BoardWaitCard: View {
     private func tip(at now: Date) -> String {
         let first = held.asks[0]
         return Dotted(
-            workspace.catalog?.project(held.project)?.shownName, first.session.awaited?.line ?? workspace.shown(first.agent).label,
+            held.item.project?.shownName, first.session.awaited?.line ?? workspace.shown(first.agent).label,
             SessionClock.Waited(since: held.session.waitsSince).format(now)
         ).visible
     }
@@ -110,7 +111,7 @@ private struct BoardWaitFace: View {
                 if index == 0 {
                     HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                         BoardWaitAsk(ask: ask)
-                        if beside, let project { BoardProjectTag(project: project).fixedSize() }
+                        if beside, let project { BoardProjectTag(project: project, edge: .trailing).fixedSize() }
                     }
                 } else {
                     BoardRule()
@@ -124,7 +125,7 @@ private struct BoardWaitFace: View {
                 }
             }
             if !beside {
-                BoardFoot(glyph: BoardCardMetrics.footGlyph) {
+                BoardFoot {
                     if let project { BoardProjectTag(project: project) } else { Color.clear.frame(width: 0) }
                     waited.fixedSize().frame(maxWidth: .infinity, alignment: .trailing)
                 }
