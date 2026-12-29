@@ -335,19 +335,17 @@ struct SessionRailReadout: View {
     @Environment(\.palette) private var palette
 
     private var shows: String {
-        switch item.pulse.word {
-        case .state(let shown): shown.label
-        case .context: "context"
-        case nil: "time"
-        }
+        item.pulse.word?.label ?? (item.pulse.fullContext == nil ? "time" : "context")
     }
 
     var body: some View {
         TurnCell(shows: shows, alignment: .trailing) {
-            switch item.pulse.word {
-            case .state(let shown): Text(shown.label).emphasis(.bold).foregroundStyle(shown.labelTint(palette))
-            case .context(let meter): ContextFact(meter: meter)
-            case nil: SessionRailTime(item: item)
+            if let shown = item.pulse.word {
+                Text(shown.label).emphasis(.bold).foregroundStyle(shown.labelTint(palette))
+            } else if let meter = item.pulse.fullContext {
+                ContextFact(meter: meter)
+            } else {
+                SessionRailTime(item: item)
             }
         }
         .font(Typography.railNote)

@@ -79,8 +79,8 @@ struct TaskLine: View {
     @ViewBuilder private func notes(next: TaskNext?, done: Bool, retry: Bool) -> some View {
         let pulse = workspace.pulse(of: agents.items[task.id])
         if !done, !leads, let next, inlines(next) { TaskNextMark(next: next).yields(first: false, ever: !next.speaks).transition(.opacity) }
-        if !done, !(next?.speaks ?? false), let meter = pulse.fullContext { ContextFact(meter: meter).font(TaskMetrics.caption).fixedSize() }
-        if !done, !pulse.speaks, let pace = TaskPace.of(task, steps: subtasks) {
+        if !done, let meter = pulse.fullContext { ContextFact(meter: meter).font(TaskMetrics.caption).fixedSize() }
+        if !done, !pulse.speaks, pulse.fullContext == nil, let pace = TaskPace.of(task, steps: subtasks) {
             Group {
                 switch pace {
                 case .left(let seconds): Text(TaskPace.left(seconds))

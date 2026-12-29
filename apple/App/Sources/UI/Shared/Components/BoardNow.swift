@@ -15,13 +15,6 @@ struct BoardNow: View {
                 if let handoff = pulse.handoff {
                     BoardWord(pulse: pulse).layoutPriority(1)
                     HandoffLine(handoff: handoff).foregroundStyle(palette.ink2)
-                } else if case .context = pulse.word {
-                    let word = BoardWord(pulse: pulse).fixedSize(), line = said.map { Text(verbatim: $0).foregroundStyle(palette.ink2) }
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .firstTextBaseline, spacing: Spacing.item) { word; line }
-                        VStack(alignment: .leading, spacing: Spacing.hair) { word; line }
-                    }
-                    .lineLimit(1)
                 } else {
                     let line = Text(sentence)
                     line.foregroundStyle(pulse.tier == .resting ? palette.ink3 : leads ? palette.ink : palette.ink2)
@@ -38,14 +31,9 @@ struct BoardNow: View {
     private var font: Font { leads ? Typography.body : TaskMetrics.caption }
     private var bold: Font { leads ? Typography.bodyBold : TaskMetrics.captionBold }
 
-    private enum Shows: Hashable { case handoff, meter(String?), sentence(AttributedString) }
+    private enum Shows: Hashable { case handoff, sentence(AttributedString) }
 
-    /// 换了哪一样才算换内容；读数自己跳的不算
-    private var shows: Shows {
-        if pulse.handoff != nil { return .handoff }
-        if case .context = pulse.word { return .meter(said) }
-        return .sentence(sentence)
-    }
+    private var shows: Shows { pulse.handoff != nil ? .handoff : .sentence(sentence) }
 
     /// 在跑时图标与卡沿的流光已经说了在跑，只写做到哪了。
     private var sentence: AttributedString {
@@ -64,7 +52,7 @@ extension SessionShown {
     }
 }
 
-/// 此刻的状态字；上下文快满时换成读数
+/// 此刻的状态字
 struct BoardWord: View {
     let pulse: BoardPulse
     /// 挨着名字的：常规字重，平时的不带色，不抢名字
@@ -73,52 +61,45 @@ struct BoardWord: View {
     @Environment(\.palette) private var palette
 
     private var shows: String? {
-        if case .context = pulse.word { return "" }
-        return pulse.shown.flatMap { $0.isOffline ? nil : $0.label }
+        pulse.shown.flatMap { $0.isOffline ? nil : $0.label }
     }
 
     var body: some View {
         TurnCell(shows: shows, alignment: alignment) {
-            Group {
-                if case .context(let meter) = pulse.word {
-                    ContextFact(meter: meter)
-                } else if let shown = pulse.shown {
-                    Text(shown.label).emphasis(beside ? nil : .bold).foregroundStyle(beside && !pulse.speaks ? palette.ink3 : pulse.tint(palette))
-                }
+            if let shown = pulse.shown {
+                Text(shown.label).emphasis(beside ? nil : .bold).foregroundStyle(beside && !pulse.speaks ? palette.ink3 : pulse.tint(palette))
             }
         }
     }
 }
 
+/// 行尾的上下文读数：没有时不占地方，有时旁边的字让它，不另起一行。
+struct BoardMeter: View {
+    let meter: ContextMeter?
+    /// 与旁边那样隔开的一边
+    let gap: Edge.Set
+
+    var body: some View {
+        TurnCell(shows: meter == nil ? nil : true, alignment: .trailingFirstTextBaseline) {
+            if let meter { ContextFact(meter: meter).padding(gap, Spacing.item) }
+        }
+        .lineLimit(1).fixedSize()
+    }
+}
+
 struct BoardVitals: View {
     let pulse: BoardPulse
-    @Environment(\.palette) private var palette
-
-    private static let ring: CGFloat = 10
-    private static let stroke: CGFloat = 2
 
     private var meter: ContextMeter? {
-        if case .context = pulse.word { return nil }
-        return pulse.session?.context.flatMap(ContextMeter.init).flatMap { $0.level == .roomy ? nil : $0 }
+        pulse.session?.context.flatMap(ContextMeter.init).flatMap { $0.level == .roomy ? nil : $0 }
     }
 
     var body: some View {
         HStack(spacing: 0) {
-            TurnCell(shows: meter == nil ? nil : true, alignment: .trailing) { if let meter { gauge(meter).padding(.trailing, Spacing.item) } }
+            BoardMeter(meter: meter, gap: .trailing)
             if let clock = pulse.shown?.clock { TimeSpent(clock: clock) }
         }
         .fixedSize()
-    }
-
-    private func gauge(_ meter: ContextMeter) -> some View {
-        let tint = meter.level.ink(palette)
-        return HStack(spacing: Spacing.tight) {
-            Circle().stroke(palette.track, lineWidth: Self.stroke)
-                .overlay { Circle().trim(from: 0, to: meter.fraction).stroke(tint, style: StrokeStyle(lineWidth: Self.stroke, lineCap: .round)).rotationEffect(.degrees(-90)) }
-                .frame(width: Self.ring, height: Self.ring)
-            Text(meter.percent).foregroundStyle(tint).counting(meter.used)
-        }
-        .help(meter.help.visible)
     }
 }
 
