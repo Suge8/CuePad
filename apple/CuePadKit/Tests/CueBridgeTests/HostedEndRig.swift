@@ -89,11 +89,11 @@ final class EndRig {
             try FileManager.default.createDirectory(at: root.appending(path: name), withIntermediateDirectories: true)
         }
         try TestScript.install(
-            "#!/bin/sh\n. \"$0.env\"\n\(script)\n", at: wrapper.appending(path: hosting.pinned.command),
+            "#!/bin/sh\n. \"$0.env\"\n\(script)\n", at: wrapper.appending(path: hosting.pinned.name),
             variables: ["REAL": hosting.pinned.executable.path])
         let sockets = root.appending(path: "s", directoryHint: .isDirectory)
         let pi = PiPaths(agentDirectory: root.appending(path: "pi"), socketDirectory: sockets)
-        let executable = wrapper.appending(path: hosting.pinned.command)
+        let executable = wrapper.appending(path: hosting.pinned.name)
         let locator = ExecutableLocator(searchDirectories: [wrapper, hosting.pinned.bin])
         let bridge = Bridge(socketDirectory: sockets, hostedIdle: Self.idleLimit, timing: idle.timing)
         self.bridge = bridge

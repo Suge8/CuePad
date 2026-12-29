@@ -4,7 +4,7 @@ import Foundation
 import Testing
 
 /// 桥扩展由 Pi 在运行时加载（类型在加载时被擦掉），没有任何构建步骤检查它调用的 Pi 接口。
-/// 这里用钉住的 Pi 的类型声明与随它装的 TypeScript（`Tests/agents.json` 的 `with`）做严格类型检查：Pi 改了扩展接口，这一条先红。
+/// 这里用钉住的 Pi 的类型声明与随它装的 TypeScript（`Tests/agents.json` 的 `tools`）做严格类型检查：Pi 改了扩展接口，这一条先红。
 private struct PiTypes {
     private var modules: URL { pinnedPi.bin.deletingLastPathComponent().appending(path: "node_modules") }
     var packageRoot: URL { modules.appending(path: "@earendil-works/pi-coding-agent") }
