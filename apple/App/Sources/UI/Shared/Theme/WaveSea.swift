@@ -78,7 +78,10 @@ final class WaveSea {
     }
 
     private func tick() {
-        guard GPUWork.allowed else { return }
+        #if os(iOS)
+        // 退到后台后系统不让用显卡
+        guard UIApplication.shared.applicationState != .background else { return }
+        #endif
         clock += Self.frame
         let hosts = riding.filter { $0.size != nil }
         guard !hosts.isEmpty else { return }

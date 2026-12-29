@@ -1,6 +1,4 @@
-import CueStore
 import MetalKit
-import OSLog
 import SwiftUI
 
 struct DitherImage: View {
@@ -61,37 +59,6 @@ struct DitherImage: View {
 
 extension Halftone {
     static func cell(scale: CGFloat) -> CGFloat { DitherGPU.cell * 2 / scale }
-}
-
-enum GPUWork {
-    private static let log = Logger(subsystem: AppIdentity.id, category: "gpu")
-
-    /// iOS 退到后台后系统不让用显卡：交上去的报错，什么都没画
-    static var allowed: Bool {
-        #if os(iOS)
-        UIApplication.shared.applicationState != .background
-        #else
-        true
-        #endif
-    }
-
-    /// 画到画成为止：没画成的等能用显卡了再画，不把空图当成画好的交出去。只在等的时候被取消才抛出。
-    static func untilDrawn(_ draw: () async throws -> Void) async throws {
-        while true {
-            do { return try await draw() } catch { log.error("显卡没画成：\(error, privacy: .public)") }
-            repeat { try await Task.sleep(for: .milliseconds(500)) } while !allowed
-        }
-    }
-}
-
-extension MTLCommandBuffer {
-    /// 交给显卡，等它画完；没画成时抛出
-    func finish() async throws {
-        try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in
-            addCompletedHandler { @Sendable commands in done.resume(with: commands.error.map(Result.failure) ?? .success(())) }
-            commit()
-        }
-    }
 }
 
 extension MTLBuffer {
@@ -176,16 +143,11 @@ final class DitherGPU {
         var uniforms = Uniforms(
             origin: job.origin, extent: job.extent, texel: SIMD2(1 / Float(texture.width), 1 / Float(texture.height)), calm: job.calm, haze: job.haze?.tone ?? .zero,
             width: job.width, height: job.height, cell: job.cell, fade: job.fade, step: job.haze?.step ?? 0, horizon: job.horizon ?? 0)
-        try await GPUWork.untilDrawn {
-            let commands = queue.makeCommandBuffer()!, encoder = commands.makeComputeCommandEncoder()!
-            encoder.setComputePipelineState(pipeline)
+        try await queue.compute(pipeline, width: width, height: height) { encoder in
             encoder.setTexture(texture, index: 0)
             encoder.setBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
             encoder.setBuffer(out, offset: 0, index: 1)
             encoder.setBytes(Halftone.table, length: Halftone.table.count * MemoryLayout<Float>.stride, index: 2)
-            encoder.dispatchThreads(MTLSize(width: width, height: height, depth: 1), threadsPerThreadgroup: MTLSize(width: 16, height: 16, depth: 1))
-            encoder.endEncoding()
-            try await commands.finish()
         }
         return out.image(width: width, height: height)
     }
