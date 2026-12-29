@@ -147,6 +147,34 @@ extension Workspace {
         attempt { self.say("已移到「\(place ?? "")」", next: .undo("移动", try await store.moving(ids, to: slot))) }
     }
 
+    /// 灵感拖到了文件夹上。
+    func file(_ idea: UUID, in folder: UUID) { move(lifted(with: idea), to: .folder(folder)) }
+
+    /// 灵感拖到了另一条上：两条当场成一个文件夹，看得见它成了再问名字。`spot`：那另一条在墙上哪里。
+    func stack(_ idea: UUID, on target: Card, at spot: CGPoint) {
+        let store = services.store, ideas = lifted(with: idea).filter { $0 != target.id } + [target.id]
+        let forming = FolderForming(folder: UUID(), target: target.id, ideas: Set(ideas), spot: Motion.reduced ? nil : spot)
+        stacking.forming = forming
+        attempt {
+            defer { self.stacking.forming = nil }
+            let (folder, undo) = try await store.creatingFolder(String(localized: "未命名文件夹"), in: target.projectID, holding: ideas, id: forming.folder)
+            guard let folder = IdeaFolder(folder) else { return }
+            try await Task.sleep(for: .seconds(Motion.Spring.travel.duration))
+            self.folderForm = FolderForm(ask: .name(folder, undo))
+        }
+    }
+
+    /// 拖的那条正选着，选中的一起走。
+    private func lifted(with idea: UUID) -> [UUID] {
+        #if os(macOS)
+        if presses.selected.contains(idea) {
+            defer { presses.clearSelection() }
+            return presses.picked
+        }
+        #endif
+        return [idea]
+    }
+
     func createFolder(_ name: String, in project: UUID, holding ideas: [UUID]) {
         let store = services.store
         attempt {

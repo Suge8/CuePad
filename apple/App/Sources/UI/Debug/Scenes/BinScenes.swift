@@ -18,7 +18,7 @@ extension DebugScene {
     fileprivate static func archiveSome(_ store: CueStore) async throws {
         guard try await store.archived().isEmpty else { return }
         for project in try await store.projects().prefix(4) {
-            let idea = try await store.cards(in: project.id).filter { !$0.isTask }.min { $0.modifiedAt < $1.modifiedAt }
+            let idea = try await store.cards(in: project.id).filter { !$0.isTask }.min { $0.edited < $1.edited }
             let task = try await store.tasks(in: project.id, .done).first
             for card in [idea, task].compactMap(\.self) { _ = try await store.archive(card.id) }
         }

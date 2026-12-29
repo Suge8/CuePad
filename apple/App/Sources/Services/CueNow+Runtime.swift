@@ -97,7 +97,7 @@ nonisolated struct RuntimeTimeline {
             let index = works.count
             let states = work.sessions
             let name = CueNow.title(work.name)
-            let since = states.map(\.stateSince).max() ?? work.leaves.map(\.since).min() ?? work.task.modifiedAt
+            let since = states.map(\.stateSince).max() ?? work.leaves.map(\.since).min() ?? work.task.edited
             let handoffs = work.leaves.flatMap(\.handoffs)
             var entry = Work(id: CueNow.Item.id(task: work.id), name: name, since: since, held: held.contains(work.id))
             for request in handoffs {

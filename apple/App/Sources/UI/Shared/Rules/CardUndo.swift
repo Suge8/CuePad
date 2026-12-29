@@ -23,8 +23,8 @@ extension CueStore {
         return { try await self.undo(changes, of: ids, stillIn: slot) }
     }
 
-    func creatingFolder(_ name: String, in project: UUID, holding ideas: [UUID]) async throws -> (folder: Card, undo: Undo) {
-        let (folder, changes) = try createFolder(name, in: project, holding: ideas)
+    func creatingFolder(_ name: String, in project: UUID, holding ideas: [UUID], id: UUID = UUID()) async throws -> (folder: Card, undo: Undo) {
+        let (folder, changes) = try createFolder(name, in: project, holding: ideas, id: id)
         return (folder, { try await self.undo(changes, of: ideas, stillIn: .folder(folder.id)) })
     }
 

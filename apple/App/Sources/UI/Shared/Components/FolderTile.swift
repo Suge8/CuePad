@@ -1,13 +1,13 @@
 import CueStore
+import Synchronization
 import SwiftUI
 
-/// 墙上的一个文件夹：最近放进去的几条露着头，灵感拖过来就张开口接着。
+/// 墙上的一个文件夹：里面最近写的几条露着头，灵感拖过来就张开口接着。
 struct FolderTile: View {
     let tile: WallTile
-    @State private var aimed = false
+    let aim: WallAim
     @State private var hovering = false
     @Environment(Workspace.self) private var workspace
-    @Environment(\.cardDrags) private var drags
     #if os(iOS)
     @Environment(\.zoomNamespace) private var zoom
     #endif
@@ -18,7 +18,7 @@ struct FolderTile: View {
             workspace.unpacking = card.id
             workspace.open(card)
         } label: {
-            FolderFace(tile: tile, opening: aimed ? 1 : hovering ? FolderFace.peek : 0)
+            FolderFace(tile: tile, opening: aim.tile == card.id ? 1 : hovering ? FolderFace.peek : 0)
                 .contentShape(.rect(cornerRadius: Radius.card))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("文件夹「\(card.body)」，\(tile.count) 条")
@@ -34,10 +34,58 @@ struct FolderTile: View {
         .rowSwipes(.card(card, workspace: workspace), clipped: false)
         #endif
         .contextMenu { CardActions(card: card) }
-        .cardDrop(isEnabled: drags?.current?.idea != nil, hover: { aimed = $0 != nil }) { dragged, _ in
-            if let idea = dragged.idea { workspace.move([idea], to: .folder(card.id)) }
+    }
+}
+
+/// 两条正在叠成一个文件夹：装着它们的那只口袋原地变成新文件夹，再挪到自己的位置。
+nonisolated struct FolderForming: Sendable {
+    let folder: UUID
+    let target: UUID
+    let ideas: Set<UUID>
+    /// 口袋在墙上哪里（`WallAim.space`）；减弱动态效果时没有，文件夹直接在自己的位置淡出来。
+    let spot: CGPoint?
+
+    /// 转场在渲染线程上求值，读的是加锁的这一份（同 `BoardDepartures`）。
+    final class Current: Sendable {
+        private let state = Mutex<FolderForming?>(nil)
+        var value: FolderForming? {
+            get { state.withLock { $0 } }
+            set { state.withLock { $0 = newValue } }
         }
-        .sensoryFeedback(.selection, trigger: aimed) { $1 }
+    }
+}
+
+@Observable final class FolderStacking {
+    var forming: FolderForming? { didSet { current.value = forming } }
+    @ObservationIgnored let current = FolderForming.Current()
+}
+
+extension FolderStacking {
+    /// 墙上一格的来去：平时只淡；叠出来的文件夹从口袋那里来，装进去的几条当场就不在原处了。
+    func transition(of tile: UUID) -> AnyTransition {
+        if let forming, forming.folder == tile, let spot = forming.spot { return AnyTransition(FolderArrival(spot: spot)) }
+        return AnyTransition(TileFade(tile: tile, current: current))
+    }
+}
+
+nonisolated private struct FolderArrival: Transition {
+    let spot: CGPoint
+
+    nonisolated func body(content: Content, phase: TransitionPhase) -> some View {
+        content.dealt(Dealing(from: spot, space: WallAim.space, spread: phase.isIdentity ? 1 : 0))
+    }
+}
+
+/// 离开的那一刻才看是不是正被装走：懒加载的格子不认后来换的转场。
+nonisolated private struct TileFade: Transition {
+    let tile: UUID
+    let current: FolderForming.Current
+
+    nonisolated func body(content: Content, phase: TransitionPhase) -> some View {
+        let packed = !phase.isIdentity && current.value?.ideas.contains(tile) == true
+        content
+            .opacity(phase.isIdentity ? 1 : 0)
+            .transaction { if packed { $0.animation = nil } }
     }
 }
 
@@ -63,9 +111,7 @@ private struct FolderFace: View {
         GeometryReader { box in
             let size = box.size
             ZStack(alignment: .bottom) {
-                RoundedRectangle(cornerRadius: Radius.card).fill(palette.folderBack)
-                    .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(palette.hair))
-                    .frame(height: size.height * 0.78)
+                FolderBack().frame(height: size.height * FolderBack.share)
                 ForEach(papers.reversed(), id: \.element.id) { place, paper in
                     let lean = Self.lean[place]
                     Peeking(entry: paper, titled: place == 0, small: small)
@@ -76,7 +122,7 @@ private struct FolderFace: View {
                             y: size.height * (-0.105 - 0.062 * CGFloat(place) - opening * (0.085 + 0.037 * CGFloat(place))))
                         .transition(Motion.spatial(.offset(y: -size.height * 0.3).combined(with: .opacity)))
                 }
-                front.frame(height: size.height * (papers.isEmpty ? 0.7 : 0.56))
+                front.frame(height: size.height * (papers.isEmpty ? 0.7 : FolderFlap.share))
                     .rotation3DEffect(.degrees(-26 * opening), axis: (1, 0, 0), anchor: .bottom, perspective: 0.45)
             }
             .frame(width: size.width, height: size.height, alignment: .bottom)
@@ -87,10 +133,7 @@ private struct FolderFace: View {
     }
 
     private var front: some View {
-        let shape = FolderFront(dip: tile.papers.isEmpty ? 0 : 9)
-        return shape.fill(LinearGradient(colors: [palette.folderLit, palette.folder], startPoint: .top, endPoint: .bottom))
-            .elevation(palette.dark ? nil : .hover)
-            .overlay { shape.stroke(palette.hair) }
+        FolderFlap(dip: tile.papers.isEmpty ? 0 : FolderFlap.dip)
             .overlay(alignment: .bottom) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.glyph) {
                     Text(tile.card.body).font(small ? Typography.secondaryBold : Typography.bodyStrong).foregroundStyle(palette.ink).lineLimit(1)
@@ -103,6 +146,30 @@ private struct FolderFace: View {
                 }
                 .padding(small ? Spacing.group : Spacing.block)
             }
+    }
+}
+
+struct FolderBack: View {
+    static let share: CGFloat = 0.78
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.card)
+        shape.fill(palette.folderBack).overlay(shape.strokeBorder(palette.hair))
+    }
+}
+
+struct FolderFlap: View {
+    static let share: CGFloat = 0.56
+    static let dip: CGFloat = 9
+    let dip: CGFloat
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let shape = FolderFront(dip: dip)
+        shape.fill(LinearGradient(colors: [palette.folderLit, palette.folder], startPoint: .top, endPoint: .bottom))
+            .elevation(palette.dark ? nil : .hover)
+            .overlay { shape.stroke(palette.hair) }
     }
 }
 

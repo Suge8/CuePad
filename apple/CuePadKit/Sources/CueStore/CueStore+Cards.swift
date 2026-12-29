@@ -149,11 +149,13 @@ extension CueStore {
   }
 
   /// 新建一个文件夹，把这几条放进去。
-  public func createFolder(_ name: String, in project: UUID = Project.defaultID, holding ideas: [UUID] = []) throws -> (folder: Card, changes: [CardChange]) {
+  public func createFolder(
+    _ name: String, in project: UUID = Project.defaultID, holding ideas: [UUID] = [], id: UUID = UUID()
+  ) throws -> (folder: Card, changes: [CardChange]) {
     let name = try Self.folderName(name)
     return try write {
       let project = try requireLiveProject(project)
-      let folder = try insertCard(name, project: project, parent: nil, todo: false, sortKey: SortKey.before(firstTopKey(in: project)), isFolder: true)
+      let folder = try insertCard(name, project: project, parent: nil, todo: false, sortKey: SortKey.before(firstTopKey(in: project)), isFolder: true, id: id)
       return (folder, [.folder(folder.id)] + (try stack(ideas, on: .folder(folder.id))))
     }
   }

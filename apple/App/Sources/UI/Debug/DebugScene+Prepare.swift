@@ -294,7 +294,7 @@ extension DebugScene {
     static func card(in project: UUID, store: CueStore) async throws -> UUID? {
         let cards = try await store.cards(in: project)
         let prefix = args.card ?? ""
-        return cards.filter { $0.body.hasPrefix(prefix) }.max { $0.modifiedAt < $1.modifiedAt }?.id
+        return cards.filter { $0.body.hasPrefix(prefix) }.max { $0.edited < $1.edited }?.id
     }
 
     private static func lengthen(_ task: Card, in store: CueStore) async throws {

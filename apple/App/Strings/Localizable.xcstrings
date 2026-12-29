@@ -6322,6 +6322,22 @@
         }
       }
     },
+    "以后再说" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Later"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以后再说"
+          }
+        }
+      }
+    },
     "以后推代码前先问我" : {
       "localizations" : {
         "en" : {
@@ -13061,6 +13077,22 @@
         }
       }
     },
+    "已新建文件夹" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder created"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已新建文件夹"
+          }
+        }
+      }
+    },
     "已新建文件夹「%@」" : {
       "localizations" : {
         "en" : {
@@ -17870,6 +17902,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未启用"
+          }
+        }
+      }
+    },
+    "未命名文件夹" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untitled folder"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未命名文件夹"
           }
         }
       }
@@ -22778,6 +22826,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "结束通话"
+          }
+        }
+      }
+    },
+    "给文件夹起名" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name this folder"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "给文件夹起名"
           }
         }
       }
