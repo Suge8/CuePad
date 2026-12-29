@@ -1,4 +1,8 @@
 import Foundation
+#if canImport(UIKit)
+import PhotosUI
+import SwiftUI
+#endif
 import UniformTypeIdentifiers
 
 public enum IncomingFile: Sendable {
@@ -6,6 +10,7 @@ public enum IncomingFile: Sendable {
     case data(Data)
     #if canImport(UIKit)
     case pasted(PastedItem)
+    case picked(PhotosPickerItem)
     #endif
 
     /// 存进附件目录，返回键与显示的文件名（字节没有名字）。在后台调用：大文件要读一遍算哈希。
@@ -19,6 +24,7 @@ public enum IncomingFile: Sendable {
         case .data(let data): return (try files.store(data), "")
         #if canImport(UIKit)
         case .pasted(let item): return try await item.store(in: files)
+        case .picked(let item): return try await item.store(in: files)
         #endif
         }
     }

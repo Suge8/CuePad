@@ -13,6 +13,9 @@ struct ChatImages: View {
     @Environment(\.openPreview) private var openPreview
 
     private var singleWidth: CGFloat { side * 2.5 }
+    /// 只有一段视频时高一些：手机录屏是细长的，照图片的高只剩一条
+    private var film: Bool { hashes.count == 1 && PreviewKind(fileName: hashes[0]) == .video }
+    private static let filmSide: CGFloat = 220
 
     private var group: String { "chat-" + hashes.joined(separator: ",") }
 
@@ -21,7 +24,7 @@ struct ChatImages: View {
         TileRows(side: side, columns: columns, edge: edge) {
             ForEach(0..<shown, id: \.self) { index in
                 ChatImage(
-                    hash: hashes[index], side: side, fitWidth: hashes.count == 1 ? singleWidth : nil,
+                    hash: hashes[index], side: film ? Self.filmSide : side, fitWidth: hashes.count == 1 ? singleWidth : nil,
                     more: index == shown - 1 ? hashes.count - shown : 0,
                     zoom: PreviewZoomKey(group: group, preview: PreviewItem.id(of: hashes[index]))
                 ) { open(hashes[index]) }
@@ -81,13 +84,15 @@ private struct ChatImage: View {
     @Environment(\.palette) private var palette
     @Environment(\.displayScale) private var scale
 
+    private var kind: PreviewKind? { PreviewKind(fileName: hash) }
+
     var body: some View {
         Button(action: open) {
             Thumbnail(hash: hash, height: side, cornerRadius: Radius.block, fitWidth: fitWidth)
                 .previewSource(zoom, cornerRadius: Radius.block) { [services, hash, side, scale] in
                     await AttachmentLooks.picture(hash, pixels: Thumbnail.pixels(height: side, scale: scale), services)
                 }
-                .overlay(alignment: .bottomLeading) { MediaMark(key: hash, kind: .image).padding(Spacing.item) }
+                .overlay(alignment: .bottomLeading) { MediaMark(key: hash, kind: kind, worded: kind == .video).padding(Spacing.item) }
                 .overlay {
                     if more > 0 {
                         Text(verbatim: "+\(more)").font(Typography.bodyBold).foregroundStyle(palette.onMedia)
@@ -97,7 +102,7 @@ private struct ChatImage: View {
                 }
         }
         .buttonStyle(PressStyle(.card))
-        .accessibilityLabel(more > 0 ? Text("图片，另有 \(more) 张") : Text("图片"))
+        .accessibilityLabel(more > 0 ? Text("图片，另有 \(more) 张") : Text(verbatim: kind?.label ?? ""))
         .accessibilityHint("查看大图")
     }
 }
@@ -125,7 +130,7 @@ extension PreviewItem {
         let name = AttachmentKey.make(hash: parts.hash, name: file.name) == file.key ? file.name : file.name + "." + parts.format
         self.init(
             id: Self.id(of: file.key), sessionID: "", hash: parts.hash, name: file.name.isEmpty ? "image.\(parts.format)" : name,
-            title: file.name.isEmpty ? String(localized: "图片") : file.name, byteCount: 0, createdAt: .now)
+            title: file.name.nonEmpty ?? file.kind?.label ?? "", byteCount: 0, createdAt: .now)
     }
 
     static func id(of key: String) -> UUID {

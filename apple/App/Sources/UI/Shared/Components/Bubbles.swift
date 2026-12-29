@@ -101,8 +101,8 @@ nonisolated struct BubbleParts {
         text = CueFormat.plainText(tokens.map { if case .text(let text) = $0 { text } else { "" } }.joined())
         var seen = Set<DraftFile>()
         let attached = tokens.compactMap(DraftFile.init).filter { seen.insert($0).inserted }
-        images = attached.filter(\.isImage).map(\.key)
-        files = attached.filter { !$0.isImage }
+        images = attached.filter(\.isPictured).map(\.key)
+        files = attached.filter { !$0.isPictured }
     }
 }
 

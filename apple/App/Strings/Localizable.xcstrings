@@ -1893,34 +1893,6 @@
         }
       }
     },
-    "%lld 张图片读取失败，没有添加" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld image couldn’t be read and wasn’t added"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld images couldn’t be read and weren’t added"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 张图片读取失败，没有添加"
-          }
-        }
-      }
-    },
     "%lld 未完成" : {
       "localizations" : {
         "en" : {
@@ -19812,6 +19784,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在检测 Agent…"
+          }
+        }
+      }
+    },
+    "正在添加" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adding"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在添加"
           }
         }
       }

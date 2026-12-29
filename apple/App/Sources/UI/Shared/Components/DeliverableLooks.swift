@@ -234,7 +234,7 @@ enum DeliverableLooks {
         return await Thumbnails.shrunk(image, to: longest)
     }
 
-    private static func duration(_ file: URL) async -> String? {
+    static func duration(_ file: URL) async -> String? {
         (try? await AVURLAsset(url: file).load(.duration)).flatMap { clock($0.seconds) }
     }
 

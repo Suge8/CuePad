@@ -136,7 +136,7 @@ struct Composer<Header: View, Tools: View, Send: View>: View {
             if accepts.contains(.cards) {
                 ForEach(draft.attachments) { chip($0).padding([.horizontal, .top], ComposerMetrics.inset).transition(.opacity) }
             }
-            if accepts.contains(.files), !draft.files.isEmpty {
+            if accepts.contains(.files), !draft.files.isEmpty || !draft.importing.isEmpty {
                 fileStrip.padding([.horizontal, .top], ComposerMetrics.inset).transition(.opacity)
             }
             rows.layoutPriority(1)

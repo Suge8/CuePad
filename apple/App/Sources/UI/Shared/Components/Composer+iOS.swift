@@ -19,7 +19,7 @@ struct FileSources: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .photosPicker(isPresented: $source.isOn(.photos), selection: $picked, maxSelectionCount: Self.photoLimit, matching: .images)
+            .photosPicker(isPresented: $source.isOn(.photos), selection: $picked, maxSelectionCount: Self.photoLimit, matching: .any(of: [.images, .videos]), preferredItemEncoding: .current)
             .fullScreenCover(isPresented: $source.isOn(.camera)) {
                 CameraPicker { data in
                     if let data { add([.data(data)]) } else { workspace.say("照片保存失败，请重拍", tone: .failure) }
@@ -35,28 +35,8 @@ struct FileSources: ViewModifier {
             .onChange(of: picked) {
                 let items = picked
                 picked = []
-                Task {
-                    var unread = 0
-                    for item in items {
-                        do {
-                            if let data = try await item.loadTransferable(type: Data.self) { add([.data(PhotoData.outgoing(data))]) } else { unread += 1 }
-                        } catch {
-                            workspace.fail(error)
-                        }
-                    }
-                    if unread > 0 { workspace.say("\(unread) 张图片读取失败，没有添加", tone: .failure) }
-                }
+                for item in items { add([.picked(item)]) }
             }
-    }
-}
-
-/// Pi 与大多数应用不认 HEIC，相册、相机来的 HEIC 等格式转成 JPEG；PNG 与 JPEG 原样保留。
-nonisolated enum PhotoData {
-    static let quality = 0.85
-
-    static func outgoing(_ data: Data) -> Data {
-        let keeps = data.starts(with: [0x89, 0x50, 0x4E, 0x47]) || data.starts(with: [0xFF, 0xD8, 0xFF])
-        return keeps ? data : ImageFiles.jpeg(from: data, quality: quality) ?? data
     }
 }
 
