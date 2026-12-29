@@ -44,6 +44,11 @@ struct RealBrainModelTests {
             try await rig.brain.send("\(marker) say hi")
             try await rig.finished(index + 1)
             let failures = rig.events.dropFirst(before).compactMap { event -> String? in if case .failed(let text) = event { text } else { nil } }
+            // Grok 上下文超长时自己压缩、留着原话接着答，不报错（1.0.122 实测）
+            if runtime == .grok, item.name == "LiteLLM 上下文超长" {
+                #expect(failures.isEmpty, "\(failures)")
+                continue
+            }
             #expect(!failures.isEmpty, "\(item.name)：没报出错 \(rig.events.dropFirst(before))")
             // Claude Code 把提供方的每个 404 都报成 "issue with the selected model (X)"，分不出是不是这个模型的事，只能照它说的办
             let refused = item.refused || runtime == .claudeCode && item.status == 404

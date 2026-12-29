@@ -199,16 +199,19 @@ def turn_back(base, car, red):
 
 
 def aftermath():
-    """进了主干之后要让人知道的：主检出快进没有，主干云端是不是红着（不挡合并，只挡发版）"""
+    """进了主干之后要让人知道的：主检出快进没有，主干云端、每周换新的真 Agent 是不是红着（都不挡合并）"""
     news, main = [], git("worktree", "list", "--porcelain", cwd=CHECKOUT).stdout.split("\n", 1)[0].removeprefix("worktree ")
     if git("merge", "-q", "--ff-only", "@{upstream}", cwd=main, check=False).returncode:
         news.append("主检出没快进（多半被本地改动挡住）：留着，在交回里说")
-    runs = remote("gh", "run", "list", "--branch", "main", "--workflow", "swift.yml", "--status", "completed", "--limit", "10", "--json", "databaseId,conclusion,displayTitle", patience=0)
-    latest = next((r for r in json.loads(runs.stdout or "[]") if r["conclusion"] != "cancelled"), None)
-    if latest and latest["conclusion"] != "success":
-        cases = remote(f"{CHECKOUT}/apple/scripts/red_cases.sh", str(latest["databaseId"]), patience=0).stdout.strip()
-        news.append(f"主干云端最近一遍是红的，绿之前发不了版：{latest['displayTitle']}（run {latest['databaseId']}）\n{cases}\n"
-                    f"和你的改动有关就修；偶发的重跑：gh run rerun {latest['databaseId']} --failed")
+    for workflow, red, fix in (
+        ("swift.yml", "主干云端最近一遍是红的，绿之前发不了版", "和你的改动有关就修"),
+        ("agents.yml", "各家 Agent 的最新版没过测试，用户手上的可能已经坏了", "要修：xc.sh agents latest 换成最新版重现，修好连清单一起合进来"),
+    ):
+        runs = remote("gh", "run", "list", "--branch", "main", "--workflow", workflow, "--status", "completed", "--limit", "10", "--json", "databaseId,conclusion,displayTitle", patience=0)
+        latest = next((r for r in json.loads(runs.stdout or "[]") if r["conclusion"] != "cancelled"), None)
+        if latest and latest["conclusion"] != "success":
+            cases = remote(f"{CHECKOUT}/apple/scripts/red_cases.sh", str(latest["databaseId"]), patience=0).stdout.strip()
+            news.append(f"{red}：{latest['displayTitle']}（run {latest['databaseId']}）\n{cases}\n{fix}；偶发的重跑：gh run rerun {latest['databaseId']} --failed")
     return news
 
 

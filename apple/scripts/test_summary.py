@@ -21,7 +21,7 @@ NO_MATCH = 5
 
 @dataclass
 class Case:
-    only: str  # -only-testing 认的写法：测试目标/套件/函数；整个测试包没跑起来的只有测试目标
+    only: str  # -only-testing 认的写法：测试目标/套件/函数；整个测试包没跑完的只有测试目标
     argument: str  # 带参数的用例是哪一个参数，没有为空
     result: str  # Passed、Failed、Skipped、Expected Failure
     why: list  # 红的原因（带文件与行），或跳过的原因
@@ -29,7 +29,7 @@ class Case:
 
     @property
     def name(self):
-        return (self.only.partition("/")[2] or f"{self.only} 整个没跑起来") + (f"（参数 {self.argument}）" if self.argument else "")
+        return (self.only.partition("/")[2] or f"{self.only} 整个没跑完") + (f"（参数 {self.argument}）" if self.argument else "")
 
     def reran(self, other):
         """other 是重跑时的这一条（重跑整个测试包的，包里每条都是）"""
@@ -62,10 +62,14 @@ def load(bundle):
             for test in inside(target, "Test Case"):
                 only = target["name"] if test in broken else f"{target['name']}/{test['nodeIdentifier']}"
                 for variant in list(inside(test, "Arguments")) or [test]:
+                    argument, seconds = variant["name"] if variant is not test else "", test.get("durationInSeconds", 0)
                     why = [m["name"].split(": ", 1)[-1] for m in inside(variant, "Skip Message")] if variant["result"] == "Skipped" else \
                         list(dict.fromkeys(reason(m) for m in inside(variant, "Failure Message")))
-                    cases.append(Case(only, variant["name"] if variant is not test else "",
-                                      variant["result"], why, test.get("durationInSeconds", 0)))
+                    case = Case(only, argument, variant["result"], why, seconds)
+                    # 超过时限的，Xcode 连测试进程一起杀掉，这个包里没跑完的结果包一条也不记（带参数的少了几个参数照样记成通过）：算整个包没跑完，重跑就重跑整包
+                    if any("exceeded execution time allowance" in line for line in why):
+                        case = Case(target["name"], "", "Failed", [f"{case.name}：{line}" for line in why], seconds)
+                    cases.append(case)
     return cases
 
 

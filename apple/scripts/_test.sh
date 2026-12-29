@@ -12,7 +12,7 @@ kit() (
 xc_test() {
   # 用例断言的是中文界面：不随跑测试那台机器的系统语言变。
   # 红了不收系统诊断：Xcode 默认给模拟器做一次 sysdiagnose，红一条就多等十几分钟（实测 11 分 26 秒），原因看结果包就够
-  limits=(-test-timeouts-enabled YES -maximum-test-execution-time-allowance "$TEST_TIME_LIMIT" -testLanguage zh-Hans -testRegion CN -collect-test-diagnostics never)
+  limits=(-test-timeouts-enabled YES -default-test-execution-time-allowance "$TEST_TIME_LIMIT" -maximum-test-execution-time-allowance "$TEST_TIME_LIMIT" -testLanguage zh-Hans -testRegion CN -collect-test-diagnostics never)
   # 整套跑：没收窄到套件或用例（-only-testing 只给到测试目标也算整套）
   whole=1
   for argument in "${@:3}"; do case "$argument" in -only-testing:*/*|-skip-testing:*) whole="" ;; esac; done
