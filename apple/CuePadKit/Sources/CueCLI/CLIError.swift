@@ -28,6 +28,10 @@ extension CLIError {
       self = .notFound("not found or permanently deleted (move --after must name a card in the target project)")
     case CueStoreError.blankTaskContent:
       self = .invalid("task text can't be empty")
+    case CueStoreError.onlyIdeasInFolders:
+      self = .invalid("only ideas go into folders, not tasks or other folders")
+    case CueStoreError.blankFolderName:
+      self = .invalid("a folder needs a name")
     case CueStoreError.invalidProject:
       self = .invalid("project doesn't exist or is in Trash (see cuepad project list)")
     case CueStoreError.notAConflictCopy:

@@ -117,11 +117,19 @@ enum DemoLibrary {
         let now = Date.now
         let cards = groups.flatMap { group in
             group.cards.map {
-                SeedCard(project: index(of: group.name), body: $0.text, pinned: $0.favorite, modifiedAt: now - $0.days * 86_400)
+                SeedCard(project: index(of: group.name), body: $0.text, pinned: $0.favorite, modifiedAt: now - $0.days * 86_400, folder: folder(of: $0.text, in: group))
             }
         } + tasks.map { SeedCard(project: index(of: $0.project), body: $0.text, modifiedAt: now - ($0.done ?? 0) * 86_400, kind: $0.done == nil ? .task : .doneTask) }
         try await store.seed(
             projects: named.map { SeedProject(name: $0.name, icon: $0.icon.rawValue, color: $0.color, pinned: $0.pinned) }, cards: cards)
+    }
+
+    /// CuePad 这个项目里同一类的灵感收进文件夹：认标题的开头。
+    private static func folder(of text: String, in group: DemoProject) -> String? {
+        let kinds = [
+            (String(localized: "想法", table: "Demo"), String(localized: "想法：", table: "Demo")), (String(localized: "评审", table: "Demo"), String(localized: "评审：", table: "Demo")),
+        ]
+        return group.name == "CuePad" ? kinds.first { text.hasPrefix($0.1) }?.0 : nil
     }
 
     static var demoHome: String {

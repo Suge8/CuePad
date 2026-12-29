@@ -10721,6 +10721,22 @@
         }
       }
     },
+    "在文件夹「%@」里" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the folder “%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在文件夹「%@」里"
+          }
+        }
+      }
+    },
     "在浏览器里打开" : {
       "localizations" : {
         "en" : {
@@ -12377,6 +12393,22 @@
         }
       }
     },
+    "已删除，灵感留在项目里" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted. Its ideas stay in the project"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已删除，灵感留在项目里"
+          }
+        }
+      }
+    },
     "已加入朗读队列" : {
       "localizations" : {
         "en" : {
@@ -12901,6 +12933,22 @@
         }
       }
     },
+    "已新建文件夹「%@」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder “%@” created"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已新建文件夹「%@」"
+          }
+        }
+      }
+    },
     "已是最新版本" : {
       "localizations" : {
         "en" : {
@@ -13037,6 +13085,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已用 %lld%%"
+          }
+        }
+      }
+    },
+    "已移到「%@」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moved to “%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已移到「%@」"
           }
         }
       }
@@ -15713,6 +15777,66 @@
         }
       }
     },
+    "文件夹「%@」，%lld 条" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Folder “%1$@”, %2$lld idea"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Folder “%1$@”, %2$lld ideas"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件夹「%1$@」，%2$lld 条"
+          }
+        }
+      }
+    },
+    "文件夹名" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder name"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件夹名"
+          }
+        }
+      }
+    },
+    "文件夹名不能为空" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A folder needs a name"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件夹名不能为空"
+          }
+        }
+      }
+    },
     "文件夹名只能用小写字母、数字和连字符，最多 64 个字" : {
       "localizations" : {
         "en" : {
@@ -15725,6 +15849,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文件夹名只能用小写字母、数字和连字符，最多 64 个字"
+          }
+        }
+      }
+    },
+    "文件夹里只能放灵感" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folders hold ideas only"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件夹里只能放灵感"
           }
         }
       }
@@ -15921,6 +16061,22 @@
         }
       }
     },
+    "新建" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建"
+          }
+        }
+      }
+    },
     "新建 定时" : {
       "localizations" : {
         "en" : {
@@ -15965,6 +16121,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新建任务"
+          }
+        }
+      }
+    },
+    "新建文件夹" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New folder"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建文件夹"
           }
         }
       }
@@ -21529,6 +21701,22 @@
         }
       }
     },
+    "移到" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move to"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移到"
+          }
+        }
+      }
+    },
     "移到项目" : {
       "localizations" : {
         "en" : {
@@ -26632,6 +26820,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重命名失败"
+          }
+        }
+      }
+    },
+    "重命名文件夹" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rename folder"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重命名文件夹"
           }
         }
       }

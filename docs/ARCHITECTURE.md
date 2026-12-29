@@ -86,6 +86,7 @@ flowchart LR
 | 项目 | project | Projects |
 | 任务 | task | Tasks; a card with a status (`Card`). The owner of the work: its top-level title is the name shown everywhere (`TaskName`), and its sessions open and close with it |
 | 灵感 | idea | Ideas; a card not yet turned into a task |
+| 灵感文件夹 | idea folder | a card whose text is its name (`IdeaFolder`). An idea says which folder it is in (`Card.folderID`); the folder keeps no list, so deleting, archiving or restoring one writes only its own record (`CueStore.filed`). Not to be confused with a project's folder, the code directory bound to it |
 | 看板 | board | Board |
 | 进展 | progress | Progress (iPhone tab) |
 | 会话 | session | Sessions; one agent conversation working on a task. A session you open or talk to always has a task (an untitled one named after the session if you just opened it), belongs to one unfinished top-level task at a time, and goes to sleep when that task is done (`CueStore+SessionTask`). Only a new round moves its card back to In Progress: switching its model, renaming it, `/reload` and `/compact` don't, and neither does its process stopping or starting (`commandOpened`, `SessionNeed`). Switching the model of a session that has no process doesn't start one: its Mac notes the choice, which is what every device then shows, and switches the process before anything else when the session next wakes; a wake that can't switch doesn't count (`Bridge.wake`) |

@@ -31,12 +31,59 @@ struct CardActions: View {
         }
     }
 
-    private var moveMenu: some View {
-        let id = card.id, here = card.parentID == nil ? card.projectID : nil
-        return Menu(CardMenu.Item.move.menuTitle, icon: CardMenu.Item.move.icon) {
-            ForEach(workspace.catalog?.projects ?? []) { project in
-                Button(project.shownName) { workspace.move(id, to: .top(project: project.id), after: nil) }
-                    .disabled(card.parentID == nil && project.id == here)
+    @ViewBuilder private var moveMenu: some View {
+        if card.isFolder {
+            Menu(LocalizedStringResource("移到项目", table: "Menu"), icon: CardMenu.Item.move.icon) { MoveProjects(cards: [card.id], from: card.projectID) }
+        } else {
+            Menu(CardMenu.Item.move.menuTitle, icon: CardMenu.Item.move.icon) {
+                MoveItems(ideas: [card.id], project: card.projectID, folder: workspace.catalog?.folders.holding(card))
+            }
+        }
+    }
+}
+
+/// 「移到」里灵感的去处：上面是这个项目的文件夹，下面是别的项目。`moved` 在点了去处之后调。
+struct MoveItems: View {
+    let ideas: [UUID]
+    let project: UUID
+    let folder: IdeaFolder?
+    var moved: () -> Void = {}
+    @Environment(Workspace.self) private var workspace
+
+    var body: some View {
+        Section {
+            if folder != nil {
+                Button(LocalizedStringResource("移出文件夹", table: "Menu"), icon: .outdent) { move(to: .top(project: project)) }
+            }
+            ForEach(workspace.catalog?.folders(in: project) ?? []) { target in
+                Button(target.name, icon: .folder) { move(to: .folder(target.id)) }.disabled(target.id == folder?.id)
+            }
+            Button(LocalizedStringResource("新建文件夹…", table: "Menu"), icon: .add) {
+                workspace.folderForm = FolderForm(project: project, holding: ideas)
+                moved()
+            }
+        }
+        .menuIcons()
+        Section { MoveProjects(cards: ideas, from: project, moved: moved) } header: { Text(LocalizedStringResource("项目", table: "Menu")) }
+    }
+
+    private func move(to slot: CardSlot) {
+        workspace.move(ideas, to: slot)
+        moved()
+    }
+}
+
+struct MoveProjects: View {
+    let cards: [UUID]
+    let from: UUID
+    var moved: () -> Void = {}
+    @Environment(Workspace.self) private var workspace
+
+    var body: some View {
+        ForEach((workspace.catalog?.projects ?? []).filter { $0.id != from }) { project in
+            Button(project.shownName) {
+                workspace.move(cards, to: .top(project: project.id))
+                moved()
             }
         }
     }
@@ -47,8 +94,10 @@ extension CardMenu.Item {
         switch self {
         case .complete: "完成"
         case .reopen: "重新打开"
-        case .move: "移到项目"
+        case .move: "移到"
         case .archive: "归档"
+        case .unarchive: "恢复"
+        case .rename: "重命名"
         case .pin: "置顶"
         case .unpin: "取消置顶"
         case .copy: "复制"
@@ -65,8 +114,10 @@ extension CardMenu.Item {
         switch self {
         case .complete: LocalizedStringResource("完成", table: "Menu")
         case .reopen: LocalizedStringResource("重新打开", table: "Menu")
-        case .move: LocalizedStringResource("移到项目", table: "Menu")
+        case .move: LocalizedStringResource("移到", table: "Menu")
         case .archive: LocalizedStringResource("归档", table: "Menu")
+        case .unarchive: LocalizedStringResource("恢复", table: "Menu")
+        case .rename: LocalizedStringResource("重命名…", table: "Menu")
         case .pin: LocalizedStringResource("置顶", table: "Menu")
         case .unpin: LocalizedStringResource("取消置顶", table: "Menu")
         case .copy: LocalizedStringResource("复制", table: "Menu")
@@ -85,6 +136,8 @@ extension CardMenu.Item {
         case .reopen: .reopen
         case .move: .folder
         case .archive: .archive
+        case .unarchive: .restore
+        case .rename: .rename
         case .pin: .pin
         case .unpin: .unpin
         case .copy: .copy
@@ -113,6 +166,8 @@ extension CardMenu.Item {
         case .complete: return { workspace.attempt { try await workspace.confirmComplete(id) } }
         case .reopen: return { workspace.attempt { try await workspace.reopen(id) } }
         case .archive: return { workspace.attempt { try await workspace.archive(id) } }
+        case .unarchive: return { workspace.perform { try await $0.unarchive(id) } }
+        case .rename: return IdeaFolder(card).map { folder in { workspace.folderForm = FolderForm(project: card.projectID, folder: folder) } }
         case .pin, .unpin:
             let pinned = self == .pin
             return { workspace.setPinned(id, pinned) }

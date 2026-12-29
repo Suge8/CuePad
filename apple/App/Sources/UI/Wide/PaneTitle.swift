@@ -13,6 +13,13 @@ extension PaneCrumb {
         guard let project else { return nil }
         self.init(title: project.shownName) { workspace.select(.project(project.id)) }
     }
+
+    /// 灵感所在的那一页：放在文件夹里是文件夹，否则是项目。
+    @MainActor init?(_ idea: Card?, in workspace: Workspace) {
+        guard let idea, let catalog = workspace.catalog else { return nil }
+        guard let folder = catalog.folders.holding(idea) else { self.init(catalog.project(idea.projectID), in: workspace); return }
+        self.init(title: folder.name) { workspace.select(.folder(folder.id)) }
+    }
 }
 
 /// 胶囊里的格：胶囊四周只留 `inset`，里面每样东西是一格，格与格紧挨着、自己带左右的空，胶囊不再另垫。

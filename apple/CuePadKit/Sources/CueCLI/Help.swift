@@ -36,7 +36,7 @@ enum Help {
     let rows = zip(labels, options).map { "  \($0.padded(to: width))  \($1.help)" }.joined(separator: "\n")
     let usage = ["cuepad", command.name, command.arguments, command.options.isEmpty ? "" : "[options]"]
       .filter { !$0.isEmpty }.joined(separator: " ")
-    let kinds = ["<card>", "<task>", "<copy>"]
+    let kinds = ["<card>", "<task>", "<copy>", "<folder>"]
     let takesReference = ([command.arguments] + options.compactMap { $0.value.map { "<\($0)>" } })
       .contains { text in kinds.contains { text.contains($0) } }
     let reference = takesReference ? "\nGive an id or a unique prefix of at least 4 characters (the 8-character short ids in text output work).\n" : ""
@@ -46,8 +46,8 @@ enum Help {
 }
 
 enum Schema {
-  static let project = ProjectView.fields.description("Project") + " (cardCount is the number of top-level ideas)"
-  static let card = CardView.fields.description("Card") + " (kind: idea or task; only tasks have a status: todo, inProgress (startedAt is set; a parent starts when a subtask does, and after going back to todo its finished subtasks don't put it back in progress), done; parentId is the parent task, null at the top level, and a task under a task is a subtask; pinned true means an idea pinned in its project; sessionId is the session the task is bound to, session is the title of that session while it is working on an in-progress task: null once the session has gone to sleep, when nobody is on the task and its conversation can be picked up again)"
+  static let project = ProjectView.fields.description("Project") + " (cardCount is the number of ideas, including those in folders)"
+  static let card = CardView.fields.description("Card") + " (kind: idea, task, or folder (a folder holds ideas, its body is its name); folderId and folder are the folder an idea is in, null when it is loose in its project; only tasks have a status: todo, inProgress (startedAt is set; a parent starts when a subtask does, and after going back to todo its finished subtasks don't put it back in progress), done; parentId is the parent task, null at the top level, and a task under a task is a subtask; pinned true means an idea pinned in its project; sessionId is the session the task is bound to, session is the title of that session while it is working on an in-progress task: null once the session has gone to sleep, when nobody is on the task and its conversation can be picked up again)"
   static let search = SearchOutput.fields.description("Search")
   static let conflict = ConflictOutput.fields.description("Conflict")
 

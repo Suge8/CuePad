@@ -71,7 +71,7 @@ struct IdeaPane: View {
 
     private var head: some View {
         PaneHead {
-            PaneTitle(crumb: .init(card.flatMap { workspace.catalog?.project($0.projectID) }, in: workspace), title: editing?.title ?? "", handle: .card(cardID), close: close) {
+            PaneTitle(crumb: .init(card, in: workspace), title: editing?.title ?? "", handle: .card(cardID), close: close) {
                 if let card, let editing { InspirationEditorActions(card: card, editing: editing, sharing: sharing) }
             } tools: {
                 if covers { BesideTool(cardID: cardID) }

@@ -6,7 +6,6 @@ struct ProjectPage: View {
     let projectID: UUID
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
-    @PageActive private var active
     @State private var data: ProjectPageData?
     @State private var arrangement: WallArrangement?
     @State private var position = ScrollPosition()
@@ -27,9 +26,7 @@ struct ProjectPage: View {
         .underGlass()
         .taskFoldScroll(anchor)
         .compactFocus(open: data?.tasks.roots.count ?? 0, shown: data?.tasks.isEmpty == false, position: $position)
-        .onChange(of: SelectableKey(active: active, ids: arrangement?.cards), initial: true) { _, key in
-            if key.active, let ids = key.ids { workspace.presses.selectable = ids }
-        }
+        .selectsCards(arrangement?.tiles.filter { data?.wall[$0]?.card.isFolder == false })
         .observing(services.store, id: ProjectPageData.Reading(project: projectID, doneShown: doneShown), into: dataBinding, onError: workspace.fail) {
             [projectID, doneShown] store in try ProjectPageData.read(projectID, doneShown: doneShown, from: store)
         }
@@ -64,13 +61,8 @@ struct ProjectPage: View {
     }
 
     private func rearrange() {
-        if let data { WallArrangement.rearrange($arrangement, with: data) }
+        if let data { WallArrangement.rearrange($arrangement, with: data.wall) }
     }
-}
-
-private struct SelectableKey: Equatable {
-    let active: Bool
-    let ids: [UUID]?
 }
 
 #endif

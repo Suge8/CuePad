@@ -55,6 +55,7 @@ private struct WindowPanels: View {
             .keptPanel(isPresented: $workspace.searching, mounted: mountsPalette || workspace.prewarmed, from: workspace.press.source.rect) { SearchPalette() }
             .onChange(of: workspace.searching) { if $1 { mountsPalette = true } }
             .panel(item: $workspace.projectForm) { ProjectForm($0) }
+            .namesFolders(workspace)
             .modifier(NewInputPanel())
             .panel(isPresented: $workspace.showsSetup) { SetupPanel() }
             .sessionAsks(workspace)

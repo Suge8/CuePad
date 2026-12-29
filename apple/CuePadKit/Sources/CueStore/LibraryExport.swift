@@ -2,7 +2,7 @@ import CueText
 import Foundation
 
 /// 导出全部内容（设置里的"导出"，三端同一份写法）：一个文件夹，离开 CuePad 也读得懂——每个项目一个文件夹，任务是一份勾选清单，
-/// 每条灵感一个 Markdown 文件（日期在开头的 front matter 里），附件是原文件，集中在一个文件夹（`Writer.attachmentsName`），正文里的引用改成指向它的相对链接；Cue 记得的事与和 Cue 的对话各一份。
+/// 每条灵感一个 Markdown 文件，放在文件夹里的在同名的子文件夹里（日期在开头的 front matter 里），附件是原文件，集中在一个文件夹（`Writer.attachmentsName`），正文里的引用改成指向它的相对链接；Cue 记得的事与和 Cue 的对话各一份。
 /// 回收站里的不导出；会话的对话记录是各家 Agent 自己的文件（`~/.claude`、`~/.codex`…），不在这里。
 public struct LibraryExport: Sendable {
   let projects: [Project]
@@ -109,12 +109,26 @@ private struct Writer {
     if !tasks.isEmpty { try save(taskList(tasks, title: project.shownName), folder.appending(path: String(localized: "任务") + ".md")) }
     let ideas = folder.appending(path: String(localized: "灵感"), directoryHint: .isDirectory)
     var names: [URL: Set<String>] = [:]
-    for idea in cards where !idea.isTask {
-      let place = idea.archivedAt == nil ? ideas : ideas.appending(path: String(localized: "归档"), directoryHint: .isDirectory)
+    func place(archived: Bool) throws -> (url: URL, depth: Int) {
+      let place = archived ? ideas.appending(path: String(localized: "归档"), directoryHint: .isDirectory) : ideas
       try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+      return (place, archived ? 3 : 2)
+    }
+    let held = cards.compactMap(IdeaFolder.init)
+    var folders: [UUID: (url: URL, depth: Int)] = [:]
+    for folder in held {
+      let (parent, depth) = try place(archived: folder.isArchived)
+      let name = LibraryExport.claim(LibraryExport.fileName(folder.name, fallback: String(localized: "文件夹")), in: &names[parent, default: []])
+      let url = parent.appending(path: name, directoryHint: .isDirectory)
+      try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+      folders[folder.id] = (url, depth + 1)
+    }
+    for idea in cards where !idea.isTask && !idea.isFolder {
+      let holder = idea.archivedAt == nil ? held.holding(idea).flatMap { folders[$0.id] } : nil
+      let (url, depth) = try holder ?? place(archived: idea.archivedAt != nil)
       let name = LibraryExport.claim(
-        LibraryExport.fileName(Self.plain(CueSummary.title(of: idea.body)), fallback: String(localized: "灵感")), extension: ".md", in: &names[place, default: []])
-      try save(ideaFile(idea, depth: idea.archivedAt == nil ? 2 : 3), place.appending(path: name))
+        LibraryExport.fileName(Self.plain(CueSummary.title(of: idea.body)), fallback: String(localized: "灵感")), extension: ".md", in: &names[url, default: []])
+      try save(ideaFile(idea, depth: depth), url.appending(path: name))
     }
   }
 

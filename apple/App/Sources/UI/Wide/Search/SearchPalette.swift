@@ -250,15 +250,19 @@ struct SearchPalette: View {
                 if card.isTask {
                     TaskRingView(status: card.status, size: 14)
                 } else {
-                    Image(text.attachments.isEmpty ? .document : .attachment).foregroundStyle(palette.ink2)
+                    Image(card.isFolder ? .folder : text.attachments.isEmpty ? .document : .attachment).foregroundStyle(palette.ink2)
                 }
             }
             .frame(width: 16)
             .accessibilityElement()
-            .accessibilityLabel(Self.kindLabel(task: card.isTask, attachments: !text.attachments.isEmpty))
+            .accessibilityLabel(card.isFolder ? "文件夹" : Self.kindLabel(task: card.isTask, attachments: !text.attachments.isEmpty))
             Text(Highlight.matches(text.label, query.text)).font(Typography.body).lineLimit(1)
             Spacer()
-            Text(DateLabel.short(card.modifiedAt)).font(Typography.meta).foregroundStyle(palette.ink2)
+            Group {
+                if let folder = workspace.catalog?.folders.holding(card) { FolderMark(folder: folder) }
+                Text(DateLabel.short(card.modifiedAt))
+            }
+            .font(Typography.meta).foregroundStyle(palette.ink2)
         }
         .frame(height: 34)
         .contentShape(.rect)
@@ -305,7 +309,7 @@ struct SearchPalette: View {
             let project = workspace.catalog?.project(card.projectID)
             VStack(alignment: .leading, spacing: Spacing.group) {
                 Text(text.label).font(Typography.previewTitle).foregroundStyle(palette.ink)
-                Text(Dotted(project?.shownName, DateLabel.short(card.modifiedAt))).font(Typography.meta).foregroundStyle(palette.ink3)
+                Text(Dotted(project?.shownName, workspace.catalog?.folders.holding(card)?.name, DateLabel.short(card.modifiedAt))).font(Typography.meta).foregroundStyle(palette.ink3)
                 if card.isTask, let facts = Self.taskFacts(parent: data.parents[card.id], subtasks: data.subtasks[card.id]) {
                     Text(facts).font(Typography.meta).foregroundStyle(palette.ink2)
                 }
@@ -386,7 +390,9 @@ struct SearchPalette: View {
 
     private func open(_ card: Card) {
         workspace.searching = false
-        if card.projectID != workspace.currentProject {
+        if let folder = workspace.catalog?.folders.holding(card) {
+            workspace.show(.folder(folder.id))
+        } else if card.projectID != workspace.currentProject || workspace.currentFolder != nil {
             workspace.show(.project(card.projectID))
         }
         workspace.open(card)

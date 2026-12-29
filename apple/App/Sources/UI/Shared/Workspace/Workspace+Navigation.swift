@@ -4,10 +4,17 @@ import Observation
 
 extension Workspace {
     var currentProject: UUID? {
-        let routes = layout == .narrow ? path : [pageRoute].compactMap(\.self)
-        return routes.reversed().compactMap { route in
-            if case .project(let id) = route { id } else { nil }
-        }.first
+        projectRoutes.last.flatMap { catalog?.home(of: $0) }
+    }
+
+    /// 眼前这一页是文件夹时是哪一个：新记的灵感直接放在里面。
+    var currentFolder: IdeaFolder? {
+        guard case .folder(let id)? = projectRoutes.last, let folder = catalog?.folder(id), !folder.isArchived else { return nil }
+        return folder
+    }
+
+    private var projectRoutes: [Route] {
+        (layout == .narrow ? path : [pageRoute].compactMap(\.self)).filter { catalog?.home(of: $0) != nil }
     }
 
     var shownSessions: [ViewerKeeper.Page] {
@@ -62,9 +69,14 @@ extension Workspace {
                 state.close(at: index)
                 navigation = .wide(state)
             } else if state.page == route {
-                selectWide(browseRoute)
+                selectWide(parent(of: route) ?? browseRoute)
             }
         }
+    }
+
+    func parent(of route: Route) -> Route? {
+        guard case .folder = route else { return nil }
+        return catalog?.home(of: route).map(Route.project)
     }
 
     func back() {
@@ -91,6 +103,7 @@ extension Workspace {
     func open(_ card: Card) {
         if card.isTask { return openTask(card) }
         openTask = nil
+        if card.isFolder { return push(.folder(card.id)) }
         showEditor(card.id)
     }
 
@@ -124,7 +137,7 @@ extension Workspace {
 
     func newCard() {
         let project = currentProject ?? Project.defaultID
-        attempt { self.open(try await self.createCard(in: project)) }
+        attempt { self.open(try await self.createCard(in: project, folder: self.currentFolder?.id)) }
     }
 
     func speakToCue() {

@@ -67,7 +67,7 @@ private struct CardMorePanel: View {
                 let move = CardMenu.Item.move
                 let here = workspace.catalog?.project(card.projectID)?.shownName
                 Button { flip(true) } label: {
-                    LinkRow(title: Text(verbatim: String(localized: move.title)), value: here.map { Text(verbatim: $0) }) { Image(move.icon) }
+                    LinkRow(title: Text("移到项目"), value: here.map { Text(verbatim: $0) }) { Image(move.icon) }
                 }
                 .buttonStyle(.row)
             }
@@ -79,7 +79,7 @@ private struct CardMorePanel: View {
             Button { flip(false) } label: {
                 HStack(spacing: Spacing.glyph) {
                     Chevron(.back).foregroundStyle(palette.ink2)
-                    Text(verbatim: String(localized: CardMenu.Item.move.title)).font(Typography.secondaryBold).foregroundStyle(palette.ink)
+                    Text("移到项目").font(Typography.secondaryBold).foregroundStyle(palette.ink)
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, Spacing.page).frame(minHeight: RowMetrics.height).contentShape(.rect)

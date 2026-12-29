@@ -262,7 +262,14 @@ struct Palette {
         return Color(hex: dark ? entry.dark : entry.light)
     }
 
-    var note: Color { paper.mix(with: Color(hex: dark ? 0xB8A27A : 0x9A8257), by: dark ? 0.12 : 0.1, in: .device) }
+    var note: Color { kraft(dark ? 0.12 : 0.1) }
+    /// 装灵感的文件夹：和便签同一种纸，牛皮色掺得多，看着厚一层。前片上沿受光、往下深一点，后片最深。
+    var folderLit: Color { kraft(dark ? 0.18 : 0.17) }
+    var folder: Color { kraft(dark ? 0.22 : 0.24) }
+    var folderBack: Color { kraft(dark ? 0.32 : 0.4) }
+    /// 文件夹里露头的纸：深浅两档都比文件夹亮，才像纸插在里面。
+    var folderSheet: Color { dark ? Color(hex: 0x5B5955) : paperLit }
+    private func kraft(_ part: Double) -> Color { paper.mix(with: Color(hex: dark ? 0xB8A27A : 0x9A8257), by: part, in: .device) }
 }
 
 private extension Color {

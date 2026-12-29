@@ -3,11 +3,11 @@ import Foundation
 
 extension CueStore {
   public func createCard(
-    in project: UUID = Project.defaultID, body: String = "", ifProjectMissing: MissingProject = .reject, id: UUID = UUID()
+    in project: UUID = Project.defaultID, folder: UUID? = nil, body: String = "", ifProjectMissing: MissingProject = .reject, id: UUID = UUID()
   ) throws -> Card {
     try write {
       let project = try requireLiveProject(project, ifMissing: ifProjectMissing)
-      return try insertCard(body, project: project, parent: nil, todo: false, sortKey: SortKey.before(firstTopKey(in: project)), id: id)
+      return try insertCard(body, project: project, parent: nil, todo: false, sortKey: SortKey.before(firstTopKey(in: project)), folder: folder, id: id)
     }
   }
 
@@ -138,11 +138,38 @@ extension CueStore {
     try write { try relocate(id, to: slot, after: previous) }
   }
 
+  @discardableResult
+  public func moveCards(_ ids: [UUID], to slot: CardSlot) throws -> [CardChange] {
+    try write { try ids.map { try relocate($0, to: slot, after: nil) } }
+  }
+
+  /// 新建一个文件夹，把这几条放进去。
+  public func createFolder(_ name: String, in project: UUID = Project.defaultID, holding ideas: [UUID] = []) throws -> (folder: Card, changes: [CardChange]) {
+    let name = try Self.folderName(name)
+    return try write {
+      let project = try requireLiveProject(project)
+      let folder = try insertCard(name, project: project, parent: nil, todo: false, sortKey: SortKey.before(firstTopKey(in: project)), isFolder: true)
+      return (folder, [.folder(folder.id)] + (try ideas.map { try relocate($0, to: .folder(folder.id), after: nil) }))
+    }
+  }
+
+  public func renameFolder(_ id: UUID, _ name: String) throws {
+    let name = try Self.folderName(name)
+    try updateCard(id) { $0.body = name }
+  }
+
+  private static func folderName(_ name: String) throws -> String {
+    let name = name.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
+    guard !name.isEmpty else { throw CueStoreError.blankFolderName }
+    return name
+  }
+
   func position(of id: UUID, _ current: CardLinks.Link) throws -> (slot: CardSlot, before: UUID?) {
     let siblings = try db.query(
       "SELECT id FROM cards WHERE (\(Self.siblingScope(current))) ORDER BY sortKey, id", [current.parent ?? current.project]) { $0.uuid(0) }
     let before = siblings.firstIndex(of: id).flatMap { $0 > 0 ? siblings[$0 - 1] : nil }
-    return (current.parent.map(CardSlot.under) ?? .top(project: current.project), before)
+    let folder = try db.first("SELECT folderID FROM cards WHERE id = ? AND \(Self.filed())", [id]) { $0.uuid(0) }
+    return (current.parent.map(CardSlot.under) ?? folder.map(CardSlot.folder) ?? .top(project: current.project), before)
   }
 
   @discardableResult
@@ -150,6 +177,7 @@ extension CueStore {
     guard let current = try link(of: id) else { throw CueStoreError.notFound }
     let (from, before) = try position(of: id, current)
     let destination: CardLinks.Link
+    var folder: UUID?
     switch slot {
     case .top(let project):
       try requireLiveProject(project)
@@ -161,12 +189,18 @@ extension CueStore {
       }
       if current.isTask, above.count + 1 + (try taskHeight(of: id)) > Card.maxTaskDepth { throw CueStoreError.taskTooDeep }
       destination = CardLinks.Link(parent: parent, project: target.project, isTask: current.isTask)
+    case .folder(let target):
+      guard let holder = try find(Card.self, target), holder.isFolder, holder.deletedAt == nil else { throw CueStoreError.notFound }
+      guard let card = try find(Card.self, id), !card.isTask, !card.isFolder else { throw CueStoreError.onlyIdeasInFolders }
+      folder = target
+      destination = CardLinks.Link(parent: nil, project: holder.projectID, isTask: false)
     }
     let now = stamp
-    try db.run("UPDATE cards SET parentID = ?, modifiedAt = ? WHERE id = ?", [destination.parent, now, id])
+    try db.run("UPDATE cards SET parentID = ?, folderID = ?, modifiedAt = ? WHERE id = ?", [destination.parent, folder, now, id])
     if destination.project != current.project {
       try db.run(
-        "UPDATE cards SET projectID = ?, modifiedAt = ? WHERE id IN (\(Self.subtree(from: "SELECT ?3")))", [destination.project, now, id])
+        "UPDATE cards SET projectID = ?1, modifiedAt = ?2 WHERE id IN (\(Self.subtree(from: "SELECT ?3"))) OR (folderID = ?3 AND projectID = ?4)",
+        [destination.project, now, id, current.project])
     }
     try place(scope: Self.siblingScope(destination), [destination.parent ?? destination.project], id: id, after: previous)
     if current.isTask, let parent = destination.parent { try settle(around: [parent]) }
@@ -181,11 +215,14 @@ extension CueStore {
     try db.first("SELECT MIN(sortKey) FROM cards WHERE projectID = ? AND parentID IS NULL", [project]) { $0.textOrNil(0) } ?? nil
   }
 
-  func insertCard(_ body: String, project: UUID, parent: UUID?, todo: Bool, sortKey: String, id: UUID = UUID()) throws -> Card {
+  func insertCard(
+    _ body: String, project: UUID, parent: UUID?, todo: Bool, sortKey: String, folder: UUID? = nil, isFolder: Bool = false, id: UUID = UUID()
+  ) throws -> Card {
     let now = stamp
     let card = Card(
       id: id, projectID: project, body: body, isPinned: false, variableValues: [:], conflictOf: nil, sortKey: sortKey,
-      deletedAt: nil, createdAt: now, modifiedAt: now, parentID: parent, todoAt: todo ? now : nil)
+      deletedAt: nil, createdAt: now, modifiedAt: now, parentID: parent, todoAt: todo ? now : nil,
+      folderAt: isFolder ? now : nil, folderID: folder)
     try insert(card)
     try registerAttachments(in: body)
     return card

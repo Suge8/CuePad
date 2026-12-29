@@ -17,6 +17,13 @@ struct SelectionBar: View {
             Spacer(minLength: Spacing.item)
             Button("完成") { presses.clearSelection() }
                 .keyboardShortcut(.cancelAction)
+            Menu("移到", icon: .folder) {
+                if let project = workspace.currentProject {
+                    MoveItems(ideas: Array(presses.selected), project: project, folder: workspace.currentFolder) { presses.clearSelection() }
+                }
+            }
+            .menuStyle(ButtonMenu()).fixedSize()
+            .disabled(count == 0)
             Button(role: .destructive) { delete() } label: {
                 Label("删除", icon: .trash)
                     .font(Typography.secondaryBold).foregroundStyle(palette.onFill)

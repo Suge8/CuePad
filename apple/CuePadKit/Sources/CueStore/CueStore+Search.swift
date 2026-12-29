@@ -5,7 +5,7 @@ extension CueStore {
   public func projectSummaries() throws -> [ProjectSummary] {
     let summaries = Dictionary(uniqueKeysWithValues: try db.query(
       """
-      SELECT projectID, SUM(CASE WHEN (\(Self.looseIdea)) AND \(Self.notBlank) THEN 1 ELSE 0 END), MAX(modifiedAt)
+      SELECT projectID, SUM(CASE WHEN (\(Self.looseIdea)) AND folderAt IS NULL AND \(Self.notBlank) THEN 1 ELSE 0 END), MAX(modifiedAt)
       FROM cards WHERE (\(Self.cardActive)) AND (todoAt IS NOT NULL OR \(Self.notBlank)) GROUP BY projectID
       """
     ) { ($0.uuid(0), (count: Int($0.int(1)), modified: $0.date(2))) })
@@ -57,6 +57,7 @@ extension CueStore {
       parts.append("instr(body, '\(CueFormat.referencePrefix)') \(hasAttachments ? ">" : "=") 0")
     }
     if let isTask = query.isTask { parts.append("todoAt IS \(isTask ? "NOT NULL" : "NULL")") }
+    if !query.folders { parts.append("folderAt IS NULL") }
     switch query.sent {
     case .any:
       break

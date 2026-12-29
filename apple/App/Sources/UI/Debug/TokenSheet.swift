@@ -32,6 +32,12 @@ struct TokenSheet: View {
                             RoundedRectangle(cornerRadius: Radius.chip).fill(palette.project(Palette.neutralProject)).frame(width: Self.swatch, height: Self.swatch)
                             label("note · neutralProject")
                         }
+                        HStack(spacing: Spacing.tight) {
+                            ForEach(Array([palette.folderSheet, palette.folderLit, palette.folder, palette.folderBack].enumerated()), id: \.offset) { _, color in
+                                RoundedRectangle(cornerRadius: Radius.chip).fill(color).frame(width: Self.swatch, height: Self.swatch)
+                            }
+                            label("folderSheet · folderLit · folder · folderBack")
+                        }
                     }
                     group("Elevation") {
                         HStack(spacing: Spacing.block) {

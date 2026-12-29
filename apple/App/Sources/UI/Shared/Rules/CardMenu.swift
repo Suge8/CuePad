@@ -2,7 +2,7 @@ import CueStore
 
 nonisolated enum CardMenu {
     enum Item: Hashable, Sendable {
-        case complete, reopen, move, archive, pin, unpin, copy, trash
+        case complete, reopen, move, archive, unarchive, pin, unpin, rename, copy, trash
         case more
         case open
         case select
@@ -24,6 +24,7 @@ nonisolated enum CardMenu {
     }
 
     static func sections(for card: Card, selectable: Bool = false, opens: Bool = false) -> [[Item]] {
+        if card.isFolder { return [pin(card) + [.rename, .move], [card.archivedAt == nil ? .archive : .unarchive, .trash]] }
         let head: [[Item]] = opens ? [[.open]] : []
         return switch card.status {
         case nil: [[.move, .archive], (selectable ? [.select] : []) + [.trash]]
@@ -33,8 +34,8 @@ nonisolated enum CardMenu {
     }
 
     static func more(for idea: Card) -> [[Item]] {
-        [[idea.isPinned ? .unpin : .pin, .move, .copy], [.archive, .trash]]
+        [pin(idea) + [.move, .copy], [.archive, .trash]]
     }
 
-    private static func pin(_ task: Card) -> [Item] { task.parentID == nil ? [task.isPinned ? .unpin : .pin] : [] }
+    private static func pin(_ card: Card) -> [Item] { card.parentID == nil ? [card.isPinned ? .unpin : .pin] : [] }
 }
