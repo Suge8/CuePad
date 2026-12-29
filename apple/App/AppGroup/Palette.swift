@@ -99,6 +99,8 @@ struct Palette {
         case (true, true): Color(hex: 0xB3C4F0)
         }
     }
+    /// 流过正文的那道光：比 `signature` 亮，压在墨色的字里也看得出
+    var glide: Color { grain(.moving)[2] }
     var signatureSoft: Color { signature.opacity(0.7) }
     var signatureFill: Color {
         switch (dark, highContrast) {

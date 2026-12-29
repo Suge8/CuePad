@@ -16,6 +16,10 @@ enum Typography {
     static let bodyStrong = ui(15, .bold)
     static let secondary = ui(13)
     static let secondaryBold = ui(13, .bold)
+    /// 进行中的卡与行：正在做什么那一句，与它的名字、时间
+    static let doing = body
+    static let doingBold = bodyBold
+    static let doingName = secondary
     static let meta = ui(12)
     static let metaBold = ui(12, .bold)
     static let label = ui(12, .bold)
@@ -69,6 +73,10 @@ enum Typography {
     static let bodyStrong = ui(.headline, .bold)
     static let secondary = ui(.subheadline)
     static let secondaryBold = ui(.subheadline, .bold)
+    /// 进行中的卡与行：正在做什么那一句，与它的名字、时间
+    static let doing = ui(.callout)
+    static let doingBold = ui(.callout, .bold)
+    static let doingName = meta
     static let meta = ui(.footnote)
     static let metaBold = ui(.footnote, .bold)
     static let label = ui(.caption, .bold)
