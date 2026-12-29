@@ -3,7 +3,7 @@ import SwiftUI
 
 struct ArchivePage: View {
     var body: some View {
-        ArchiveList()
+        ArchiveWall()
             .safeAreaPadding(.top, Bars.contentGap)
             .underGlass()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
