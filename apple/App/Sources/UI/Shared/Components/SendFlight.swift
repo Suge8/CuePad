@@ -12,7 +12,7 @@ import SwiftUI
         let from: CGRect
     }
 
-    struct Landing: Equatable {
+    struct Landing: Hashable {
         let frame: CGRect
         let look: BubbleLook
         let opacity: CGFloat
@@ -137,8 +137,8 @@ private struct FlyingWords: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             // 落点是气泡排出来的那一次更新里报的，那一次重（整段对话多排一条、让出高度）：从那一刻起算的话，等它画上屏已经走掉一大截，
             // 看着是字停了一下再一跳到位。等那一帧画上屏再起飞，也等到了对的落点：对话排完才跟到新的底，头一次报的低了一截，
-            // 下一帧才改对。照头一次的飞，字先冲过头再弹回来
-            .task(id: landing) {
+            // 下一帧才改对。照头一次的飞，字先冲过头再弹回来。对话一帧里常排几遍，落点跟着报几次：漏掉最后一次的话飞到旧的那处，一直等不到落下
+            .task(latest: landing) {
                 if landing != nil { await NextFrame.drawn() }
                 guard !Task.isCancelled else { return }
                 fly(to: landing)
@@ -184,7 +184,7 @@ private struct FlyingWords: View {
         withAnimation(animation, completionCriteria: .logicallyComplete, change) {
             guard legs[keyPath: axis] == current else { return }
             legs.moving.remove(axis)
-            // 落点刚挪、新的一段还在等那一帧（`task(id: landing)`）：不在旧终点落下，等它飞完
+            // 落点刚挪、新的一段还在等那一帧（`task(latest:)`）：不在旧终点落下，等它飞完
             let retargeted = flight.landing.map { abs($0.frame.minX - spot.x) >= Self.still || abs($0.frame.minY - spot.y) >= Self.still } ?? false
             if legs.moving.isEmpty, !retargeted { flight.land(trip) }
         }

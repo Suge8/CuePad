@@ -133,7 +133,8 @@ private struct Sinking: ViewModifier {
         let away = cue.shown(.hold), lift = rest.lift * away
         content.scaleEffect(1 + (rest.size - 1) * away, anchor: .bottom)
             .offset(y: Motion.reduced ? lift : depth * (1 - up) + lift).opacity(Motion.reduced ? up : 1).turning(with: cue)
-            .animation(Motion.travel, value: rest.room)
+            // 沉在云里时那块地方变了（键盘收起）不走过去：盖着它的云边是一下到位的，它慢慢走就从云后面露出来
+            .animation(away > 0 ? Motion.travel : nil, value: rest.room)
             .animation(Motion.travel ?? Motion.fade, value: ducks)
     }
 }

@@ -1,12 +1,12 @@
 import CueStore
 import SwiftUI
 
-nonisolated struct FigureHandoff: Equatable {
+nonisolated struct FigureHandoff: Hashable {
     var reply: Date?
     var speaking = false
 }
 
-nonisolated struct FigureLive: Equatable {
+nonisolated struct FigureLive: Hashable {
     var pose: FigurePose
     var verb: String
     var detail: String?
@@ -58,6 +58,9 @@ extension FigurePose {
     }
 }
 
+/// 在不在场、是不是该散开，每次画都由眼前的事实推出来（`stage`）：有没有活（`live`）、该交给哪条回复（`handoff`）、那句还飞没飞着，
+/// 连同记着的上一次在场的样子（`last`）。否决过一步步推的状态机（来、停一下、散开、歇着、没有，各步等上一步的通知）：
+/// 一帧里接连变几次时系统漏掉后面的通知，它就卡在「在场、却已经散开」，之后整轮都看不见它。
 struct LiveFigure: View {
     let live: FigureLive?
     let handoff: FigureHandoff
@@ -67,34 +70,50 @@ struct LiveFigure: View {
     var onSky = false
     /// 露着才画；藏着（Cue 页举着那几件时）只留着它的位置：读秒每秒叫醒主线程一次，Cue 干着活时静置的指令多出一半
     var drawn = true
-    @State private var stage = Stage.absent
-    @State private var arrives = false
-    @State private var arrivedAt = Date.now
-    @State private var shownAt = Date.now
-    @State private var arrivedWith = FigureHandoff()
-    @State private var visible = true
-    @State private var speaks = true
+    @State private var last: Last?
+    /// 排出来过：之后来的才聚成形，一打开就在的不聚
+    @State private var laid = false
     @State private var pin: CGFloat = 0
-    @LoopsPlay private var play
     @Environment(\.sendFlight) private var flight
 
-    nonisolated enum Stage: Equatable {
-        case absent, here(FigureLive), lingering(FigureLive), leaving(FigureLive), resting
+    private struct Last {
+        var live: FigureLive
+        var handoff: FigureHandoff
+        var since = Date.now
+        /// 活没了，又停够了
+        var over = false
+    }
+
+    private enum Stage: Hashable {
+        case absent
+        case here(FigureLive, FigureHandoff)
+        /// 活没了，还没有回复接上：两条记录前后脚到，先停一下，不散开又聚起来
+        case lingering(FigureLive)
+        case leaving(FigureLive)
 
         var shown: FigureLive? {
             switch self {
-            case .absent, .resting: nil
-            case .here(let live), .lingering(let live), .leaving(let live): live
+            case .absent: nil
+            case .here(let live, _), .lingering(let live), .leaving(let live): live
             }
         }
+
+        var done: Bool { if case .lingering = self { true } else { false } }
     }
 
-    static let dwell: TimeInterval = 0.6
-    /// 新来时先聚成形、再开口：字与它一起出现的话，字比还是一团点的它先被看见。
-    static let speakAfter: Duration = .milliseconds(350)
+    private var stage: Stage {
+        guard let last else {
+            guard let live, flight?.trip == nil else { return .absent }
+            return .here(live, handoff)
+        }
+        guard !last.over, last.handoff == handoff else { return .leaving(last.live) }
+        return live.map { .here($0, handoff) } ?? .lingering(last.live)
+    }
+
     private static let height = FigureLayout.size - FigureLayout.headroom
-    static let lingerLimit: Duration = .seconds(1)
-    static let restLimit: Duration = .milliseconds(800)
+    private static let lingers: Duration = .seconds(1)
+    /// 散开，再空一下，还有活才重新来
+    private static let clears: Duration = .seconds(FigureMotion.leaveDuration + 0.8)
 
     /// 不占位时（交给回复、一轮做完）原地碎开：画在占位时最后的位置（`pin`），不跟着这一块挪——回复从它头上长出来把这一块往下推，
     /// 对话这时也不动（让出的高留成留白，`ChatScroll.keep`），跟着挪的话它一下跳到字上、再随每一行往下掉。
@@ -105,14 +124,21 @@ struct LiveFigure: View {
     /// 先占的话 Cue 页最新那批动静收成一行让出的高晚一拍才到，整段白往上窜一截、底下再空出一截。
     /// 不按"有了落点"放行：落点是气泡排出来的那一遍排版里报的，这一块的高跟着在同一帧里再变一次，滚动区那一帧的第三次读数被系统丢掉
     /// （`ChatOffset.Reading`），这一截高没记上，整段窜上去、底下的留白不收，停到下一条来（Mac 上三五次里一次）。
+    /// 来去都不带动画改这一块的高：对话的长高、变矮由滚动区统一滑（`ContentLift`、`ChatScroll.keep`），
+    /// 这里再带一段弹簧的话，对话不满一屏时整段的位置是排版算的、也跟着弹，两段相加先往下掉一截再升上来。来是画布里聚成形，去是碎开。
     var body: some View {
-        let handed = stage.shown != nil && handoff != arrivedWith
+        let stage = stage
         let holds = switch stage {
-        case .here, .lingering: !handed
-        case .absent, .leaving, .resting: false
+        case .here, .lingering: true
+        case .absent, .leaving: false
         }
         ZStack(alignment: .topLeading) {
-            if drawn, let shown = stage.shown { row(shown, fading: handed || stage == .leaving(shown), holds: holds).offset(y: -FigureLayout.headroom) }
+            if drawn, let shown = stage.shown {
+                FigureRow(
+                    live: shown, done: stage.done || last?.over == true, leaving: !holds, since: shown.since ?? last?.since ?? .now, helpers: helpers, onSky: onSky,
+                    arrives: laid && last == nil)
+                    .offset(y: -FigureLayout.headroom)
+            }
         }
         .frame(maxWidth: .infinity, minHeight: holds ? Self.height : 0, maxHeight: holds ? Self.height : 0, alignment: .topLeading)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(chatContentSpace)) } action: { if holds { pin = $0.minY } }
@@ -121,110 +147,86 @@ struct LiveFigure: View {
         }
         .onAppear {
             FigureGPU.warm()
-            if stage == .absent, let live { show(live, arriving: false) }
+            laid = true
         }
-        .onChange(of: live) { reconcile() }
-        .onChange(of: drawn) { settle() }
-        .onChange(of: flying) { reconcile() }
-        .task(id: live) { await follow() }
-        .onChange(of: stage) { if stage == .absent { reconcile() } }
-        .onChange(of: handoff) {
-            guard handoff != arrivedWith else { return }
+        .task(latest: stage) {
             switch stage {
-            case .here(let last), .lingering(let last): stage = .leaving(last)
-            case .absent, .leaving, .resting: break
-            }
-        }
-        .task(id: stage) {
-            switch stage {
-            case .lingering(let last):
-                guard await wait(Self.lingerLimit) else { return }
-                stage = .leaving(last)
+            case .absent: break
+            case .here(let live, let handoff): last = Last(live: live, handoff: handoff, since: last?.since ?? .now)
+            case .lingering:
+                guard (try? await Task.sleep(for: Self.lingers)) != nil else { return }
+                last?.over = true
             case .leaving:
-                guard await wait(.seconds(FigureMotion.leaveDuration)) else { return }
-                stage = .resting
-            case .resting:
-                guard await wait(Self.restLimit) else { return }
-                stage = .absent
-            case .absent, .here:
-                return
+                guard (try? await Task.sleep(for: Self.clears)) != nil else { return }
+                last = nil
             }
         }
     }
+}
 
-    private var flying: Bool { flight?.trip != nil }
+private struct FigureRow: View {
+    let live: FigureLive
+    /// 没有在跑的了：摆出做完的样子，不再说哪一步
+    let done: Bool
+    let leaving: Bool
+    let since: Date
+    let helpers: SubagentReadout?
+    let onSky: Bool
+    /// 画布晚一步才建，那时 `last` 已经记下了：新来的这件事在它进场时就定下
+    @State private var arrives: Bool
+    @State private var speaks: Bool
+    /// 正写着的那一步与从什么时候写起：每步至少写够 `dwell`，一闪而过的读不到
+    @State private var said: (live: FigureLive, at: Date)
+    @State private var visible = true
+    @LoopsPlay private var play
 
-    private func row(_ shown: FigureLive, fading: Bool, holds: Bool) -> some View {
-        let pose: FigurePose = if case .lingering = stage { .done } else { shown.pose }
-        return Unlifted(holds: holds) {
+    private static let dwell: TimeInterval = 0.6
+    /// 新来时先聚成形、再开口：字与它一起出现的话，字比还是一团点的它先被看见。
+    private static let speakAfter: Duration = .milliseconds(350)
+
+    init(live: FigureLive, done: Bool, leaving: Bool, since: Date, helpers: SubagentReadout?, onSky: Bool, arrives: Bool) {
+        (self.live, self.done, self.leaving, self.since, self.helpers, self.onSky) = (live, done, leaving, since, helpers, onSky)
+        _arrives = State(initialValue: arrives)
+        _speaks = State(initialValue: !arrives || Motion.reduced)
+        _said = State(initialValue: (live, .now))
+    }
+
+    private var shown: FigureLive {
+        var shown = said.live
+        // 过程是他点开、收起的：命令当场让给列表、当场回来，不等 `dwell`
+        shown.saysStep = live.saysStep && !done
+        return shown
+    }
+
+    var body: some View {
+        Unlifted(holds: !leaving) {
             HStack(alignment: .center, spacing: Spacing.group) {
                 Color.clear.frame(width: FigureLayout.size, height: FigureLayout.size)
                     .overlay(alignment: .topLeading) {
-                        FigureCanvas(pose: pose, arrives: arrives, leaving: fading, play: play == .going && !visible ? .paused : play)
+                        FigureCanvas(pose: done ? .done : shown.pose, arrives: arrives, leaving: leaving, play: play == .going && !visible ? .paused : play)
                             .offset(x: -FigureLayout.origin.x, y: -FigureLayout.origin.y)
                     }
-                    .opacity(play == .going || !fading ? 1 : 0)
-                    .animation(Motion.fade, value: fading)
-                FigureStatus(live: shown, since: shown.since ?? arrivedAt, helpers: helpers, onSky: onSky)
-                    .opacity(fading || !speaks ? 0 : 1)
+                    .opacity(play == .going || !leaving ? 1 : 0)
+                    .animation(Motion.fade, value: leaving)
+                FigureStatus(live: shown, since: since, helpers: helpers, onSky: onSky)
+                    .opacity(leaving || !speaks ? 0 : 1)
                     .animation(Motion.fade, value: speaks)
             }
         }
         .frame(height: FigureLayout.size)
         // 量角色本身，不量这一块：回复接上时这一块已收成零高、按它量就算不在可见区，画布停在那一帧、碎不开
         .onScrollVisibilityChange(threshold: 0.05) { visible = $0 }
-        .task(id: arrivedAt) {
-            guard !speaks, await wait(Self.speakAfter) else { return }
+        .task {
+            guard !speaks, (try? await Task.sleep(for: Self.speakAfter)) != nil else { return }
             speaks = true
+        }
+        .task(latest: live) {
+            guard live != said.live else { return }
+            guard (try? await Task.sleep(for: .seconds(max(0, said.at.addingTimeInterval(Self.dwell).timeIntervalSinceNow)))) != nil else { return }
+            said = (live, .now)
         }
         .transition(.opacity)
     }
-
-    private func reconcile() {
-        switch (stage, live) {
-        case (.absent, let next?) where !flying:
-            show(next, arriving: true)
-        case (.lingering, let next?):
-            shownAt = .now
-            stage = .here(next)
-        case (.here(var last), nil):
-            last.saysStep = false
-            stage = .lingering(last)
-        case (.here(var shown), let next?) where shown.saysStep != next.saysStep:
-            // 过程是他点开、收起的：命令当场让给列表、当场回来，不等 `dwell`
-            shown.saysStep = next.saysStep
-            stage = .here(shown)
-        default:
-            break
-        }
-    }
-
-    private func follow() async {
-        guard case .here(let last) = stage, let live, live != last else { return }
-        let left = shownAt.addingTimeInterval(Self.dwell).timeIntervalSinceNow
-        if left > 0 {
-            guard await wait(.seconds(left)) else { return }
-        }
-        guard case .here = stage else { return }
-        shownAt = .now
-        stage = .here(live)
-    }
-
-    /// 来去都不带动画改这一块的高（`stage`）：对话的长高、变矮由滚动区统一滑（`ContentLift`、`ChatScroll.keep`），
-    /// 这里再带一段弹簧的话，对话不满一屏时整段的位置是排版算的、也跟着弹，两段相加先往下掉一截再升上来。来是画布里聚成形，去是碎开。
-    private func show(_ live: FigureLive, arriving: Bool) {
-        settle()
-        if arriving, drawn { (arrives, speaks) = (true, Motion.reduced) }
-        arrivedAt = .now
-        shownAt = .now
-        arrivedWith = handoff
-        stage = .here(live)
-    }
-
-    /// 早就在的样子：不再聚一遍形，字已经写着
-    private func settle() { (arrives, speaks, visible) = (false, true, true) }
-
-    private func wait(_ duration: Duration) async -> Bool { (try? await Task.sleep(for: duration)) != nil }
 }
 
 private struct FigureStatus: View {

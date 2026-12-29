@@ -62,11 +62,13 @@ extension ChatScroll {
             // 它挪的时候管不管位置，看那一刻满没满一屏、贴没贴着底，又没有回报：到头了核对一次
             return settle(reader, after: Motion.Glide.duration)
         }
-        // 底下收走的，画面（连同跟着上面挪的）越过新的底多少就留多少空白：跟不跟着，眼前的都不动。正在读的那一条自己撤走的不留，停到新的底。
+        // 底下收走的，画面（连同跟着上面挪的）越过新的底多少就留多少空白：跟不跟着，眼前的都不动。正在读的那一处自己没了的不留，停到新的底。
         // 跟着最新的系统已经先挪到新的底，还在一帧帧挪的此刻的底又不是挪完的：这两种还要看平台此刻离底多远，按越过得多的那个
         let over = place.scrolled + moved - spare - place.bottom.rounded(), past = min(-grown, following || easing ? max(over, -grown - lift.room) : over)
         if past > 0, glides, !carried, !gone { keep(past) }
         guard following, !defers else {
+            // 正在读的没了、剩下的又不够长：滚动区不一定自己退回新的底
+            if gone, over > 0 { toEnd(reader) }
             // 没在跟着：画面留在原处，长出来的在底下。只有顶上空着的那截照样先填，整段滑上去
             if glides, grown > 0 { lift.slide(by: min(rising, max(0, spare - moved))) }
             return

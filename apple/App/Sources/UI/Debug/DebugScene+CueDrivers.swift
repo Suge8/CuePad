@@ -100,7 +100,7 @@ extension DebugScene {
             (0.25, .cue, String(localized: "今天的看板：圆桌做完了，导入旧数据等你定怎么拆，别的都在跑。", table: "Demo")),
         ] {
             if aged { try await store.seedAgeCueMessages(by: hours * hour) }
-            _ = try await store.addCueMessage(author, text: text)
+            _ = try await store.addCueMessage(author, text: text, answeredRequests: try await store.cueMessagesUnanswered())
         }
     }
 

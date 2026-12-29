@@ -36,19 +36,19 @@ struct ChatScroll<Content: View>: View {
     @State var anchor = ChatAnchor()
     @State var onScreen: Set<UUID> = []
     @State var offset = ChatOffset()
-    @State var held: CGFloat?
+    @State var held: Held?
     @State var sliding: Task<Void, Never>?
     @State var lift = ContentLift()
 
     var body: some View {
         GeometryReader { proxy in
             ScrollViewReader { reader in
-                let padding = bottomPadding, keeping = !pinned, start = follow.wrappedValue.start(start)
+                let screen = max(0, proxy.size.height - 2 * ChatLayout.edge), padding = bottomPadding(screen.rounded()), keeping = !pinned, start = follow.wrappedValue.start(start)
                 ScrollView {
                     // 满一屏多高按外面量到的：键盘收放时它和回复框在同一次带动画的更新里变。
                     // 问滚动区自己（`containerRelativeFrame`）晚一步、不带动画，键盘一收整段当场掉到底，回复框还在半路。
                     // 里面显式竖排正文与末尾锚点：宿主的隐式布局可能把零高锚点放在正文中部。
-                    ChatFill(screen: max(0, proxy.size.height - 2 * ChatLayout.edge)) { VStack(spacing: 0) {
+                    ChatFill(screen: screen) { VStack(spacing: 0) {
                         content.padding(.bottom, padding).background { ContentLift.Anchor(lift: lift, sticks: follow.wrappedValue.following && !follow.wrappedValue.deferred && start == nil).transaction { [anchor] in anchor.eases($0.animation != nil) } }
                             .background { if let below { PullPast(edge: .bottom, pulled: below.pulled) } }
                             .coordinateSpace(.named(chatContentSpace))
