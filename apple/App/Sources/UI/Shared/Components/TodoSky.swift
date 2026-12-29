@@ -8,7 +8,6 @@ struct TodoSky: View {
     let board: TaskBoard
     /// 单独一页时这一页的边（`LaneRoom`）；四列并排时没有
     let room: LaneRoom?
-    @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
 
     #if os(macOS)
@@ -27,8 +26,7 @@ struct TodoSky: View {
                 } else {
                     GrainSky(period: period, size: sky, horizon: room == nil ? 0.46 : 0.64, fade: room == nil ? 40 : 64)
                 }
-                PaperFleet(todo: board.todo, started: Set(board.advancing.map(\.item.id) + board.held.map(\.item.id)), period: period, size: sky, seats: room == nil ? Self.near : Self.wide)
-                    .id(workspace.scopedProject)
+                PaperFleet(board: board, period: period, size: sky, seats: room == nil ? Self.near : Self.wide)
             }
             .frame(width: sky.width, height: sky.height, alignment: .topLeading)
             .modifier(LaneCorners(rounds: room == nil))
