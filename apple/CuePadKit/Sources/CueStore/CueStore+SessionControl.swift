@@ -42,7 +42,7 @@ extension CueStore {
     return sessionID
   }
 
-  private func requestConfig(_ config: SessionConfig?, in session: SessionTarget, host: String, cue: Bool) throws {
+  func requestConfig(_ config: SessionConfig?, in session: SessionTarget, host: String, cue: Bool) throws {
     guard let config else { return }
     guard session.state != nil else { throw CueStoreError.cannotChangeModel(session.target.name) }
     _ = try insertDelivery(config.stored, to: session.target, on: session.host(or: host), mode: .config, origin: cue ? .cue : nil)

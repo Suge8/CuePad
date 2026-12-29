@@ -9,4 +9,10 @@ extension CueStore {
     }
     return key
   }
+
+  public func cueConfig(model: String?, thinking: ThinkingLevel?, of sessionID: String, host: String) throws -> SessionConfig? {
+    guard model != nil || thinking != nil else { return nil }
+    let agent = try sessionState(sessionID)?.agent.known ?? .pi
+    return SessionConfig(model: try model.map { try cueModelKey($0, of: agent, host: host, session: sessionID) }, thinking: thinking)
+  }
 }
