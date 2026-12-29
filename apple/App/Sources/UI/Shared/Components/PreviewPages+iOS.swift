@@ -37,7 +37,7 @@ struct PreviewPDF: UIViewRepresentable {
     @Environment(\.previewFinds) private var finds
 
     func makeUIView(context: Context) -> PDFView {
-        let view = PDFView()
+        let view = FittedPDFView()
         view.isFindInteractionEnabled = true
         finds?.register(file, view.findInteraction)
         view.displayMode = .singlePageContinuous
@@ -52,6 +52,21 @@ struct PreviewPDF: UIViewRepresentable {
     func updateUIView(_ view: PDFView, context: Context) {
         if view.document?.documentURL != file { view.document = PDFDocument(url: file) }
         view.subviews.lazy.compactMap { $0 as? UIScrollView }.first?.previewInsets(insets)
+    }
+}
+
+/// 最小只缩到铺满，同图片。系统默认的最小是 0，滚动区照着报，关闭的手势问它「放大着没有」（`PreviewDismissGuard`），答的一直是放大着。
+private final class FittedPDFView: PDFView {
+    // 换一份文档，系统把最小改回 0.25，又不重排
+    override var document: PDFDocument? { didSet { setNeedsLayout() } }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard minScaleFactor != scaleFactorForSizeToFit else { return }
+        // 一设最小，系统就不再跟着铺满
+        let follows = autoScales
+        minScaleFactor = scaleFactorForSizeToFit
+        autoScales = follows
     }
 }
 
