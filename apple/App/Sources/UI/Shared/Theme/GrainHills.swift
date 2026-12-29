@@ -18,8 +18,7 @@ struct GrainHills: View {
         .frame(width: size.width, height: size.height)
         .debugSettling(drawn != job)
         .task(id: job) {
-            let rendered = await GrainGPU.shared.render(job)
-            guard !Task.isCancelled else { return }
+            guard let rendered = try? await GrainGPU.shared.render(job), !Task.isCancelled else { return }
             withAnimation(image == nil ? nil : Motion.fade) { image = rendered }
             drawn = job
         }

@@ -51,7 +51,7 @@ extension DebugScene {
                     asset: period.asset(wide: wide), width: UInt32(size.width / cell), height: UInt32(size.height / cell),
                     origin: SIMD2(Float(placement.minX), Float(placement.minY)), extent: SIMD2(Float(placement.width), Float(placement.height)),
                     cell: Float(cell), fade: 0)
-                let image = await DitherGPU.shared.render(job)
+                guard let image = try? await DitherGPU.shared.render(job) else { return }
                 let url = URL(fileURLWithPath: folder).appending(path: "\(WidgetSky.asset(period, shape)).png")
                 let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)!
                 CGImageDestinationAddImage(destination, image, nil)

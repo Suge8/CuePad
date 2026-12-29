@@ -134,7 +134,7 @@ struct DoneFace: View {
     private var foot: some View {
         HStack(spacing: Spacing.tight) {
             if let project {
-                BoardProjectTag(project: project)
+                BoardProjectTag(project: project, marked: true)
             } else if let done = item.task.completedAt {
                 Text(done, format: .dateTime.hour().minute()).font(TaskMetrics.caption).foregroundStyle(palette.ink3)
             }
