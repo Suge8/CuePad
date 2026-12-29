@@ -44,11 +44,14 @@ struct IdeaGrid: View {
     #endif
     @Environment(Workspace.self) private var workspace
 
+    /// 一格至少多宽
+    static let narrow: CGFloat = 150, wide: CGFloat = 208
+
     private var minColumnWidth: CGFloat {
         #if os(iOS)
-        if sizeClass == .compact { return 150 }
+        if sizeClass == .compact { return Self.narrow }
         #endif
-        return 208
+        return Self.wide
     }
 
     private var spacing: CGFloat {

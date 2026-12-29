@@ -35,7 +35,7 @@ nonisolated struct CardText: Equatable, Sendable {
 }
 
 nonisolated extension Card {
-    var title: String { CardText.label(of: body) }
+    var title: String { isTask && body.allSatisfy(\.isWhitespace) ? String(localized: "未命名任务") : CardText.label(of: body) }
 
     /// 任务卡的名字（`TaskName`）；任务与会话都没有名字（只有图、附件，还没交给会话）时，按正文说它是什么。
     func name(step: Card? = nil, session: String?, launch: DeliveryRequest? = nil) -> TaskName {

@@ -54,7 +54,8 @@ struct TaskBubble: View {
         }
         .debugCyclesTurn { if let data { workspace.openTask(step == nil ? data.steps.first ?? data.goal : data.goal) } }
         .observing(services.store, id: request.task, into: $data, onError: workspace.fail) { [task = request.task] in try BubbleData.read(task, from: $0) }
-        .onChange(of: data?.gone) { if data?.gone == true { close() } }
+        // 开着时被删、被归档才收；从归档里点开的本来就在归档里
+        .onChange(of: data?.gone) { was, gone in if was == false, gone == true { close() } }
         .onChange(of: data?.focus(step).id, initial: true) { edit(data?.focus(step)) }
         .onChange(of: live, initial: true) {
             guard let live, live.step != step || editing == nil else { return }

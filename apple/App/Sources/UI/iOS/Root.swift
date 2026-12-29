@@ -121,7 +121,7 @@ struct RouteView: View {
         case .shelf: ShelfScreen()
         case .project(let id): ProjectScreen(projectID: id)
         case .folder(let id): FolderPage(folderID: id).zoomed(from: id, in: zoom)
-        case .archive: ArchiveList().floatingHeader("归档")
+        case .archive: ArchiveWall().floatingHeader("归档")
         case .trash: if workspace.layout == .wide { TrashPage().floatingHeader("回收站") } else { TrashScreen() }
         case .settings: SettingsPage()
         case .conflicts: ConflictsScreen()

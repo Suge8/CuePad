@@ -76,14 +76,12 @@ nonisolated struct TaskBoard: Sendable, Equatable {
     private(set) var advancing: [Work]
     private(set) var held: [Held]
     private(set) var done: [Item]
-    /// 今天以前做完的，按项目、按做完那天（零点）数个数；`DoneDays.span` 天以前的都算在 `.distantPast` 上。列表另读（`earlierItems`）
-    private(set) var earlier: [UUID: [Date: Int]]
+    /// 做完的每一件，按项目、按做完那天（零点）数个数，置顶的、收进归档的都算；`DoneDays.span` 天以前的都算在 `.distantPast` 上。今天以前的列表另读（`earlierItems`）
+    private(set) var finished: [UUID: [Date: Int]]
     /// 读这一份时的今天零点
     private(set) var today: Date
 
-    var earlierCount: Int { earlier.values.joined().reduce(0) { $0 + $1.value } }
-
-    static let empty = TaskBoard(todo: [], advancing: [], held: [], done: [], earlier: [:], today: .distantPast)
+    static let empty = TaskBoard(todo: [], advancing: [], held: [], done: [], finished: [:], today: .distantPast)
 
     /// 一件一张卡（`CueTally.waitingWorks`）：在问你的那几步在前，停下来留给你的在后；这件任务别的步骤还在跑的会话在卡里写一行。
     private static func heldCards(
@@ -136,7 +134,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         }
     }
 
-    /// 做完那一列数的是今天做完几件，与浪上今天那一格同一个数：早做完、置顶留在列里的（`done`）算在它做完的那天。
+    /// 做完那一列数的是今天做完几件，与浪上今天那一格同一个数：早做完、置顶留在列里的（`done`）算在它做完的那天，今天做完又归档了的也还算。
     func count(_ column: Column) -> Int {
         switch column {
         case .todo: todo.count
@@ -164,7 +162,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         board.advancing = advancing.filter { $0.project == project }
         board.held = held.filter { $0.project == project }
         board.done = done.filter(mine)
-        board.earlier = earlier.filter { $0.key == project }
+        board.finished = finished.filter { $0.key == project }
         return board
     }
 
@@ -235,9 +233,9 @@ nonisolated struct TaskBoard: Sendable, Equatable {
             advancing: tally.advancing.map { Work(item: parts.item($0.task)) },
             held: try heldCards(tally, from: store, item: parts.item),
             done: (finished.filter(\.isPinned) + finished.filter { !$0.isPinned }).map(parts.finished),
-            earlier: done.earlier.reduce(into: [:]) { days, past in
-                guard !away.contains(past.id) else { return }  // 做完了、却还在等你（`Column.of`）
-                days[past.project, default: [:]][past.at < first ? .distantPast : calendar.startOfDay(for: past.at), default: 0] += 1
+            finished: done.all.reduce(into: [:]) { days, one in
+                guard !away.contains(one.id) else { return }  // 做完了、却还在等你（`Column.of`）
+                days[one.project, default: [:]][one.at < first ? .distantPast : calendar.startOfDay(for: one.at), default: 0] += 1
             },
             today: done.today)
     }
