@@ -40,7 +40,7 @@ struct CardEditorScreen: View {
     @ViewBuilder private var detail: some View {
         Group {
             if let card {
-                EditedLine(edited: card.modifiedAt, pinned: card.isPinned)
+                EditedLine(edited: card.edited, pinned: card.isPinned)
             } else {
                 Text(verbatim: " ")
             }

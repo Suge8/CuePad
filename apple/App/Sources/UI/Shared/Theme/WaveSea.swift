@@ -69,8 +69,12 @@ final class WaveSea {
 
     /// 停着的一张：单独画一次
     func still(_ host: WaveView.Host) {
-        guard let size = host.size else { return }
-        draw([host], on: Sheet(width: size.width, height: size.height))
+        Task { [weak host] in
+            try? await GPUWork.untilDrawn {
+                guard let host, let size = host.size else { return }
+                try await draw([host], on: Sheet(width: size.width, height: size.height))
+            }
+        }
     }
 
     private func tick() {
@@ -85,10 +89,11 @@ final class WaveSea {
         if sheets.first?.holds(width, height) != true { sheets = (0..<3).map { _ in Sheet(width: width, height: height) } }
         // 三张都还在屏上：这一帧跳过
         guard let sheet = sheets.first(where: { !$0.surface.isInUse }) else { return }
-        draw(Array(hosts), on: sheet)
+        // 没画成的一帧不放上去，下一帧接着画
+        Task { try? await draw(Array(hosts), on: sheet) }
     }
 
-    private func draw(_ hosts: [WaveView.Host], on sheet: Sheet) {
+    private func draw(_ hosts: [WaveView.Host], on sheet: Sheet) async throws {
         guard let pipeline = GrainGPU.shared.wave else { return }
         let commands = GrainGPU.shared.queue.makeCommandBuffer()!, encoder = commands.makeComputeCommandEncoder()!
         encoder.setComputePipelineState(pipeline)
@@ -108,13 +113,11 @@ final class WaveSea {
             return (host, CGRect(x: 0, y: CGFloat(top) / all.height, width: CGFloat(size.width) / all.width, height: CGFloat(size.height) / all.height))
         }
         encoder.endEncoding()
-        Task {
-            await commands.finish()
-            CATransaction.begin()
-            CATransaction.setDisableActions(true)
-            for (host, part) in placed { host.show(sheet.surface, part) }
-            CATransaction.commit()
-        }
+        try await commands.finish()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (host, part) in placed { host.show(sheet.surface, part) }
+        CATransaction.commit()
     }
 }
 

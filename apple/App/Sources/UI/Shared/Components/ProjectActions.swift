@@ -19,7 +19,7 @@ struct ProjectActions: View {
         if folders {
             Menu(LocalizedStringResource("文件夹", table: "Menu"), icon: .folder) { ProjectFolderItems(project: project) }
         } else {
-            Button(LocalizedStringResource("新建灵感文件夹…", table: "Menu"), icon: .add) { workspace.folderForm = FolderForm(project: id) }
+            Button(LocalizedStringResource("新建灵感文件夹…", table: "Menu"), icon: .add) { workspace.folderForm = FolderForm(ask: .create(project: id)) }
             Button(LocalizedStringResource("查看进展", table: "Menu"), icon: .task) { workspace.showProgress(of: id) }
         }
         if !project.isDefault {

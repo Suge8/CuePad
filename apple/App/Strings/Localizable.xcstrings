@@ -6311,6 +6311,22 @@
         }
       }
     },
+    "以后再说" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Later"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以后再说"
+          }
+        }
+      }
+    },
     "以后推代码前先问我" : {
       "localizations" : {
         "en" : {
@@ -13082,6 +13098,22 @@
         }
       }
     },
+    "已新建文件夹" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder created"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已新建文件夹"
+          }
+        }
+      }
+    },
     "已新建文件夹「%@」" : {
       "localizations" : {
         "en" : {
@@ -17927,6 +17959,38 @@
         }
       }
     },
+    "未命名任务" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untitled task"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未命名任务"
+          }
+        }
+      }
+    },
+    "未命名文件夹" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untitled folder"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未命名文件夹"
+          }
+        }
+      }
+    },
     "未命名的 Mac" : {
       "localizations" : {
         "en" : {
@@ -18019,6 +18083,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未安装"
+          }
+        }
+      }
+    },
+    "未完成" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未完成"
           }
         }
       }
@@ -22851,6 +22931,22 @@
         }
       }
     },
+    "给文件夹起名" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name this folder"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "给文件夹起名"
+          }
+        }
+      }
+    },
     "统一管理技能与规则" : {
       "localizations" : {
         "en" : {
@@ -25489,22 +25585,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这件任务已删除"
-          }
-        }
-      }
-    },
-    "这件任务已归档" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This task was archived"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这件任务已归档"
           }
         }
       }

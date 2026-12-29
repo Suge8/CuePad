@@ -34,7 +34,7 @@ extension FigureLive {
     }
 
     init?(session: SessionState) {
-        let shown = SessionShown(session)
+        let shown = SessionShown(session, cue: .off)
         let work: WorkState? = if case .working(let state) = shown.status { state } else { nil }
         guard work != nil || session.runtimeSubagents.contains(where: \.isRunning) else { return nil }
         let pose = work.map(FigurePose.init) ?? .delegating

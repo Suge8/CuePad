@@ -137,7 +137,7 @@ import Testing
     try await phone.setStatus(task, .done)
     #expect(try await phone.cueWaiting().isEmpty)
     let row = try #require(try await phone.sessionItems(sessionIDs: ["helper"])["helper"])
-    #expect(SessionShown(row.state).status != .asking, "那一行也不再写等你")
+    #expect(SessionShown(row.state, cue: .off).status != .asking, "那一行也不再写等你")
   }
 
   @Test func 都休眠之后他直接追问帮手_帮手问他时照旧等他() async throws {

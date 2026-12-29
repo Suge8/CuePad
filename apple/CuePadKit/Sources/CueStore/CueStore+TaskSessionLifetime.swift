@@ -96,13 +96,14 @@ extension CueStore {
     return max(session.createdAt, session.turnStartedAt ?? .distantPast) >= process.startDate
   }
 
-  /// 这几条会话里手上有没做完的事的（`any`），与要为它留着的（`keeping`：正另开会话去做的那件马上离开，不算）。
-  func openWork(of sessions: [String]) throws -> (any: Set<String>, keeping: Set<String>) {
+  /// 这几条会话里手上有没做完的事的（`any`）、要为它留着的（`keeping`：正另开会话去做的那件马上离开，不算），与留着的里还在做、没被他收回待办的（`inHand`）。
+  func openWork(of sessions: [String]) throws -> (any: Set<String>, keeping: Set<String>, inHand: Set<String>) {
     let open = try db.query(
-      "SELECT piSessionID, id FROM cards WHERE piSessionID IN (SELECT value FROM json_each(?)) AND \(Self.taskOpen)", [JSONColumn.encode(sessions)]
-    ) { (session: $0.text(0), card: $0.uuid(1)) }
+      "SELECT piSessionID, id, startedAt IS NOT NULL FROM cards WHERE piSessionID IN (SELECT value FROM json_each(?)) AND \(Self.taskOpen)", [JSONColumn.encode(sessions)]
+    ) { (session: $0.text(0), card: $0.uuid(1), started: $0.int(2) == 1) }
     let launching = try launchingLeaves(open.map(\.card))
-    return (Set(open.map(\.session)), Set(open.filter { !launching.contains($0.card) }.map(\.session)))
+    let keeping = open.filter { !launching.contains($0.card) }
+    return (Set(open.map(\.session)), Set(keeping.map(\.session)), Set(keeping.filter(\.started).map(\.session)))
   }
 
   /// 手上没有没做完的事时，最近离开它的那件是怎么离开的（`latestDeparture`）；从没挂过任务的为 nil。空任务只在会话自成一件事

@@ -43,7 +43,7 @@ import Testing
     #expect(try await order() == ["置顶", "灵感", "任务", "会话", "收拾好"])
 
     await nextMillisecond()
-    try await store.setStatus(task.id, .inProgress)
+    try await store.linkCard(task.id, toSession: "s2")
     #expect(try await order() == ["置顶", "任务", "灵感", "会话", "收拾好"])
     await nextMillisecond()
     try await store.updateCard(note.id) { $0.body = "n2" }

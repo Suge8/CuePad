@@ -47,7 +47,7 @@ struct TaskOutlineTests {
     @Test func 点掉已完成子任务的圆圈_上级跟着不再算做完_整件取回归档() async throws {
         let task = try await store.createTask("发布")
         let step = try await store.createTask("跑检查", under: task.id)
-        try await store.setStatus(step.id, .inProgress)
+        try await store.linkCard(step.id, toSession: "check")
         let workspace = Workspace(services: rig.services)
         try await workspace.complete(task.id)
         try await workspace.archive(task.id)

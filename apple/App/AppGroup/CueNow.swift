@@ -69,7 +69,7 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
         var since: Date
         var subagents: Int?
         var slot = 0
-        /// 留给你的不是答完、而是出错、被打断或一句没说就停下的：出错的种类（`FailureKind`）、`interrupted` 或 `silent`。
+        /// 留给你的不是答完、而是出错、被打断、一句没说就停下，或你的话没送到的：出错的种类（`FailureKind`）、`interrupted`、`silent` 或 `undelivered`。
         /// 不另加 `Kind`：手机上的旧版遇到不认得的 `Kind` 整份解不出，多一个字段它照旧略过。
         var stop: String?
 
@@ -78,11 +78,13 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
 
         static let interrupted = WorkState.interrupted.rawValue
         static let silent = "silent"
+        static let undelivered = "undelivered"
 
         var status: SessionShown.Status? {
             switch stop {
             case nil, Self.silent: kind.status
             case Self.interrupted: .interrupted
+            case Self.undelivered: .delivery(.failed(.reported("")))
             case let failure?: .failed(FailureKind(rawValue: failure) ?? .other)
             }
         }
@@ -91,6 +93,7 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
             switch status {
             case .failed(let failure): failure.label
             case .interrupted: String(localized: "已中断")
+            case .delivery: String(localized: "未送达")
             default: stop == Self.silent ? String(localized: "已停止") : kind == .unconfirmed ? nil : kind.label
             }
         }
@@ -234,7 +237,7 @@ nonisolated extension CueNow {
 nonisolated extension CueNow.Item {
     var tone: CueNow.Tone {
         switch status {
-        case .failed: .failed
+        case .failed, .delivery: .failed
         case .interrupted: .quiet
         default: kind.tone
         }

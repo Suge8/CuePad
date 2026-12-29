@@ -23,7 +23,7 @@ extension DebugScene {
         }
         await Task.wait(for: .seconds(1))
         let cards = try await workspace.services.store.cards(in: project)
-        if let oldest = cards.filter({ !$0.isTask }).min(by: { $0.modifiedAt < $1.modifiedAt }) { try await workspace.trash(oldest.id) }
+        if let oldest = cards.filter({ !$0.isTask }).min(by: { $0.edited < $1.edited }) { try await workspace.trash(oldest.id) }
     }
 }
 #endif

@@ -148,7 +148,9 @@ import Testing
 
     #expect(try array(try await sb.json("task", "list")).count == 2)
 
-    let started = try await sb.object("task", "start", id)
+    #expect((await sb.run("task", "start", id)).code != 0, "没有会话可挂")
+    try await StateRecorder(store: sb.store, hostID: "mac-a").update(sessionID: "mine", state: .thinking, title: "mine", projectID: alpha.id, hosted: true)
+    let started = try await sb.object("task", "start", id, environment: ["CUEPAD_SESSION_ID": "mine"])
     #expect(started.string("status") == "inProgress" && started.string("startedAt") != nil)
     #expect(try array(try await sb.json("task", "list")).count == 2)
 
@@ -169,17 +171,17 @@ import Testing
   @Test func bindExistingSession() async throws {
     let sb = try Fixture()
     let task = try await sb.store.createTask("关联已有会话")
-    try await sb.store.setStatus(task.id, .inProgress)
-    let started = try #require(try await sb.store.card(task.id)?.startedAt)
     try await StateRecorder(store: sb.store, hostID: "mac-a").update(sessionID: "session-one", state: .thinking, title: "已有会话", hosted: true)
     let id = task.id.uuidString
     #expect((await sb.run("task", "bind", id, "session-one")).code == 0)
-    #expect(try await sb.store.card(task.id)?.piSessionID == "session-one")
+    let bound = try #require(try await sb.store.card(task.id))
+    #expect(bound.piSessionID == "session-one" && bound.status == .inProgress)
     #expect((await sb.run("task", "bind", id, "session-one")).code == 0)
-    #expect(try await sb.store.card(task.id)?.startedAt == started)
+    #expect(try await sb.store.card(task.id)?.startedAt == bound.startedAt)
     #expect(try await sb.store.deliveryRequests().isEmpty, "不发正文，也不发改名：会话的名字在宿主下一轮开始时对齐")
     #expect((await sb.run("task", "unbind", id)).code == 0)
-    #expect(try await sb.store.card(task.id)?.piSessionID == nil)
+    let left = try #require(try await sb.store.card(task.id))
+    #expect(left.piSessionID == nil && left.status == .todo, "没有 Agent 接手，却还在进行中")
     #expect((await sb.run("task", "unbind", UUID().uuidString)).code != 0)
     #expect((await sb.run("task", "bind", id, "missing-session")).code != 0)
   }
@@ -324,7 +326,7 @@ import Testing
     let projects = try array(try await sb.json("project", "list"))
     #expect(Set(projects[0].keys) == projectFields)
     #expect(Set(try await sb.object("card", "show", card.id.uuidString).keys) == cardFields)
-    #expect(Set(try await sb.object("task", "start", task.id.uuidString).keys) == cardFields)
+    #expect(Set(try await sb.object("task", "undo", task.id.uuidString).keys) == cardFields)
     #expect(Set(try await sb.object("search", "x").keys) == searchFields)
     let conflicts = try array(try await sb.json("conflicts", "list"))
     #expect(Set(conflicts[0].keys) == conflictFields)

@@ -7,8 +7,12 @@ public struct SessionState: Identifiable, Equatable, Sendable {
   public var bootID: String?
   public internal(set) var runtimeUntil: Date?
   public internal(set) var offlineMac: String?
-  /// 停着，可他不用再管它：正在结束，或手上的事都收尾了、要随任务休眠。读会话那一行时盖上（`CueStore.markLeaving`）。
+  /// 停着，可他不用再管它：正在结束，手上的事都收尾了、要随任务休眠，或被他收回了待办。读会话那一行时盖上（`CueStore.markLeaving`）。
   public internal(set) var leaving = false
+  /// 它停着，他说的一句什么时候没送到：最后一句（或说不准送到没有）、它从此停在原处的，不会替他重发，他不管它就不动；早先一句的，他还没看过。同 `leaving`，读会话那一行时盖上（`CueStore.markStops`）。
+  public internal(set) var stranded: Date?
+  /// 从什么时候起停在他这里。
+  public var waitsSince: Date { stranded ?? stateSince }
   /// 这个会话所在的 Mac 关了手机遥控（`RemoteControl`）时它的名字：别的设备上不能对它发话、批准（`remoteOff(at:)`）。
   public internal(set) var remoteOffMac: String?
   /// 这一轮是叫它来的那条会话开的（`calledBy`），不是他直接对它说的：由开这一轮的那句话的来源认（`CueStore.runtimeProjection` 盖上）。

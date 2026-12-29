@@ -52,27 +52,55 @@ struct BoardPin: View {
     }
 }
 
+extension Workspace {
+    /// 看板上写不写是哪个项目：只看一个项目时不写，页头已经说了
+    func named(_ project: Project?) -> Project? { scopedProject == nil ? project : nil }
+}
+
 struct BoardProjectTag: View {
     let project: Project
-    /// 标题前有图标的卡：项目图标与它同一列，项目名与标题同一条左缘
-    var under: CGFloat?
+    /// 名字前带项目的图标。行首已经有 Agent 图标的（进行中、等你）只写名字
+    var marked = false
+    var font = TaskMetrics.caption
+    /// 截断了的名字贴哪一边
+    var edge = Alignment.leading
+    @ScaledMetric(relativeTo: .footnote) private var most = BoardCardMetrics.tagMax
     #if os(macOS)
     @Environment(Workspace.self) private var workspace
     #endif
     @Environment(\.palette) private var palette
 
     var body: some View {
-        HStack(spacing: under == nil ? Spacing.glyph : Spacing.item) {
-            ProjectGlyph(project: project, size: TaskMetrics.cardGlyph).padding(.horizontal, -ProjectGlyph.margin / 2).frame(width: under)
-            Text(project.shownName).font(TaskMetrics.caption).foregroundStyle(palette.ink3).lineLimit(1).fact()
+        HStack(spacing: Spacing.glyph) {
+            if marked { ProjectGlyph(project: project, size: TaskMetrics.cardGlyph).padding(.horizontal, -ProjectGlyph.margin / 2) }
+            Text(project.shownName).font(font).foregroundStyle(palette.ink3).lineLimit(1).truncationMode(.tail).fact()
         }
         // `BoardFoot` 放不下时给零宽：收到底、不画，不压住旁边的读数
-        .frame(minWidth: 0, maxWidth: BoardCardMetrics.tagMax, alignment: .leading).clipped()
+        .frame(minWidth: 0, maxWidth: most, alignment: edge).clipped()
         .help(project.shownName)
         #if os(macOS)
         .onHover { workspace.hoverProject(project.id, $0) }
         .presetHover(Binding { false } set: { if $0 { workspace.hoverProject(project.id, true) } })
         #endif
+    }
+}
+
+/// 末行右头写着哪个项目的一段字。`words` 把交给它的那一截接在句尾：看不见、和项目名一样宽，只有末行给项目名让开，别的行照样排满；截开头时也留得住。
+struct BoardSigned<Words: View>: View {
+    let project: Project?
+    var font = TaskMetrics.caption
+    @ViewBuilder let words: (Text) -> Words
+    @State private var room: CGFloat = 0
+
+    var body: some View {
+        words(project == nil ? Text(verbatim: "") : Text(Image(size: CGSize(width: room, height: 1)) { _ in }))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay(alignment: .trailingLastTextBaseline) {
+                if let project {
+                    BoardProjectTag(project: project, font: font, edge: .trailing).fixedSize()
+                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = $0 }
+                }
+            }
     }
 }
 
@@ -158,8 +186,8 @@ private struct BoardFootHeight: ViewModifier {
     func body(content: Content) -> some View { content.frame(height: height * scale) }
 }
 
+/// 卡脚：左边项目名，右边读数。放不下时截断项目名，截到认不出就不写。
 struct BoardFoot: Layout {
-    let glyph: CGFloat
     private static let nameMin: CGFloat = 36
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -171,7 +199,7 @@ struct BoardFoot: Layout {
         let wanted = tag.sizeThatFits(.unspecified).width
         let gap = wanted > 0 ? Spacing.item : 0
         let room = min(wanted, max(0, bounds.width - gap - facts.sizeThatFits(.unspecified).width))
-        let width = room < glyph ? 0 : room < wanted && room < glyph + Self.nameMin ? glyph : room
+        let width = room < wanted && room < Self.nameMin ? 0 : room
         tag.place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(width: width, height: bounds.height))
         let used = width > 0 ? width + gap : 0
         facts.place(at: CGPoint(x: bounds.minX + used, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(width: bounds.width - used, height: bounds.height))

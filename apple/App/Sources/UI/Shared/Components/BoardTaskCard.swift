@@ -18,12 +18,12 @@ struct BoardTaskCard: View {
 
     let item: TaskBoard.Item
     var look = Look.card
-    var project: Project?
     @Binding var opened: PreviewOpening?
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
 
     private var task: Card { item.task }
+    private var project: Project? { workspace.named(item.project) }
     private var name: TaskName { task.name(step: item.leaf, session: item.agent?.sessionTitle(at: workspace.services.speech), launch: item.launch) }
     private var column: TaskBoard.Column {
         switch look {
@@ -34,13 +34,13 @@ struct BoardTaskCard: View {
     }
 
     var body: some View {
-        let now = workspace.shownPulse(of: item.agent)
+        let now = workspace.shownPulse(of: item)
         let next = workspace.next(for: item, shown: now.shown)
         let pulse = column == .advancing ? now : BoardPulse()
         framed {
             switch look {
             case .card: card(pulse)
-            case .line: BoardLine(title: name.title, pinned: task.isPinned, pulse: pulse, said: note)
+            case .line: BoardLine(title: name.title, pinned: task.isPinned, project: project, pulse: pulse, said: note)
             case .row(let leads, let beside): row(next, leads: leads, beside: beside)
             case .tile(let alone): finished(spread: false, alone: alone)
             case .spread: finished(spread: true, alone: false)
@@ -56,7 +56,7 @@ struct BoardTaskCard: View {
     private func card(_ pulse: BoardPulse) -> some View {
         VStack(alignment: .leading, spacing: BoardCardMetrics.footGap) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-                if let shown = pulse.shown, let session = pulse.session { AgentGrain(agent: session.agent, shown: shown) }
+                if let shown = pulse.shown { AgentGrain(agent: pulse.agent, shown: shown) }
                 VStack(alignment: .leading, spacing: Spacing.hair) {
                     HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
                         if task.isPinned { BoardPin() }
@@ -67,13 +67,13 @@ struct BoardTaskCard: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if pulse.speaks || pulse.shown?.isOffline == false || note != nil { BoardNow(pulse: pulse, said: note, lines: 3, leads: true) }
-            BoardFoot(glyph: BoardCardMetrics.footGlyph) {
-                if let project { BoardProjectTag(project: project, under: pulse.shown == nil ? nil : AgentGrain.side) } else { Color.clear.frame(width: 0) }
+            BoardNow(pulse: pulse, said: note, lines: 3, leads: true)
+            BoardFoot {
+                if let project { BoardProjectTag(project: project) } else { Color.clear.frame(width: 0) }
                 HStack(spacing: 0) {
                     Spacer(minLength: 0)
-                    BoardVitals(pulse: pulse)
-                    if let session = pulse.session { BoardRescue(session: session) }
+                    BoardVitals(pulse: pulse, project: project)
+                    if let session = pulse.session { BoardRescue(session: session, rescue: pulse.rescue) }
                 }
                 .font(TaskMetrics.caption).lineLimit(1)
             }
@@ -86,9 +86,9 @@ struct BoardTaskCard: View {
     private func row(_ next: TaskNext?, leads: Bool, beside: Bool) -> some View {
         HStack(spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 0) {
-                if beside, let project { BoardProjectTag(project: project).frame(width: TodoRowMetrics.lead, alignment: .leading).opacity(leads ? 1 : 0) }
+                if beside, let project { BoardProjectTag(project: project, marked: true).frame(width: TodoRowMetrics.lead, alignment: .leading).opacity(leads ? 1 : 0) }
                 VStack(alignment: .leading, spacing: Spacing.hair) {
-                    if !beside, leads, let project { BoardProjectTag(project: project).padding(.bottom, Spacing.hair) }
+                    if !beside, leads, let project { BoardProjectTag(project: project, marked: true).padding(.bottom, Spacing.hair) }
                     HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
                         if task.isPinned { BoardPin() }
                         BoardCardTitle(name.title).emphasis(.regular).foregroundStyle(palette.ink)

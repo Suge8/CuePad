@@ -33,7 +33,7 @@ nonisolated struct StateChange: Equatable, Sendable {
             guard let kind else { return nil }
             // Cue 现在交来的可能是早就停下的一条：交过来就是刚才，算它那台的
             if given, column == .waiting { return StateChange(work: work, kind: kind, at: .now, host: new.cueRead.digest.hostID) }
-            let at = kind == .done ? item.task.completedAt : kind == .reopened ? item.task.modifiedAt : session?.stateSince ?? item.task.startedAt
+            let at = kind == .done ? item.task.completedAt : kind == .reopened ? item.task.edited : session?.stateSince ?? item.task.startedAt
             return StateChange(work: work, kind: kind, at: at ?? .now, host: kind == .done || kind == .reopened ? nil : session?.hostID)
         }
         .sorted { ($0.kind.rawValue, $0.at) < ($1.kind.rawValue, $1.at) }
@@ -70,6 +70,7 @@ extension StateChange.Kind {
     /// 停下来的这一停是哪一种
     nonisolated init(stopOf session: SessionState) {
         self = switch session.state {
+        case _ where session.stranded != nil: .failed
         case .known(.waitingForUser): .asks
         case .known(.error), .known(.interrupted): .failed
         default: .replied

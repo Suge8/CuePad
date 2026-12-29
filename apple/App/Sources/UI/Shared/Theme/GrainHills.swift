@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 停着的一道细颗粒的浪：做完那一页顶上按天起伏的那道（`DoneTide`）。
+/// 停着的一道细颗粒的浪：每天做完几件的那道，都从 `DoneTide.hills` 来。
 struct GrainHills: View {
     let size: CGSize
     /// 从左到右：在哪、多高
@@ -18,8 +18,7 @@ struct GrainHills: View {
         .frame(width: size.width, height: size.height)
         .debugSettling(drawn != job)
         .task(id: job) {
-            let rendered = await GrainGPU.shared.render(job)
-            guard !Task.isCancelled else { return }
+            guard let rendered = try? await GrainGPU.shared.render(job), !Task.isCancelled else { return }
             withAnimation(image == nil ? nil : Motion.fade) { image = rendered }
             drawn = job
         }

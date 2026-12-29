@@ -63,9 +63,9 @@ extension CueStore {
   /// 结束了，也没有话正去叫醒它：不会再停下。
   private func over(_ session: SessionState) throws -> Bool { try session.state == .known(.ended) && pending(for: session).isEmpty }
 
-  public func handoffs(_ states: [SessionState], _ duty: CueDuty?) throws -> [String: CueHandoff] {
+  public func handoffs(_ states: [SessionState], _ duty: CueDuty) throws -> [String: CueHandoff] {
     var waits: [String: String] = [:]
-    for state in states { if case .session(let other)? = duty?.wait(of: state) { waits[state.sessionID] = other.on } }
+    for state in states { if case .session(let other)? = duty.wait(of: state) { waits[state.sessionID] = other.on } }
     guard !waits.isEmpty else { return [:] }
     let awaited = try select(
       SessionState.self, where: "sessionID IN (SELECT value FROM json_each(?))", [JSONColumn.encode(Set(waits.values).sorted())], selection: SessionState.listed)

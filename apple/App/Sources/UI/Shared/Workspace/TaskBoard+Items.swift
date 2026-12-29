@@ -18,7 +18,7 @@ extension TaskBoard {
             let steps = try store.subtaskProgress()
             self.steps = steps
             var leaves: [UUID: Card] = [:]
-            for task in cards + tally.advancing.map(\.task) where steps[task.id] != nil && task.status == .inProgress {
+            for task in cards + tally.advancing.map(\.task) where steps[task.id] != nil && task.completedAt == nil {
                 leaves[task.id] = try store.workingLeaf(of: task.id)
             }
             self.leaves = leaves

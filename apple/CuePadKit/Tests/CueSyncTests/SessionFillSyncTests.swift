@@ -48,7 +48,7 @@ import Testing
     let said = try await phone.store.requestDelivery("接着做", to: SendTarget(kind: .piSession, name: "旧会话", ref: "s1"), on: "mac")
     let open = try await devices.openTasks(of: "s1", on: phone)
     #expect(open.count == 1 && open.first?.status == .inProgress, "看板上当场有这件事：\(open.map(\.id))")
-    #expect(try await phone.store.taskCounts(in: Project.defaultID).inProgress == 1, "侧栏里项目计这一件")
+    #expect(try await phone.store.taskCounts(in: Project.defaultID).open == 2, "侧栏里项目把这一件也计上")
     _ = try await phone.store.requestDelivery("再试", to: SendTarget(kind: .piSession, name: "有过任务", ref: "had"), on: "mac")
     _ = try await phone.store.requestDelivery("用这件", to: SendTarget(kind: .piSession, name: "旧会话", ref: "s1"), on: "mac", card: named.id)
     #expect(try await devices.openTasks(of: "had", on: phone).map(\.id) == [former], "最近那件做完、仍挂着：重开它，不建")
@@ -243,7 +243,7 @@ import Testing
   }
 
   /// 手机离线时对拖回待办那件的会话说了一句（那件随之开始），Mac 上他随后点了完成，或又拖回待办：晚到的旧话不把它改回进行中。
-  @Test(arguments: [TaskStatus.done, .todo]) func 对待办那件的会话说的话晚到_不盖掉他之后点的(later: TaskStatus) async throws {
+  @Test(arguments: [TaskMark.done, .todo]) func 对待办那件的会话说的话晚到_不盖掉他之后点的(later: TaskMark) async throws {
     let recorder = StateRecorder(store: mac.store, hostID: "mac")
     try await recorder.update(sessionID: "x", state: .settled, title: "x", hosted: true)
     let task = try await mac.store.createTask("修登录")
@@ -255,6 +255,6 @@ import Testing
     await nextMillisecond()
     try await mac.store.setStatus(task.id, later)
     try await devices.sync()
-    for rig in [mac, phone] { #expect(try await rig.store.card(task.id)?.status == later) }
+    for rig in [mac, phone] { #expect(try await rig.store.card(task.id)?.status == (later == .done ? .done : .todo)) }
   }
 }

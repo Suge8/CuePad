@@ -22,7 +22,7 @@ extension [IdeaFolder] {
   public func holding(_ card: Card) -> IdeaFolder? { card.folderID == nil ? nil : first { $0.holds(card) } }
 }
 
-/// 一个文件夹从外面看：里面几条，最近动过的几条。
+/// 一个文件夹从外面看：里面几条，最近写的几条。
 public struct FolderPeek: Equatable, Sendable {
   public internal(set) var count: Int
   public internal(set) var recent: [Card]
@@ -44,13 +44,19 @@ extension CueStore {
     try select(Card.self, where: "folderID = ? AND (\(Self.cardVisible)) AND archivedAt IS NULL AND \(Self.filed())", [folder], orderBy: "sortKey, id")
   }
 
+  /// 单看一个文件夹露出的几条（归档里的，项目的墙上没有它）。
+  public func peek(_ folder: UUID, papers: Int) throws -> FolderPeek {
+    let held = try ideas(in: folder).sorted { $0.modifiedAt > $1.modifiedAt }
+    return FolderPeek(count: held.count, recent: Array(held.prefix(papers)))
+  }
+
   public func wall(in project: UUID, peeking papers: Int) throws -> IdeaWall {
     let ideas = "(\(Self.cardActive)) AND (\(Self.looseIdea)) AND projectID = ?1"
     var peeks: [UUID: FolderPeek] = [:]
     let filed = try db.query(
       """
       SELECT * FROM (
-        SELECT \(Card.selection), COUNT(*) OVER held AS held, ROW_NUMBER() OVER (held ORDER BY modifiedAt DESC, id) AS place
+        SELECT \(Card.selection), COUNT(*) OVER held AS held, ROW_NUMBER() OVER (held ORDER BY \(Card.edited) DESC, id) AS place
         FROM cards WHERE \(ideas) AND \(Self.filed()) WINDOW held AS (PARTITION BY folderID))
       WHERE place <= ?2 ORDER BY place
       """, [project, papers]

@@ -225,7 +225,6 @@ import Testing
     let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
     try await recorder.update(sessionID: "s1", state: .thinking, title: "s1", hosted: true)
     let task = try await mac.store.createTask("发布")
-    try await mac.store.setStatus(task.id, .inProgress)
     try await devices.sync()
     try await mac.store.bindSession("s1", to: task.id)
     var steps: [UUID] = []

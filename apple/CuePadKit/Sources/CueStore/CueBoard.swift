@@ -18,7 +18,7 @@ public struct CueBoard: Equatable, Sendable {
 
   public var active: [CueBoardItem] { tasks.filter(\.isActive) }
 
-  /// 没开过工、也没在开的，最近建的在前。
+  /// 没有 Agent 接手的（没开过工，或做到一半没人接着做），最近建的在前。
   public var unstarted: [CueBoardItem] {
     tasks.filter { $0.task.status == .todo && !$0.isActive }.sorted { $0.task.createdAt > $1.task.createdAt }
   }
@@ -28,7 +28,7 @@ public struct CueBoardItem: Identifiable, Equatable, Sendable {
   public var task: Card
   public var progress: TaskProgress?
   public var leaves: [CueBoardLeaf]
-  /// 这件事还没了结的开新会话请求（`pendingLaunches`），只给名字用（`TaskName`）。
+  /// 这件事（或它的一步）还没了结的开新会话请求（`pendingLaunches`）：没起名时用它那句话当名字（`TaskName`），会话开出来之前照它写状态。
   public var launch: DeliveryRequest?
   public var id: UUID { task.id }
   public var isActive: Bool { leaves.contains(where: \.isActive) }

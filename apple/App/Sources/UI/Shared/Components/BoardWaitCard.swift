@@ -7,14 +7,13 @@ import SwiftUI
 /// `great`：占住一大块时（总览里横着翻的、Cue 举着的）只写最先等你的那一步（`BoardWaitGreat`），整张卡是一颗钮。
 struct BoardWaitCard: View {
     let held: TaskBoard.Held
-    var project: Project?
     var great = false
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
         link {
             if great {
-                BoardWaitGreat(ask: held.asks[0], since: held.session.stateSince)
+                BoardWaitGreat(ask: held.asks[0], since: held.session.waitsSince, project: project)
             } else {
                 BoardWaitFace(held: held, project: project)
                 // 列量完高又照那个高提一次，竖排把它平分给几块：要两行的那句只分到一行、截掉开头，卡底下空出一截
@@ -30,6 +29,8 @@ struct BoardWaitCard: View {
         .boardDim(project: held.project)
     }
 
+    private var project: Project? { workspace.named(held.item.project) }
+
     private var spoken: String {
         let moment = workspace.services.speech
         let asks = held.asks.map { ask in
@@ -43,7 +44,7 @@ struct BoardWaitCard: View {
         let label = label()
         return BoardLink(to: held.session, role: !great && (held.asks.count > 1 || !held.running.isEmpty) ? .holder : .card) {
             #if os(macOS)
-            Moments(next: SessionClock.Waited(since: held.session.stateSince).discreteInput(after:)) { now in label.help(tip(at: now)) }
+            Moments(next: SessionClock.Waited(since: held.session.waitsSince).discreteInput(after:)) { now in label.help(tip(at: now)) }
             #else
             label
             #endif
@@ -68,14 +69,14 @@ struct BoardWaitCard: View {
     private func tip(at now: Date) -> String {
         let first = held.asks[0]
         return Dotted(
-            workspace.catalog?.project(held.project)?.shownName, first.session.awaited?.line ?? workspace.shown(first.agent).label,
-            SessionClock.Waited(since: held.session.stateSince).format(now)
+            held.item.project?.shownName, first.session.awaited?.line ?? workspace.shown(first.agent).label,
+            SessionClock.Waited(since: held.session.waitsSince).format(now)
         ).visible
     }
     #endif
 }
 
-/// 够宽时右边一列对齐：上面是哪家 Agent、等了多久，下面是哪个项目，左边的字到它跟前换行；
+/// 够宽时右边一列对齐：上面是哪家 Agent、等了多久，下面是哪个项目，写在问的那句的末行右头；
 /// 窄了（iPad 并排的几列）标题会被挤得只剩几个字，时间与项目落到最底下一行。
 private struct BoardWaitFace: View {
     let held: TaskBoard.Held
@@ -108,10 +109,7 @@ private struct BoardWaitFace: View {
             }
             ForEach(Array(held.asks.enumerated()), id: \.element.id) { index, ask in
                 if index == 0 {
-                    HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-                        BoardWaitAsk(ask: ask)
-                        if beside, let project { BoardProjectTag(project: project).fixedSize() }
-                    }
+                    BoardWaitAsk(ask: ask, project: beside ? project : nil)
                 } else {
                     BoardRule()
                     BoardLink(to: ask.session, role: .part) { BoardWaitAsk(ask: ask) }
@@ -124,7 +122,7 @@ private struct BoardWaitFace: View {
                 }
             }
             if !beside {
-                BoardFoot(glyph: BoardCardMetrics.footGlyph) {
+                BoardFoot {
                     if let project { BoardProjectTag(project: project) } else { Color.clear.frame(width: 0) }
                     waited.fixedSize().frame(maxWidth: .infinity, alignment: .trailing)
                 }
@@ -136,7 +134,7 @@ private struct BoardWaitFace: View {
     private var waited: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.glyph) {
             MacOffMark(session: held.session)
-            TimeSpent(clock: .waiting(since: held.session.stateSince)).font(TaskMetrics.caption).lineLimit(1)
+            TimeSpent(clock: .waiting(since: held.session.waitsSince)).font(TaskMetrics.caption).lineLimit(1)
         }
     }
 }
@@ -144,14 +142,17 @@ private struct BoardWaitFace: View {
 /// 在问你的那一步：做的是其中一步时先写步骤名（正文墨，比标题小一档），下面是它问的那句。
 private struct BoardWaitAsk: View {
     let ask: TaskBoard.Held.Ask
+    var project: Project?
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.hair) {
             if let step = ask.agent.name(at: workspace.services.speech).step { BoardStep(step, ink: palette.ink) }
-            Text(line).font(TaskMetrics.caption).foregroundStyle(palette.ink2)
-                .lineLimit(Self.lines).truncationMode(.head).multilineTextAlignment(.leading)
+            BoardSigned(project: project) { tail in
+                Text("\(Text(line)) \(tail)").font(TaskMetrics.caption).foregroundStyle(palette.ink2)
+                    .lineLimit(Self.lines).truncationMode(.head).multilineTextAlignment(.leading)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.rect)
@@ -160,7 +161,7 @@ private struct BoardWaitAsk: View {
     private var line: AttributedString {
         if let asked = ask.session.awaited?.line { return AttributedString(asked) }
         let shown = workspace.shown(ask.agent)
-        return shown.sentence(nil, tint: shown.labelTint(palette))
+        return shown.sentence(shown.undelivered?.text, tint: shown.labelTint(palette))
     }
 
     private static let lines = 3

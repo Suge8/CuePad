@@ -15,7 +15,8 @@ import Foundation
 /// - 那台 Mac 的在线记录过期或换了开机：状态不再可信（`runtimeState` 读成未确认）→ `.unknown`，看得到那台不在线时 `.offline`；
 ///   同一次开机的那台再报到、或桥再认回这个进程 → 回到它报的状态。停下来等他的（`asksYou`、`awaitsReply`）不变：睡着的 Mac 上它不会自己走开，
 ///   照停下时的样子写，发不出去另说（`macOff`）
-/// - 有一句话在路上或没送到：`.delivery` 盖在上面（Agent 已在忙时只带一句 `transit`）；没送到的那句看过之前一直盖着，后来又说的话送到了也不换成已送达
+/// - 有一句话在路上或没送到：`.delivery` 盖在上面（Agent 已在忙时只带一句 `transit`）；没送到的那句看过之前一直盖着，后来又说的话送到了也不换成已送达；
+///   最后一句没送到、它停在原处的，看过也还盖着，到他重发、划掉或另说一句为止。停着时盖着它就是在等你（`stranded`）
 public struct SessionShown: Hashable, Sendable {
   public enum Status: Hashable, Sendable {
     case delivery(DeliveryShown)
@@ -89,19 +90,19 @@ extension SessionListItem {
 
 extension SessionShown {
   public init(
-    _ session: SessionState, talk: SessionTalk = .none, marks: SessionMarks? = nil, cue duty: CueDuty? = nil, speaking: Bool = false,
+    _ session: SessionState, talk: SessionTalk = .none, marks: SessionMarks? = nil, cue duty: CueDuty, speaking: Bool = false,
     at moment: Speech.Moment
   ) {
-    let delivery = talk.latest
-    let cue = duty?.name
+    let delivery = talk.latest, seen = session.stranded == nil ? marks?.seen : nil
+    let cue = duty.name
     let yours = session.waitsForYou(duty), state = yours ? session.state : session.runtimeState
-    let own = SessionClock.reading(state, stateSince: session.stateSince, busySince: session.busySince)
+    let own = SessionClock.reading(state, stateSince: session.waitsSince, busySince: session.busySince)
     let busy = state.isWorking || state == .known(.waitingForUser)
     var reported = session.leaving && state == .known(.waitingForUser) ? .idle : Self.status(of: state, failure: session.failure?.known)
     if state.known == nil, let mac = session.macOff(at: moment) { reported = .offline(mac: mac) }
     let asked = state.known != nil && session.waitsForCue(duty) ? Status.cueAsking : reported
-    let unseenFailure = DeliveryShown.phase(of: talk.failed, for: session, seen: marks?.seen, at: moment).flatMap { if case .failed = $0 { $0 } else { nil } }
-    switch unseenFailure ?? DeliveryShown.phase(of: delivery, for: session, seen: marks?.seen, at: moment) {
+    let unseenFailure = DeliveryShown.phase(of: talk.failed, for: session, seen: seen, at: moment).flatMap { if case .failed = $0 { $0 } else { nil } }
+    switch unseenFailure ?? DeliveryShown.phase(of: delivery, for: session, seen: seen, at: moment) {
     case .failed(let failure):
       self.init(status: .delivery(.failed(failure)), clock: own, cue: cue, speaking: speaking)
     case let phase? where busy:
@@ -111,8 +112,8 @@ extension SessionShown {
       let clock = delivery.map { phase == .inTransit(.unconfirmed) ? SessionClock.ago($0.createdAt) : .sent(since: $0.createdAt) }
       self.init(status: .delivery(phase), clock: clock, cue: cue, speaking: speaking)
     case nil where state == .known(.settled):
-      let unread = session.isUnread(marks, at: moment.now), wait = duty?.wait(of: session)
-      let rest: Status = yours ? .awaitsReply : wait.map { $0 == .cue ? .cueAsking : .resting } ?? (duty?.shift == .on ? .resting : unread ? .unread : .idle)
+      let unread = session.isUnread(marks, at: moment.now), wait = duty.wait(of: session)
+      let rest: Status = session.awaitsReply(duty) ? .awaitsReply : wait.map { $0 == .cue ? .cueAsking : .resting } ?? (duty.shift == .on ? .resting : unread ? .unread : .idle)
       self.init(status: session.hasStarted ? rest : .fresh, clock: own, cue: cue, speaking: speaking, silent: session.saidNothing)
     case nil:
       self.init(status: asked, clock: own, cue: cue, speaking: speaking)
@@ -120,8 +121,22 @@ extension SessionShown {
   }
 
   /// 不看送达、已读与那台 Mac 在不在线时的样子（通知、排序）。
-  public init(_ session: SessionState, cue: CueDuty? = nil) {
+  public init(_ session: SessionState, cue: CueDuty) {
     self.init(session, cue: cue, at: .always())
+  }
+
+  /// 会话还没开出来，照开它的那条请求写（`CueBoardItem.launch`）。没开成的是 nil：那件任务已回到待办。
+  public init?(opening launch: DeliveryRequest, at moment: Speech.Moment) {
+    let trip = Speech.trip(launch, at: moment)
+    let phase: DeliveryShown
+    switch trip {
+    case .failed: return nil
+    case .preparing(let reason): phase = .preparing(reason)
+    case .unconfirmed: phase = .inTransit(.unconfirmed)
+    // 那台 Mac 已经领去开了，或开好了、会话那一行还没到
+    case .sending, .sent, .delivered: phase = .inTransit(launch.isWithdrawable ? .of(launch, session: nil, trip: trip) : .waking)
+    }
+    self.init(status: .delivery(phase), clock: .sent(since: launch.createdAt))
   }
 
   /// 只有一个状态值时（子代理、锁屏通知读到的那一行）。
@@ -156,17 +171,17 @@ extension SessionState {
   }
 
   /// 停下来问的这一句在等 Cue 答（`CueDuty.answers`）。
-  public func waitsForCue(_ cue: CueDuty?) -> Bool { answerableQuestion != nil && cue?.answers(self) == true }
+  public func waitsForCue(_ cue: CueDuty) -> Bool { answerableQuestion != nil && cue.answers(self) }
 
   /// 停下来问你：不等 Cue 答的都是问你，事已收尾、它要走了的不算（`leaving`）。只看它停在哪、归谁，不看它的 Mac 在不在：
   /// 睡着了还是你的事，等它醒来才答得出去（`macOff`）。
-  public func asksYou(_ cue: CueDuty?) -> Bool { state == .known(.waitingForUser) && !leaving && !waitsForCue(cue) }
+  public func asksYou(_ cue: CueDuty) -> Bool { state == .known(.waitingForUser) && !leaving && !waitsForCue(cue) }
 
-  /// 停下来留给你的（歇下的、出错的、被打断的；`CueTally.replies`）：启用了 Cue 才有。同样不看它的 Mac 在不在。
-  public func awaitsReply(_ cue: CueDuty?) -> Bool { state.known.map(Self.leftStops.contains) == true && !leaving && cue?.leftToYou(self) == true }
+  /// 停下来留给你的（歇下的、出错的、被打断的）。同样不看它的 Mac 在不在。
+  public func awaitsReply(_ cue: CueDuty) -> Bool { state.known.map(Self.leftStops.contains) == true && !leaving && cue.leftToYou(self) }
 
-  /// 停在这一刻等着他：问他的，或留给他回的。
-  public func waitsForYou(_ cue: CueDuty?) -> Bool { asksYou(cue) || awaitsReply(cue) }
+  /// 停在这一刻等着他：问他的，留给他回的，他的话没送到、停在原处的。
+  public func waitsForYou(_ cue: CueDuty) -> Bool { asksYou(cue) || awaitsReply(cue) || stranded != nil }
 
   /// 它的 Mac 没了音信之后的样子（在线记录到期）：灵动岛按它算到点变成什么，和到点重读是同一个推导。
   public var lapsed: SessionState {

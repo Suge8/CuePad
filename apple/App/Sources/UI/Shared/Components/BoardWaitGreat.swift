@@ -7,6 +7,7 @@ import SwiftUI
 struct BoardWaitGreat: View {
     let ask: TaskBoard.Held.Ask
     let since: Date
+    let project: Project?
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @Environment(\.skyPage) private var sky
@@ -56,18 +57,24 @@ struct BoardWaitGreat: View {
                 .fixedSize()
             }
             .lineLimit(1)
-            line(ask.session.awaited?.line ?? shown.label)
+            line(ask.session.awaited?.line ?? Dotted(shown.label, shown.undelivered?.text).visible, signed: stacks ? nil : named)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            if stacks, let named { BoardProjectTag(project: named, font: Typography.secondary, edge: .trailing).fixedSize().frame(maxWidth: .infinity, alignment: .trailing) }
         }
         .padding(.vertical, Spacing.panel)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
+    /// 天上举着的那一摞不写项目
+    private var named: Project? { sky ? nil : project }
+
     /// 一句话有多长就写多大：放得下写最大的一档，不然退一档；最小的一档还放不下时截末行的开头（要你定什么多半在句尾）。
-    private func line(_ text: String) -> some View {
-        ViewThatFits(in: .vertical) {
-            Text(unwidowed: text).font(Typography.wait)
-            Text(unwidowed: text).font(Typography.body).truncationMode(.head)
+    private func line(_ text: String, signed project: Project?) -> some View {
+        BoardSigned(project: project, font: Typography.secondary) { tail in
+            ViewThatFits(in: .vertical) {
+                Text("\(Text(unwidowed: text)) \(tail)").font(Typography.wait)
+                Text("\(Text(unwidowed: text)) \(tail)").font(Typography.body).truncationMode(.head)
+            }
         }
         .foregroundStyle(palette.ink)
         .lineSpacing(Typography.lineSpacing)

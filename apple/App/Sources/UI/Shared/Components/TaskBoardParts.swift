@@ -26,7 +26,7 @@ struct BoardColumn: View {
             .boardArea(column, on: board, face: face)
             .boardLift(board.draggables(column), on: board, face: face)
             .modifier(ShotPresenter(column: column, opened: $opened))
-            .background { if column == .done, reach != .none, board.earlierCount > 0 { EarlierReading(items: $earlier, reach: reach, fortnight: board.doneDays.past) } }
+            .background { if column == .done, reach != .none { EarlierReading(items: $earlier, reach: reach, fortnight: board.doneDays.past) } }
             .zIndex(moves?.lands(in: board.flights(column)) == true ? 1 : 0)
     }
 
@@ -99,7 +99,7 @@ struct BoardColumn: View {
             if !blank { crown.padding(.horizontal, room == nil ? side : 0).id(Self.top) }
             Group {
                 if column == .done {
-                    DoneWall(rows: DoneRow.rows(today: board.done, earlier: earlier ?? [], across: across), across: across) { card($0, look: $1) }
+                    DoneWall(rows: DoneRow.rows(today: board.done, earlier: earlier ?? [], days: board.doneDays, across: across), across: across) { card($0, look: $1) }
                     Color.clear.frame(height: 1).onScrollVisibilityChange(threshold: 0.01) { atEnd = $0 }
                 } else {
                     LazyVStack(alignment: .leading, spacing: column == .todo ? 0 : BoardCardMetrics.gap) { content }.scrollTargetLayout()
@@ -203,11 +203,11 @@ struct BoardColumn: View {
     }
 
     private func taskFace(_ item: TaskBoard.Item, look: BoardTaskCard.Look) -> some View {
-        BoardTaskCard(item: item, look: look, project: glyph(item.project), opened: $opened).boardDim(project: item.task.projectID)
+        BoardTaskCard(item: item, look: look, opened: $opened).boardDim(project: item.task.projectID)
     }
 
     private func waitFace(_ held: TaskBoard.Held) -> some View {
-        BoardWaitCard(held: held, project: glyph(workspace.catalog?.project(held.project)))
+        BoardWaitCard(held: held)
     }
 
     private func face(_ flight: TaskBoard.Flight) -> AnyView? {
@@ -217,8 +217,6 @@ struct BoardColumn: View {
         }
         return board.held.first { $0.id == flight }.map { AnyView(waitFace($0)) }
     }
-
-    private func glyph(_ project: Project?) -> Project? { workspace.scopedProject == nil ? project : nil }
 
     /// 空列只写一句现状：加一件的入口是列头那颗加号（`LaneAdd`），这里不再放第二个。
     @ViewBuilder private func empty(_ text: LocalizedStringResource) -> some View {

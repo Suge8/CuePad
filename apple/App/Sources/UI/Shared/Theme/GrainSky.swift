@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 矮的一片天（待办页顶上，`TodoSky`）：此刻这个时段的横图，按地平线取景，画成细颗粒，下沿散成细沙落进页里。
+/// 矮的一片天（待办那一列顶上 `TodoSky`、进展总览里待办那一块 `BoardTile`）：此刻这个时段的横图，按地平线取景，画成细颗粒，下沿散成细沙落进页里。
 struct GrainSky: View {
     let period: SkyPeriod
     let size: CGSize

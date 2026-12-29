@@ -40,8 +40,6 @@ extension DebugScene {
             sessionID: "notes", state: .settled, title: "notes", directory: "notes", projectID: projects.first { $0.name == "Career" }?.id,
             times: SessionTimes(stateSince: .now.addingTimeInterval(-6 * 60), busySince: nil), modelState: demoModels, commands: demoCommands)
         let cuepad = tasks.filter { $0.projectID == projects.first { $0.name == "CuePad" }?.id && !$0.body.hasPrefix(String(localized: "投送队列超时报错不发键", table: "Demo")) }
-        if let started = cuepad.first { try await store.setStatus(started.id, .inProgress) }
-        if let canvas = tasks.first(where: { $0.body.hasPrefix(String(localized: "画布缩放锚点跟随指针", table: "Demo")) }) { try await store.setStatus(canvas.id, .inProgress) }
         if cuepad.count > 1 { try await store.setStatus(cuepad[1].id, .done) }
         for name in ["Flow", String(localized: "圆桌", table: "Demo")] {
             guard let task = tasks.last(where: { $0.projectID == projects.first { $0.name == name }?.id }) else { continue }

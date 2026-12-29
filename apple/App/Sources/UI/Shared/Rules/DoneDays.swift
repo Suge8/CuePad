@@ -18,6 +18,9 @@ nonisolated struct DoneDays: Equatable, Sendable {
     var past: Int { days.dropLast().reduce(0) { $0 + $1.count } }
     var isEmpty: Bool { days.allSatisfy { $0.count == 0 } }
 
+    /// 那天做完几件；两周以前的浪上没有，不知道
+    func count(on day: Date) -> Int? { days.first { $0.date == day }?.count }
+
     /// 浪底下写的是几号，这里也写几号，不写周几
     static func name(_ day: Date) -> String { Calendar.current.isDateInYesterday(day) ? DateLabel.day(day) : day.formatted(.dateTime.month().day()) }
 
@@ -31,11 +34,8 @@ nonisolated struct DoneDays: Equatable, Sendable {
 }
 
 extension TaskBoard {
-    /// 置顶的早做完了也留在做完那一列的最前（`done`），件数算在它做完的那天。
-    var doneDays: DoneDays {
-        let calendar = Calendar.current
-        var counts = earlier.values.reduce(into: [Date: Int]()) { $0.merge($1, uniquingKeysWith: +) }
-        for item in done { if let at = item.task.completedAt { counts[calendar.startOfDay(for: at), default: 0] += 1 } }
-        return DoneDays(days: (0..<DoneDays.span).reversed().compactMap { calendar.date(byAdding: .day, value: -$0, to: today) }.map { .init(date: $0, count: counts[$0] ?? 0) })
+    nonisolated var doneDays: DoneDays {
+        let counts = finished.values.reduce(into: [Date: Int]()) { $0.merge($1, uniquingKeysWith: +) }
+        return DoneDays(days: (0..<DoneDays.span).reversed().compactMap { Calendar.current.date(byAdding: .day, value: -$0, to: today) }.map { .init(date: $0, count: counts[$0] ?? 0) })
     }
 }

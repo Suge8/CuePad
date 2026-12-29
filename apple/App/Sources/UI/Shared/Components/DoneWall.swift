@@ -17,8 +17,8 @@ nonisolated struct DoneRow: Identifiable {
     let id: ID
     let content: Content
 
-    /// 今天、昨天、前天……一天一段接着往下。`across`：一行几张；单独一页（三张）今天只有一两件时放大。
-    static func rows(today: [TaskBoard.Item], earlier: [TaskBoard.Item], across: Int) -> [DoneRow] {
+    /// 今天、昨天、前天……一天一段接着往下，标题上的件数同浪上那天（`DoneDays`）。`across`：一行几张；单独一页（三张）今天只有一两件时放大。
+    static func rows(today: [TaskBoard.Item], earlier: [TaskBoard.Item], days counted: DoneDays, across: Int) -> [DoneRow] {
         func tiles(_ items: [TaskBoard.Item]) -> [DoneRow] {
             stride(from: 0, to: items.count, by: across).map { start in
                 DoneRow(id: .items(items[start].id), content: .tiles(Array(items[start..<min(start + across, items.count)])))
@@ -27,7 +27,7 @@ nonisolated struct DoneRow: Identifiable {
         let calendar = Calendar.current
         let days = Dictionary(grouping: earlier) { calendar.startOfDay(for: $0.task.completedAt ?? .distantPast) }.sorted { $0.key > $1.key }
         return (across > 1 && today.count < across ? today.map { DoneRow(id: .items($0.id), content: .spread($0)) } : tiles(today))
-            + days.flatMap { day, items in [DoneRow(id: .day(day), content: .day(count: items.count))] + tiles(items) }
+            + days.flatMap { day, items in [DoneRow(id: .day(day), content: .day(count: counted.count(on: day) ?? items.count))] + tiles(items) }
     }
 }
 
@@ -134,7 +134,7 @@ struct DoneFace: View {
     private var foot: some View {
         HStack(spacing: Spacing.tight) {
             if let project {
-                BoardProjectTag(project: project)
+                BoardProjectTag(project: project, marked: true)
             } else if let done = item.task.completedAt {
                 Text(done, format: .dateTime.hour().minute()).font(TaskMetrics.caption).foregroundStyle(palette.ink3)
             }

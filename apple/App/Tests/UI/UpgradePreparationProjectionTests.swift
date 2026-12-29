@@ -29,7 +29,7 @@ extension UpgradePreparationTests {
         let trip = Speech.trip(received, at: phone.services.speech)
         guard case .preparing(let reason) = trip else { Issue.record("手机应显示准备，而不是发送中或失败"); return }
         #expect(reason.contains("没有发送") && reason.contains("更新"))
-        let shown = SessionShown(target, talk: SessionTalk(latest: received, among: [received]), at: phone.services.speech)
+        let shown = SessionShown(target, talk: SessionTalk(latest: received, among: [received]), cue: .off, at: phone.services.speech)
         #expect(!shown.isRunning && !shown.isColored && !shown.agentBusy)
         if action == "end" {
             await workspace.end(target)

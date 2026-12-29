@@ -36,6 +36,7 @@ struct IdeaGrid: View {
     var dealing: Dealing?
     var adds = true
     @State private var adding = false
+    @State private var aim = WallAim()
     @Environment(\.dynamicTypeSize) private var typeSize
     #if os(iOS)
     @State private var born: UUID?
@@ -44,11 +45,14 @@ struct IdeaGrid: View {
     #endif
     @Environment(Workspace.self) private var workspace
 
+    /// 一格至少多宽
+    static let narrow: CGFloat = 150, wide: CGFloat = 208
+
     private var minColumnWidth: CGFloat {
         #if os(iOS)
-        if sizeClass == .compact { return 150 }
+        if sizeClass == .compact { return Self.narrow }
         #endif
-        return 208
+        return Self.wide
     }
 
     private var spacing: CGFloat {
@@ -75,14 +79,21 @@ struct IdeaGrid: View {
             // 一张卡是一整块挪过去的（`geometryGroup`）：不然卡的底在滑，里面的字已经按新的宽排好、先到了，看着像字从卡上掉下来
             ForEach(shown.compactMap { tiles[$0] }) { tile in
                 Group {
-                    if tile.card.isFolder { FolderTile(tile: tile) } else if folder == nil { IdeaTile(entry: tile.entry) } else { IdeaTile(entry: tile.entry).dealt(dealing) }
+                    if folder != nil {
+                        IdeaTile(entry: tile.entry).dealt(dealing)
+                    } else if tile.card.isFolder {
+                        FolderTile(tile: tile, aim: aim).wallSpot(tile.id, aim)
+                    } else {
+                        IdeaTile(entry: tile.entry).pockets(tile.id, aim)
+                    }
                 }
-                .geometryGroup().transition(.opacity)
+                .geometryGroup().transition(workspace.stacking.transition(of: tile.id))
                 // 收成一叠时新的在上，和文件夹露头的那张是同一张
-                .zIndex(folder == nil ? 0 : tile.movedAt.timeIntervalSinceReferenceDate)
+                .zIndex(folder == nil ? workspace.stacking.forming?.folder == tile.id ? 1 : 0 : tile.movedAt.timeIntervalSinceReferenceDate)
             }
         }
         .animation(Motion.travel, value: shown)
+        .wallDrop(aim, tiles: folder == nil ? tiles : [:])
     }
 
     #if os(iOS)

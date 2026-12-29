@@ -19,9 +19,9 @@ extension CueStore {
     """
   }
 
-  /// 灵感没有单独的编辑时刻，取回、恢复那一下会算成修改。索引与查询同出这一句（不一样就用不上）。
+  /// 灵感只看正文什么时候改的，挪动、取回、恢复不算。索引与查询同出这一句（不一样就用不上）。
   static let cardProgress = """
-    CASE WHEN todoAt IS NULL THEN CASE WHEN deletedAt IS NULL AND archivedAt IS NULL THEN modifiedAt END \
+    CASE WHEN todoAt IS NULL THEN CASE WHEN deletedAt IS NULL AND archivedAt IS NULL THEN \(Card.edited) END \
     ELSE max(todoAt, COALESCE(startedAt, 0), COALESCE(completedAt, 0)) END
     """
 

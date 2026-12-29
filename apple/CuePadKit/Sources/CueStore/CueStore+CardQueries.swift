@@ -132,12 +132,12 @@ extension CueStore {
     // GROUP BY 写成 +t.projectID：不然 SQLite 为省排序沿按项目的卡片索引逐张翻全部卡片，而不走 cards_todoAt 只翻任务
     let rows = try db.query(
       """
-      SELECT t.projectID, SUM(t.completedAt IS NULL AND began), SUM(t.completedAt IS NULL AND NOT began), SUM(t.completedAt IS NOT NULL)
-      FROM (SELECT t.projectID, t.completedAt, t.startedAt IS NOT NULL AS began \(Self.taskWithParent)
+      SELECT t.projectID, SUM(t.completedAt IS NULL), SUM(t.completedAt IS NOT NULL)
+      FROM (SELECT t.projectID, t.completedAt \(Self.taskWithParent)
       WHERE \(Self.taskOnBoard("t")) AND \(Self.topLevel) \(scope)) t
       GROUP BY +t.projectID
       """, arguments
-    ) { (project: $0.uuid(0), counts: TaskCounts(inProgress: Int($0.int(1)), todo: Int($0.int(2)), done: Int($0.int(3)))) }
+    ) { (project: $0.uuid(0), counts: TaskCounts(open: Int($0.int(1)), done: Int($0.int(2)))) }
     return Dictionary(uniqueKeysWithValues: rows.map { ($0.project, $0.counts) })
   }
 
@@ -160,10 +160,18 @@ extension CueStore {
     ) { Card(row: $0) }
   }
 
-  /// 看板做完那一列按天分：今天零点起做完的与置顶的整张读出（次序同 `tasksDone`），更早做完的只读身份、项目与时刻（数每天几件用，不解正文）。
-  /// 今天有做完的（没置顶）时，读它的订阅在下一个零点被叫醒重读：今天做完的挪进更早做完的由读取自己定，不靠界面盯着日子；今天没有就没有要挪的。
+  /// 做完的顶层任务按天分：每一件是哪个项目、哪一刻做完的（数每天几件用，不解正文；收进归档的照样算在做完那天），
+  /// 与今天零点起做完的、置顶的整张（次序同 `tasksDone`）。更早做完的整张另读（`tasksDoneEarlier`）。
+  /// 今天有做完的时，读它的订阅在下一个零点被叫醒重读：今天做完的挪进更早做完的由读取自己定，不靠界面盯着日子；今天没有就没有要挪的。
   public func tasksDoneByDay() throws -> DoneByDay {
     let today = Calendar.current.startOfDay(for: timing.now())
+    let all = try db.query(
+      """
+      SELECT t.id, t.projectID, t.completedAt FROM cards t LEFT JOIN cards u ON u.id = t.parentID AND \(Self.taskKept("u"))
+      WHERE \(Self.taskKept("t")) AND t.completedAt IS NOT NULL AND u.id IS NULL
+      """
+    ) { (id: $0.uuid(0), project: $0.uuid(1), at: $0.date(2)) }
+    if all.contains(where: { $0.at >= today }) { expire(after: today) }
     let recent = try db.query(
       """
       SELECT \(Card.selection(as: "t")) \(Self.taskWithParent)
@@ -171,11 +179,7 @@ extension CueStore {
       ORDER BY \(Self.recentlyDone)
       """, [today]
     ) { Card(row: $0) }
-    if recent.contains(where: { !$0.isPinned }) { expire(after: today) }
-    let earlier = try db.query(
-      "SELECT t.id, t.projectID, t.completedAt \(Self.taskWithParent) WHERE \(Self.topDone) AND \(Self.doneEarlier)", [today]
-    ) { (id: $0.uuid(0), project: $0.uuid(1), at: $0.date(2)) }
-    return DoneByDay(today: today, recent: recent, earlier: earlier)
+    return DoneByDay(today: today, all: all, recent: recent)
   }
 
   /// 今天以前做完的整张读出（`project` 为 nil 是全部项目），最近的 `limit` 件，次序同 `tasksDone`：往下翻到时才读，过了零点重读。
@@ -224,8 +228,8 @@ extension CueStore {
 public struct DoneByDay: Sendable {
   /// 今天零点：分开的那一刻
   public let today: Date
-  /// 今天做完的与置顶的
+  /// 做完的每一件，收进归档的也在
+  public let all: [(id: UUID, project: UUID, at: Date)]
+  /// 今天做完的与置顶的，不含收进归档的
   public let recent: [Card]
-  /// 更早做完、没置顶的
-  public let earlier: [(id: UUID, project: UUID, at: Date)]
 }

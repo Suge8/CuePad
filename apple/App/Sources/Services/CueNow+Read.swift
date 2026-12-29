@@ -67,13 +67,14 @@ nonisolated extension CueNow {
     static func row(_ work: CueTally.WaitingWork) -> Item {
         let session = work.sessions[0]
         return Item(
-            id: "wait/\(work.id.uuidString)", kind: work.asking.isEmpty ? .reply : .asks, name: title(work.name), since: session.stateSince, subagents: 0,
+            id: "wait/\(work.id.uuidString)", kind: work.asking.isEmpty ? .reply : .asks, name: title(work.name), since: session.waitsSince, subagents: 0,
             stop: stop(of: session))
     }
 
-    /// 等你的那一停不是答完的：出错、被打断，或一句没说。照它停下时的样子认，它的 Mac 睡着也一样。
+    /// 等你的那一停不是答完的：你的话没送到、出错、被打断，或一句没说。照它停下时的样子认，它的 Mac 睡着也一样。
     private static func stop(of session: SessionState) -> String? {
-        switch session.state.known {
+        if session.stranded != nil { return Item.undelivered }
+        return switch session.state.known {
         case .error: (session.failure?.known ?? .other).rawValue
         case .interrupted: Item.interrupted
         default: session.saidNothing ? Item.silent : nil
