@@ -48,7 +48,7 @@ final class ClaudeTestbed {
         try pinnedClaude.require()
         model = try await FakeModel()
         // 假模型是不转 auto 安全检查的网关：要检查的头一步被拒，CuePad 换成逐条问、补一句叫它重做，假模型照原样再调被拒的那一步
-        model.replays(refused: "Auto mode is unavailable", marker: ClaudeHostedSession.retryRefused)
+        model.replays(refused: "Auto mode is unavailable", "This app must approve shell commands", marker: ClaudeHostedSession.retryRefused)
         root = try makeTempDirectory()
         wrapperDirectory = root.appending(path: "wrapper", directoryHint: .isDirectory)
         config = root.appending(path: "config")

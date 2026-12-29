@@ -39,14 +39,14 @@ public struct FakeRequest: Sendable {
   var estimatedTokens: Int { messages.reduce(0) { $0 + $1.text.count } / 4 + 1 }
   public var json: [String: Any] { (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:] }
 
-  /// 被拒（结果含 `refused`）之后还没照原样再调过的头一次调工具（Anthropic 格式）
-  func unretried(refused: String) -> FakeReply? {
+  /// 被拒（结果含 `refused` 里的一句）之后还没照原样再调过的头一次调工具（Anthropic 格式）
+  func unretried(refused: [String]) -> FakeReply? {
     let blocks = (json["messages"] as? [[String: Any]] ?? []).flatMap { $0["content"] as? [[String: Any]] ?? [] }
     let uses = blocks.filter { $0["type"] as? String == "tool_use" }
     let refusedIDs = Set(blocks.compactMap { block -> String? in
       guard block["type"] as? String == "tool_result" else { return nil }
       let content = block["content"].flatMap { $0 as? String ?? ($0 as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined() } ?? ""
-      return content.contains(refused) ? block["tool_use_id"] as? String : nil
+      return refused.contains(where: content.contains) ? block["tool_use_id"] as? String : nil
     })
     for (index, use) in uses.enumerated() where refusedIDs.contains(use["id"] as? String ?? "") {
       let name = use["name"] as? String ?? "", input = use["input"] as? [String: Any] ?? [:]
@@ -66,13 +66,13 @@ public struct FakeRequest: Sendable {
     }
   }
 
-  /// 抹掉被拒的那几次调工具（结果含 `refused`）与宿主补的话（含 `marker`）：重做过之后照没被拒过数步；没有被拒的回 nil
-  func replayed(refused: String, marker: String) -> FakeRequest? {
+  /// 抹掉被拒的那几次调工具（结果含 `refused` 里的一句）与宿主补的话（含 `marker`）：重做过之后照没被拒过数步；没有被拒的回 nil
+  func replayed(refused: [String], marker: String) -> FakeRequest? {
     var kept: [Message] = [], dropped = false, index = 0
     while index < messages.count {
       let message = messages[index]
       let results = messages[(index + 1)...].prefix { $0.role == .tool }
-      if message.role == .assistant, !message.calls.isEmpty, results.contains(where: { $0.text.contains(refused) }) {
+      if message.role == .assistant, !message.calls.isEmpty, results.contains(where: { refused.contains(where: $0.text.contains) }) {
         dropped = true
         index += 1 + results.count
         continue
