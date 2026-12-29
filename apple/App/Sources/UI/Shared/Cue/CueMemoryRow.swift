@@ -80,6 +80,31 @@ struct MemoryRow<Words: View>: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
+        row
+            #if os(macOS)
+            .contextMenu { menu }
+            #else
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+            // 行自己没有底，不垫纸的话抬起来是几行透明的字压在变暗的纸上。系统先抬行、再换上这一张：两张一样大才看不出换过
+            .contextMenu { menu } lifting: { row.frame(width: width).background(palette.paper) }
+            #endif
+            .padding(.horizontal, -MemoryMetrics.bleed)
+            .accessibilityLabel(Text(verbatim: line.text))
+            .accessibilityValue(about.spoken)
+            .background(alignment: .leading) {
+                if fresh {
+                    GlowLayer(color: palette.signatureFill)
+                        .frame(width: MemoryMetrics.margin).offset(x: -MemoryMetrics.margin).transition(.opacity)
+                }
+            }
+            #if os(iOS)
+            .rowSwipes(RowSwipes(leading: actions.dropLast(), trailing: actions.suffix(1)), clipped: false)
+            #endif
+            .accessibilityHint(hint)
+            .accessibilityActions { RowActionButtons(actions: [.copy(line.text, workspace)] + actions, place: .spoken) }
+    }
+
+    private var row: some View {
         Button(action: edit) {
             words
                 .padding(.vertical, MemoryMetrics.rise)
@@ -90,27 +115,6 @@ struct MemoryRow<Words: View>: View {
         .buttonStyle(.row)
         .padding(.horizontal, MemoryMetrics.bleed)
         .rowContainer(.rect(cornerRadius: MemoryMetrics.corner), padding: MemoryMetrics.bleed + Spacing.tight)
-        .padding(.horizontal, -MemoryMetrics.bleed)
-        .accessibilityLabel(Text(verbatim: line.text))
-        .accessibilityValue(about.spoken)
-        .background(alignment: .leading) {
-            if fresh {
-                GlowLayer(color: palette.signatureFill)
-                    .frame(width: MemoryMetrics.margin).offset(x: -MemoryMetrics.margin).transition(.opacity)
-            }
-        }
-        #if os(macOS)
-        .contextMenu { menu }
-        #else
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        // 长按抬起来的也是一张纸：行自己没有底，不另给的话是几行透明的字压在变暗的纸上
-        .contextMenu { menu } lifting: {
-            words.padding(.vertical, MemoryMetrics.rise).frame(width: width).padding(.horizontal, MemoryMetrics.bleed).background(palette.paper)
-        }
-        .rowSwipes(RowSwipes(leading: actions.dropLast(), trailing: actions.suffix(1)), clipped: false)
-        #endif
-        .accessibilityHint(hint)
-        .accessibilityActions { RowActionButtons(actions: [.copy(line.text, workspace)] + actions, place: .spoken) }
     }
 
     private var menu: some View {

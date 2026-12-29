@@ -31,28 +31,16 @@ final class ModalHost {
     }
 }
 
-struct ModalLayers: ViewModifier {
-    let host: ModalHost
-
-    func body(content: Content) -> some View {
-        content
-            .overlay { ModalScrim(modal: host.modal, hole: host.hole) }
-            .environment(host)
-            .debugExposesModals(host)
-    }
-}
-
 struct ModalScrim: View {
-    let modal: ModalHost.Modal?
-    let hole: CGRect?
+    let host: ModalHost
 
     var body: some View {
         GeometryReader { proxy in
             let origin = proxy.frame(in: .global).origin
             ZStack {
-                if let modal {
+                if let modal = host.modal {
                     Color.clear
-                        .contentShape(Outside(hole: modal.inPage ? hole?.offsetBy(dx: -origin.x, dy: -origin.y) : nil), eoFill: true)
+                        .contentShape(Outside(hole: modal.inPage ? host.hole?.offsetBy(dx: -origin.x, dy: -origin.y) : nil), eoFill: true)
                         .gesture(DragGesture(minimumDistance: 0).onChanged { _ in modal.close() })
                         .overlay { Button("关闭") { modal.close() }.keyboardShortcut(.escape, modifiers: []).opacity(0).readerHidden(true) }
                         .transition(.identity)
