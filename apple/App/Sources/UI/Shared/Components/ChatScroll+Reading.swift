@@ -8,12 +8,12 @@ extension ChatScroll {
         #if os(iOS)
         if reading.sideways != 0 { lift.level(by: reading.sideways) }
         #endif
-        let (place, before) = offset.deliver(reading), last = before?.reading ?? reading
+        let (place, before) = offset.deliver(), last = before ?? place
         // 打开时停在底部是系统按 `initialOffset` 放的。没经它滚过它就一直当作刚打开，内容每长一次再放一次：在上面看着的、先不跟的都被拽到底。头一次读数就经它滚一下，之后都归这里
         if before == nil { toEnd(reader) }
         // 之前离满一屏还差多少：整段贴着底，顶上空着这么多。长出来的先填它，整段自己往上挪；填满了才滚得动
-        let spare = max(0, place.container - last.height - last.floating), taller = reading.height - last.height
-        let glides = before?.place.wrap == place.wrap
+        let spare = max(0, place.container - last.height - last.floating), taller = place.height - last.height
+        let glides = last.wrap == place.wrap
         // 正滑过去时出发的那一处还露着，不换成空白
         let onScreen = lift.travels ? self.onScreen.union(reading.anchor.onScreen) : reading.anchor.onScreen
         if onScreen != self.onScreen { self.onScreen = onScreen }
@@ -45,7 +45,7 @@ extension ChatScroll {
         let carried = easing && following && stood > place.container + 1 && lift.room <= 1, rising = eased || carried ? grown : fill(grown)
         var next = follow.wrappedValue
         // 算用户滚走的只有偏移真的挪了的那次：手指按着、甩着的期间可见区变高矮（键盘）、内容边距变了（草稿、卡片变高），离最新处也会越线，那不是用户滚的
-        next.scrolled(atNewest: reading.nearNewest || following, nearOldest: reading.nearOldest, byUser: scrolling && before?.place.scrolled != place.scrolled)
+        next.scrolled(atNewest: reading.nearNewest || following, nearOldest: reading.nearOldest, byUser: scrolling && before?.scrolled != place.scrolled)
         let defers = following && grown > 0 && next.deferGrowth(holding: holding)
         if next != follow.wrappedValue { follow.wrappedValue = next }
         // 它挪的时候管不管位置，看那一刻满没满一屏、贴没贴着底，又没有回报：到头了核对一次
@@ -65,14 +65,14 @@ extension ChatScroll {
         // 内容或浮着的那块变矮（回复框上的问题卡答掉后让出的高一下收起、一格收起）、偏移已越过最新处时也补回去：iOS 的滚动区不一定自己退回来，
         // 底下空着一截，矮得多时整屏空白。只认变矮：发出一句的那一拍里有一次读数的可见区还没算上两行的输入框，
         // 按"越过了"补回的话对话先掉下去再滑上来
-        let shrank = taller < 0 || reading.floating < last.floating
+        let shrank = taller < 0 || place.floating < last.floating
         if carried {
             if glides { lift.slide(by: rising) }
         } else if grown > 0 || grown == 0 && moved != 0, reading.nearNewest || place.end - place.read <= grown + ChatFollow.slack {
             // 填进留白的那一截，底下跟着收掉同样高。顶上空着的少了多少，正在读的就自己往上挪了多少
             let newest = place.newest - (grown - rising)
             lift.follow(to: newest, above: moved + max(0, -newest) - spare, rising: rising, glides: glides)
-        } else if (!reading.nearNewest && !next.deferred) || reading.floating > last.floating || (shrank && place.read > place.end) {
+        } else if (!reading.nearNewest && !next.deferred) || place.floating > last.floating || (shrank && place.read > place.end) {
             toEnd(reader)
             settle(reader)
         } else if place.past {

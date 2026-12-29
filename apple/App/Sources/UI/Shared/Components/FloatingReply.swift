@@ -4,7 +4,7 @@ import SwiftUI
 /// 不上下排开（也不做成 iOS 底下那一栏）：那样回复框一变矮，对话的可见区就变高，贴着最新的整段对话跟着被拉下来——发出时回复框当下收起、
 /// 发出的话要等写进库才到，中间那一两帧就是一下闪动；它一变高（卡升起）系统当帧挪对话、滚动区下一帧才跟上。
 /// 浮着时可见区不变，边距由 `ChatScroll` 留到那句到了再一起收。
-/// 往上翻时回复框收成短胶囊（`ReplyShrunk`），边距照它展开着的高留着，只有跟着它上沿走的（`replyHeight`）往下让。
+/// 往上翻时回复框收成短胶囊，边距照它展开着的高留着（加上它让出的，`ReplyShrinkage`），只有跟着它上沿走的（`replyHeight`）往下让。
 /// 收不收看离最新处多远：边距也跟着收的话最新处跟着上移，刚滚开的又算贴着，胶囊当场弹回去，草稿几行就要多滚几行才收得起来。
 /// 这一块不铺整宽的底：铺一块页底色的话，对话在这一块上沿被一刀横着切掉，和卡、框的圆角不搭。Mac 上卡与框后面垫一块同宽的托底（`replyTray`），
 /// 对话只从这一叠上沿的圆角两侧露出来；手机上回复框是玻璃、卡是纸，对话在它们周围清楚可见。
@@ -44,11 +44,8 @@ struct FloatingReply<Chat: View, Reply: View>: View {
                     .padding(.bottom, Spacing.replyBottom)
                     .environment(\.chatHeight, visible)
                     .frame(maxWidth: .infinity)
-                    .backgroundPreferenceValue(ReplyShrunk.self) { shrunk in
-                        Color.clear.onGeometryChange(for: Seat.self) { [open = seat?.open ?? 0] in
-                            let height = $0.size.height
-                            return Seat(height: height, open: shrunk ? max(open, height) : height)
-                        } action: { seat = $0 }
+                    .backgroundPreferenceValue(ReplyShrinkage.self) { shrinkage in
+                        Color.clear.onGeometryChange(for: Seat.self) { Seat(height: $0.size.height, shrinkage: shrinkage) } action: { seat = $0 }
                     }
                     .onChange(of: visible, initial: true) {
                         self.visible = visible
@@ -71,13 +68,14 @@ nonisolated let floatingReplyPage = "FloatingReply.page"
 /// 回复那一块此刻多高，展开着多高
 private nonisolated struct Seat: Equatable {
     let height: CGFloat
-    let open: CGFloat
+    let shrinkage: CGFloat
+    var open: CGFloat { height + shrinkage }
 }
 
-/// 回复框正收成短胶囊
-nonisolated struct ReplyShrunk: PreferenceKey {
-    static let defaultValue = false
-    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+/// 回复框收成短胶囊，比展开着矮了多少
+nonisolated struct ReplyShrinkage: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value += nextValue() }
 }
 
 extension EnvironmentValues {

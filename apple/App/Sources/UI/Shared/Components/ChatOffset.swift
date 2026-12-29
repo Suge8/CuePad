@@ -14,9 +14,12 @@ nonisolated final class ChatOffset: Sendable {
         /// 露着的那一片，与内容多高
         var seen = CGRect.zero
         var total: CGFloat = 0
+        /// 其中浮着的那块占的
+        var floating: CGFloat = 0
         /// 正在读的挪了、可见区还没跟过去的那一截（`ChatAnchor.Tracked`）
         var shift: CGFloat = 0
         var wrap = Wrap()
+        var height: CGFloat { (total - floating).rounded() }
         /// 停在最新处时露着的从哪起
         var newest: CGFloat { total - seen.height }
         var end: CGFloat { newest.rounded() }
@@ -49,7 +52,7 @@ nonisolated final class ChatOffset: Sendable {
     /// 带着动画变的那次，系统还在一帧帧挪
     @MainActor var easing = false
     /// 不用 action 给的旧值：那是上一次求值，中间几次变化（打开时排开更早的一段）可能求了值却没调 action，拿它比内容变没变高会漏掉。
-    @MainActor private var delivered: (reading: Reading, place: Place)?
+    @MainActor private var delivered: Place?
 
     private var now: Place { place.withLock { $0 } }
     var read: CGFloat { now.read }
@@ -60,19 +63,20 @@ nonisolated final class ChatOffset: Sendable {
 
     /// 露着 `seen` 这一片、内容高 `total`（其中浮着的那块占 `floating`）：记下来，报出读数
     func reading(_ seen: CGRect, of total: CGFloat, floating: CGFloat, wrap: Wrap, anchor: ChatAnchor, keeping: Bool) -> Reading {
-        var now = Place(seen: seen, total: total, wrap: wrap)
+        var now = Place(seen: seen, total: total, floating: floating, wrap: wrap)
         let tracked = anchor.track(read: seen.minY, height: seen.height, newest: now.newest, keeping: keeping)
         now.shift = tracked.shift
         place.withLock { $0 = now }
         return Reading(
-            nearNewest: now.near, past: now.past, nearOldest: seen.minY + now.shift < seen.height, height: (total - floating).rounded(), floating: floating,
+            nearNewest: now.near, past: now.past, nearOldest: seen.minY + now.shift < seen.height, height: now.height, floating: floating,
             anchor: tracked, sideways: seen.minX.rounded())
     }
 
-    /// 此刻露着哪一片，与上一次交到手里的
-    @MainActor func deliver(_ reading: Reading) -> (place: Place, before: (reading: Reading, place: Place)?) {
+    /// 此刻露着哪一片，与上一次交出去的。变了多少只拿这两份比，不看那次读数报的：一帧里连着交两次时，头一次的读数是旧的，这里与 `ChatAnchor.take` 已是最新的，
+    /// 混着比会把上面收走的当成末尾收走的，底下多垫一截空白
+    @MainActor func deliver() -> (place: Place, before: Place?) {
         let place = now
-        defer { delivered = (reading, place) }
+        defer { delivered = place }
         return (place, delivered)
     }
 }
