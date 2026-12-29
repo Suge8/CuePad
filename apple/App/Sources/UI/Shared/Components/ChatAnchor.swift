@@ -78,7 +78,7 @@ nonisolated final class ChatAnchor: Sendable {
         var pending: CGFloat = 0
         /// 折叠的下沿挪了、还没取走的。不取整：钮和它底下的该纹丝不动，一步差半点就看得出在抖
         var risen: CGFloat = 0
-        /// 正在读的那一条撤走了，没有原处可留
+        /// 正在读的那一处没了（那一条撤走了，或收得比那一处还短），没有原处可留
         var gone = false
         /// 可见区跟着读到的那一处走，还是停在最新处。换了一种，攒着的作废。
         var keeping = false
@@ -216,7 +216,7 @@ nonisolated final class ChatAnchor: Sendable {
 
     /// 正在读的那一处挪了多少，连同折叠朝上长的（取走就清掉）。`follows`：滚动区要跟过去；停在最新处时不跟，它就是上面长出、收走的那一截，不算末尾的。
     /// 按此刻攒下的取，不按某次读数报的——两次读数可能报着同一段挪动、各调一次 action，按读数取就跟了两遍。
-    /// 先取再挪，挪动当场带来的那次读数才按挪好的位置认。`from`：挪之前可见区的上沿在内容的哪。`gone`：正在读的那一条撤走了。
+    /// 先取再挪，挪动当场带来的那次读数才按挪好的位置认。`from`：挪之前可见区的上沿在内容的哪。`gone`：正在读的那一处没了。
     /// 要跟过去的按整点取、剩下的不超过半点留着（`whole`，半点取偶，取成 0）：半点按四舍五入取成 1，剩 -0.5 又取成 -1，可见区一个像素来回挪、每挪一次再报一次读数，iPad 上主线程卡死。
     /// 停在最新处的不挪，零头扔掉：也留着的话，它和总高取整差的凑到一点以上，被当成末尾收走了一截，底下多垫一两点空白。
     func take() -> (moved: CGFloat, from: CGFloat, follows: Bool, gone: Bool) {
@@ -260,7 +260,12 @@ nonisolated final class ChatAnchor: Sendable {
             state.risen += now.top + now.height - hold.foot
         } else if let mark = state.mark {
             if let now = locate(mark, in: state) { state.pending += now - mark.run.top - mark.point }
-            if let row = mark.row, span(of: row.id, in: state) == nil { state.gone = true }
+            if let row = mark.row, let place = span(of: row.id, in: state) {
+                // 一长串动静收成一行：读到第一千点的地方，那一条只剩三十五点。当成没挪过的话，矮掉的全算末尾收走的，底下垫出几屏空白，整段被顶出屏幕
+                if state.width == mark.width, mark.point - row.top > place.height { state.gone = true }
+            } else if mark.row != nil {
+                state.gone = true
+            }
         }
         mark(&state)
     }
@@ -316,7 +321,7 @@ nonisolated final class ChatAnchor: Sendable {
         }
         if let old = mark.row, let run = state.runs.first(where: { state.segments[$0.id]?.ids.contains(old.id) == true }),
            let row = state.segments[run.id]?.rows.first(where: { $0.id == old.id }) {
-            return run.top + row.top + scaled(mark.point - old.top, from: old.height, to: row.height)
+            return run.top + row.top + min(scaled(mark.point - old.top, from: old.height, to: row.height), row.height)
         }
         return state.runs.first { $0.id == mark.run.id }.map { run in run.top + scaled(mark.point, from: mark.run.height, to: run.height) }
     }
