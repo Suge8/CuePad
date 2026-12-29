@@ -161,7 +161,7 @@ extension CueStore {
   }
 
   /// 看板做完那一列按天分：今天零点起做完的与置顶的整张读出（次序同 `tasksDone`），更早做完的只读身份、项目与时刻（数每天几件用，不解正文）。
-  /// 读它的订阅在下一个零点被叫醒重读：哪天是今天、今天做完的挪进更早做完的都由读取自己定，不靠界面盯着日子。
+  /// 今天有做完的（没置顶）时，读它的订阅在下一个零点被叫醒重读：今天做完的挪进更早做完的由读取自己定，不靠界面盯着日子；今天没有就没有要挪的。
   public func tasksDoneByDay() throws -> DoneByDay {
     let today = Calendar.current.startOfDay(for: timing.now())
     let recent = try db.query(
@@ -171,7 +171,7 @@ extension CueStore {
       ORDER BY \(Self.recentlyDone)
       """, [today]
     ) { Card(row: $0) }
-    expire(after: today)
+    if recent.contains(where: { !$0.isPinned }) { expire(after: today) }
     let earlier = try db.query(
       "SELECT t.id, t.projectID, t.completedAt \(Self.taskWithParent) WHERE \(Self.topDone) AND \(Self.doneEarlier)", [today]
     ) { (id: $0.uuid(0), project: $0.uuid(1), at: $0.date(2)) }
