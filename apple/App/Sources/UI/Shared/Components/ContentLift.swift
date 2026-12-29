@@ -22,11 +22,7 @@ import SwiftUI
         guard let shown else { return }
         let y = max(0, y) - top, drawn = window.map { ($0.presentation() ?? $0).bounds.minY }, told = mark.told
         let driven = window?.animationKeys()?.contains { $0.hasPrefix("bounds") } ?? false
-        #if os(macOS)
-        // 已经在那里的不用挪，先前等着文档长高再挪的那次（`owe`）也不算了
-        owed = nil
-        #endif
-        if abs(shown.minY - y) > 0.5 { stand(at: y) }
+        if abs(shown.minY - y) > 0.5 { stand(at: y) } else { owe(y) }
         // Mac 上刚打开、第一帧还没画时没有层：位置照放，屏上还没有画着的可滑
         guard let drawn else { return }
         mark.told = y - drawn
@@ -173,13 +169,8 @@ import SwiftUI
     func stand(at y: CGFloat) {
         let y = y == .infinity ? bounded(y) : y
         guard let shown, shown.minY != y else { return }
-        #if os(iOS)
         place(at: y)
-        #else
-        guard let scroll = probe?.enclosingScrollView, let document = scroll.documentView else { return }
-        place(at: y)
-        owe(NSPoint(x: shown.minX, y: pixel(y)), in: scroll, document: document)
-        #endif
+        owe(y)
     }
 
     #if os(macOS)
@@ -193,9 +184,11 @@ import SwiftUI
     /// 内容变高时 SwiftUI 的读数先报新高，文档视图的框晚一步才长：这时挪过去的偏移越过了旧文档的底，下一次排版被裁回旧底
     /// （改窄、读的地方离最新不到一屏时，正在读的那一行被一下推出去上千点）。所以越过了的那次，等文档长到够得着再挪一次；
     /// 其间偏移已不在被裁到的那一处（用户滚走了）就不挪。
-    private func owe(_ target: NSPoint, in scroll: NSScrollView, document: NSView) {
+    /// 已经在那里也要照此刻的文档重新认一遍：先前登记的那次去的可能是别处，也可能就是这里、还没够得着。
+    private func owe(_ y: CGFloat) {
         owed = nil
-        let clip = scroll.contentView
+        guard let scroll = probe?.enclosingScrollView, let document = scroll.documentView else { return }
+        let clip = scroll.contentView, target = NSPoint(x: clip.bounds.minX, y: pixel(y))
         let clamped = clip.constrainBoundsRect(NSRect(origin: target, size: clip.bounds.size)).origin.y
         guard clamped < target.y else { return }
         document.postsFrameChangedNotifications = true
@@ -214,6 +207,8 @@ import SwiftUI
     #endif
 
     #if os(iOS)
+    private func owe(_: CGFloat) {}
+
     /// 手指一落下就停，同系统的滚动：SwiftUI 的滚动状态要等拖起来才报，之前那一下画面还从手底下滑过去。
     /// 只管去某一处的那种。末尾长出来的（`slide`）等他拖起来才停：出字时它几乎一直在走，按一下就停的话点什么都点不着，不知不觉也不再跟着最新。
     private lazy var finger = Finger(on: self)
