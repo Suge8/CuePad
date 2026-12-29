@@ -33,11 +33,18 @@ struct NarrowFloor: View {
     }
 }
 
-/// 这一页自己把画铺到了屏幕底边（空看板的云海，`boardBlank`）：底栏直接压在画上，不垫页底那层淡出（垫了是悬在半截的一道白雾），
-/// 图形的墨按画的明暗取（`NarrowTabBar.overPicture`）。
-struct NarrowFloorCovered: PreferenceKey {
-    static let defaultValue = false
-    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+/// 这一页自己把天铺到了屏幕的哪一头，页自己报、`RouteView` 记到 `Workspace.pictures`：
+/// 铺到底边（空看板的云海 `boardBlank`、没有待办的那一页天）：底栏直接压在画上，不垫页底那层淡出（垫了是悬在半截的一道白雾），图形的墨按画的明暗取（`NarrowTabBar`）；
+/// 铺到顶边（待办页的天 `TodoSky`）：状态栏的字按那一截天的明暗取（`NarrowRoot`），页顶不垫系统那层雾。
+struct PagePicture: OptionSet, Hashable {
+    let rawValue: Int
+    static let floor = PagePicture(rawValue: 1)
+    static let top = PagePicture(rawValue: 2)
+}
+
+struct PagePictured: PreferenceKey {
+    static let defaultValue = PagePicture()
+    static func reduce(value: inout PagePicture, nextValue: () -> PagePicture) { value.formUnion(nextValue()) }
 }
 
 extension View {

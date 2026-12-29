@@ -1,0 +1,25 @@
+import SwiftUI
+
+/// 矮的一片天（待办页顶上，`TodoSky`）：此刻这个时段的横图，按地平线取景，画成细颗粒，下沿散成细沙落进页里。
+struct GrainSky: View {
+    let period: SkyPeriod
+    let size: CGSize
+    /// 地平线在这一块的几成高
+    let horizon: CGFloat
+    /// 下沿散开的那一截；铺满整页时是 0
+    var fade: CGFloat = 0
+
+    var body: some View {
+        DitherImage(asset: period.asset(wide: true), placement: placement, size: size, fade: fade, horizon: size.height * horizon)
+            .allowsHitTesting(false)
+            .readerHidden(true)
+    }
+
+    /// 图放得比这一块宽一倍多：云才够大。横着取偏右的那一截，竖着地平线对上、上下都盖满。
+    private var placement: CGRect {
+        let aspect = CueSky.Sky.wideAspect
+        let height = max(size.width * 2.5 * aspect, size.height * horizon / period.horizon, size.height * (1 - horizon) / (1 - period.horizon)) * 1.02
+        let width = height / aspect
+        return CGRect(x: -min(width * 0.585, width - size.width), y: size.height * horizon - height * period.horizon, width: width, height: height)
+    }
+}

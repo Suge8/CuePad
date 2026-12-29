@@ -1,29 +1,49 @@
 import CueStore
 import SwiftUI
 
+/// 看板上的一件任务：同样的点按、菜单与读屏，长什么样看它在哪（`Look`）。
 struct BoardTaskCard: View {
+    enum Look {
+        /// 进行中那一列的卡
+        case card
+        /// 总览里在跑的一行（`BoardLine`）：没有纸
+        case line
+        /// 待办的一行，没有卡。`leads`：这个项目的头一件，写上项目；`beside`：项目单独占左边一列（单独一页时），不然写在标题上面
+        case row(leads: Bool, beside: Bool)
+        /// 做完的一格、放大的一件（`DoneFace`）
+        /// `alone`：一行只有它一张
+        case tile(alone: Bool)
+        case spread
+    }
+
     let item: TaskBoard.Item
-    let column: TaskBoard.Column
+    var look = Look.card
     var project: Project?
-    /// 总览里在跑的一行（`BoardLine`）：同一件事、同样的点按与菜单，只是没有纸、排成一行。
-    var line = false
     @Binding var opened: PreviewOpening?
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
 
     private var task: Card { item.task }
     private var name: TaskName { task.name(step: item.leaf, session: item.agent?.sessionTitle(at: workspace.services.speech), launch: item.launch) }
-    private var advancing: Bool { column == .advancing }
+    private var column: TaskBoard.Column {
+        switch look {
+        case .card, .line: .advancing
+        case .row: .todo
+        case .tile, .spread: .done
+        }
+    }
 
     var body: some View {
         let now = workspace.shownPulse(of: item.agent)
         let next = workspace.next(for: item, shown: now.shown)
-        let pulse = advancing ? now : BoardPulse()
+        let pulse = column == .advancing ? now : BoardPulse()
         framed {
-            if line {
-                BoardLine(title: name.title, pinned: task.isPinned, pulse: pulse, said: note)
-            } else {
-                card(pulse, next: next)
+            switch look {
+            case .card: card(pulse)
+            case .line: BoardLine(title: name.title, pinned: task.isPinned, pulse: pulse, said: note)
+            case .row(let leads, let beside): row(next, leads: leads, beside: beside)
+            case .tile(let alone): finished(spread: false, alone: alone)
+            case .spread: finished(spread: true, alone: false)
             }
         }
         .help(tip)
@@ -32,81 +52,77 @@ struct BoardTaskCard: View {
         .taskBubbleAnchor(task.id, column: column)
     }
 
-    private func card(_ pulse: BoardPulse, next: TaskNext?) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if column == .done, let shot = item.shot { shown(shot, hero: true).padding(.top, TaskMetrics.cardPadding) }
-            VStack(alignment: .leading, spacing: BoardCardMetrics.footGap) {
-                head(pulse, ink: column.titleInk(palette))
-                if advancing, pulse.speaks || pulse.shown?.isOffline == false || note != nil { BoardNow(pulse: pulse, said: note, lines: 3, leads: true) }
-                BoardFoot(glyph: BoardCardMetrics.footGlyph) {
-                    if let project { BoardProjectTag(project: project, under: pulse.shown == nil ? nil : AgentGrain.side) } else { Color.clear.frame(width: 0) }
-                    facts(pulse, next: next)
+    /// 看的是做到哪了：那一句（`BoardNow`）最大最深，名字只用来认是哪件，小一档、浅一档、只占一行，有那一句时步骤名也不写（悬停看全）；名字前面是填着状态的 Agent 图标（`AgentGrain`）。
+    private func card(_ pulse: BoardPulse) -> some View {
+        VStack(alignment: .leading, spacing: BoardCardMetrics.footGap) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
+                if let shown = pulse.shown, let session = pulse.session { AgentGrain(agent: session.agent, shown: shown) }
+                VStack(alignment: .leading, spacing: Spacing.hair) {
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
+                        if task.isPinned { BoardPin() }
+                        BoardCardTitle(name.title, lines: 1).emphasis(.regular).foregroundStyle(palette.ink2)
+                    }
+                    .font(Typography.doingName)
+                    if note == nil, let step = name.step { BoardStep(step, ink: palette.ink2) }
                 }
-                .boardFootHeight(advancing ? BoardCardMetrics.vitals : BoardCardMetrics.foot)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.vertical, advancing ? BoardCardMetrics.pad : BoardCardMetrics.compactPad)
-        }
-        .boardCard(running: pulse.isRunning)
-    }
-
-    /// 在跑的看的是做到哪了：那一句（`BoardNow`）最大最深，名字只用来认是哪件，小一档、浅一档、只占一行，有那一句时步骤名也不写（悬停看全）；名字前面是填着状态的 Agent 图标（`AgentGrain`）。待办、做完的收紧，那一句跟着标题，图标在行尾。
-    private func head(_ pulse: BoardPulse, ink: Color) -> some View {
-        HStack(alignment: advancing ? .firstTextBaseline : .top, spacing: Spacing.item) {
-            if let shown = pulse.shown, let session = pulse.session { AgentGrain(agent: session.agent, shown: shown) }
-            VStack(alignment: .leading, spacing: Spacing.hair) {
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
-                    if task.isPinned { BoardPin() }
-                    title(ink: ink)
-                }
-                .font(advancing ? Typography.doingName : TaskMetrics.lineFont)
-                if let step = name.step, !advancing || note == nil { BoardStep(step, ink: ink) }
-                if !advancing, let note {
-                    Text(verbatim: note).font(TaskMetrics.caption).foregroundStyle(palette.ink3).lineLimit(1).readerHidden(true)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if !advancing, let session = item.agent?.state { AgentMark(session: session, font: TaskMetrics.caption, named: false) }
-            if column != .done, let shot = item.shot { shown(shot) }
-        }
-    }
-
-    private func facts(_ pulse: BoardPulse, next: TaskNext?) -> some View {
-        HStack(spacing: Spacing.item) {
-            Spacer(minLength: 0)
-            if advancing {
+            if pulse.speaks || pulse.shown?.isOffline == false || note != nil { BoardNow(pulse: pulse, said: note, lines: 3, leads: true) }
+            BoardFoot(glyph: BoardCardMetrics.footGlyph) {
+                if let project { BoardProjectTag(project: project, under: pulse.shown == nil ? nil : AgentGrain.side) } else { Color.clear.frame(width: 0) }
                 HStack(spacing: 0) {
+                    Spacer(minLength: 0)
                     BoardVitals(pulse: pulse)
                     if let session = pulse.session { BoardRescue(session: session) }
                 }
-            } else {
-                HStack(spacing: Spacing.glyph) {
-                    if let steps = item.steps { Text(verbatim: "\(steps.done)/\(steps.total)").foregroundStyle(palette.ink3) }
-                    if let finished { Text(verbatim: finished).foregroundStyle(palette.ink3) }
-                    #if os(iOS)
-                    if column == .todo, let next, next.starts { TaskNextMark(next: next) }
-                    #endif
-                }
-                .fixedSize()
+                .font(TaskMetrics.caption).lineLimit(1)
             }
+            .boardFootHeight(BoardCardMetrics.vitals)
         }
-        .font(TaskMetrics.caption).lineLimit(1)
+        .padding(.vertical, BoardCardMetrics.pad)
+        .boardCard(running: pulse.isRunning)
     }
 
-    private func shown(_ shot: CueShown, hero: Bool = false) -> some View {
-        BoardShot(shot: shot, group: task.id.uuidString, hero: hero) { opened = $0 }
+    private func row(_ next: TaskNext?, leads: Bool, beside: Bool) -> some View {
+        HStack(spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                if beside, let project { BoardProjectTag(project: project).frame(width: TodoRowMetrics.lead, alignment: .leading).opacity(leads ? 1 : 0) }
+                VStack(alignment: .leading, spacing: Spacing.hair) {
+                    if !beside, leads, let project { BoardProjectTag(project: project).padding(.bottom, Spacing.hair) }
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
+                        if task.isPinned { BoardPin() }
+                        BoardCardTitle(name.title).emphasis(.regular).foregroundStyle(palette.ink)
+                    }
+                    .font(TaskMetrics.lineFont)
+                    if let about = Dotted(item.steps.map { "\($0.done)/\($0.total)" }, name.step ?? note).nonEmpty {
+                        Text(about).font(TaskMetrics.caption).foregroundStyle(palette.ink3).lineLimit(1)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            #if os(iOS)
+            if let next, next.starts { TaskNextMark(next: next, large: true) } else { agent }
+            #else
+            agent
+            #endif
+        }
+        .padding(.vertical, Spacing.glyph)
+        .frame(minHeight: beside ? TodoRowMetrics.height : nil)
+        .contentShape(.rect)
     }
 
-    private func title(ink: Color) -> some View {
-        BoardCardTitle(name.title, lines: advancing ? 1 : nil).emphasis(.regular)
-            .foregroundStyle(ink)
+    @ViewBuilder private var agent: some View {
+        if let session = item.agent?.state { AgentMark(session: session, font: TaskMetrics.caption, named: false).padding(.leading, Spacing.item) }
+    }
+
+    private func finished(spread: Bool, alone: Bool) -> some View {
+        DoneFace(item: item, title: name.title, project: project, spread: spread, alone: alone) { opened = $0 }
     }
 
     private var note: String? {
         let said = item.agent.flatMap { SessionProgress.said(of: $0.state) }.flatMap { SessionProgress.line($0, after: name.title) } ?? SessionProgress.firstLine(task.rest)
         return said == name.step ? nil : said
     }
-
-    private var finished: String? { column == .done ? task.completedAt.map { DateLabel.short($0) } : nil }
 
     private var tip: String {
         let agent = item.agent?.state.agentMark
@@ -121,7 +137,7 @@ struct BoardTaskCard: View {
         case .todo: DateLabel.short(task.todoAt ?? task.createdAt)
         case .waiting: nil
         }
-        return Dotted(advancing ? name.title : nil, advancing ? name.step : nil, item.project?.shownName, time, agent).visible
+        return Dotted(column == .advancing ? name.title : nil, column == .advancing ? name.step : nil, item.project?.shownName, time, agent).visible
     }
 
     private func aside(_ pulse: BoardPulse) -> String? {
@@ -172,4 +188,10 @@ struct BoardTaskCard: View {
             .contextMenu { menu }
     }
     #endif
+}
+
+private enum TodoRowMetrics {
+    /// 单独一页时左边写项目的那一列
+    static let lead: CGFloat = 94
+    static let height: CGFloat = 58
 }

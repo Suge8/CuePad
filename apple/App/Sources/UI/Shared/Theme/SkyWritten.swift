@@ -9,6 +9,9 @@ extension View {
 
     /// 只换墨、描边，不留边距：直接压在天上的小记号（回复底下那一排，`MessageBar`）。`on` 为假时照原样画：同一个视图，会话页里用界面的墨。
     func skyInked(_ on: Bool = true) -> some View { modifier(SkyWritten(on: on)) }
+
+    /// 大一号的字压在细颗粒的天上（`GrainSky`）：那片天是匀的，没有网点要托，硬边在大字上像贴纸；同一个颜色换成一圈虚的影。
+    func skyShaded() -> some View { modifier(SkyWritten(on: true, soft: true)) }
 }
 
 extension EnvironmentValues {
@@ -33,19 +36,23 @@ struct OnSky<Content: View>: View {
 
 private struct SkyWritten: ViewModifier {
     let on: Bool
+    var soft = false
     @Environment(\.palette) private var palette
     @Environment(\.colorScheme) private var scheme
     @Environment(\.displayScale) private var scale
 
-    func body(content: Content) -> some View {
+    @ViewBuilder func body(content: Content) -> some View {
         let ink = palette.skyInk(CueSky.period(dark: palette.dark)), edge = on ? ink.edge : .clear
         // 边宽对到整像素：半个点在三倍屏上是一个半像素，描出来一边实一边虚
         let width = (ink.width * scale).rounded(.up) / scale
-        content
-            .environment(\.colorScheme, on ? ink.scheme : scheme)
-            .environment(\.onSky, on)
-            // 沿字形的一圈硬边：四个方向各投一格，后一个连前面的影一起投，合起来八个方向都有
-            .shadow(color: edge, radius: 0, x: width).shadow(color: edge, radius: 0, x: -width)
-            .shadow(color: edge, radius: 0, y: width).shadow(color: edge, radius: 0, y: -width)
+        let inked = content.environment(\.colorScheme, on ? ink.scheme : scheme).environment(\.onSky, on)
+        if soft {
+            inked.shadow(color: edge, radius: width, y: width).shadow(color: edge, radius: 8)
+        } else {
+            inked
+                // 沿字形的一圈硬边：四个方向各投一格，后一个连前面的影一起投，合起来八个方向都有
+                .shadow(color: edge, radius: 0, x: width).shadow(color: edge, radius: 0, x: -width)
+                .shadow(color: edge, radius: 0, y: width).shadow(color: edge, radius: 0, y: -width)
+        }
     }
 }

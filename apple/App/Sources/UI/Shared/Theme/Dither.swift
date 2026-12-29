@@ -10,6 +10,8 @@ struct DitherImage: View {
     var haze: SIMD3<Float>?
     /// 云面离上沿多远：网点贴着它最实，越往高处越匀（着色器里的 `calm`）。没给的整片都实
     var clouds: CGFloat?
+    /// 给了地平线离上沿多远的，不抖成网点、画成细颗粒（`GrainSky`）：颜色连续，每一粒在附近随机取一处，地平线以下散得开；`fade` 是下沿散成细沙的那一截
+    var horizon: CGFloat?
     /// 画好的那一份，一格一像素
     var onDraw: (CGImage) -> Void = { _ in }
     @Environment(\.displayScale) private var scale
@@ -40,7 +42,7 @@ struct DitherImage: View {
         }
     }
 
-    private var cellPx: CGFloat { DitherGPU.cell * max(1, scale.rounded()) * (haze == nil ? 1 : DitherGPU.hazeCells) }
+    private var cellPx: CGFloat { horizon != nil ? GrainGPU.pixels(scale) : DitherGPU.cell * max(1, scale.rounded()) * (haze == nil ? 1 : DitherGPU.hazeCells) }
 
     private var job: DitherGPU.Job {
         let px = { (v: CGFloat) in Float(v * scale) }
@@ -48,7 +50,8 @@ struct DitherImage: View {
         return DitherGPU.Job(
             asset: asset, width: cells(size.width), height: cells(size.height),
             origin: SIMD2(px(placement.minX), px(placement.minY)), extent: SIMD2(px(placement.width), px(placement.height)),
-            cell: Float(cellPx), fade: px(fade), calm: clouds.map { SIMD2(px($0 - Self.high), px($0 - Self.low)) } ?? DitherGPU.Job.crisp, haze: haze.map { .init(tone: $0) })
+            cell: Float(cellPx), fade: px(fade), calm: clouds.map { SIMD2(px($0 - Self.high), px($0 - Self.low)) } ?? DitherGPU.Job.crisp, haze: haze.map { .init(tone: $0) },
+            horizon: horizon.map(px))
     }
 
     /// 云面以上多高起网点开始匀开、到多高匀到头
@@ -98,6 +101,8 @@ final class DitherGPU {
         /// 网点从哪儿起变实、到哪儿全实（设备像素，从上沿数）
         var calm = crisp
         var haze: Haze?
+        /// 细颗粒那一种的地平线（设备像素，从上沿数）
+        var horizon: Float?
 
         struct Haze: Hashable {
             /// `Palette.haze`
@@ -115,14 +120,14 @@ final class DitherGPU {
         var width, height: UInt32
         var cell, fade: Float
         var step: Float
+        var horizon: Float
     }
 
     private let device = MTLCreateSystemDefaultDevice()!
     private lazy var queue = device.makeCommandQueue()!
-    private lazy var pipeline = Task { [device] in
-        let library = try! await device.makeLibrary(source: Self.shader, options: nil)
-        return try! await device.makeComputePipelineState(function: library.makeFunction(name: "dither")!)
-    }
+    private lazy var library = Task { [device] in try! await device.makeLibrary(source: Self.shader, options: nil) }
+    private lazy var dither = Task { [device] in try! await device.makeComputePipelineState(function: library.value.makeFunction(name: "dither")!) }
+    private lazy var grain = Task { [device] in try! await device.makeComputePipelineState(function: library.value.makeFunction(name: "grain")!) }
     private weak var loaded: Source?
 
     /// 一张原图
@@ -140,7 +145,7 @@ final class DitherGPU {
     }
 
     func render(_ job: Job) async -> CGImage {
-        let pipeline = await pipeline.value
+        let pipeline = await (job.horizon == nil ? dither : grain).value
         let source = source(job.asset)
         await source.loading.value
         let texture = source.texture!
@@ -148,7 +153,7 @@ final class DitherGPU {
         let out = device.makeBuffer(length: width * height * 4, options: .storageModeShared)!
         var uniforms = Uniforms(
             origin: job.origin, extent: job.extent, texel: SIMD2(1 / Float(texture.width), 1 / Float(texture.height)), calm: job.calm, haze: job.haze?.tone ?? .zero,
-            width: job.width, height: job.height, cell: job.cell, fade: job.fade, step: job.haze?.step ?? 0)
+            width: job.width, height: job.height, cell: job.cell, fade: job.fade, step: job.haze?.step ?? 0, horizon: job.horizon ?? 0)
         let commands = queue.makeCommandBuffer()!, encoder = commands.makeComputeCommandEncoder()!
         encoder.setComputePipelineState(pipeline)
         encoder.setTexture(texture, index: 0)
@@ -180,6 +185,7 @@ struct Job {
     uint width, height;  // 出图多少格（一格一像素）
     float cell, fade;    // 一格、上沿散开那一截（设备像素）
     float step;          // 糊开的那份每隔几个原图像素取一处；0 是不糊
+    float horizon;       // 细颗粒那一种的地平线（设备像素）
 };
 
 // 先略提饱和与对比：每通道只剩四级，抖完的颜色比原图灰一点
@@ -239,6 +245,33 @@ kernel void dither(texture2d<float> src [[texture(0)]], constant Job &j [[buffer
     float3 seen = tone(c / 9.0), dots = floor(seen * 3.0 + t) / 3.0;
     float3 o = ink(mix(dotted(seen), light(dots), mix(0.35, 1.0, smoothstep(j.calm.x, j.calm.y, at.y))));
     out[index] = uchar4(uchar3(round(saturate(o) * 255.0)), 255);
+}
+
+static float hash(float2 p) {
+    float3 q = fract(p.xyx * 0.1031);
+    q += dot(q, q.yzx + 33.33);
+    return fract((q.x + q.y) * q.z);
+}
+
+static float speck(float2 cell) { return hash(cell + 39.1) + hash(cell * 1.7 + 31.0) - 1.0; }
+
+// 细颗粒，同等你的卡（GrainGPU）：颜色连续，每一粒在附近随机取一处、明暗随机抖一点，云上散得更开
+kernel void grain(texture2d<float> src [[texture(0)]], constant Job &j [[buffer(0)]], device uchar4 *out [[buffer(1)]], uint2 gid [[thread_position_in_grid]]) {
+    if (gid.x >= j.width || gid.y >= j.height) return;
+    constexpr sampler s(filter::linear, mip_filter::linear, address::clamp_to_edge);
+    uint index = gid.y * j.width + gid.x;
+    float2 cell = float2(gid), at = (cell + 0.5) * j.cell;
+    float height = float(j.height) * j.cell;
+    if (j.fade > 0) {
+        float up = (height - at.y) / j.fade + 0.10 * sin(at.x / (j.fade * 0.72) + 1.0) + 0.05 * sin(at.x / (j.fade * 0.30));
+        if (up < 1.0 && speck(cell + 71.0) * 0.5 + 0.5 >= pow(saturate(up), 1.3) * 1.04) { out[index] = uchar4(0); return; }
+    }
+    float deep = saturate((at.y - j.horizon) / (0.12 * height) + 0.5);
+    float2 off = float2(speck(cell + 113.0), speck(cell + 211.0)) * (2.0 + 4.5 * deep) * j.cell;
+    float3 c = src.sample(s, (at + off - j.origin) / j.extent).rgb;
+    float l = dot(c, float3(0.2126, 0.7152, 0.0722));
+    c = l + (c - l) * 1.12 + speck(cell) * (0.043 + 0.055 * deep);
+    out[index] = uchar4(uchar3(round(saturate(c) * 255.0)), 255);
 }
 """#
 }

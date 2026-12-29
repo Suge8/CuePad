@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// Cue 的天此刻是哪一段：Cue 页的天空（`CueSky`）、手机侧栏底下的天色、状态栏的字、底栏的墨、小组件的天读的都是它。
@@ -30,6 +31,15 @@ nonisolated enum SkyPeriod: String, CaseIterable, Sendable {
 
     /// 这个时段的天那张图：竖屏一张、横屏一张。换图时照新图对一遍哪几截是暗的：下面的 `dim`、`cloudsDim`、`dimAtTop`，与写在天上的墨（`Palette.skyInk`）；窗口那张（`windowAsset`）重合一遍。
     func asset(wide: Bool) -> String { "cue-stage-sky-\(rawValue)-\(wide ? "wide" : "tall")" }
+
+    /// 横图的地平线在图里多高（占图高的几成）：矮的天（`GrainSky`）照它取景。
+    var horizon: CGFloat {
+        switch self {
+        case .dawn, .day: 0.62
+        case .dusk: 0.565
+        case .night: 0.65
+        }
+    }
 
     /// 铺满整个宽屏窗口的那张（`WindowSky`）：横图的天与云海，加上竖图里 Cue 站的那朵云。由 `apple/scripts/window-sky.py` 从上面两张合出来。
     var windowAsset: String { "cue-stage-sky-\(rawValue)-window" }

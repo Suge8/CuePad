@@ -31,6 +31,12 @@ public struct ShownText: Equatable, Sendable, StoredJSON {
     return String(localized: resolved)
   }
 
+  /// 句式里填的几个字，按先后。
+  var arguments: [String] {
+    let words = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(value))) as? [String: Any]
+    return (words?["arguments"] as? [[String: Any]] ?? []).compactMap { ($0["string"] as? [String: Any])?["_0"] as? String }
+  }
+
   public var embedded: String { Self.embeddedMark + stored }
 
   private static let embeddedMark = "\u{FFFC}shown:"

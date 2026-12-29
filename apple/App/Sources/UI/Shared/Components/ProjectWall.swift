@@ -75,9 +75,11 @@ struct IdeaGrid: View {
             // 一张卡是一整块挪过去的（`geometryGroup`）：不然卡的底在滑，里面的字已经按新的宽排好、先到了，看着像字从卡上掉下来
             ForEach(shown.compactMap { tiles[$0] }) { tile in
                 Group {
-                    if tile.card.isFolder { FolderTile(tile: tile) } else if folder == nil { IdeaTile(entry: tile.entry) } else { IdeaTile(entry: tile.entry).dealt(dealing).zIndex(tile.movedAt.timeIntervalSinceReferenceDate) }
+                    if tile.card.isFolder { FolderTile(tile: tile) } else if folder == nil { IdeaTile(entry: tile.entry) } else { IdeaTile(entry: tile.entry).dealt(dealing) }
                 }
                 .geometryGroup().transition(.opacity)
+                // 收成一叠时新的在上，和文件夹露头的那张是同一张
+                .zIndex(folder == nil ? 0 : tile.movedAt.timeIntervalSinceReferenceDate)
             }
         }
         .animation(Motion.travel, value: shown)

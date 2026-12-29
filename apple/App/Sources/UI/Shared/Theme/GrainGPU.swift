@@ -1,7 +1,7 @@
 import MetalKit
 import SwiftUI
 
-/// 细颗粒的画法，全 App 一份：等你的卡底下的浪（`WaveSea`）、图标里那一道（`AgentGrain`、`StateSign`）。着色器第一次用时在运行时编（同 `DitherGPU`）。
+/// 细颗粒的画法，全 App 一份：等你的卡底下的浪（`WaveSea`）、图标里那一道（`AgentGrain`、`StateSign`）、停着的一道浪（`GrainHills`）。着色器第一次用时在运行时编（同 `DitherGPU`）。
 @Observable final class GrainGPU {
     static let shared = GrainGPU()
     nonisolated static let mostWords = 8
@@ -26,6 +26,26 @@ import SwiftUI
         }
     }
 
+    /// 停着的一道浪：浪尖沿着这几点走，底下实、越往里越浓，尖上散成一粒粒
+    struct Hills: Hashable {
+        let width, height: Int
+        /// 一点几粒
+        let grain: Float
+        /// 往里多深浓到头（点）
+        let deep: Float
+        /// 从左到右：在哪、多高（点）
+        let crest: [SIMD2<Float>]
+        let ramp: [SIMD4<Float>]
+    }
+
+    private struct HillsUniforms {
+        var width, height, count: UInt32
+        var grain, deep: Float
+    }
+
+    /// 一粒几个设备像素：三倍屏上两个，二倍屏上一个
+    static func pixels(_ scale: CGFloat) -> CGFloat { max(1, (scale / 2).rounded()) }
+
     private struct MarkUniforms {
         var side, columns, frames: UInt32
         var scale, rough: Float
@@ -35,6 +55,7 @@ import SwiftUI
     @ObservationIgnored private(set) lazy var queue = device.makeCommandQueue()!
     @ObservationIgnored private lazy var library = Task { [device] in try! await device.makeLibrary(source: Self.shader, options: nil) }
     @ObservationIgnored private lazy var icon = Task { [device] in try! await device.makeComputePipelineState(function: library.value.makeFunction(name: "mark")!) }
+    @ObservationIgnored private lazy var hills = Task { [device] in try! await device.makeComputePipelineState(function: library.value.makeFunction(name: "hills")!) }
     /// 浪的那一条，编好之前是 nil（`warm`）
     private(set) var wave: MTLComputePipelineState?
 
@@ -64,6 +85,22 @@ import SwiftUI
         encoder.endEncoding()
         await commands.finish()
         marks[mark] = sheet.image(width: width, height: height)
+    }
+
+    func render(_ job: Hills) async -> CGImage {
+        let pipeline = await hills.value
+        let sheet = device.makeBuffer(length: job.width * job.height * 4, options: .storageModeShared)!
+        var uniforms = HillsUniforms(width: UInt32(job.width), height: UInt32(job.height), count: UInt32(job.crest.count), grain: job.grain, deep: job.deep)
+        let commands = queue.makeCommandBuffer()!, encoder = commands.makeComputeCommandEncoder()!
+        encoder.setComputePipelineState(pipeline)
+        encoder.setBytes(&uniforms, length: MemoryLayout<HillsUniforms>.stride, index: 0)
+        encoder.setBuffer(sheet, offset: 0, index: 1)
+        encoder.setBytes(job.crest, length: job.crest.count * MemoryLayout<SIMD2<Float>>.stride, index: 2)
+        encoder.setBytes(job.ramp, length: job.ramp.count * MemoryLayout<SIMD4<Float>>.stride, index: 3)
+        encoder.dispatchThreads(MTLSize(width: job.width, height: job.height, depth: 1), threadsPerThreadgroup: MTLSize(width: 16, height: 16, depth: 1))
+        encoder.endEncoding()
+        await commands.finish()
+        return sheet.image(width: job.width, height: job.height)
     }
 
     /// 图标的形状：每个像素盖住几成
@@ -188,6 +225,33 @@ kernel void mark(constant Mark &m [[buffer(0)]], device uchar4 *out [[buffer(1)]
     float tone = 2.8 - 1.7 * sweep * sweep * sweep + speck(floor(float2(at) / max(1.0, round(m.scale * 0.5)))) * m.rough;
     // 淡的那几档贴着底色（侧栏的底比纸暗，更近），细笔画会断成看不见的一截
     out[index] = uchar4(round(float4(shade(ramp, clamp(tone, 1.1, 2.9999)), 1.0) * float(stencil[at.y * m.side + at.x])));
+}
+
+struct Hills {
+    uint width, height, count;
+    float grain, deep;
+};
+
+static float crest(constant float2 *at, uint count, float x) {
+    uint i = 0;
+    while (i + 2 < count && x > at[i + 1].x) i++;
+    return mix(at[i].y, at[i + 1].y, smoothstep(at[i].x, at[i + 1].x, x));
+}
+
+// 贴着浪尖往上几点里散掉
+static float spray(float off) { return off < 0.0 ? exp(off / 3.4) : 1.0; }
+
+kernel void hills(constant Hills &t [[buffer(0)]], device uchar4 *out [[buffer(1)]], constant float2 *at [[buffer(2)]], constant float4 *ramp [[buffer(3)]],
+                 uint2 gid [[thread_position_in_grid]]) {
+    float2 cell = float2(gid), p = (cell + 0.5) / t.grain;
+    float high = crest(at, t.count, p.x), floor = float(t.height) / t.grain;
+    // 前面一道实的，后面错开半步露出淡的一道
+    float front = p.y - (floor - high), back = p.y - (floor - 0.9 * crest(at, t.count, p.x + 11.0));
+    float cover = max(spray(front) * (front > 0.0 ? 1.0 : 0.62), spray(back) * (back > 0.0 ? 0.42 : 0.3) * min(1.0, high / 8.0));
+    uint index = gid.y * t.width + gid.x;
+    if ((high < 1.2 && front < 0.0) || cover < hash(cell + 5.3) * 0.98 + 0.02) { out[index] = uchar4(0); return; }
+    float tone = (front > 0.0 ? 0.55 + min(1.0, front / t.deep) * 2.4 : 0.35) + speck(cell) * 0.55;
+    out[index] = uchar4(round(float4(shade(ramp, clamp(tone, 0.0, 2.9999)), 1.0) * 255.0));
 }
 """#
 }

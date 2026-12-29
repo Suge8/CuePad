@@ -903,6 +903,22 @@
         }
       }
     },
+    "三端截图都换成新界面" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac, iPhone and iPad shots all show the new UI"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三端截图都换成新界面"
+          }
+        }
+      }
+    },
     "上一轮 12 个用例里有 **2 个失败**：\n\n1. 发言轮次在 5 人以上时，第 6 位的顺序被排到了最前——队列按加入时间排序，但重连的人会拿到新的时间戳。\n2. 登录回调走了旧网关，超时后没有重试。\n\n第一个建议改成按首次加入时间排序，改动在 `scheduler/queue.ts`：\n\n```ts\nqueue.sort((a, b) => a.firstJoinedAt - b.firstJoinedAt)\n```\n\n第二个需要把回调地址换成统一网关。\n\n另外顺手看了一眼覆盖率：scheduler 目录是 71%，主要缺重连和超时两条路径。两个失败修好后，我可以补上这两条的用例，大概再加 6 个测试。\n\n要我先改第一个吗？" : {
       "localizations" : {
         "en" : {
@@ -1331,6 +1347,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "优化回收站性能\n\n回收站在 {{数据量}} 条时明显卡顿，先测量再优化。"
+          }
+        }
+      }
+    },
+    "会话滚动与气泡变丝滑" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smoother chat scrolling and bubbles"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话滚动与气泡变丝滑"
           }
         }
       }
@@ -2375,6 +2407,22 @@
         }
       }
     },
+    "同步不再误报" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No more false sync warnings"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同步不再误报"
+          }
+        }
+      }
+    },
     "同步冲突" : {
       "localizations" : {
         "en" : {
@@ -3043,6 +3091,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完整页面可以直接点按钮试交互"
+          }
+        }
+      }
+    },
+    "官网换新截图" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New screenshots on the website"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "官网换新截图"
           }
         }
       }
@@ -4647,6 +4711,22 @@
         }
       }
     },
+    "按加入时间排，重连不乱" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordered by join time, stays put after reconnects"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按加入时间排，重连不乱"
+          }
+        }
+      }
+    },
     "按场景挑可移植的界面组件" : {
       "localizations" : {
         "en" : {
@@ -4775,6 +4855,22 @@
         }
       }
     },
+    "换成今天的界面" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows today’s UI"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "换成今天的界面"
+          }
+        }
+      }
+    },
     "换成统一网关并跑测试" : {
       "localizations" : {
         "en" : {
@@ -4803,6 +4899,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "换模型"
+          }
+        }
+      }
+    },
+    "换版本后不再误报「记录未同步」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updating no longer triggers “Not synced”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "换版本后不再误报「记录未同步」"
           }
         }
       }
@@ -5479,6 +5591,22 @@
         }
       }
     },
+    "断开 5 分钟内都接得回" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnects within 5 minutes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "断开 5 分钟内都接得回"
+          }
+        }
+      }
+    },
     "断线超过 5 分钟按新人排" : {
       "localizations" : {
         "en" : {
@@ -5703,6 +5831,22 @@
         }
       }
     },
+    "更新 README" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update the README"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新 README"
+          }
+        }
+      }
+    },
     "最终版浅色：定价页首屏" : {
       "localizations" : {
         "en" : {
@@ -5747,6 +5891,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未能完成操作。（CKErrorDomain错误15。）（<CKError 0x6000: \"Server Rejected Request\" (15/2000); server message = \"Internal server error\">）"
+          }
+        }
+      }
+    },
+    "来新消息，正在看的不动" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New messages don’t move what you’re reading"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "来新消息，正在看的不动"
           }
         }
       }
@@ -5907,6 +6067,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正式环境部署好了。5 人以上的房间我开了两个试过，发言顺序都对，重连后也保持首次加入的顺序。"
+          }
+        }
+      }
+    },
+    "每件事写出做到哪了" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every task says where it stands"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每件事写出做到哪了"
           }
         }
       }
@@ -6291,6 +6467,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "渲染"
+          }
+        }
+      }
+    },
+    "点开一块也不跳" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expanding a block doesn’t jump"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点开一块也不跳"
           }
         }
       }
@@ -7319,18 +7511,18 @@
         }
       }
     },
-    "菜单栏面板 ↩ 直接发出" : {
+    "菜单栏里按回车就发送" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Menu bar panel sends on ↩"
+            "value" : "Return sends from the menu bar"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "菜单栏面板 ↩ 直接发出"
+            "value" : "菜单栏里按回车就发送"
           }
         }
       }
@@ -8647,6 +8839,22 @@
         }
       }
     },
+    "重做进展看板" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rebuild the progress board"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重做进展看板"
+          }
+        }
+      }
+    },
     "重新载入扩展、skill、提示词模板与上下文文件" : {
       "localizations" : {
         "en" : {
@@ -8755,6 +8963,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重连测试报告"
+          }
+        }
+      }
+    },
+    "重连测试跑通" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnect tests pass"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重连测试跑通"
           }
         }
       }
@@ -9079,6 +9303,22 @@
         }
       }
     },
+    "预发核对发言顺序" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check speaking order on staging"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预发核对发言顺序"
+          }
+        }
+      }
+    },
     "首次启动引导绑定文件夹" : {
       "localizations" : {
         "en" : {
@@ -9091,6 +9331,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "首次启动引导绑定文件夹"
+          }
+        }
+      }
+    },
+    "首页手机图" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Homepage phone shot"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "首页手机图"
           }
         }
       }

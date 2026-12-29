@@ -82,6 +82,14 @@ public enum CueReport {
   public static func text(task: String, evidence: [String]) -> ShownText {
     ShownText("「\(task)」已完成\n\n\(evidence.map { "- \($0)" }.joined(separator: "\n"))")
   }
+
+  /// `text` 拼进去的那几条结论。拼回去与原文不一样的不是结果，没有结论。
+  static func evidence(in shown: ShownText) -> [String] {
+    let arguments = shown.arguments
+    guard arguments.count == 2 else { return [] }
+    let evidence = arguments[1].split(separator: "\n").map { String($0.dropFirst(2)) }
+    return text(task: arguments[0], evidence: evidence) == shown ? evidence : []
+  }
 }
 
 public enum CueAlert {

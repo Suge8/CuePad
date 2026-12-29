@@ -3,14 +3,6 @@ import SwiftUI
 extension TaskBoard.Column {
     var light: Bool { self == .todo || self == .done }
 
-    func titleInk(_ palette: Palette) -> Color {
-        switch self {
-        case .todo, .advancing: palette.ink2
-        case .done: palette.ink3
-        case .waiting: palette.ink
-        }
-    }
-
     func countInk(_ palette: Palette) -> Color {
         switch self {
         case .advancing: palette.signature

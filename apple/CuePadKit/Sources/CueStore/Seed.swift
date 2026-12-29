@@ -82,6 +82,11 @@ extension CueStore {
     }
   }
 
+  /// 演示：这几件其实是那时做完的。
+  public func seedDone(_ times: [UUID: Date]) throws {
+    try write { for (id, time) in times { try db.run("UPDATE cards SET completedAt = ? WHERE id = ?", [time, id]) } }
+  }
+
   /// 演示：这几句已经送到。`said`：早先说的，不给就是刚才。
   public func seedLanded(_ ids: [UUID], said: Date? = nil) throws {
     try write {
@@ -112,6 +117,7 @@ extension CueStore {
         """
         UPDATE cueMessages SET createdAt = createdAt - \(ms);
         UPDATE marks SET modifiedAt = modifiedAt - \(ms) WHERE kind = 'cueRead';
+        UPDATE cards SET completedAt = completedAt - \(ms) WHERE id IN (SELECT taskID FROM cueMessages WHERE shownText IS NOT NULL);
         """)
     }
   }
