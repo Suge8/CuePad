@@ -23,10 +23,12 @@ nonisolated enum CuePresence: Equatable, Sendable {
         if case .unconfirmed(let reason) = trip { return .unconfirmed(reason) }
         if let trip, trip.inTransit { return .sending(trip == .sent ? .sent : .sending) }
         if !digest.hostOnline { return .unconfirmed(String(localized: "状态未确认")) }
-        guard let state = digest.state else { return .idle }
+        // 「送达」「在忙」「歇着」是几条各自同步的记录，先后不定；话在它手里、还没答，它就是在想，不等「在忙」那条到
+        let rest = digest.lastYou?.owed == true ? CuePresence.working(.thinking, detail: nil, step: nil) : .idle
+        guard let state = digest.state else { return rest }
         guard let work = state.runtimeState.known else { return .unconfirmed(String(localized: "状态未确认")) }
         if work == .error { return .unreachable(state.detail ?? String(localized: "\(digest.name) 无法启动")) }
-        return work.isWorking ? .working(work, detail: state.detail, step: state.step) : .idle
+        return work.isWorking ? .working(work, detail: state.detail, step: state.step) : rest
     }
 
     var isUnconfirmed: Bool { if case .unconfirmed = self { true } else { false } }
@@ -93,6 +95,8 @@ nonisolated struct CueDigest: Equatable, Sendable {
         var said: Date
         var delivered: Date?
         var reachedServer: Bool
+        /// 交到它手里了，还没答（`CueStore.cueMessagesUnanswered`）：答了话、只做事没说话、出错、被打断退回来，都不算
+        var owed: Bool
     }
 
     static func read(from store: isolated CueStore) throws -> CueDigest {
@@ -110,7 +114,11 @@ nonisolated struct CueDigest: Equatable, Sendable {
             unread: try store.cueUnread().count,
             hostUntil: try profile?.activeHost.flatMap { try store.macOnlineUntil($0) },
             remoteOff: try profile?.activeHost.map { try store.remoteOffMac($0) != nil } ?? false,
-            lastYou: try store.cueLastYou().map { LastYou(id: $0.id, said: $0.said, delivered: $0.delivered, reachedServer: $0.reachedServer) },
+            lastYou: try store.cueLastYou().map { last in
+                LastYou(
+                    id: last.id, said: last.said, delivered: last.delivered, reachedServer: last.reachedServer,
+                    owed: try last.delivered != nil && last.id.map(store.cueMessagesUnanswered(since: last.said).contains) == true)
+            },
             settled: try store.cueTalkSettled(),
             state: try store.cueState(),
             woke: try store.cueWaking().map { row in

@@ -1,7 +1,7 @@
 import QuartzCore
 import simd
 
-nonisolated enum FigurePose: Equatable {
+nonisolated enum FigurePose: Hashable {
     case listening, thinking, tool, compacting, delegating
     case done
 }
@@ -42,9 +42,10 @@ final class FigureMotion {
         burst(next == .tool ? 10 : 7, warm: next == .tool)
     }
 
-    func leave(at t: Double) {
-        guard life != .leaving else { return }
-        life = .leaving
+    /// 散开；散到一半又要它了，就重新聚成形
+    func leave(_ leaves: Bool, at t: Double) {
+        guard leaves != (life == .leaving) else { return }
+        life = leaves ? .leaving : .arriving
         lifeAt = t
     }
 

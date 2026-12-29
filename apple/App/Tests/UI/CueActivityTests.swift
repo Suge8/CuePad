@@ -110,7 +110,7 @@ struct CueActivityTests {
         try await cueRecorder.updateCue(.tool, detail: "read · deploy.log")
         let confirmed = try await now()
         #expect(confirmed.isBusy && confirmed.hasConfirmedActivity && !confirmed.unconfirmed)
-        try await cueRecorder.updateCue(.settled)
+        try await cueRecorder.finishCueRound(nil, startedAt: clock.now, answersYou: true, tools: nil, reply: "部署成功", as: .cue, context: nil, answeredRequests: [message.id])
         #expect(try await !now().isLive)
     }
 
