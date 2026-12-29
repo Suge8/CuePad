@@ -143,7 +143,6 @@ final class PiConnections {
             link.extensionVersion = hello.extensionVersion
             if let brief { link.connection.write(try PiWire.brief(brief.text)) }
             appear(session, on: link)
-            if let since = bridge.session(id: name)?.stateSince { link.standing = (reported: session.stateSince, since: since) }
             link.offerUpgrade(from: hello.extensionVersion)
         case .upgrading(let hello):
             guard link.id == nil else { throw HandlingError.duplicateHello }
@@ -159,7 +158,7 @@ final class PiConnections {
             guard let id = link.id else { throw HandlingError.messageBeforeHello }
             guard let work = wire.work else { throw HandlingError.unknownState(wire.kind) }
             bridge.update(id) { session in
-                session.stateSince = link.since(wire.sinceDate)
+                session.stateSince = wire.sinceDate
                 session.busySince = wire.busySinceDate
                 session.state = work.state
                 session.detail = work.detail

@@ -8,12 +8,7 @@ extension Bridge {
         controls[session.id] = link
         var session = session
         session.waking = stillWaking(session)
-        let before = slots.first { $0.id == session.id && !$0.session.upgrading }.map { $0.session.standing }
-            ?? (session.upgrading ? nil : recorded(session.sessionID))
-        if let before, session.stands(as: before) {
-            session.stateSince = before.times.stateSince
-            session.busySince = before.times.busySince ?? session.busySince
-        }
+        if !session.upgrading, let row = recorded(session.sessionID) { session.carryOn(from: row) }
         guard let slot = slots.first(where: { $0.id == session.id }) else {
             session = compacting(session, after: nil)
             kept.removeAll { $0.cutOff && $0.sessionID == session.sessionID }

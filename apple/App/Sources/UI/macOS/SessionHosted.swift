@@ -7,7 +7,7 @@ extension SessionState {
     static func hosted(_ session: CueBridge.Session, over stored: SessionState?, hostID: String, projectID: UUID?) -> SessionState? {
         guard !session.upgrading, !session.waking else { return nil }
         let report = session.snapshot(title: session.displayName, projectID: projectID)
-        return SessionState(report, over: stored, hostID: hostID, bootID: SystemBoot.id, at: session.stateSince).connected()
+        return SessionState(report, over: stored, hostID: hostID, bootID: SystemBoot.id, at: report.times.stateSince).connected()
     }
 }
 
@@ -20,7 +20,7 @@ extension SessionDigest {
         var digest = self
         digest.session = state
         digest.catalog = AgentCatalog(
-            id: state.id, hostID: hostID, models: catalog?.models ?? session.availableModels, commands: session.commands, modifiedAt: session.stateSince)
+            id: state.id, hostID: hostID, models: catalog?.models ?? session.availableModels, commands: session.commands, modifiedAt: state.stateSince)
         if let project { digest.project = project }
         return digest
     }

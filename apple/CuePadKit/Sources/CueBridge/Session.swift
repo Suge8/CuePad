@@ -17,7 +17,8 @@ public struct Session: Identifiable, Sendable, Equatable {
     public internal(set) var detail: String? = nil
     public internal(set) var errorMessage: String? = nil
     public var failure: FailureKind? { state == .error ? ErrorSummary(errorMessage ?? "").failure : nil }
-    public internal(set) var stateSince: Date
+    /// 进程自己从什么时候起是这个状态；会话停在哪一刻读 `snapshot`
+    var stateSince: Date
     public internal(set) var busySince: Date? = nil
     public internal(set) var turnStartedAt: Date? = nil
     public internal(set) var turnOpener: TurnOpener? = nil
@@ -53,15 +54,25 @@ public struct Session: Identifiable, Sendable, Equatable {
 
     public var capabilities: AgentCapabilities { .of(agent, model: model) }
 
-    public typealias Standing = (state: WorkState, times: SessionTimes)
+    /// 接上它之前停在哪。进程起来、接上都不是会话停下：它还歇在接上时报的那一段（`reported`），就还停在这里（`snapshot`）
+    private struct Stop: Equatable {
+        var state: WorkState
+        var detail: String?
+        var failure: FailureKind?
+        var since: Date
+        var reported: Date
+    }
+    private var stop: Stop?
 
-    var standing: Standing { (state, SessionTimes(stateSince: stateSince, busySince: busySince)) }
-
-    /// 接上时报的还是 `before` 那一段：一样在忙、一样在等，或都没有活、那之后没再开过一轮。闲置退出的进程被重新叫起来，报的是歇着、从起来那一刻算，
-    /// 可会话没有又停一次；出错的、被打断的换个进程歇着也一样。
-    func stands(as before: Standing) -> Bool {
-        if state.hasPendingWork || before.state.hasPendingWork { return state.phase == before.state.phase }
-        return turnStartedAt.map { $0 <= before.times.stateSince } ?? true
+    /// 从资料库里记着的那一行接着：在忙、在等你的接着原来的计时，停着的记下那一停。
+    mutating func carryOn(from row: SessionState) {
+        guard let before = row.state.known else { return }
+        if state.hasPendingWork || before.hasPendingWork {
+            guard before.phase == state.phase else { return }
+            (stateSince, busySince) = (row.stateSince, row.busySince ?? busySince)
+        } else if turnStartedAt == nil {
+            stop = Stop(state: before == .ended ? .settled : before, detail: row.detail, failure: row.failure?.known, since: row.stateSince, reported: stateSince)
+        }
     }
 
     /// 第一条消息之前不建会话文件；不用会话文件的（OpenCode）一建就算。
@@ -86,6 +97,10 @@ public struct Session: Identifiable, Sendable, Equatable {
         snapshot.context = context
         snapshot.commands = commands
         snapshot.agent = agent
+        if let stop, state == .settled, stateSince == stop.reported {
+            (snapshot.state, snapshot.detail, snapshot.failure) = (stop.state, stop.detail, stop.failure)
+            snapshot.times = SessionTimes(stateSince: stop.since, busySince: nil)
+        }
         return snapshot
     }
 
