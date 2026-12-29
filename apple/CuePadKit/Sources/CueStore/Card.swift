@@ -22,6 +22,8 @@ public struct Card: Identifiable, Equatable, Sendable {
   public internal(set) var formerSessionIDs: [String] = []
   public internal(set) var folderAt: Date?
   public internal(set) var folderID: UUID?
+  /// 它的某一步有 Agent 接手（做完的那一步也算：下一步由同一条会话接着做，`continuableSession`）；读出时算，不存
+  var stepHeld = false
 
   public static let maxTaskDepth = 2
 
@@ -29,10 +31,19 @@ public struct Card: Identifiable, Equatable, Sendable {
   public var isFolder: Bool { folderAt != nil }
   public var isBlank: Bool { body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
+  /// 有 Agent 接手：挂着会话（歇着、休眠了也算），或正有请求要给它一条。
+  private var isHeld: Bool { piSessionID != nil || sessionBindingRevision?.fulfilled == false || stepHeld }
+
+  /// 进行中是交出去了（`startedAt`）、没收回、有 Agent 接手，不是谁标上去的：看板的列、项目页、命令行、导出与 Cue 读的都是这一条。
   public var status: TaskStatus? {
     guard isTask else { return nil }
-    return completedAt != nil ? .done : startedAt != nil ? .inProgress : .todo
+    return completedAt != nil ? .done : startedAt != nil && isHeld ? .inProgress : .todo
   }
+}
+
+/// 一件任务能直接标成的样子。
+public enum TaskMark: Sendable {
+  case todo, done
 }
 
 public enum TaskStatus: String, Sendable, CaseIterable {
@@ -60,19 +71,15 @@ public struct LeafTask: Identifiable, Equatable, Sendable {
 }
 
 public struct TaskCounts: Equatable, Sendable {
-  public var inProgress: Int
-  public var todo: Int
+  public var open: Int
   public var done: Int
 
-  public init(inProgress: Int, todo: Int, done: Int) {
-    self.inProgress = inProgress
-    self.todo = todo
+  public init(open: Int, done: Int) {
+    self.open = open
     self.done = done
   }
 
-  public static let zero = TaskCounts(inProgress: 0, todo: 0, done: 0)
-
-  public var open: Int { inProgress + todo }
+  public static let zero = TaskCounts(open: 0, done: 0)
 }
 
 public struct TaskProgress: Equatable, Sendable {
@@ -137,7 +144,16 @@ extension Card: Record {
   static var selection: String { selection(as: "cards") }
 
   static func selection(as alias: String) -> String {
-    columns.names.map { "\(alias).\($0)" }.joined(separator: ", ")
+    columns.names.map { "\(alias).\($0)" }.joined(separator: ", ") + ", \(stepHeld(alias)) AS stepHeld"
+  }
+
+  /// 与 `isHeld` 同一条，问的是它的几步。
+  private static func stepHeld(_ alias: String) -> String {
+    """
+    (\(alias).startedAt IS NOT NULL AND \(alias).completedAt IS NULL AND EXISTS (SELECT 1 FROM cards step
+      WHERE step.parentID = \(alias).id AND step.todoAt IS NOT NULL AND step.deletedAt IS NULL AND step.startedAt IS NOT NULL
+        AND (step.piSessionID IS NOT NULL OR json_extract(step.sessionBindingRevision, '$.fulfilled') = 0)))
+    """
   }
 
   private var variablesJSON: String { JSONColumn.encode(variableValues) }
@@ -148,7 +164,8 @@ extension Card: Record {
       conflictOf: row[\.conflictOf], sortKey: row[\.sortKey], deletedAt: row[\.deletedAt], createdAt: row[\.createdAt],
       modifiedAt: row[\.modifiedAt], parentID: row[\.parentID], todoAt: row[\.todoAt], startedAt: row[\.startedAt],
       completedAt: row[\.completedAt], piSessionID: row[\.piSessionID], sessionBindingRevision: row[\.sessionBindingRevision],
-      archivedAt: row[\.archivedAt], formerSessionIDs: row[\.formerSessionIDs], folderAt: row[\.folderAt], folderID: row[\.folderID])
+      archivedAt: row[\.archivedAt], formerSessionIDs: row[\.formerSessionIDs], folderAt: row[\.folderAt], folderID: row[\.folderID],
+      stepHeld: row.extra("stepHeld"))
   }
 
   private static func variables(_ stored: String) -> [String: String] {

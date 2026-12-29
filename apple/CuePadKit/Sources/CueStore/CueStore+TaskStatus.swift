@@ -34,9 +34,11 @@ extension CueStore {
     return ended
   }
 
-  public func setStatus(_ id: UUID, _ status: TaskStatus) throws {
-    if status == .done { _ = try completeTask(id) }
-    else { try write { _ = try applyStatus(id, status) } }
+  public func setStatus(_ id: UUID, _ mark: TaskMark) throws {
+    switch mark {
+    case .todo: try write { _ = try applyStatus(id, .todo) }
+    case .done: try completeTask(id)
+    }
   }
 
   public func returnToTodo(_ id: UUID, to slot: CardSlot?, after previous: UUID?) throws {
@@ -47,14 +49,14 @@ extension CueStore {
   }
 
   @discardableResult
-  func applyStatus(_ id: UUID, _ status: TaskStatus) throws -> TaskStatus {
+  func applyStatus(_ id: UUID, _ mark: TaskMark) throws -> TaskStatus {
     guard let card = try find(Card.self, id) else { throw CueStoreError.notFound }
     guard let current = card.status else { throw CueStoreError.notATask }
-    guard current != status else { return status }
     let now = stamp
-    if current == .done { try reopen([id]) }
-    switch status {
+    switch mark {
+    case .todo where current == .todo, .done where current == .done: return current
     case .todo:
+      if current == .done { try reopen([id]) }
       let descendants = try db.query("SELECT id FROM cards WHERE id IN (\(Self.subtree(from: "SELECT ?")))", [id]) { $0.uuid(0) }
       for task in descendants { _ = try reviseSessionBinding(task, explicit: true) }
       try db.run(
@@ -62,19 +64,18 @@ extension CueStore {
         UPDATE cards SET startedAt = NULL, modifiedAt = ?1
         WHERE startedAt IS NOT NULL AND completedAt IS NULL AND id IN (\(Self.subtree(from: "SELECT ?2")))
         """, [now, id])
-    case .inProgress: try beginTask(try homeLeaf(id), at: now)
     case .done:
       try db.run(
         """
         UPDATE cards SET completedAt = ?1, modifiedAt = ?1
         WHERE completedAt IS NULL AND todoAt IS NOT NULL AND id IN (\(Self.subtree(from: "SELECT ?2")))
         """, [now, id])
-      for ancestor in try ancestors(of: id) { try beginTask(ancestor, at: now) }
       try endCueSchedules(onTasksIn: Self.subtree(from: "SELECT ?2"), id, at: now)
     }
-    return try find(Card.self, id)?.status ?? status
+    return try find(Card.self, id)?.status ?? current
   }
 
+  /// 交到 Agent 手里的那一刻：对会话说起它、为它开会话、挂上会话时记，上级随之开始。
   func beginTask(_ id: UUID, at now: Date) throws {
     let ids = [id] + (try ancestors(of: id))
     try db.run(

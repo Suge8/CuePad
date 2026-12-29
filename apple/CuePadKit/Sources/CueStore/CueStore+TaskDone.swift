@@ -48,13 +48,9 @@ extension CueStore {
       guard let card = try find(Card.self, id), card.completedAt == time, card.archivedAt == nil, card.deletedAt == nil else {
         throw CueStoreError.changedSinceUndo
       }
-      let now = stamp
       try db.run(
         "UPDATE cards SET completedAt = NULL, modifiedAt = ?1 WHERE id IN (\(Self.subtree(from: "SELECT ?2"))) AND completedAt = ?3 AND archivedAt IS NULL",
-        [now, id, time])
-      try db.run(
-        "UPDATE cards SET startedAt = NULL, modifiedAt = ?1 WHERE id IN (SELECT value FROM json_each(?2)) AND startedAt = ?3 AND completedAt IS NULL",
-        [now, Self.idList(try ancestors(of: id)), time])
+        [stamp, id, time])
     }
   }
 

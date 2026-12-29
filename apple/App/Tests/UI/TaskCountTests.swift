@@ -13,7 +13,7 @@ struct TaskCountTests {
         let release = try await store.createTask("上线", in: project)
         let backup = try await store.createTask("备份", under: release.id)
         let publish = try await store.createTask("发布", under: release.id)
-        try await store.setStatus(backup.id, .inProgress)
+        try await store.linkCard(backup.id, toSession: "backup")
         try await store.setStatus(publish.id, .done)
         let fix = try await store.createTask("修重连", in: project)
         try await store.setStatus(fix.id, .done)
@@ -64,6 +64,8 @@ struct TaskCountTests {
 
         workspace.handOff(task)
         let launch = try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil }
+        let opening = try await board()
+        #expect(opening.advancing.map(\.item.id) == [task.id] && workspace.shownPulse(of: opening.advancing[0].item).isRunning, "会话还没开出来，已经在进行中、写着状态")
         let token = try #require(launch?.launch?.token)
         try await (rig.runtimeRecorder(on: TestApp.hostID)).update(sessionID: "s1", state: .thinking, title: "修发言乱序", launchToken: token)
         var columns = try await board()

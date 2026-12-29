@@ -41,7 +41,7 @@ import Testing
     #expect(try await store.card(codex.id)?.status == .done)
   }
 
-  @Test func 绑定_只绑叶子_会话在做有名的事时绑不上别的_改绑后原来的会话留作用过的_解绑不改任务状态() async throws {
+  @Test func 绑定_只绑叶子_会话在做有名的事时绑不上别的_改绑后原来的会话留作用过的_解绑就退回待办() async throws {
     let project = try await store.createProject(name: "圆桌", color: "#111")
     let first = try await store.createTask("修乱序", in: project.id)
     let second = try await store.createTask("改文案", in: project.id)
@@ -59,7 +59,7 @@ import Testing
     #expect(try await store.tasks(usedBy: "s2").map(\.task.id) == [second.id], "解绑同改绑：解下来的会话留作用过的")
     #expect(try await store.card(second.id)?.piSessionID == nil)
     #expect(try await store.deliveryRequests(toSession: "s2").contains { $0.mode == .known(.end) }, "解下来的会话闲着：随之休眠")
-    #expect(try await store.card(second.id)?.status == .inProgress)
+    #expect(try await store.card(second.id)?.status == .todo, "没有 Agent 接手了")
 
     let step = try await store.createTask("复现", under: second.id)
     await #expect(throws: CueStoreError.notALeaf) { try await store.bindSession("s4", to: second.id) }

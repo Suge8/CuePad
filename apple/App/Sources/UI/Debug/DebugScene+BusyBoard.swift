@@ -42,7 +42,7 @@ extension DebugScene {
         let first = try await store.createTask(String(localized: "列出所有回调地址", table: "Demo"), under: mute.id)
         let second = try await store.createTask(String(localized: "换成统一网关并跑测试", table: "Demo"), under: mute.id)
         _ = try await store.createTask(String(localized: "补超时重试的用例", table: "Demo"), under: mute.id)
-        try await store.setStatus(mute.id, .inProgress)
+        try await store.linkCard(first.id, toSession: "gateway")
         await Task.wait(for: .seconds(3))
         try await store.setStatus(first.id, .done)
         try await store.linkCard(second.id, toSession: "gateway")

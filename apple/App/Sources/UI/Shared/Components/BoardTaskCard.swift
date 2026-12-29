@@ -34,7 +34,7 @@ struct BoardTaskCard: View {
     }
 
     var body: some View {
-        let now = workspace.shownPulse(of: item.agent)
+        let now = workspace.shownPulse(of: item)
         let next = workspace.next(for: item, shown: now.shown)
         let pulse = column == .advancing ? now : BoardPulse()
         framed {
@@ -56,7 +56,7 @@ struct BoardTaskCard: View {
     private func card(_ pulse: BoardPulse) -> some View {
         VStack(alignment: .leading, spacing: BoardCardMetrics.footGap) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-                if let shown = pulse.shown, let session = pulse.session { AgentGrain(agent: session.agent, shown: shown) }
+                if let shown = pulse.shown { AgentGrain(agent: pulse.agent, shown: shown) }
                 VStack(alignment: .leading, spacing: Spacing.hair) {
                     HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
                         if task.isPinned { BoardPin() }
@@ -67,9 +67,9 @@ struct BoardTaskCard: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if pulse.tells(note) { BoardNow(pulse: pulse, said: note, lines: 3, leads: true) }
+            BoardNow(pulse: pulse, said: note, lines: 3, leads: true)
             BoardFoot(glyph: BoardCardMetrics.footGlyph) {
-                if let project { BoardProjectTag(project: project, under: pulse.shown == nil ? nil : AgentGrain.side) } else { Color.clear.frame(width: 0) }
+                if let project { BoardProjectTag(project: project, under: AgentGrain.side) } else { Color.clear.frame(width: 0) }
                 HStack(spacing: 0) {
                     Spacer(minLength: 0)
                     BoardVitals(pulse: pulse)

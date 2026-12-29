@@ -124,6 +124,20 @@ extension SessionShown {
     self.init(session, cue: cue, at: .always())
   }
 
+  /// 会话还没开出来，照开它的那条请求写（`CueBoardItem.launch`）。没开成的是 nil：那件任务已回到待办。
+  public init?(opening launch: DeliveryRequest, at moment: Speech.Moment) {
+    let trip = Speech.trip(launch, at: moment)
+    let phase: DeliveryShown
+    switch trip {
+    case .failed: return nil
+    case .preparing(let reason): phase = .preparing(reason)
+    case .unconfirmed: phase = .inTransit(.unconfirmed)
+    // 那台 Mac 已经领去开了，或开好了、会话那一行还没到
+    case .sending, .sent, .delivered: phase = .inTransit(launch.isWithdrawable ? .of(launch, session: nil, trip: trip) : .waking)
+    }
+    self.init(status: .delivery(phase), clock: .sent(since: launch.createdAt))
+  }
+
   /// 只有一个状态值时（子代理、锁屏通知读到的那一行）。
   public init(state: Open<WorkState>, failure: FailureKind? = nil) { self.init(status: Self.status(of: state, failure: failure)) }
 

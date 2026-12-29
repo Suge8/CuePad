@@ -226,10 +226,8 @@ struct TaskFlowTests {
         try await eventually("前一步也撤了") { try await store.card(notes.id)?.parentID == release.id }
 
         try await workspace.complete(notes.id)
-        #expect(try await store.card(release.id)?.status == .inProgress)
         undoManager.undo()
-        try await eventually("上级回到待办") { try await store.card(release.id)?.status == .todo }
-        #expect(try await store.card(notes.id)?.completedAt == nil)
+        try await eventually("那一步的完成撤回来了") { try await store.card(notes.id)?.completedAt == nil }
 
         workspace.move(notes.id, to: .under(site.id), after: nil)
         try await eventually("记下了") { undoManager.canUndo }

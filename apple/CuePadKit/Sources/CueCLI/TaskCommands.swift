@@ -64,15 +64,15 @@ extension Command {
       try await call.store.noteRead(task, by: reader(call))
       return reply(try await call.cardViews([task])[0])
     },
-    Command(path: ["task", "start"], summary: "start a task: mark it in progress; run from an agent session, it also records that this session is on it (shown in task list, so other sessions don't duplicate it; once the session goes to sleep the list says asleep)", arguments: "<task>",
-      notes: "A task that belongs to another session, working or asleep, can't be claimed: to take it over, confirm with the user first, then rebind it with task bind. A task with subtasks is only marked in progress; claim one of its subtasks. "
+    Command(path: ["task", "start"], summary: "claim a task for the agent session this runs in: the task is in progress with that session on it (shown in task list, so other sessions don't duplicate it; once the session goes to sleep the list says asleep)", arguments: "<task>",
+      notes: "Outside an agent session there is nothing to put on the task, so it is refused: a task is in progress only while an agent has it. "
+        + "A task that belongs to another session, working or asleep, can't be claimed: to take it over, confirm with the user first, then rebind it with task bind. A task with subtasks can't be claimed itself; claim one of its subtasks, and it is in progress too. "
         + "A session works on one top-level task at a time: while its current task is unfinished, claiming a task under another top-level task is refused, unless the current one is still unnamed (it is then merged into the claimed task).\n"
         + Schema.output("the updated Card", Schema.card), preapproved: true) { call in
       try call.args.expect("task")
       let task = try await call.task(call.args.positionals[0])
       guard let session = callingSession(call) else {
-        try await call.store.setStatus(task.id, .inProgress)
-        return reply(try await call.freshView(task.id))
+        throw CLIError.invalid("not claimed: this isn't running in an agent session. Run it from one, or link a session with cuepad task bind")
       }
       if task.status != .done, let other = task.piSessionID, other != session {
         let holder = try await call.store.sessionState(other)
@@ -80,22 +80,18 @@ extension Command {
           : task.status == .todo ? "belongs to session \"%@\"" : "is already in progress in session \"%@\""
         throw CLIError.invalid("this task \(state.replacing("%@", with: holder?.title ?? other)); not claimed. To take it over, confirm with the user first, then rebind it with cuepad task bind")
       }
-      var note = ""
       do {
         try await call.store.bindSession(session, to: task.id)
       } catch CueStoreError.notALeaf {
-        try await call.store.setStatus(task.id, .inProgress)
-        note = "it has subtasks: only marked in progress; claim one of its subtasks\n"
+        throw CLIError.invalid("this task has subtasks; not claimed. Claim one of its subtasks instead")
       } catch CueStoreError.notFound {
-        try await call.store.setStatus(task.id, .inProgress)
-        note = "CuePad doesn't know this session: only marked in progress, without recording who is on it\n"
+        throw CLIError.invalid("CuePad doesn't know this session; not claimed. Go on with the work: nothing shows who is on the task")
       } catch CueStoreError.invalidProject {
         throw CLIError.invalid("this task and this session are in different projects; not claimed")
       } catch CueStoreError.sessionTaken(let current) {
         throw CLIError.invalid("this session is working on \"\(current)\"; not claimed. Finish that task first, or start this one in a new session")
       }
-      let view = try await call.freshView(task.id)
-      return Reply(text: view.line + "\n" + note, json: view.json)
+      return reply(try await call.freshView(task.id))
     },
     Command(path: ["task", "bind"], summary: "link an existing task to a session (sends nothing)", arguments: "<task> <session>",
       notes: "Give the full session id. A session belongs to one unfinished top-level task at a time: if it is on an unnamed task, that task is merged into this one; "
@@ -116,11 +112,11 @@ extension Command {
     setStatus("undo", "back to to-do (undo done or in progress)", .todo),
   ]
 
-  private static func setStatus(_ verb: String, _ summary: String, _ status: TaskStatus) -> Command {
+  private static func setStatus(_ verb: String, _ summary: String, _ mark: TaskMark) -> Command {
     Command(path: ["task", verb], summary: summary, arguments: "<task>", notes: Schema.output("the updated Card", Schema.card), preapproved: true) { call in
       try call.args.expect("task")
       let task = try await call.task(call.args.positionals[0])
-      try await call.store.setStatus(task.id, status)
+      try await call.store.setStatus(task.id, mark)
       return reply(try await call.freshView(task.id))
     }
   }

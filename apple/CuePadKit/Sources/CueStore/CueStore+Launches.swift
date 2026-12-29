@@ -37,7 +37,7 @@ extension CueStore {
         launch.said = try sayingAgain(launch.said, after: earlier)
         try clearStart(of: earlier)
       } else if let earlier {
-        try revertLaunch(earlier)
+        try revertHandoff(earlier)
       }
       launch.name = try sessionName(forCard: card)
       let parts = [try opening(of: leaf, true), launch.said].filter { !$0.isEmpty }
@@ -106,7 +106,7 @@ extension CueStore {
       [card])
     for launch in launches {
       let removed = try removeUnstartedDelivery(launch.id, locallyOn: host)
-      try revertLaunch(launch)
+      try revertHandoff(launch)
       let content = launch.id.uuidString.lowercased()
       guard !removed, try select(
         DeliveryRequest.self, where: "mode = '\(DeliveryMode.withdraw.rawValue)' AND content = ? AND status IN (\(DeliveryStatus.openSQL))", [content]
@@ -115,13 +115,13 @@ extension CueStore {
     }
   }
 
-  /// 开会话的请求没开出会话（没开成、或删卡时撤回）：为它开的那件任务回到待办，还空着就把他另外说的那句写进正文（附件引用照带）。
+  /// 交出去却没交到（会话没开成、话没送到，或删卡时撤回）：还没有会话的那件任务回到待办。开会话的，任务还空着就把他另外说的那句写进正文（附件引用照带）。
   /// 之后它就是一件普通的待办：名字来自正文，点"开始"走普通的开始。已挂上会话的不动；之后又开过一次的，说的以那一次为准。
-  func revertLaunch(_ request: DeliveryRequest) throws {
-    guard request.mode == .known(.start), let id = request.cardID, let card = try find(Card.self, id), card.isTask, card.piSessionID == nil else { return }
+  func revertHandoff(_ request: DeliveryRequest) throws {
+    guard let id = request.cardID, let card = try find(Card.self, id), card.isTask, card.piSessionID == nil else { return }
     let openedSince = try db.first(
       "SELECT 1 FROM deliveryRequests WHERE cardID = ? AND mode = '\(DeliveryMode.start.rawValue)' AND createdAt > ?", [id, request.createdAt]) { _ in true } ?? false
-    if card.handout.isEmpty, !openedSince, let said = request.launch?.said, !said.isEmpty {
+    if request.mode == .known(.start), card.handout.isEmpty, !openedSince, let said = request.launch?.said, !said.isEmpty {
       try db.run("UPDATE cards SET body = ?, modifiedAt = ? WHERE id = ?", [said, stamp, id])
       try registerAttachments(in: said)
     }
@@ -136,7 +136,7 @@ extension CueStore {
       [stamp, Self.idList([id] + (try ancestors(of: id))), request.createdAt])
   }
 
-  /// 宿主上，开会话没开成时那件任务还没同步到：卡到了再把它转回待办（`revertLaunch`）。开始时间不再是那条请求的，就已经收过场了。
+  /// 宿主上，开会话没开成时那件任务还没同步到：卡到了再把它转回待办（`revertHandoff`）。开始时间不再是那条请求的，就已经收过场了。
   func revertFailedLaunches(of cards: Set<UUID>) throws {
     guard let host, !cards.isEmpty else { return }
     let failed = try select(
@@ -145,7 +145,7 @@ extension CueStore {
         cardID IN (SELECT value FROM json_each(?)) AND mode = '\(DeliveryMode.start.rawValue)' AND status = '\(DeliveryStatus.failed.rawValue)' AND hostID = ?
           AND createdAt = (SELECT startedAt FROM cards WHERE id = cardID)
         """, [Self.idList(cards), host])
-    for request in failed { try revertLaunch(request) }
+    for request in failed { try revertHandoff(request) }
   }
 
   private static let unresolvedLaunch =
