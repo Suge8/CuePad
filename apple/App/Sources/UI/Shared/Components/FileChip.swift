@@ -2,6 +2,44 @@ import CueEditor
 import CueStore
 import SwiftUI
 
+/// 一份文件的样子：左边小图或图标，右边名字与一行说明，在传的底下一条进度。
+struct FileFace<Picture: View>: View {
+    let name: String
+    let detail: String
+    let progress: Double?
+    var height: CGFloat = 56
+    var cornerRadius = Radius.block
+    var trailing = Spacing.item
+    @ViewBuilder let picture: Picture
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let side = height - 2 * Spacing.item
+        HStack(spacing: Spacing.item) {
+            picture.frame(width: side, height: side)
+            VStack(alignment: .leading, spacing: Spacing.hair) {
+                Text(verbatim: name).font(Typography.secondaryBold).foregroundStyle(palette.ink)
+                    .lineLimit(1).truncationMode(.middle)
+                Text(verbatim: detail).font(Typography.caption).foregroundStyle(palette.ink3).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, Spacing.item).padding(.trailing, trailing)
+        .frame(height: height)
+        .background(palette.fill, in: .rect(cornerRadius: cornerRadius))
+        .overlay(alignment: .bottom) {
+            if let progress {
+                Capsule().fill(palette.hair)
+                    .overlay { Capsule().fill(palette.ink2).scaleEffect(x: progress, anchor: .leading) }
+                    .frame(height: 3)
+                    .padding(.leading, side + Spacing.block).padding(.trailing, Spacing.group).padding(.bottom, Spacing.tight)
+                    .animation(Motion.fade, value: progress)
+            }
+        }
+        .contentShape(.rect)
+    }
+}
+
 struct FileChip: View {
     let key: String
     let name: String
@@ -24,28 +62,7 @@ struct FileChip: View {
     var body: some View {
         let status = FileStatus.line(name: name, file: file, key: key, services.syncing)
         Button(action: tap) {
-            HStack(spacing: Spacing.item) {
-                picture
-                VStack(alignment: .leading, spacing: Spacing.hair) {
-                    Text(verbatim: name).font(Typography.secondaryBold).foregroundStyle(palette.ink)
-                        .lineLimit(1).truncationMode(.middle)
-                    Text(verbatim: status.detail).font(Typography.caption).foregroundStyle(palette.ink3).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.leading, Spacing.item).padding(.trailing, trailing)
-            .frame(height: height)
-            .background(palette.fill, in: .rect(cornerRadius: cornerRadius))
-            .overlay(alignment: .bottom) {
-                if let progress = status.progress {
-                    Capsule().fill(palette.hair)
-                        .overlay { Capsule().fill(palette.ink2).scaleEffect(x: progress, anchor: .leading) }
-                        .frame(height: 3)
-                        .padding(.leading, thumbSide + Spacing.block).padding(.trailing, Spacing.group).padding(.bottom, Spacing.tight)
-                        .animation(Motion.fade, value: progress)
-                }
-            }
-            .contentShape(.rect)
+            FileFace(name: name, detail: status.detail, progress: status.progress, height: height, cornerRadius: cornerRadius, trailing: trailing) { picture }
         }
         .buttonStyle(PressStyle(.card))
         .accessibilityLabel(Dotted(name, status.detail).spoken)

@@ -109,7 +109,7 @@ struct CuePage: View {
         return ChatColumn(
             followKey: FollowKey(thread, live: cue.presence.shown != nil), readingWidth: Self.readingWidth, inset: Self.inset, follow: $follow,
             place: .cue, mine: thread.mine, ids: rows.map(\.id), paging: Self.paging(thread),
-            holding: catchingUp, below: beyond(.talk)
+            holding: catchingUp, start: workspace.launching.contains(.cue) ? nil : rows.first { thread.unread.contains($0.id) }?.id, below: beyond(.talk)
         ) { window in
             let last = rows.last?.id, resting = cue.presence.shown == nil
             let lastYou = thread.messages.last { $0.author == .known(.you) }?.id, newest = thread.messages.last { $0.author == .known(.cue) }

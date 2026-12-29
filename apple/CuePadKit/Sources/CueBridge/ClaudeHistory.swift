@@ -47,7 +47,7 @@ enum ClaudeHistory {
             if let stop = message.stopReason, stop != "tool_use", !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 cp.answered(text, entry, into: &transcript)
             } else {
-                cp.spoke(text, entry)
+                cp.spoke(text, entry, into: &transcript)
                 cp.round?.endedBy = message.stopReason.map { $0 != "tool_use" } == true ? entry.id : nil
             }
         default:

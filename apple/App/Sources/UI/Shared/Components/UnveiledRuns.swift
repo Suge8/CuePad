@@ -4,7 +4,6 @@ import SwiftUI
 /// Mac 上看着它出来的一条：一块块往下露，还没出到的不排。出完了还是这一份，不换成平时的那份（`MarkdownText`）：换就要整条再排、再画一遍，屏上晚一帧。
 struct UnveiledRuns: View {
     let runs: [MarkdownText.Run]
-    let asked: AskedSpot?
     let reveal: Reveal
     let speaking: Bool
     @LoopsPlay private var play
@@ -18,7 +17,7 @@ struct UnveiledRuns: View {
         VStack(alignment: .leading, spacing: Spacing.item) {
             ForEach(0..<min(max(reached, due), runs.count), id: \.self) { index in
                 if case .prose(let text) = runs[index] {
-                    UnveiledProse(text: text, span: starts[index]..<starts[index + 1], reveal: reveal, speaking: speaking, play: play).askSpot(asked, in: runs, at: index)
+                    UnveiledProse(text: text, span: starts[index]..<starts[index + 1], reveal: reveal, speaking: speaking, play: play)
                 } else {
                     FadingRun(run: runs[index], offset: starts[index], clock: clock)
                 }

@@ -1,59 +1,6 @@
 import CueStore
 import SwiftUI
 
-struct PreviewBatch: View {
-    let previews: [PreviewItem]
-    let group: String
-    let reply: (PreviewItem) -> Void
-    let open: (PreviewItem) -> Void
-
-    var body: some View {
-        strip
-            .padding(Self.inset)
-            .frame(maxWidth: previews.count > 2 ? .infinity : nil, alignment: .leading)
-            .paper()
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    @ViewBuilder private var strip: some View {
-        switch previews.count {
-        case 1, 2:
-            PreviewRow(maxHeight: Self.rowHeight, gap: Self.gap) {
-                ForEach(previews) { tile($0, previews.count == 1 ? .hero : .column) }
-            }
-        default:
-            ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: Self.gap) {
-                    ForEach(previews) { tile($0, .strip(height: Self.stripHeight)) }
-                }
-            }
-            .scrollIndicators(.hidden)
-            .safeAreaPadding(.horizontal, Self.inset)
-            .padding(.horizontal, -Self.inset)
-            // 这一排滑动后滚动区不裁前沿（三端实测，与内容边距、负内边距、scrollClipDisabled(false) 都无关）：滑过去的缩略图画到纸外、
-            // 压在桌面上。明写裁到滚动区的框，也就是纸边
-            .clipShape(.rect)
-        }
-    }
-
-    private func tile(_ preview: PreviewItem, _ shape: DeliverableTile.Shape) -> some View {
-        DeliverableTile(
-            preview: preview, label: preview.title, shape: shape, captioned: true, zoom: PreviewZoomKey(group: group, preview: preview.id), open: open)
-        .contextMenu { Button(LocalizedStringResource("回复", table: "Menu"), icon: .reply) { reply(preview) }.menuIcons() }
-    }
-
-    nonisolated static let gap = Spacing.item
-    private static let inset = Spacing.group
-
-    #if os(macOS)
-    private static let stripHeight: CGFloat = 176
-    static let rowHeight: CGFloat = 320
-    #else
-    private static let stripHeight: CGFloat = 132
-    static let rowHeight: CGFloat = 260
-    #endif
-}
-
 struct PreviewZoomKey: Hashable {
     let group: String
     let preview: UUID
@@ -65,8 +12,8 @@ extension EnvironmentValues {
 
 struct DeliverableTile: View {
     enum Shape {
-        case hero
-        case column
+        /// 回答里、作品页上的一份：照它自己的比例，多宽由 `WorkRows` 定，最高 `tallest`
+        case work(tallest: CGFloat)
         case strip(height: CGFloat)
         case shot(side: CGFloat)
         /// 成果墙的一格：填满这一格的宽，高矮都一样（`DoneFace`）
@@ -98,7 +45,7 @@ struct DeliverableTile: View {
             .contentShape(.rect)
         }
         .buttonStyle(PressStyle(.card))
-        .accessibilityLabel(Dotted(String(localized: "预览：\(label)"), state).spoken)
+        .accessibilityLabel(Dotted(label, state).spoken)
         .accessibilityHint("全屏查看")
         #if os(macOS)
         .help(label)
@@ -128,8 +75,7 @@ struct DeliverableTile: View {
     private var aspect: CGFloat {
         let raw = thumb?.aspect ?? shown?.aspect ?? (preview.kind == .pdf ? 3 / 4 : 4 / 3)
         return switch shape {
-        case .hero: min(max(raw, 4 / 3), 16 / 9)
-        case .column: min(max(raw, 1 / 2), 2)
+        case .work: min(max(raw, Self.narrowest), Self.widestWork)
         case .strip, .shot: raw
         case .wall: Self.wall
         }
@@ -139,12 +85,16 @@ struct DeliverableTile: View {
 
     private var kindIcon: Icon { Self.icon(preview.kind) }
 
+    /// 有画面可看的；文稿、声音只有第一页小样或图标
+    static func pictured(_ kind: PreviewKind?) -> Bool { [.image, .video, .web, .model].contains(kind) }
+
     static func icon(_ kind: PreviewKind?) -> Icon {
         switch kind {
         case .audio: .audio
         case .video: .play
         case .model: .inspect3D
-        case .image, nil: .file
+        case .image: .photo
+        case nil: .file
         case .web, .markdown, .pdf, .document, .spreadsheet, .presentation, .diff, .text: .document
         }
     }
@@ -158,7 +108,7 @@ struct DeliverableTile: View {
 
     @ViewBuilder private var framed: some View {
         switch shape {
-        case .hero, .column, .wall:
+        case .work, .wall:
             picture.aspectRatio(aspect, contentMode: .fit)
         case .strip(let height):
             picture.frame(width: (height * aspect).rounded(), height: height)
@@ -186,13 +136,14 @@ struct DeliverableTile: View {
                 } else if !waiting {
                     VStack(spacing: Spacing.tight) {
                         Image(kindIcon).font(radius < Radius.block ? Glyph.control : Glyph.large)
+                        if preview.isMissing { Text(label).font(Typography.caption).lineLimit(1) }
                         if preview.kind == .audio, let detail = shown?.detail { Text(detail).font(Typography.caption) }
                     }
                     .foregroundStyle(palette.ink3)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            .overlay(alignment: .bottomLeading) { MediaMark(key: preview.key, kind: pictured ? preview.kind : nil).padding(Spacing.item) }
+            .overlay(alignment: .bottomLeading) { mark.padding(Spacing.item) }
             .clipShape(shape)
             .overlay(shape.strokeBorder(isShot ? palette.mediaEdge : palette.hair, lineWidth: 1))
             .previewSource(zoom, cornerRadius: radius, aspect: isShot ? nil : thumb?.aspect ?? shown?.aspect, crop: isShot ? .detail : .aligned(crop)) { [services, preview, box, whole] in
@@ -201,6 +152,31 @@ struct DeliverableTile: View {
     }
 
     private static let widest: CGFloat = 200
+    /// 再窄、再宽的裁到这么多：整页长截图照原样排只剩一根竖条
+    private static let narrowest: CGFloat = 0.46, widestWork: CGFloat = 2.6
+
+    /// 回答里的一份：网页点得进去，录屏写多长；在取、没取成的同别处一样
+    @ViewBuilder private var mark: some View {
+        if case .work = shape, pictured, services.syncing.fileTransfers[preview.key] == nil {
+            switch preview.kind {
+            case .video: pill(.play, shown?.detail ?? thumb?.milliseconds.flatMap { DeliverableLooks.clock(Double($0) / 1000) })
+            case .web: pill(.pickElement, nil)
+            default: EmptyView()
+            }
+        } else {
+            MediaMark(key: preview.key, kind: pictured ? preview.kind : nil)
+        }
+    }
+
+    private func pill(_ icon: Icon, _ detail: String?) -> some View {
+        HStack(spacing: Spacing.tight) {
+            Image(icon).font(Glyph.small)
+            if let detail { Text(verbatim: detail).font(Typography.caption2Bold) }
+        }
+        .foregroundStyle(palette.onMedia)
+        .padding(.horizontal, detail == nil ? Spacing.glyph : Spacing.item).padding(.vertical, Spacing.glyph)
+        .background(palette.mediaScrim, in: .capsule)
+    }
 
     private var whole: (() async -> CGImage?)? {
         guard case .shot(let side) = shape else { return nil }
@@ -210,17 +186,15 @@ struct DeliverableTile: View {
     }
 
     private var caption: some View {
-        Text("\(Text(label).foregroundStyle(palette.ink2))\(Dotted.inline)\(Text(verbatim: state))").foregroundStyle(palette.ink3)
-        .font(Typography.caption).lineLimit(2)
+        Text(verbatim: label).font(Typography.caption).foregroundStyle(palette.ink2).lineLimit(2)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var box: LookBox {
-        let pixels = { (points: CGFloat) in Int(points * scale) }, row = PreviewBatch.rowHeight
+        let pixels = { (points: CGFloat) in Int(points * scale) }
         return switch shape {
-        case .hero: LookBox(width: pixels(row * 16 / 9), height: pixels(row), fills: true, dark: palette.dark)
-        case .column: LookBox(width: pixels(row * 2), height: pixels(row), fills: false, dark: palette.dark)
+        case .work(let tallest): LookBox(width: pixels(tallest * 2), height: pixels(tallest), fills: false, dark: palette.dark)
         case .strip(let height): LookBox(width: 0, height: pixels(height), fills: true, dark: palette.dark)
         case .wall: LookBox(width: pixels(Self.widest), height: pixels(Self.widest / Self.wall), fills: true, dark: palette.dark)
         case .shot(let side): LookBox(width: pixels(side), height: pixels(side), fills: true, framed: true)

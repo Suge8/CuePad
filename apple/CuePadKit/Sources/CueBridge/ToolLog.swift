@@ -12,14 +12,11 @@ struct ToolLog: Codable, Equatable {
 
     mutating func start(id: String, name: String, arguments: ToolArguments, cwd: String?, at start: Date) {
         var step = Tools.Item(tool: name, arguments, cwd: cwd)
-        guard step.kind != .command || step.target.prefixMatch(of: Self.preview) == nil else { return }
         step.calls = [id]
         step.at = start
         running.removeAll { $0.calls == [id] }
         running.append(step)
     }
-
-    private static var preview: Regex<Substring> { /(?:'[^']*\/|[^\s']*\/)?cuepad'?\s+show(?:\s|$)/ }
 
     /// 用时照 Agent 自己记的（`took`）；没记的从发起到结果写下（`end`）
     mutating func finish(id: String, failed: Bool, images: [String] = [], at end: Date, took: TimeInterval? = nil) {
@@ -41,10 +38,10 @@ struct ToolLog: Codable, Equatable {
         activity.cache = Tools.Cache(recached: missed > 0 ? missed : nil, context: context, warmUntil: warmUntil, estimated: estimated ? true : nil)
     }
 
-    mutating func say(_ text: String, at: Date, record: UUID?) {
-        var said = Tools.Item(kind: .said, target: text)
-        said.at = at
-        said.record = record
+    mutating func say(_ spoken: ChatMessage.Spoken) {
+        var said = Tools.Item(kind: .said, target: spoken.text)
+        said.at = spoken.at
+        said.record = spoken.id
         activity.record(said)
     }
 

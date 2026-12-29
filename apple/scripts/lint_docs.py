@@ -7,7 +7,7 @@
 2. 源码与文档里写的文档路径（apple/…、relay/… 等开头的 .md）存在。
 3. 「<文档>.md「节名」」指的那一节存在。
 4. 工程的同步文件夹里没有 Markdown（会被打进 App）。
-5. Markdown 里的相对链接（[字](路径)）指向仓库里有的文件或目录。
+5. Markdown 里的相对链接（[字](路径)，反引号里的不是链接）指向仓库里有的文件或目录。
 系统与第三方的名字（源码里没出现的）列在 FOREIGN；新加一个之前先确认它不是自家改了名的类型。"""
 import fnmatch, os, re, subprocess, sys
 
@@ -87,7 +87,7 @@ for path, text in sorted(texts.items()):
             for env in ENV.findall(line):
                 env in words or hits.append(f"{where}: 源码里没有环境变量 {env}")
         if path.endswith(".md"):
-            for link in LINK.findall(line):
+            for link in LINK.findall(re.sub(r"`[^`]*`", "", line)):
                 target = os.path.normpath(os.path.join(os.path.dirname(path), link))
                 target in tracked or any(p.startswith(target + "/") for p in tracked) or hits.append(f"{where}: 链接指向的 {link} 不在仓库里")
         if not path.endswith("lint_docs.py"):

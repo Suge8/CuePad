@@ -36,9 +36,9 @@ struct Command: Sendable {
   var name: String { path.joined(separator: " ") }
 
   #if os(macOS)
-  static let all: [Command] = project + card + task + [search, show] + cue + [call, live, liveSim, liveApp] + liveActions + conflicts
+  static let all: [Command] = project + card + task + [search] + cue + [call, live, liveSim, liveApp] + liveActions + conflicts
   #else
-  static let all: [Command] = project + card + task + [search, show] + cue + conflicts
+  static let all: [Command] = project + card + task + [search] + cue + conflicts
   #endif
   static let nouns: [String] = all.map(\.path[0]).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
 }

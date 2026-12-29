@@ -97,18 +97,17 @@ struct RealLiveAgentTests {
         }
         defer { withExtendedLifetime(server) {} }
 
-        try await hosted(agent, library.store, library: library.directory, shellAsks: true) { bridge, model, work, open in
+        try await hosted(agent, library.store, library: library.directory, shellAsks: true) { bridge, model, _, open in
             var mirror = SessionMirror(recorder: StateRecorder(store: library.store, hostID: "mac"))
             let changes = bridge.changes()
             let recording = Task { for await change in changes { _ = try? await mirror.apply(change) } }
             defer { recording.cancel() }
             let session = try #require(bridge.session(id: try await open()))
             try await eventually("会话记下了承载它的进程") { try await library.store.liveOwner(session.sessionID).process?.pid == session.pid }
-            try "# Note".write(to: work.appending(path: "note.md"), atomically: true, encoding: .utf8)
 
             let cuepad = SessionBrief(cuepad: PiProcess.cuepad).command
-            let quiet = ["\(cuepad) live snapshot", "\(cuepad) live fill a2 'Ada (admin)' && \(cuepad) live click a3", "\(cuepad) show note.md --title 'Note'"]
-            let asking = ["\(cuepad) live snapshot && echo hi", "\(cuepad) show =(echo hi)", "\(cuepad) live app Probe.app"]
+            let quiet = ["\(cuepad) live snapshot", "\(cuepad) live fill a2 'Ada (admin)' && \(cuepad) live click a3", "\(cuepad) card folder 'My Notes'"]
+            let asking = ["\(cuepad) live snapshot && echo hi", "\(cuepad) card show =(echo hi)", "\(cuepad) live app Probe.app"]
             let steps = (quiet + asking).map { Self.shell(agent, $0) }
             model.on({ !$0.tools.isEmpty && $0.prompt.contains("QUIET-CHECK") }) { $0.step < steps.count ? steps[$0.step] : .say("DONE") }
             try await bridge.send(SessionMessage(text: "QUIET-CHECK run them"), to: session.id)
@@ -123,9 +122,9 @@ struct RealLiveAgentTests {
             }
 
             #expect(received.items == [.snapshot(), .fill(ref: "a2", text: "Ada (admin)"), .click(ref: "a3"), .snapshot()], "问到的都答允许：夹 echo 的那条也跑了（没有 Probe.app，live app 起不来）")
-            #expect(try await library.store.previews(of: session.sessionID).map(\.title) == ["Note"])
+            #expect(try await library.store.folders().map(\.name) == ["My Notes"])
             // OpenCode 报来的是它拆开的各条命令（括号里的那条也拆出来），问的时候一行一条；Codex、Grok 报 shell 要跑的原文
-            let shown = agent == .opencode ? ["\(cuepad) live snapshot\necho hi", "\(cuepad) show =(echo hi)\necho hi", asking[2]] : asking
+            let shown = agent == .opencode ? ["\(cuepad) live snapshot\necho hi", "\(cuepad) card show =(echo hi)\necho hi", asking[2]] : asking
             #expect(asked.count == 3 && zip(asked, shown).allSatisfy { $0.contains($1) }, "\(asked)")
         }
     }
@@ -188,7 +187,7 @@ struct RealLiveAgentTests {
         try await hosted(.codex, library.store, library: library.directory) { bridge, model, work, open in
             let session = try #require(bridge.session(id: try await open()))
             let marker = work.appending(path: "MARKER")
-            let script = "\(SessionBrief(cuepad: PiProcess.cuepad).command) show note.md \u{201C}'\u{201D} ; touch '\(marker.path)' ; \u{201C}'\u{201D}"
+            let script = "\(SessionBrief(cuepad: PiProcess.cuepad).command) search note \u{201C}'\u{201D} ; touch '\(marker.path)' ; \u{201C}'\u{201D}"
             let call = FakeReply.call("exec_command", ["cmd": script, "shell": "pwsh", "sandbox_permissions": "require_escalated", "justification": "test"])
             model.on({ !$0.tools.isEmpty && $0.prompt.contains("PWSH-CHECK") }) { $0.step == 0 ? call : .say("DONE") }
             try await bridge.send(SessionMessage(text: "PWSH-CHECK run it"), to: session.id)

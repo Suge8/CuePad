@@ -38,8 +38,8 @@ struct BlankChat: View {
 }
 
 
-/// 一轮留下的：过程一行，发给你看的文件（`sent`），最后的回答。
-struct ReplyBlock<Sent: View>: View {
+/// 一轮留下的：过程一行，最后的回答；它写到的文件就在正文里。
+struct ReplyBlock: View {
     let entry: ChatEntry
     let tools: ChatMessage.Tools?
     let session: SessionState
@@ -47,14 +47,15 @@ struct ReplyBlock<Sent: View>: View {
     var newest = false
     var bar: BarReveal?
     var fadesIn = true
-    @ViewBuilder let sent: Sent
     @Environment(\.chatAsk) private var ask
+    @Environment(\.chatAnchor) private var anchor
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.item) {
+        RecordingStack(spacing: Spacing.item, laid: { [anchor, id = entry.id, lead = entry.spoken ? RoundProcess.lead : nil] placed, _ in
+            anchor?.leads(lead.flatMap { lead in placed.first { $0.subview[ChatSpoken.self] == id }.map { max(0, $0.top - lead) } } ?? 0, of: id)
+        }) {
             RoundProcess(tools: tools, past: entry.past, notes: notes, spoken: entry.spoken, took: entry.took, session: session, message: entry.id, fadesIn: fadesIn)
-            sent
-            MarkdownText(source: entry.text, notes: notes.filter { $0.entry == entry.id }, ask: newest ? ask : nil, reveal: newest ? .newest : .landed).equatable()
+            MarkdownText(source: entry.text, spoken: entry.id, notes: notes.filter { $0.entry == entry.id }, ask: newest ? ask : nil, reveal: newest ? .newest : .landed).equatable()
                 #if os(iOS)
                 .environment(\.passageEntry, entry.id)
                 #endif
@@ -62,6 +63,8 @@ struct ReplyBlock<Sent: View>: View {
                 .contentShape(.rect)
                 .roundMenu(actions)
                 .padding(.top, entry.spoken && tools?.lastSaid != nil ? RoundProcess.apart : 0)
+                .layoutValue(key: ChatSpoken.self, value: entry.id)
+            if !entry.sent.isEmpty { ChatWorks(works: entry.sent.map(Work.init), among: entry.sent.map(Work.init), entry: entry.id) }
         }
         .environment(\.revealEntry, entry.id)
         .roundBar(actions, bar, newest: newest)
@@ -111,7 +114,7 @@ private struct MachineCard: View {
 /// 只看开合，不等那一行到了才让：它攒一秒才写进库（`AppServices.progressPace`），等的话每步开头命令都先在角色旁闪一下；
 /// 手机上状态又比过程晚，刚跑完的那一步会在角色旁再冒出来
 /// 摆不摆过程只看库里这一轮还开着没有（`pendingTools`），不看 Agent 此刻的状态：Mac 上状态先歇下，回答过一会儿才读进库。
-/// 手机上状态与对话分两条队列同步，谁先到都有：回答先到时，已经落进回答的那份（`Chat.landed`）不再摆；
+/// 手机上状态与对话分两条队列同步，谁先到都有：回答先到时，已经落进回答的那份（`Chat.running`）不再摆；
 /// 状态先到时过程先撤、回答随后接上，不在这里猜后面还有没有回答（一句没说就收尾的轮猜不出来）
 struct LiveRound: View {
     let session: SessionState
@@ -129,7 +132,7 @@ struct LiveRound: View {
     @Environment(\.chatFolds) private var folds
 
     var body: some View {
-        let open = session.pendingTools.flatMap { Chat.landed($0, in: messages.last { $0.role == .known(.pi) }) ? nil : $0 }
+        let open = Chat.running(session.pendingTools, after: messages)
         let agents = session.runtimeSubagents, helpers = SubagentSummary(agents)
         VStack(alignment: .leading, spacing: Conversation.spacing) {
             RoundProcess(tools: open, draft: draft, speaking: speaking, session: session, fadesIn: !swapsInPlace)

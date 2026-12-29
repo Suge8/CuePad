@@ -5,7 +5,7 @@ import Synchronization
 
 /// 本机正在监听、属于会话、答得出网页的开发服务（预览自己认出的地址、会话条上哪些会话有预览；`cuepad live` 不给地址时也用它）。
 /// 属于哪个会话按这个顺序认，前两条认到就只归它：
-/// 1. 进程的环境里带着会话 id（`AgentKind.sessionVariables`，Agent 给每条命令带的那个，`cuepad show` 认会话也是它）：谁起的就是谁的。
+/// 1. 进程的环境里带着会话 id（`AgentKind.sessionVariables`，Agent 给每条命令带的那个，`cuepad` 认会话也是它）：谁起的就是谁的。
 ///    Agent 常用 nohup 把服务甩到后台，进程树断了、工作目录在别处都还认得；带着的是别的会话的 id（这一轮没问到的、已结束的）就谁也不归。
 /// 2. 是会话 Agent 进程的后代：系统自带的可执行文件（/usr/bin/ruby）内核不给读环境，靠这条。
 /// 3. 都没有的（你自己在终端里起的）看工作目录：在会话的工作目录之内，目录包着它的几个会话都算；会话目录是主目录、根目录这类过宽的不算。
@@ -134,7 +134,7 @@ public struct LiveServers: Sendable {
     return found.sorted { ($0.listener.started, -($0.listener.url.port ?? 0)) > ($1.listener.started, -($1.listener.url.port ?? 0)) }
   }
 
-  /// 这几个进程起来时的环境里带着的会话 id（`AgentKind.sessionVariables` 里第一个有值的，同 `cuepad show`）；没带、读不到的不在里面。
+  /// 这几个进程起来时的环境里带着的会话 id（`AgentKind.sessionVariables` 里第一个有值的，同 `cuepad`）；没带、读不到的不在里面。
   /// 内核只给读同一用户、不是系统自带可执行文件的进程（实测 node、bun、python 读得到，/usr/bin/ruby、/bin/sleep 读不到）。
   static func sessions(of pids: Set<pid_t>) -> [pid_t: String] {
     var limit = 0, limitSize = MemoryLayout<Int>.size

@@ -35,7 +35,7 @@ struct ChatSteps<Key: Equatable>: View {
         }
         .animation(Motion.glide, value: Shown(up: previous != nil, down: down))
         .animation(Motion.fade, value: unseen)
-        .onChange(of: follow.atNewest) { _, atNewest in leftAt = atNewest ? nil : followKey }
+        .onChange(of: Left(atNewest: follow.atNewest, landed: follow.arrival == .landed)) { leftAt = follow.atNewest ? nil : followKey }
         .onChatStep(at: place, take)
     }
 
@@ -50,6 +50,12 @@ struct ChatSteps<Key: Equatable>: View {
     private struct Shown: Equatable {
         let up: Bool
         let down: Bool
+    }
+
+    /// 离开最新处、或这一趟重新停好时，都从那一刻算起有没有新的
+    private struct Left: Equatable {
+        let atNewest: Bool
+        let landed: Bool
     }
 
     private func button(_ step: ChatStep, label: LocalizedStringResource) -> some View {

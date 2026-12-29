@@ -69,7 +69,7 @@ private struct PreviewPager: View {
                 header.frame(maxHeight: .infinity, alignment: .top).accessibilitySortPriority(1)
                 if paged { turns.accessibilitySortPriority(1) }
                 if let reply {
-                    PreviewReplyBar(reply: reply, preview: preview, about: title, entry: opening.entry, done: { close() })
+                    PreviewReplyBar(reply: reply, preview: preview, about: title, entry: opening.entry(of: preview), done: { close() })
                         .frame(maxWidth: 640).padding([.horizontal, .bottom], Spacing.block)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height + 16 } action: { barHeight = $0 }
                         .frame(maxHeight: .infinity, alignment: .bottom)

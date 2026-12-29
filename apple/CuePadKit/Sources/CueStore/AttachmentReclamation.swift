@@ -71,7 +71,7 @@ extension CueStore {
       """) { $0.text(0) }
     for json in tools { keys.formUnion(AttachmentKey.quoted(in: json)) }
     for request in try select(DeliveryRequest.self) { keys.formUnion(request.attachmentKeys) }
-    keys.formUnion(try db.query("SELECT hash, name FROM previews") { AttachmentKey.make(hash: $0.text(0), name: $0.text(1)) })
+    keys.formUnion(try db.query("SELECT hash, name FROM previews WHERE hash != ''") { AttachmentKey.make(hash: $0.text(0), name: $0.text(1)) })
     return keys
   }
 }

@@ -114,7 +114,7 @@ nonisolated struct DebugArgs: Decodable {
     let offerSetup: Bool
     /// `-CuePadOfflineSeconds <秒>`（默认 6，配 `-CuePadSync offline`）：一开始连不上 iCloud，这么久后恢复
     let offlineSeconds: Double?
-    /// `-CuePadOpenPreview <标题或文件名>`：会话页直接打开那张预览
+    /// `-CuePadOpenPreview <标题或文件名>`：会话页直接打开那份作品
     let openPreview: String?
     /// `-CuePadPasteFile <路径>`：粘贴测量里粘进来的那一大段换成这个文件的内容
     let pasteFile: String?
@@ -124,8 +124,10 @@ nonisolated struct DebugArgs: Decodable {
     let previewMedia: String?
     /// `-CuePadProject <名称>`：打开该项目
     let project: String?
-    /// `-CuePadQuotePreview <标题或文件名>`：回复那张预览
+    /// `-CuePadQuotePreview <标题或文件名>`：回复那份作品
     let quotePreview: String?
+    /// `-CuePadWorks YES`：会话页接着打开它的作品（配 `-CuePadLivePreview <地址>` 时网页不打开，只在作品最上面列着）
+    let works: Bool
     /// `-CuePadReconcileSeconds <秒>`（默认 8，配 `-CuePadSync newmac`）：这么久后带回 Cue 在「Mac Studio」上运行
     let reconcileSeconds: Double?
     /// `-CuePadRelayDown YES`：门铃连到本机一个没人听的口（`DebugRelayDrop.endpoint`），看中转连不上时同步、通话、远看怎么说；

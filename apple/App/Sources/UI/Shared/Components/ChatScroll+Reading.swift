@@ -3,11 +3,18 @@ import SwiftUI
 /// 内容变了之后画面停在哪、怎么过去。都在内容自己的坐标里量：露着的那一片（可见区，不算滚动区的边）的上沿在内容的哪；不满一屏时它在内容上面，是负的。
 /// 在内容上读（`onGeometryChange`），不在滚动区上读（`onScrollGeometryChange`）：不满一屏时内容长高，滚动区那边一点没变，不会再报。
 extension ChatScroll {
+    /// 他在看、和 iCloud 也对完了，又量到真停在该停的那一处，这一趟才算停好。只凭放过一次不行：放完头一次读数常还是放之前的
+    func land() { if looked, !holding, offset.placed { follow.wrappedValue.land() } }
+
     /// 内容变了，排版已经定下来、这一帧还没画出去：画面停在哪，怎么从此刻看到的地方过去。
     func take(_ reading: ChatOffset.Reading, _ reader: ScrollViewProxy) {
         #if os(iOS)
         if reading.sideways != 0 { lift.level(by: reading.sideways) }
         #endif
+        if follow.wrappedValue.arrival != .owed, offset.passes {
+            follow.wrappedValue.pass(start)
+            offset.pass()
+        }
         let (place, before) = offset.deliver(), last = before ?? place
         // 打开时停在底部是系统按 `initialOffset` 放的。没经它滚过它就一直当作刚打开，内容每长一次再放一次：在上面看着的、先不跟的都被拽到底。头一次读数就经它滚一下，之后都归这里
         if before == nil { toEnd(reader) }
@@ -42,17 +49,18 @@ extension ChatScroll {
         let eased = anchor.eased && taller != 0, easing = offset.easing && abs(stood - max(place.container, last.height + last.floating)) > 1
         offset.easing = eased || easing
         // 跟着最新时它还没挪完、画面又正贴着底：它带着画面一起走，这时来的只管滑，碰留白会把它停在半路（iPhone）。没贴着底的它不管，照平常放
-        let carried = easing && following && stood > place.container + 1 && lift.room <= 1, rising = eased || carried ? grown : fill(grown)
+        let carried = easing && following && place.start == nil && stood > place.container + 1 && lift.room <= 1, rising = eased || carried ? grown : fill(grown)
         var next = follow.wrappedValue
         // 算用户滚走的只有偏移真的挪了的那次：手指按着、甩着的期间可见区变高矮（键盘）、内容边距变了（草稿、卡片变高），离最新处也会越线，那不是用户滚的
-        next.scrolled(atNewest: reading.nearNewest || following, nearOldest: reading.nearOldest, byUser: scrolling && before?.scrolled != place.scrolled)
+        next.scrolled(atNewest: reading.nearNewest || following, below: place.below, nearOldest: reading.nearOldest, byUser: scrolling && before?.scrolled != place.scrolled)
         let defers = following && grown > 0 && next.deferGrowth(holding: holding)
         if next != follow.wrappedValue { follow.wrappedValue = next }
+        land()
         // 它挪的时候管不管位置，看那一刻满没满一屏、贴没贴着底，又没有回报：到头了核对一次
         if eased { return settle(reader, after: Motion.Glide.duration) }
         // 底下收走的，画面（连同跟着上面挪的）越过新的底多少就留多少空白：跟不跟着，眼前的都不动。正在读的那一条自己撤走的不留，停到新的底。
         // 跟着最新的系统已经先挪到新的底，还在一帧帧挪的此刻的底又不是挪完的：这两种还要看平台此刻离底多远，按越过得多的那个
-        let over = place.scrolled + moved - spare - place.end, past = min(-grown, following || easing ? max(over, -grown - lift.room) : over)
+        let over = place.scrolled + moved - spare - place.bottom.rounded(), past = min(-grown, following || easing ? max(over, -grown - lift.room) : over)
         if past > 0, glides, !carried, !gone { keep(past) }
         guard following, !defers else {
             // 没在跟着：画面留在原处，长出来的在底下。只有顶上空着的那截照样先填，整段滑上去
@@ -70,13 +78,13 @@ extension ChatScroll {
             if glides { lift.slide(by: rising) }
         } else if grown > 0 || grown == 0 && moved != 0, reading.nearNewest || place.end - place.read <= grown + ChatFollow.slack {
             // 填进留白的那一截，底下跟着收掉同样高。顶上空着的少了多少，正在读的就自己往上挪了多少
-            let newest = place.newest - (grown - rising)
+            let newest = min(place.bottom - (grown - rising), place.newest)
             lift.follow(to: newest, above: moved + max(0, -newest) - spare, rising: rising, glides: glides)
         } else if (!reading.nearNewest && !next.deferred) || place.floating > last.floating || (shrank && place.read > place.end) {
             toEnd(reader)
             settle(reader)
         } else if place.past {
-            settle(reader, animated: false)
+            if place.start == nil { settle(reader, animated: false) } else { toEnd(reader) }
         }
     }
 }

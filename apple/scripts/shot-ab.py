@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""界面改动的改前改后对照：同一批画面在旧检出与本检出各拍一遍，每个画面拼成一张对照图，发到 CuePad 的当前会话。
+"""界面改动的改前改后对照：同一批画面在旧检出与本检出各拍一遍，每个画面拼成一张对照图。
 
 用法：xc.sh shot ab <旧检出> <mac|ios|ipad> [-- 启动参数…] [, [-- 启动参数…]]…
   后面就是 `xc.sh shot` 的图清单，不带图路径，如：
@@ -7,15 +7,13 @@
   两个检出各用自己的 xc.sh 构建、拍（各进各的锁）；旧检出一般就是主检出，它的增量构建是现成的。
   给了 CUEPAD_SHOT_LIBRARY 就各拷一份它，原件不动，拍完删掉。要演示数据就带 -CuePadDemo YES。
   对照图在本检出的 apple/.derived/shot-ab/<画面名>.png：手机左改前、右改后，Mac 与 iPad 上改前、下改后（并排太宽，手机上看不清）。
-  发送经 PATH 里的 cuepad（cuepad show，发到哪个会话由它按环境认）；没有 cuepad 的机器只出对照图、说明没发。
   每个画面的改前改后一起交给没看过过程的模型，只挑这次改动的刺（critic.py），印在最后。
-  哪一边拍不出的画面（旧检出还没有这个画面、构建失败）列出来、以 1 退出，其余照发；各自的完整输出在 apple/.derived/shot-ab/<改前|改后>.log。
+  哪一边拍不出的画面（旧检出还没有这个画面、构建失败）列出来、以 1 退出，其余照拼；各自的完整输出在 apple/.derived/shot-ab/<改前|改后>.log。
 """
 import os
 import shutil
 import subprocess
 import sys
-import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
 sys.dont_write_bytecode = True
@@ -25,18 +23,6 @@ from app_env import APPLE, die  # noqa: E402
 from app_shots import parse  # noqa: E402
 
 OUT = f"{APPLE}/.derived/shot-ab"
-TITLE_WIDTH = 40  # cuepad show 的标题上限（汉字算 2）
-
-
-def fitted(text):
-    """截到 cuepad show 的标题宽度以内。"""
-    width, kept = 0, ""
-    for ch in text:
-        width += 2 if unicodedata.east_asian_width(ch) in "WF" else 1
-        if width > TITLE_WIDTH:
-            break
-        kept += ch
-    return kept
 
 
 def main(argv):
@@ -64,7 +50,7 @@ def main(argv):
             subprocess.run([f"{checkout}/apple/scripts/xc.sh", "shot", platform, *placed], stdout=log, stderr=subprocess.STDOUT, env=env)
         # App 退出后，它起的 Agent 命令还会活片刻、接着往库里写：这次删不净的由下一次开头清
         shutil.rmtree(library, ignore_errors=True)
-    sheets, missing, taken = [], [], {}
+    missing, taken = [], {}
     for name in names:
         pair = {side: f"{OUT}/{side}/{name}.png" for side in ("改前", "改后")}
         absent = [side for side, shot in pair.items() if not os.path.exists(shot)]
@@ -75,15 +61,6 @@ def main(argv):
             continue
         sheet = f"{OUT}/{name}.png"
         subprocess.run([f"{APPLE}/scripts/xc.sh", "sheet", sheet, "-cols", "2" if platform == "ios" else "1", *pair.values()], check=True)
-        sheets.append((sheet, fitted(f"{'左改前右改后' if platform == 'ios' else '上改前下改后'} {name}")))
-    if sheets:
-        if shutil.which("cuepad"):
-            sent = subprocess.run(["cuepad", "show", *[s for s, _ in sheets], *[a for _, title in sheets for a in ("--title", title)]])
-            if sent.returncode:
-                die(f"对照图拼好了，没发出去（cuepad show 退出码 {sent.returncode}，原因在上面）")
-            print(f"已发到 CuePad：{len(sheets)} 张对照图", file=sys.stderr)
-        else:
-            print("没发到 CuePad：PATH 里没有 cuepad。对照图在上面列的路径", file=sys.stderr)
     if taken:
         with ThreadPoolExecutor() as eyes:
             critic.report(zip(taken, eyes.map(lambda pair: critic.critique(*pair), taken.values())))

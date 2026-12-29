@@ -53,7 +53,7 @@ enum DshHistory {
             try said(data, entry, into: &cp, transcript: &transcript)
         case "assistant/message":
             let blocks = data?.message?.content ?? []
-            cp.spoke(blocks.compactMap { $0.type == "text" ? $0.text : nil }.joined(separator: "\n"), entry)
+            cp.spoke(blocks.compactMap { $0.type == "text" ? $0.text : nil }.joined(separator: "\n"), entry, into: &transcript)
         case "tool/call":
             guard let id = data?.callId else { return }
             let arguments = data?.arguments.flatMap { try? decoder.decode(ToolArguments.self, from: Data($0.utf8)) } ?? ToolArguments()

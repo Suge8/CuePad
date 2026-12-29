@@ -25,11 +25,14 @@ public struct Recap: Sendable, Equatable, Codable {
 public struct SessionTranscript: Equatable, Sendable {
   public var sessionID: String
   public var messages: [ChatMessage]
+  /// 说的话里写到的文件，在跑的这一轮也算
+  public var works: [PreviewItem]
   public var recap: Recap
 
-  public init(sessionID: String, messages: [ChatMessage], recap: Recap) {
+  public init(sessionID: String, messages: [ChatMessage], works: [PreviewItem] = [], recap: Recap) {
     self.sessionID = sessionID
     self.messages = messages
+    self.works = works
     self.recap = recap
   }
 }
@@ -136,8 +139,12 @@ extension CueStore {
     return nil
   }
 
-  public func writeTranscript(_ transcript: SessionTranscript) throws {
-    try write { try applyTranscript(transcript) }
+  /// 演示与测试写对话用：话里写到的文件照读会话记录时那样存一份（`History.Transcript`）
+  public func writeTranscript(_ transcript: SessionTranscript) async throws {
+    var transcript = transcript
+    let spoken = transcript.messages.flatMap(\.spoken) + (transcript.recap.pendingTools?.spoken ?? [])
+    transcript.works += spoken.flatMap { files.works(in: $0, of: transcript.sessionID, from: nil) }
+    try await write(showing: transcript.works) { try applyTranscript(transcript) }
   }
 
   /// Mac 上这一轮里点开过的步骤与详情，只在本机：这一轮落成回答时带到回答的同一步上（`applyTranscript`）。
@@ -151,6 +158,7 @@ extension CueStore {
     let id = SessionState.recordID(sessionID: transcript.sessionID)
     let opened = try openedSteps(of: transcript.sessionID)
     try applyMessages(transcript.messages, session: transcript.sessionID, opened: opened)
+    try insertWorks(transcript.works)
     let recap = transcript.recap
     if let opened {
       var still = recap.pendingTools?.keepingDetails(of: opened)

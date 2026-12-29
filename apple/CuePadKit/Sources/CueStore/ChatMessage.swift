@@ -265,5 +265,19 @@ extension ChatMessage {
     }
 
     public var lastSaid: Item? { items.last { $0.kind == .said } }
+
+    public var spoken: [Spoken] { items.compactMap { item in item.kind == .said ? item.record.map { Spoken(id: $0, text: item.target, at: item.at ?? .distantPast) } : nil } }
   }
+
+  /// Agent 说出来的一段。中途说的也有编号，就是它落成回答时的那个：写到的文件按它找（`PreviewItem.id(of:in:)`）。
+  public struct Spoken: Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public let text: String
+    public let at: Date
+
+    public init(id: UUID, text: String, at: Date) { (self.id, self.text, self.at) = (id, text, at) }
+  }
+
+  /// 这一轮说过的，先后照说的顺序，最后一段是回答本身
+  public var spoken: [Spoken] { role == .known(.pi) ? (tools?.spoken ?? []) + [Spoken(id: id, text: text, at: at)] : [] }
 }

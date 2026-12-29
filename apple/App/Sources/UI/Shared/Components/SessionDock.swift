@@ -42,6 +42,7 @@ struct SessionDock: View {
         answered = question.promptID
         pick(question, [value.pick])
         workspace.answer(SessionAddress(session), Workspace.Answering(question: question, picks: [value.pick], tapped: true), from: services.settings.replyDraftBinding(for: session.id))
+        sent()
     }
 
     var body: some View {

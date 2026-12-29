@@ -91,7 +91,7 @@ extension SyncIssue {
         case .deliveryRequests: String(localized: "一条发给 Mac 的请求")
         case .directoryBindings: String(localized: "项目的文件夹")
         case .agentCatalogs: String(localized: "一个 Agent 的模型与命令")
-        case .previews: String(localized: "Agent 发来的一份内容")
+        case .previews: String(localized: "一份作品")
         case .thumbs: String(localized: "一张预览图")
         case .accountQuotas: String(localized: "订阅额度")
         case .cueMessages: String(localized: "和 Cue 的一条对话")
