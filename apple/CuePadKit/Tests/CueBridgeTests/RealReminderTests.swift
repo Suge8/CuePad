@@ -12,6 +12,8 @@ extension RealLiveAgentTests {
         let ran: @Sendable () -> Bool
 
         var session: Session? { bridge.session(id: id) }
+        /// 问过模型几回。它们还会探一下根地址（`/`），早晚不定，不算
+        var asked: Int { model.requests.count { !$0.tools.isEmpty } }
 
         nonisolated static func has(_ request: FakeRequest, _ mark: String) -> Bool { String(decoding: request.body, as: UTF8.self).contains(mark) }
 
@@ -55,10 +57,10 @@ extension RealLiveAgentTests {
             #expect(task.ran(), "命令没被打断")
             #expect(task.model.requests.contains { !$0.tools.isEmpty && LongTask.has($0, "NOTE-RUNNING") }, "同一轮里读到了提醒")
 
-            let turns = { task.model.requests.filter { !$0.tools.isEmpty }.count }, before = turns()
+            let before = task.asked
             try? await task.bridge.remind(AgentNote.mark + "NOTE-IDLE", in: task.id)
             try await Task.sleep(for: .seconds(2))
-            #expect(turns() == before && task.log.settles == 1 && task.session?.state == .settled, "歇着时提醒开了一轮：\(task.log.states)")
+            #expect(task.asked == before && task.log.settles == 1 && task.session?.state == .settled, "歇着时提醒开了一轮：\(task.log.states)")
 
             if let messages = try task.messages() {
                 #expect(messages.filter { $0.role == .known(.user) }.map(\.text) == ["LONG-TASK go"], "\(messages.map(\.text))")
@@ -109,9 +111,9 @@ extension RealLiveAgentTests {
             if cutIn == .stops {
                 try await task.bridge.abort(task.id)
                 try await eventually("停下了") { task.session?.state == .settled }
-                let asked = task.model.requests.count
+                let before = task.asked
                 try await Task.sleep(for: .seconds(2))
-                #expect(task.model.requests.count == asked && task.session?.state == .settled, "停下之后又开了一轮：\(task.log.states)")
+                #expect(task.asked == before && task.session?.state == .settled, "停下之后又开了一轮：\(task.log.states)")
                 if let file = task.session?.sessionFile {
                     #expect(try String(contentsOf: file, encoding: .utf8).contains(cue.text), "没落进会话文件，CuePad 一退就丢")
                 }
