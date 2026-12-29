@@ -21,7 +21,7 @@ private struct ResolutionOutput {
 extension Command {
   static let conflicts: [Command] = [
     Command(
-      path: ["conflicts", "list"], summary: "list unresolved text conflicts (two devices edited the same card while offline)",
+      path: ["conflicts", "list"], summary: "list unresolved text conflicts (the same passage was edited in two places at once)",
       notes: "original is the card itself (newer text), copy is the conflict copy (older text); newest first.\n"
         + Schema.output("[Conflict]", Schema.conflict, Schema.card),
       preapproved: true

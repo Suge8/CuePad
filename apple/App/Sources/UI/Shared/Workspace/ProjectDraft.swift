@@ -27,9 +27,15 @@ struct ProjectDraft {
         guard canSave else { return false }
         let name = trimmedName == project?.shownName ? project?.name ?? trimmedName : trimmedName
         let store = workspace.services.store, existing = project?.id, icon = icon.rawValue, color = color
+        let was = project.map { (name: $0.name, icon: ProjectIcon(stored: $0.icon).rawValue, color: $0.color) }
         workspace.attempt {
             let id = if let existing { existing } else { try await store.createProject(name: name, color: color, icon: icon).id }
-            try await store.updateProject(id) { $0.name = name; $0.icon = icon; $0.color = color }
+            // 只写这回改的：表单开着时别处改了别的，不拿旧值盖回去
+            try await store.updateProject(id) {
+                if name != was?.name { $0.name = name }
+                if icon != was?.icon { $0.icon = icon }
+                if color != was?.color { $0.color = color }
+            }
             if existing == nil { try await created(id) }
         }
         return true

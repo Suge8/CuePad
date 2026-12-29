@@ -32,7 +32,7 @@ struct IdeaPane: View {
             Task {
                 await NextFrame.wait()
                 if covers {
-                    if editing.initialText.isEmpty { editing.handle.focus() }
+                    if editing.text.isEmpty { editing.handle.focus() }
                     workspace.cardFlight.opened(cardID) { [weak handle = editing.handle] in handle?.face() }
                 }
                 ready?()
@@ -46,7 +46,7 @@ struct IdeaPane: View {
     static func firstScreen(_ card: Card, cover: CGRect, in window: PlatformWindow, palette: Palette, workspace: Workspace)
         -> (page: CGRect, text: CGPoint, draw: () -> FlightFace?)
     {
-        let text = CardEditing.initialText(card, unsaved: workspace.unsavedBodies[card.id]), files = workspace.services.store.files
+        let text = CardEditing.opening(card, in: workspace), files = workspace.services.store.files
         #if os(macOS)
         let page = CGRect(x: cover.minX, y: cover.minY, width: cover.width, height: cover.height - editorTop)
         #else

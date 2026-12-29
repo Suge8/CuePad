@@ -30,7 +30,7 @@ extension CardEditing {
     private func host(_ card: Card, theme: CueEditorTheme) -> EditorHost {
         let workspace = workspace
         return EditorHost(
-            initialText: initialText, theme: theme, handle: handle,
+            initialText: { self.text }, theme: theme, handle: handle,
             onChange: { [weak self] in self?.changed($0) },
             selectionActions: [.convertToTasks(from: card, workspace: workspace)],
             onSubmit: { [weak self] in self?.submit() },

@@ -41,7 +41,7 @@ final class FileDraft {
         blank = Self.isBlank(base)
         load(base)
         #if os(macOS)
-        autosave = Autosave(save: { [weak self] text in try await self?.write(text) }, onError: { _ in })
+        autosave = Autosave(save: { [weak self] in try await self?.write() }, onError: { _ in })
         #endif
     }
 
@@ -68,13 +68,14 @@ final class FileDraft {
     private func edited() {
         mark()
         if case .conflict = state { return }
-        autosave?.changed(text)
+        autosave?.changed()
     }
 
-    func send() async { try? await write(text) }
+    func send() async { try? await write() }
 
-    private func write(_ text: String) async throws {
-        guard let workspace, let library = workspace.library, text == self.text, text != base else { return }
+    private func write() async throws {
+        let text = text
+        guard let workspace, let library = workspace.library, text != base else { return }
         epoch += 1
         let mine = epoch
         state = .saving
@@ -117,7 +118,7 @@ final class FileDraft {
         guard file != base else {
             if conflicted {
                 state = .idle
-                if dirty { autosave?.changed(text) }
+                if dirty { autosave?.changed() }
             }
             return
         }
@@ -139,7 +140,7 @@ final class FileDraft {
         base = file
         mark()
         state = .idle
-        try? await write(text)
+        try? await write()
     }
 
     private func replace(with file: String) {

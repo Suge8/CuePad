@@ -45,7 +45,7 @@ struct CardEditorBar: View {
     private static var bleed: CGFloat { (FloatingGlyph.size - FloatingGlyph.face) / 2 }
 }
 
-/// 冲突副本（`Card.conflictOf`）：另一台设备同时改了它，两份并排留着。点开两个版本选一份的那一页（`ConflictsScreen`）。
+/// 冲突副本（`Card.conflictOf`）：别处同时改了同一处，两份并排留着。点开两个版本选一份的那一页（`ConflictsScreen`）。
 private struct ConflictChip: View {
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
@@ -66,7 +66,7 @@ private struct ConflictChip: View {
             .contentShape(.interaction, .rect)
         }
         .buttonStyle(PressStyle())
-        .help("另一台设备同时改了这条，请选择一份")
+        .help("别处同时改了这条，请选择一份")
     }
 }
 
@@ -153,7 +153,10 @@ struct VariablesFields: View {
             }
         }
         .onAppear { values = card.variableValues }
-        .onChange(of: values) { workspace.saveVariables(values, of: card) }
+        .onChange(of: values) { old, _ in workspace.saveVariables(values, since: old, of: card) }
+        .onChange(of: card.variableValues) { old, new in
+            for name in names where values[name] == old[name] { values[name] = new[name] }
+        }
         .onSubmit { submit?() }
     }
 }

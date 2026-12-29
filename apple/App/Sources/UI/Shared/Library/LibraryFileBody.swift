@@ -61,7 +61,7 @@ struct LibraryFileBody: View {
         // 提示条、技能字段与正文同在一个滚动区里，一起滚到栏头玻璃下（`Chrome.band`），不在页中间被一条直线切断
         let top = LibraryFileTop(file: file, library: library, draft: draft, texts: texts).padding(.top, Spacing.pageTop)
         ZStack {
-            EditorHost(initialText: draft.body, theme: theme, handle: draft.handle, onChange: { draft.changed(body: $0) },
+            EditorHost(initialText: { draft.body }, theme: theme, handle: draft.handle, onChange: { draft.changed(body: $0) },
                        onError: workspace.fail, editable: blocks == nil, topInset: Chrome.band, header: AnyView(top))
                 .opacity(blocks == nil ? 1 : 0)
                 .allowsHitTesting(blocks == nil)
@@ -77,7 +77,7 @@ struct LibraryFileBody: View {
             VStack(spacing: 0) {
                 LibraryFileTop(file: file, library: library, draft: draft, texts: texts)
                 ZStack(alignment: .top) {
-                    IOSEditorHost(initialText: draft.body, theme: theme, handle: draft.handle, onChange: { draft.changed(body: $0) },
+                    IOSEditorHost(initialText: { draft.body }, theme: theme, handle: draft.handle, onChange: { draft.changed(body: $0) },
                                   onError: workspace.fail, fits: true, editable: blocks == nil)
                         .opacity(blocks == nil ? 1 : 0)
                         .allowsHitTesting(blocks == nil)

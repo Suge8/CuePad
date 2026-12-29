@@ -1,5 +1,6 @@
 #if os(iOS)
 import CueEditor
+import CueText
 import SwiftUI
 import UIKit
 
@@ -12,6 +13,7 @@ final class IOSEditorHandle {
     var source: ComposerSource?
 
     var text: String? { view?.storedText }
+    var composing: Bool { view?.markedTextRange != nil }
     func insert(_ files: [IncomingFile]) { view?.insert(files) }
     var focused: Bool {
         _ = focusChanges
@@ -20,9 +22,10 @@ final class IOSEditorHandle {
     func focus() { view?.becomeFirstResponder() }
     func replace(_ text: String) {
         guard let view else { return }
-        let location = view.selectedRange.location
+        let before: String = view.text, location = view.selectedRange.location
         view.storedText = text
-        view.selectedRange = NSRange(location: min(location, (view.text as NSString).length), length: 0)
+        view.selectedRange = NSRange(location: TextMerge.caret(location, from: before, to: view.text), length: 0)
+        view.invalidateIntrinsicContentSize()
     }
 }
 
@@ -76,7 +79,8 @@ extension IOSEditorHandle {
 }
 
 struct IOSEditorHost: UIViewRepresentable {
-    let initialText: String
+    /// 建文本视图那一刻才取：同一份编辑重新上屏（收起再展开）时要写着现在的字，不是刚打开那会儿的。
+    let initialText: () -> String
     let theme: CueEditorTheme
     let handle: IOSEditorHandle
     let onChange: (String) -> Void
@@ -101,6 +105,7 @@ struct IOSEditorHost: UIViewRepresentable {
 
     func makeUIView(context: Context) -> CueTextView {
         let view = CueTextView(files: services.store.files, theme: theme)
+        let initialText = initialText()
         view.storedText = initialText
         context.coordinator.watching = AttachmentLooks.follow(services, in: view)
         context.coordinator.focus = [UITextView.textDidBeginEditingNotification, UITextView.textDidEndEditingNotification].map { name in

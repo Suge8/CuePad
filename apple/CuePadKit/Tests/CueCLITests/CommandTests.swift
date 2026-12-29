@@ -43,6 +43,23 @@ import Testing
     #expect(try await sb.store.card(UUID(uuidString: id)!)?.body == "- 新正文")
   }
 
+  @Test(arguments: [["CUEPAD_SESSION_ID": "s1"], [:]])
+  func 会话或终端读过之后用户又改了_整份替换不盖掉_交回现在的字(session: [String: String]) async throws {
+    let sb = try Fixture()
+    let card = try await sb.store.createCard(body: "第一版"), id = card.id.uuidString
+    _ = await sb.run("card", "show", id, environment: session)
+    try await sb.store.updateCard(card.id) { $0.body = "第一版，用户补了一句" }
+
+    let refused = await sb.run("card", "edit", id, "--body", "会话的第二版", environment: session)
+    #expect(refused.code == 1 && refused.err.contains("第一版，用户补了一句"))
+    #expect(try await sb.store.card(card.id)?.body == "第一版，用户补了一句")
+
+    for text in ["会话的第二版，带上用户那句", "会话接着改"] {
+      #expect(await sb.run("card", "edit", id, "--body", text, environment: session).code == 0)
+      #expect(try await sb.store.card(card.id)?.body == text)
+    }
+  }
+
   @Test func cardReferencesResolveByUniquePrefix() async throws {
     let sb = try Fixture()
     let first = try await sb.store.createCard(body: "一号")

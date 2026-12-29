@@ -24,8 +24,9 @@ extension Card {
   fileprivate static let blank = version(of: "")
 }
 
-/// 会话读到它那件任务（那一步和上级）的哪一版，只记在 `taskReadings`：一条会话、一张卡一行，只在跑这条会话的 Mac 上，随会话记录删掉。
-/// 版本变了、还没提醒过就是欠它一次提醒；领走（`claimTaskChange`）之后到它读到之前，再改几次都不再提醒。
+/// 会话读到一张卡的哪一版，只记在 `taskReadings`：一条会话、一张卡一行，只在跑这条会话的 Mac 上，随会话记录删掉。
+/// 整份换掉一张卡要先读过它现在这一版（`replaceCard`），Cue 也一样（`cueReader`）。它那件任务（那一步和上级）的版本变了、还没提醒过就是欠它一次提醒；
+/// 领走（`claimTaskChange`）之后到它读到之前，再改几次都不再提醒。
 extension Schema {
   static let taskReadings = """
     CREATE TABLE taskReadings (
@@ -51,6 +52,9 @@ public struct TaskChange: Sendable {
 }
 
 extension CueStore {
+  /// Cue 读到哪一版记在这个名下：它换班换会话，读过的仍是它
+  public static let cueReader = "cue"
+
   /// 改完歇了这么久才算改完：边打字边存的，不拿半句去提醒。
   public static let editingPause: TimeInterval = 5
 
@@ -99,12 +103,18 @@ extension CueStore {
     }
   }
 
-  /// 会话自己读了这张卡、或自己写了它：是它那件任务的才记，没有新内容的不写库（Codex 的沙箱里写不了）。
-  public func noteRead(_ card: Card, by session: String) throws {
-    let read = TaskChange.Reading(version: card.version)
-    guard try taskCards(of: session).contains(where: { $0.id == card.id }), try reading(card.id, by: session) != read else { return }
-    try write { try record(read, of: card.id, by: session) }
+  /// 会话（或 Cue）自己读了这张卡、或自己写了它：之后整份换掉它时，认得出中间有没有人改过（`replaceCard`）。没有新内容的不写库；
+  /// Codex 的沙箱里写不了，不是它那件任务的就不记，照样读得到。
+  public func noteRead(_ card: Card, by reader: String) throws {
+    guard try reading(card.id, by: reader) != TaskChange.Reading(version: card.version) else { return }
+    do { try write { try recordRead(card, by: reader) } } catch CueStoreError.readOnlyLibrary {
+      if try taskCards(of: reader).contains(where: { $0.id == card.id }) { throw CueStoreError.readOnlyLibrary }
+    }
   }
+
+  func hasRead(_ card: Card, by reader: String) throws -> Bool { try reading(card.id, by: reader)?.version == card.version }
+
+  func recordRead(_ card: Card, by reader: String) throws { try record(TaskChange.Reading(version: card.version), of: card.id, by: reader) }
 
   /// 会话挂上了这件任务（`request` 是开出它的那条）：头一次见到的从这里算起。
   func noteTaken(by session: String, from request: DeliveryRequest? = nil) throws {

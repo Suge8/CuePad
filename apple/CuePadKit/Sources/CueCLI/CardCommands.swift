@@ -28,7 +28,7 @@ extension Command {
     ) { call in
       try call.args.expect("card")
       let card = try await call.card(call.args.positionals[0])
-      if let session = callingSession(call) { try await call.store.noteRead(card, by: session) }
+      try await call.store.noteRead(card, by: reader(call))
       let view = try await call.cardViews([card])[0]
       return Reply(text: call.args.has("body") ? card.body : view.detail + "\n", json: view.json)
     },
@@ -44,18 +44,20 @@ extension Command {
       let scope = try await call.scope()
       let body = try call.bodyInput()
       let card = try await call.store.createCard(in: scope.target, body: body)
+      try await call.store.noteRead(card, by: reader(call))
       return reply(try await call.cardViews([card])[0])
     },
     Command(
       path: ["card", "edit"], summary: "replace the text", arguments: "<card>",
-      options: [.body], notes: Schema.output("the updated Card", Schema.card),
+      options: [.body],
+      notes: "Replaces only the version you last read or wrote with cuepad (counted per agent session; outside one, for the terminal as a whole). If someone changed the text since, nothing is written and the error carries the current text: make your change on that text and run it again.\n"
+        + Schema.output("the updated Card", Schema.card),
       preapproved: true
     ) { call in
       try call.args.expect("card")
       let card = try await call.card(call.args.positionals[0])
       let body = try call.bodyInput()
-      try await call.store.updateCard(card.id) { $0.body = body }
-      if let session = callingSession(call) { try await call.store.noteRead(try await call.card(card.id.uuidString), by: session) }
+      if let current = try await call.store.replaceCard(card.id, by: reader(call), { $0.body = body }) { throw CLIError.changed(current) }
       return reply(try await call.freshView(card.id))
     },
     Command(
