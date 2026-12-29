@@ -12,9 +12,11 @@ struct BubbleFooter: View {
         case agent(Card)
         case launching(AgentKind)
         case start(Card, editing: CardEditing?)
+        case archived(UUID)
     }
 
     private var stage: Stage? {
+        if data.goal.archivedAt != nil { return .archived(data.goal.id) }
         if focus.id == data.goal.id, !data.steps.isEmpty {
             guard case .agent(_, let session)? = workspace.lead(of: data.steps, in: agents) else { return nil }
             return data.steps.first { $0.piSessionID == session.sessionID }.map(Stage.agent)
@@ -38,6 +40,7 @@ struct BubbleFooter: View {
                 case .agent(let leaf)?: AgentStrip(leaf: leaf).transition(.handOff)
                 case .launching(let kind)?: LaunchStrip(kind: kind).transition(.handOff)
                 case .start(let leaf, let editing)?: StartBar(leaf: leaf, editing: editing).transition(.handOff)
+                case .archived(let task)?: ArchivedStrip(task: task).transition(.handOff)
                 case nil: EmptyView()
                 }
             }
@@ -72,6 +75,21 @@ private struct LaunchStrip: View {
             Color.clear.frame(width: 0, height: max(ControlSize.compact.height, ControlSize.target))
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// 从归档里点开的任务：先取回来，才谈得上接着做。
+private struct ArchivedStrip: View {
+    let task: UUID
+    @Environment(Workspace.self) private var workspace
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        BubbleStrip(mark: Image(.archive).foregroundStyle(palette.ink3)) {
+            Text("已归档").font(BubbleMetrics.strong).foregroundStyle(palette.ink2)
+        } trailing: {
+            Button("恢复") { [task] in workspace.perform { try await $0.unarchive(task) } }.buttonStyle(ControlButtonStyle(kind: .secondary, size: .compact))
+        }
     }
 }
 

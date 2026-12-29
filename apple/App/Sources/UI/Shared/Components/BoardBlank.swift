@@ -8,7 +8,7 @@ extension EnvironmentValues {
 
 extension TaskBoard {
     /// 整个库一件都还没有：第一次打开的那一刻。只按一个项目看时空着不算（别的项目里有东西）。
-    var isBlank: Bool { TaskBoard.Column.allCases.allSatisfy { count($0) == 0 } && earlier.isEmpty }
+    var isBlank: Bool { TaskBoard.Column.allCases.allSatisfy { count($0) == 0 } && finished.isEmpty }
 }
 
 extension View {

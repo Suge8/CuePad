@@ -32,14 +32,14 @@ nonisolated enum TaskNext: Equatable, Sendable {
 
 extension Workspace {
     func next(for task: Card, in agents: AgentLinks, steps: TaskProgress?) -> TaskNext? {
-        guard task.status != .done else { return nil }
+        guard task.status != .done, task.archivedAt == nil else { return nil }
         let agent = agent(of: task.id, in: agents)
         let startable = steps == nil && !isLaunching(task.id, in: agents) ? task : nil
         return TaskNext(shown: agent?.shown, session: agent?.session, startable: startable)
     }
 
     func next(for item: TaskBoard.Item, shown: SessionShown?) -> TaskNext? {
-        guard item.task.status != .done else { return nil }
+        guard item.task.status != .done, item.task.archivedAt == nil else { return nil }
         return TaskNext(shown: shown, session: item.agent?.state, startable: item.reaching ? nil : item.leaf)
     }
 

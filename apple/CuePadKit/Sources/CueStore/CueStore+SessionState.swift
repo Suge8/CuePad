@@ -89,14 +89,13 @@ extension CueStore {
     }
   }
 
-  func reconcileSessionStates(host: String, bootID: String?, running: (SessionProcess) -> Bool, at now: Date) throws -> [String: (state: WorkState, times: SessionTimes)] {
+  func reconcileSessionStates(host: String, bootID: String?, running: (SessionProcess) -> Bool, at now: Date) throws {
     try write {
       let before = try db.query(
         // `+hostID`：不走 hostID 索引（这台 Mac 的会话几乎就是全部），改走 state 索引只读没收尾的那几条
-        "SELECT sessionID, state, stateSince, busySince, bootID, hosted FROM piSessionStates WHERE +hostID = ? AND \(WorkState.outsideSQL(WorkState.closed))", [host]
+        "SELECT sessionID, state, bootID, hosted FROM piSessionStates WHERE +hostID = ? AND \(WorkState.outsideSQL(WorkState.closed))", [host]
       ) { row in
-        (id: row.text(0), state: WorkState(rawValue: row.text(1)), times: SessionTimes(stateSince: row.date(2), busySince: row.dateOrNil(3)),
-         boot: row.textOrNil(4), hosted: !row.isNull(5) && row.int(5) == 1)
+        (id: row.text(0), state: WorkState(rawValue: row.text(1)), boot: row.textOrNil(2), hosted: !row.isNull(3) && row.int(3) == 1)
       }
       let processes = try db.query(
         "SELECT p.sessionID, p.pid, p.startedAt FROM piProcesses p JOIN piSessionStates s ON s.sessionID = p.sessionID WHERE s.hostID = ?",
@@ -113,17 +112,12 @@ extension CueStore {
           record.boot != nil || (record.hosted && (record.state == .settled || record.state == .error)) else { return nil }
         return record.id
       })
-      let open = Dictionary(before.compactMap { record -> (String, (WorkState, SessionTimes))? in
-        guard alive.contains(record.id) || (bootID != nil && record.boot == bootID && !gone.contains(record.id)) else { return nil }
-        return record.state.map { (record.id, ($0, record.times)) }
-      }) { $1 }
-      guard !gone.isEmpty else { return open }
+      guard !gone.isEmpty else { return }
       let closing = try gone.compactMap(sessionState)
       try close(closing, boot: bootID, at: now)
       for record in before where gone.contains(record.id) { try concludeRound(of: record.id, after: record.state) }
       try db.run("DELETE FROM piProcesses WHERE sessionID IN (SELECT value FROM json_each(?))", [JSONColumn.encode(gone.sorted())])
       try dropUnusedCatalogs(host: host)
-      return open
     }
   }
 

@@ -1,3 +1,4 @@
+import CueStore
 import SwiftUI
 
 struct StoredRow<Mark: View, Actions: View>: View {
@@ -35,5 +36,23 @@ extension View {
     func storedList() -> some View {
         frame(maxWidth: Spacing.reading, alignment: .topLeading).frame(maxWidth: .infinity, alignment: .topLeading)
             .padding(.horizontal, Spacing.page).padding(.bottom, Spacing.section)
+    }
+}
+
+/// 回收站里的一行是什么：任务做到哪了、文件夹、灵感。
+struct CardKindMark: View {
+    let card: Card
+    @Environment(\.palette) private var palette
+
+    static let column: CGFloat = 20
+
+    var body: some View {
+        if card.isTask {
+            TaskRingView(status: card.status, size: 17).accessibilityLabel("任务")
+        } else if card.isFolder {
+            Image(.folder).foregroundStyle(palette.ink3).accessibilityLabel("文件夹")
+        } else {
+            Image(.idea).foregroundStyle(palette.ink3).accessibilityLabel("灵感")
+        }
     }
 }

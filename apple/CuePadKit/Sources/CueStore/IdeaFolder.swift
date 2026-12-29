@@ -44,6 +44,12 @@ extension CueStore {
     try select(Card.self, where: "folderID = ? AND (\(Self.cardVisible)) AND archivedAt IS NULL AND \(Self.filed())", [folder], orderBy: "sortKey, id")
   }
 
+  /// 单看一个文件夹露出的几条（归档里的，项目的墙上没有它）。
+  public func peek(_ folder: UUID, papers: Int) throws -> FolderPeek {
+    let held = try ideas(in: folder).sorted { $0.modifiedAt > $1.modifiedAt }
+    return FolderPeek(count: held.count, recent: Array(held.prefix(papers)))
+  }
+
   public func wall(in project: UUID, peeking papers: Int) throws -> IdeaWall {
     let ideas = "(\(Self.cardActive)) AND (\(Self.looseIdea)) AND projectID = ?1"
     var peeks: [UUID: FolderPeek] = [:]

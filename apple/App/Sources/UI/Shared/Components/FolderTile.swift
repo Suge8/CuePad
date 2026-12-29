@@ -5,7 +5,8 @@ import SwiftUI
 /// 墙上的一个文件夹：里面最近写的几条露着头，灵感拖过来就张开口接着。
 struct FolderTile: View {
     let tile: WallTile
-    let aim: WallAim
+    /// 灵感能拖上来的墙才给。
+    var aim: WallAim?
     @State private var hovering = false
     @Environment(Workspace.self) private var workspace
     #if os(iOS)
@@ -18,7 +19,7 @@ struct FolderTile: View {
             workspace.unpacking = card.id
             workspace.open(card)
         } label: {
-            FolderFace(tile: tile, opening: aim.tile == card.id ? 1 : hovering ? FolderFace.peek : 0)
+            FolderFace(tile: tile, opening: aim?.tile == card.id ? 1 : hovering ? FolderFace.peek : 0)
                 .contentShape(.rect(cornerRadius: Radius.card))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("文件夹「\(card.body)」，\(tile.count) 条")
