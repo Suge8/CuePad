@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 停着的一道细颗粒的浪：做完那一页顶上按天起伏的那道（`DoneTide`）。
+/// 停着的一道细颗粒的浪：每天做完几件的那道，都从 `DoneTide.hills` 来。
 struct GrainHills: View {
     let size: CGSize
     /// 从左到右：在哪、多高

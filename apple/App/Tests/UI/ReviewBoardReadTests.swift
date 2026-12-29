@@ -127,6 +127,7 @@ struct ReviewBoardReadTests {
         #expect(board.earlierCount == earlier.count && Set(earlier.map(\.id)) == [old[2].id, old[3].id],
                 "个数 \(board.earlierCount)，展开 \(earlier.map(\.task.body))")
         #expect(board.done.map(\.id) == [old[1].id], "置顶的在做完那一列：\(board.done.map(\.task.body))")
+        #expect(board.count(.done) == 0, "两天前做完的置顶着，算成了今天做完的")
         let scoped = try await TaskBoard.earlierItems(from: store, in: project)
         #expect(board.only(project).earlierCount == scoped.count)
     }

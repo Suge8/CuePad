@@ -137,12 +137,13 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         }
     }
 
+    /// 做完那一列数的是今天做完几件，与浪上今天那一格同一个数：早做完、置顶留在列里的（`done`）算在它做完的那天。
     func count(_ column: Column) -> Int {
         switch column {
         case .todo: todo.count
         case .advancing: advancing.count
         case .waiting: held.count
-        case .done: done.count
+        case .done: doneDays.today
         }
     }
 

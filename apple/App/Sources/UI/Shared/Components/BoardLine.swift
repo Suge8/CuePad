@@ -15,13 +15,16 @@ struct BoardLine: View {
     nonisolated static let height: CGFloat = 60
     static let bleed = RowMetrics.bleed
     private static let mark: CGFloat = 17
+    /// 没有图标可画时照样空出它那么宽：图标跟着字号放大（`AgentGrain`）
+    @ScaledMetric private var markRoom: CGFloat = Self.mark
 
     var body: some View {
+        let tells = pulse.tells(said)
         HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
             if let shown = pulse.shown, let session = pulse.session {
                 AgentGrain(agent: session.agent, shown: shown, side: Self.mark)
             } else {
-                Color.clear.frame(width: Self.mark, height: 1)
+                Color.clear.frame(width: markRoom, height: 1)
             }
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
@@ -43,9 +46,6 @@ struct BoardLine: View {
         .background(surface ?? palette.desk, in: .rect(cornerRadius: Radius.card))
         .contentShape(.rect)
     }
-
-    /// 有话可写：没有会话、也没留下话的，只剩名字一行，行跟着矮下来
-    private var tells: Bool { said != nil || pulse.handoff != nil || pulse.shown?.isOffline == false }
 
     private var name: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {

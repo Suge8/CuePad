@@ -29,6 +29,9 @@ nonisolated struct BoardPulse: Equatable {
 
     var isRunning: Bool { shown?.isRunning ?? false }
 
+    /// `BoardNow` 有没有话可写：做到哪了，或此刻的状态。没有会话、也没留下话的没有，卡与行跟着矮下来
+    @MainActor func tells(_ said: String?) -> Bool { said != nil || shown?.isOffline == false }
+
     @MainActor private var needsYou: Bool { speaks || fullContext != nil }
 
     @MainActor var tier: Tier {

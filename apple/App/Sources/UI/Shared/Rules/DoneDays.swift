@@ -32,7 +32,7 @@ nonisolated struct DoneDays: Equatable, Sendable {
 
 extension TaskBoard {
     /// 置顶的早做完了也留在做完那一列的最前（`done`），件数算在它做完的那天。
-    var doneDays: DoneDays {
+    nonisolated var doneDays: DoneDays {
         let calendar = Calendar.current
         var counts = earlier.values.reduce(into: [Date: Int]()) { $0.merge($1, uniquingKeysWith: +) }
         for item in done { if let at = item.task.completedAt { counts[calendar.startOfDay(for: at), default: 0] += 1 } }
