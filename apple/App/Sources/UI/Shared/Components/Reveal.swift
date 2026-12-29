@@ -105,8 +105,11 @@ nonisolated struct Reveal {
     /// 对话里最新说的那条
     fileprivate(set) var newest: UUID?
     private var opened = Date.now.timeIntervalSinceReferenceDate
-    /// 藏着（页不在前台、Cue 页露着另一面）时照样排着新来的，没人看，直接显示。
-    fileprivate(set) var covered = false
+    /// 藏着：页不在前台、Cue 页露着另一面
+    fileprivate var hidden = false
+    fileprivate weak var anchor: ChatAnchor?
+    /// 藏着，或对话末尾不在眼前（往上翻着、停在长回答的第一句）时照样排着新来的，没人看，直接显示：逐字显出一秒要重排十来遍。
+    private var covered: Bool { hidden || anchor?.showsEnd == false }
 
     /// 离开（页不在前台、窗口看不见、应用在后台）后回来：接下来排出来的是离开期间到的，和刚打开时一样直接显示。
     func reopen() { opened = Date.now.timeIntervalSinceReferenceDate }
@@ -170,10 +173,11 @@ private struct Reveals: ViewModifier {
     let newest: UUID?
     @PageActive private var active
     @Environment(\.scenePhase) private var phase
+    @Environment(\.chatAnchor) private var anchor
 
     func body(content: Content) -> some View {
         // 里面的字求值时就要用；第一次排就藏着的那份，`onChange` 来得晚了
-        (ledger.newest, ledger.covered) = (newest, !active)
+        (ledger.newest, ledger.hidden, ledger.anchor) = (newest, !active, anchor)
         return content
             .environment(\.revealLedger, ledger)
             .onChange(of: active && phase == .active) { _, watching in if watching { ledger.reopen() } }
