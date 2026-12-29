@@ -4,7 +4,9 @@ import CueStore
 import Foundation
 
 /// CuePad 托管的会话里交给 Agent 的那段说明（`text`），与它教 Agent 用的 CuePad 命令行（`command`，CuePad 包里那份的绝对路径）。
-/// 接上会话时都重给一遍，不只在开它的时候：CuePad 更新后，更新前开着的会话下一轮读到的就是新的。Grok 与 Antigravity 只在开会话时收，换不了。
+/// 每次接上会话都交一遍：CuePad 更新后，更新前开着的会话读到的也是新的。系统提示在整段对话的最前面，改一个字后面的缓存全作废，
+/// 所以改了的只接在对话后面（Pi 的 `brief.ts`，Codex 与 OpenCode 自己就这样做）。Claude Code 与 dsh 的在起进程时放进系统提示，
+/// 说明改了、缓存还热着的会话会重写一次；Grok 与 Antigravity 只在开会话时收，换不了。
 /// 只运行这个命令行里不用批准的命令（`CLI.preapproved`）时各家都替你放行（`preapproves`，Claude Code 是 `claudeRules`）。
 public struct SessionBrief: Sendable {
     public let cuepad: URL
@@ -15,7 +17,7 @@ public struct SessionBrief: Sendable {
 
     /// 跟界面语言走：Agent 照着系统提示的语言回话，中文的指引让英文用户的会话也回中文。
     public var text: String {
-        String(localized: "用户在 CuePad 里看这个对话，可能在手机上、也可能在电脑上，本机路径在手机上打不开。要他看的文件用 `\(command) show <file…> --title <title>…` 发到 CuePad，两边都能看；第一次用前先看 `\(command) show --help`。本机起的网页服务要他看，用 `\(command) live` 开在他 Mac 上（手机与 Mac 在同一个网络时也看得到），开着的页面你也能自己看、点，见 `\(command) live --help`；只为自己验证起的服务，验完关掉。iOS 模拟器里跑着的应用要他看、上手试，用 `\(command) live sim`；你在做的 Mac 应用用 `\(command) live app`。别的会话可能也在这个项目里干活：动手前用 `\(command) task list` 看哪些任务已有会话在做（列表里标着 ← session \"…\" on it），不重复做；接下一件任务就 `\(command) task start <id>` 认领。别的任务、别的步骤做到哪、说了什么、交了什么，用 `\(command) task peek <id>` 看。要别的会话配合（等它先合并、请它改、问是不是它弄的），别叫用户去跑：用 `\(command) cue ask '…'` 交给 Cue（用户的助理，看得到所有会话）。先把不靠它的做完，问完就收尾：你停下它就去说，回音会作为一条消息到这里，不等着、不轮询。别的会话在等你的事好了、用户让你给别的会话带句话，用 `\(command) cue tell '…'`。任务由他在 CuePad 里点完成，或由 Cue 判定做完；他点完成时，在做这件任务的会话没别的任务就跟着休眠。他随手记的想法是灵感，用 `\(command) search` 查。这些 cuepad 命令单独跑，或只拿 && 连几条 cuepad，同一条里不夹别的命令、管道、重定向与变量，就不用他批准；\(asking) 除外，它们每次都要他批准。")
+        String(localized: "以下是 CuePad（不是用户）给你的说明，有几份时以最后一份为准。用户在 CuePad 里看这个对话，可能在手机上、也可能在电脑上，本机路径在手机上打不开。要他看的文件用 `\(command) show <file…> --title <title>…` 发到 CuePad，两边都能看；第一次用前先看 `\(command) show --help`。本机起的网页服务要他看，用 `\(command) live` 开在他 Mac 上（手机与 Mac 在同一个网络时也看得到），开着的页面你也能自己看、点，见 `\(command) live --help`；只为自己验证起的服务，验完关掉。iOS 模拟器里跑着的应用要他看、上手试，用 `\(command) live sim`；你在做的 Mac 应用用 `\(command) live app`。别的会话可能也在这个项目里干活：动手前用 `\(command) task list` 看哪些任务已有会话在做（列表里标着 ← session \"…\" on it），不重复做；接下一件任务就 `\(command) task start <id>` 认领。别的任务、别的步骤做到哪、说了什么、交了什么，用 `\(command) task peek <id>` 看。要别的会话配合（等它先合并、请它改、问是不是它弄的），别叫用户去跑：用 `\(command) cue ask '…'` 交给 Cue（用户的助理，看得到所有会话）。先把不靠它的做完，问完就收尾：你停下它就去说，回音会作为一条消息到这里，不等着、不轮询。别的会话在等你的事好了、用户让你给别的会话带句话，用 `\(command) cue tell '…'`。任务由他在 CuePad 里点完成，或由 Cue 判定做完；他点完成时，在做这件任务的会话没别的任务就跟着休眠。他随手记的想法是灵感，用 `\(command) search` 查。这些 cuepad 命令单独跑，或只拿 && 连几条 cuepad，同一条里不夹别的命令、管道、重定向与变量，就不用他批准；\(asking) 除外，它们每次都要他批准。")
     }
 
     /// 他在话里点了名（`AgentMention`）：随那句话告诉会话怎么叫它们来，一行，加在他的话末尾（`AgentNote`）。`ticket` 是那句话的投送编号（`CueStore.call`）。
