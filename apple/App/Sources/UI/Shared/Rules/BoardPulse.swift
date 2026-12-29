@@ -32,6 +32,9 @@ nonisolated struct BoardPulse: Equatable {
         speaks ? nil : session?.notableContext.flatMap { $0.level == .critical ? $0 : nil }
     }
 
+    /// 与项目名挤在一行时的多久了：告警时让位，项目名才写得下
+    @MainActor var roomyClock: SessionClock? { fullContext == nil ? shown?.clock : nil }
+
     @MainActor var word: SessionShown? { shown.flatMap { $0.speaksOnTask ? $0 : nil } }
 
     @MainActor var speaks: Bool { word != nil }

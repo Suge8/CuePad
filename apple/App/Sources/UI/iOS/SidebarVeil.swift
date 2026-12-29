@@ -55,8 +55,8 @@ struct SidebarVeil: View {
 
     /// 天画得很小：反正要糊开，铺满时再拉大。明暗收匀同宽屏的会话条（`SkyHaze`）。不在主线程做，不进启动的第一帧。
     private static func draw(_ job: DitherGPU.Job) async -> Drawn? {
-        guard let edge = await Task.detached(operation: { edge }).value else { return nil }
-        return Drawn(haze: await DitherGPU.shared.render(job), edge: edge)
+        guard let edge = await Task.detached(operation: { edge }).value, let haze = try? await DitherGPU.shared.render(job) else { return nil }
+        return Drawn(haze: haze, edge: edge)
     }
 
     /// 出图一格合原图 16 个像素
