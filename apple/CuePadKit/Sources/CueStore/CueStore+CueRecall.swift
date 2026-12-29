@@ -32,7 +32,7 @@ extension CueStore {
     found.messages = try select(CueMessage.self, where: message.condition, message.arguments, orderBy: message.orderBy, limit: limit)
     found.unlisted.messages = try unlisted(CueMessage.table.rawValue, message, limit)
     let cardHit = "id IN (SELECT refID FROM searchIndex WHERE kind = 'card' AND text LIKE ? ESCAPE '\\')"
-    let card = try recallQuery(from: "cards", where: Self.cardVisible, hit: cardHit, patterns, length: nil, then: "modifiedAt DESC, id")
+    let card = try recallQuery(from: "cards", where: Self.cardVisible, hit: cardHit, patterns, length: nil, then: "\(Card.edited) DESC, id")
     found.cards = try select(Card.self, where: card.condition, card.arguments, orderBy: card.orderBy, limit: limit)
     found.unlisted.cards = try unlisted("cards", card, limit)
     let reply: RecallQuery

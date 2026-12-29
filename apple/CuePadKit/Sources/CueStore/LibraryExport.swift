@@ -174,7 +174,7 @@ private struct Writer {
   }
 
   private mutating func ideaFile(_ idea: Card, depth: Int) -> String {
-    var meta = ["created: \(Self.iso(idea.createdAt))", "modified: \(Self.iso(idea.modifiedAt))"]
+    var meta = ["created: \(Self.iso(idea.createdAt))", "modified: \(Self.iso(idea.edited))"]
     if idea.isPinned { meta.append("pinned: true") }
     if let archived = idea.archivedAt { meta.append("archived: \(Self.iso(archived))") }
     return "---\n" + meta.joined(separator: "\n") + "\n---\n\n" + linked(idea.body, depth: depth) + "\n"

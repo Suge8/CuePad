@@ -21,7 +21,7 @@ extension DebugScene {
         let open = try await store.tasks(.todo).flatMap(\.tasks).filter { $0.parentID == nil }
         for task in open.prefix(2) + (try await store.tasksDone().prefix(6)) { _ = try await store.archive(task.id) }
         for project in try await store.projects().prefix(4) {
-            let idea = try await store.cards(in: project.id).filter { !$0.isTask }.min { $0.modifiedAt < $1.modifiedAt }
+            let idea = try await store.cards(in: project.id).filter { !$0.isTask }.min { $0.edited < $1.edited }
             if let idea { _ = try await store.archive(idea.id) }
         }
     }

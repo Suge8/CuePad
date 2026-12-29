@@ -75,6 +75,7 @@ final class Workspace {
     var folderForm: FolderForm?
     /// 刚在墙上点开的文件夹（`FolderPage.deal`）。
     @ObservationIgnored var unpacking: UUID?
+    let stacking = FolderStacking()
     var cueFocusPending = false
     var chatStep: ChatStepRequest?
     let cue: CueWatch

@@ -170,7 +170,10 @@ extension CueStore {
       let winner = content ?? newer
       var merged = Self.mergingSessionBinding(local: local, remote: remote, into: winner)
       let body = unpushed && content == nil && remote.modifiedAt > pushed ?? .min ? try mergingBody(local: local, remote: remote) : nil
-      if let body { merged.fields["body"] = .text(body) }
+      if let body {
+        merged.fields["body"] = .text(body)
+        merged.fields["editedAt"] = .int(max(local.edited, remote.edited))
+      }
       if merged != newer || content != nil || body != nil {
         if content == nil, body == nil { try keepLosingEdit(local: local, remote: remote, remoteWins: winner == remote) }
         if merged != remote { merged.fields["modifiedAt"] = .int(max(local.modifiedAt, remote.modifiedAt) + 1) }
@@ -276,10 +279,13 @@ extension CueStore {
     try apply(try CardLinks(db).repairs(touching: changed))
   }
 
-  /// 两边都从服务器上那一版（`syncedBody`）改了正文、改的不是同一处：合成一份。改到了同一处的合不了，照后写的赢、另一份留副本（`keepLosingEdit`）。
+  /// 两边从服务器上那一版（`syncedBody`）改来的正文合成一份：改的不是同一处就都要；灵感只有一边改过字（另一边只是挪了地方、置了顶）就用改过的。
+  /// 改到了同一处的合不了，照后写的赢、另一份留副本（`keepLosingEdit`）。任务只合两边都改过的：开会话没开成时宿主替他把那句写回正文（`revertLaunch`），
+  /// 另一台没动正文、又开了一次的，说的以那一次为准，不能把写回来的那句当成他改的。
   private func mergingBody(local: SyncRow, remote: SyncRow) throws -> String? {
+    func none(_ column: String) -> Bool { [local, remote].allSatisfy { ($0.fields[column] ?? .null) == .null } }
     guard let base = try syncedContent(of: local.id)?.content?.body, let mine = local.text("body"), let theirs = remote.text("body"),
-      ![base, theirs].contains(mine), theirs != base, [local, remote].allSatisfy({ ($0.fields["deletedAt"] ?? .null) == .null }) else { return nil }
+      mine != theirs, none("deletedAt"), none("todoAt") || ![mine, theirs].contains(base) else { return nil }
     let merge = TextMerge(base: base, mine: mine, theirs: theirs)
     return merge.parted ? nil : merge.text
   }
@@ -309,6 +315,7 @@ extension CueStore {
     for column in ["parentID", "todoAt", "startedAt", "completedAt", "piSessionID", "formerSessionIDs", "sessionBindingRevision"] { fields[column] = .null }
     fields["createdAt"] = now.sqlValue
     fields["modifiedAt"] = now.sqlValue
+    fields["editedAt"] = .int(loser.edited)
     try overwrite(SyncRow(table: .cards, fields: fields))
   }
 

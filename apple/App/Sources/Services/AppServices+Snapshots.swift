@@ -95,8 +95,8 @@ extension CueStore {
     fileprivate static let widgetCardLimit = 5
 
     func widgetContent() throws -> WidgetContent {
-        let cards = try cards(in: Project.defaultID)
-        let latest = cards.sorted { $0.modifiedAt > $1.modifiedAt }.prefix(Self.widgetCardLimit)
+        let cards = try cards(in: Project.defaultID).filter { !$0.isFolder }
+        let latest = cards.sorted { $0.edited > $1.edited }.prefix(Self.widgetCardLimit)
         let home = try project(Project.defaultID)
         return WidgetContent(
             projects: ProjectsSnapshot(projects: try projects().map {
@@ -105,7 +105,7 @@ extension CueStore {
             home: DefaultProjectSnapshot(
                 name: home?.name ?? "",
                 cards: try latest.map {
-                    DefaultProjectSnapshot.Card(id: $0.id, title: $0.isTask ? try name(of: $0).title : $0.heading, modifiedAt: $0.modifiedAt)
+                    DefaultProjectSnapshot.Card(id: $0.id, title: $0.isTask ? try name(of: $0).title : $0.heading, modifiedAt: $0.edited)
                 },
                 total: cards.count,
                 cover: home.map { ProjectCover(ProjectIcon(stored: $0.icon)).rawValue }))

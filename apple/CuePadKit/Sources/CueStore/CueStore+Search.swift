@@ -5,7 +5,7 @@ extension CueStore {
   public func projectSummaries() throws -> [ProjectSummary] {
     let summaries = Dictionary(uniqueKeysWithValues: try db.query(
       """
-      SELECT projectID, SUM(CASE WHEN (\(Self.looseIdea)) AND folderAt IS NULL AND \(Self.notBlank) THEN 1 ELSE 0 END), MAX(modifiedAt)
+      SELECT projectID, SUM(CASE WHEN (\(Self.looseIdea)) AND folderAt IS NULL AND \(Self.notBlank) THEN 1 ELSE 0 END), MAX(\(Card.edited))
       FROM cards WHERE (\(Self.cardActive)) AND (todoAt IS NOT NULL OR \(Self.notBlank)) GROUP BY projectID
       """
     ) { ($0.uuid(0), (count: Int($0.int(1)), modified: $0.date(2))) })
@@ -20,7 +20,7 @@ extension CueStore {
     let terms = query.text.split(whereSeparator: \.isWhitespace).map(String.init)
     let (condition, arguments) = cardCondition(query, terms: terms)
     let cards = try select(
-      Card.self, where: condition, arguments, orderBy: "modifiedAt DESC, id", limit: limit, offset: offset)
+      Card.self, where: condition, arguments, orderBy: "\(Card.edited) DESC, id", limit: limit, offset: offset)
     let total = try db.first("SELECT COUNT(*) FROM cards WHERE \(condition)", arguments) { Int($0.int(0)) } ?? 0
 
     var projects: [Project] = []
@@ -76,7 +76,7 @@ extension CueStore {
       parts.append("id IN (\(subquery))")
     }
     if let range = query.modifiedIn {
-      parts.append("modifiedAt BETWEEN ? AND ?")
+      parts.append("\(Card.edited) BETWEEN ? AND ?")
       arguments += [range.lowerBound, range.upperBound]
     }
     return (parts.joined(separator: " AND "), arguments)

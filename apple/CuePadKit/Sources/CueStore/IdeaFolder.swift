@@ -22,7 +22,7 @@ extension [IdeaFolder] {
   public func holding(_ card: Card) -> IdeaFolder? { card.folderID == nil ? nil : first { $0.holds(card) } }
 }
 
-/// 一个文件夹从外面看：里面几条，最近动过的几条。
+/// 一个文件夹从外面看：里面几条，最近写的几条。
 public struct FolderPeek: Equatable, Sendable {
   public internal(set) var count: Int
   public internal(set) var recent: [Card]
@@ -56,7 +56,7 @@ extension CueStore {
     let filed = try db.query(
       """
       SELECT * FROM (
-        SELECT \(Card.selection), COUNT(*) OVER held AS held, ROW_NUMBER() OVER (held ORDER BY modifiedAt DESC, id) AS place
+        SELECT \(Card.selection), COUNT(*) OVER held AS held, ROW_NUMBER() OVER (held ORDER BY \(Card.edited) DESC, id) AS place
         FROM cards WHERE \(ideas) AND \(Self.filed()) WINDOW held AS (PARTITION BY folderID))
       WHERE place <= ?2 ORDER BY place
       """, [project, papers]

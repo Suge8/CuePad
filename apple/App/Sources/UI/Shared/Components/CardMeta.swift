@@ -10,7 +10,7 @@ struct CardMeta: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let changed = Text(DateLabel.short(card.modifiedAt)).fixedSize()
+        let changed = Text(DateLabel.short(card.edited)).fixedSize()
         HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
             if let host = text.linkHost {
                 ViewThatFits(in: .horizontal) {

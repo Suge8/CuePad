@@ -187,7 +187,7 @@ struct CardRow: View {
                     HStack(spacing: Spacing.item) {
                         if let folder = workspace.catalog?.folders.holding(card) { FolderMark(folder: folder) }
                         if text.files > 0 { AttachmentMark(count: text.files) }
-                        Text(DateLabel.short(card.modifiedAt))
+                        Text(DateLabel.short(card.edited))
                     }
                     .font(Typography.caption).foregroundStyle(palette.ink3)
                 }

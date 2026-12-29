@@ -80,7 +80,7 @@ struct CardView {
     ("body", { $0.card.body }), ("pinned", { $0.card.isPinned }), ("conflictOf", { uuid($0.card.conflictOf) }),
     ("startedAt", { iso($0.card.startedAt) }), ("completedAt", { iso($0.card.completedAt) }),
     ("archivedAt", { iso($0.card.archivedAt) }), ("deletedAt", { iso($0.card.deletedAt) }),
-    ("createdAt", { iso($0.card.createdAt) }), ("modifiedAt", { iso($0.card.modifiedAt) }),
+    ("createdAt", { iso($0.card.createdAt) }), ("modifiedAt", { iso($0.card.edited) }),
     ("sessionId", { nullable($0.card.piSessionID) }), ("session", { nullable($0.asleep ? nil : $0.working?.title) }),
   ])
 
@@ -100,7 +100,7 @@ struct CardView {
     if card.isPinned { rows.append("pinned: yes") }
     if let original = card.conflictOf { rows.append("conflict copy of: \(original.uuidString.lowercased())") }
     if let deleted = card.deletedAt { rows.append("deleted: \(minutes(deleted))") }
-    rows.append("modified: \(minutes(card.modifiedAt))")
+    rows.append("modified: \(minutes(card.edited))")
     return rows.joined(separator: "\n") + "\n\n" + card.body
   }
 }
