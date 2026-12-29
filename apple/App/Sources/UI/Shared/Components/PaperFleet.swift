@@ -4,6 +4,19 @@ import SwiftUI
 /// 停在云上的纸飞机：一件待办一架。真开始做的那架（它进了进行中或等你）带着尾迹飞走，最远那架补上空出来的位子，新来的从左上滑进来；删掉的不飞，直接不在了。
 /// 只有这几下在动时才逐帧画，停着时一帧不画。
 struct PaperFleet: View {
+    let board: TaskBoard
+    let period: SkyPeriod
+    let size: CGSize
+    let seats: [Fleet.Seat]
+    @Environment(Workspace.self) private var workspace
+
+    var body: some View {
+        // 换了只看哪个项目是整块换内容，不是谁飞走了
+        Flying(todo: board.todo, started: Set(board.advancing.map(\.item.id) + board.held.map(\.item.id)), period: period, size: size, seats: seats).id(workspace.scopedProject)
+    }
+}
+
+private struct Flying: View {
     let todo: [TaskBoard.Item]
     /// 已经开始的：从待办里没了的，在这里面才飞
     let started: Set<UUID>

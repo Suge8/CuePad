@@ -34,7 +34,7 @@ struct DoneTide: View {
         return GeometryReader { box in
             let cell = (box.size.width - 2 * Self.edge) / CGFloat(shown.days.count)
             VStack(spacing: Spacing.hair) {
-                GrainHills(size: CGSize(width: box.size.width, height: box.size.height - Self.axis), crest: crest(shown, width: box.size.width, height: box.size.height - Self.axis, cell: cell), deep: (box.size.height - Self.axis) * 0.63)
+                Self.hills(shown, size: CGSize(width: box.size.width, height: box.size.height - Self.axis), edge: Self.edge)
                 HStack(spacing: 0) {
                     ForEach(shown.days, id: \.date) { day in mark(day, today: day == shown.days.last).frame(width: cell) }
                 }
@@ -70,10 +70,13 @@ struct DoneTide: View {
     private static let edge = Spacing.item
     private static let axis: CGFloat = 16
 
-    private func crest(_ days: DoneDays, width: CGFloat, height: CGFloat, cell: CGFloat) -> [CGPoint] {
+    /// 只有那道浪：进展总览里也画它（`BoardTile`）
+    static func hills(_ days: DoneDays, size: CGSize, edge: CGFloat = 0) -> GrainHills {
+        let cell = (size.width - 2 * edge) / CGFloat(days.days.count)
         let most = max(Self.full, days.days.map(\.count).max() ?? 0)
-        let tops = days.days.enumerated().map { CGPoint(x: Self.edge + cell * (CGFloat($0) + 0.5), y: CGFloat($1.count) / CGFloat(most) * (height - Spacing.item)) }
-        return [CGPoint(x: 0, y: tops.first?.y ?? 0)] + tops + [CGPoint(x: width, y: tops.last?.y ?? 0)]
+        let tops = days.days.enumerated().map { CGPoint(x: edge + cell * (CGFloat($0) + 0.5), y: CGFloat($1.count) / CGFloat(most) * (size.height - Spacing.item)) }
+        let crest = [CGPoint(x: 0, y: tops.first?.y ?? 0)] + tops + [CGPoint(x: size.width, y: tops.last?.y ?? 0)]
+        return GrainHills(size: size, crest: crest, deep: size.height * 0.63)
     }
 }
 

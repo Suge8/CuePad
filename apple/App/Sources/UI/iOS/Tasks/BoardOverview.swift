@@ -152,7 +152,7 @@ private struct WaitShelf: View {
     }
 }
 
-/// 总览底下收着的一列：几件、是什么，点开是整列。拖着的卡放到它上面就进那一列。
+/// 总览底下收着的一列：几件、是什么，底是点开那一页顶上的那片（待办是天与纸飞机，做完的是最近一周的浪）。拖着的卡放到它上面就进那一列。
 private struct BoardTile: View {
     let column: TaskBoard.Column
     let board: TaskBoard
@@ -160,22 +160,19 @@ private struct BoardTile: View {
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @Environment(\.boardMoves) private var moves
+    @ScaledMetric(relativeTo: .title2) private var height: CGFloat = 116
 
     var body: some View {
         let count = board.count(column), title = column == .done ? String(localized: "今天完成") : column.title
+        let words = BoardTileWords(count: count, title: title)
         Button { workspace.push(.lane(column)) } label: {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.group) {
-                Text(count, format: .number).counting(count).font(Typography.quotaNumber)
-                    .foregroundStyle(count == 0 ? palette.ink3 : column == .done ? palette.replied : palette.ink)
-                Text(title).font(Typography.body).foregroundStyle(palette.ink)
-                Spacer(minLength: 0)
-            }
-            .lineLimit(1).minimumScaleFactor(0.8)
-            .padding(.horizontal, Spacing.panel)
-            .frame(minHeight: Self.height)
-            .paper(cornerRadius: Radius.sheet)
-            .overlay { if moves?.over == column { RoundedRectangle(cornerRadius: Radius.sheet).fill(palette.selection).transition(.opacity) } }
-            .contentShape(.rect(cornerRadius: Radius.sheet))
+            Group { if column == .todo { words.skyShaded() } else { words } }
+                .frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
+                .background { GeometryReader { box in picture(box.size) } }
+                .overlay { if moves?.over == column { palette.selection.transition(.opacity) } }
+                .clipShape(.rect(cornerRadius: Radius.sheet))
+                .background { if column == .done { Color.clear.paper(cornerRadius: Radius.sheet) } }
+                .contentShape(.rect(cornerRadius: Radius.sheet))
         }
         .buttonStyle(PressStyle(.card))
         .accessibilityLabel(title).accessibilityValue("\(count)")
@@ -183,6 +180,32 @@ private struct BoardTile: View {
         .boardArea(column, on: board, face: face)
     }
 
-    private static let height: CGFloat = 76
+    @ViewBuilder private func picture(_ size: CGSize) -> some View {
+        if column == .todo {
+            let period = CueSky.period(dark: palette.dark)
+            GrainSky(period: period, size: size, horizon: 0.62)
+            PaperFleet(board: board, period: period, size: size, seats: Self.seats)
+        } else {
+            let tide = CGSize(width: size.width, height: size.height * 0.6)
+            DoneTide.hills(board.doneDays.last(7), size: tide).offset(y: size.height - tide.height)
+        }
+    }
+
+    private static let seats = [Fleet.Seat(x: 0.24, y: 0.76, near: 0.7), Fleet.Seat(x: 0.76, y: 0.78, near: 0.7), Fleet.Seat(x: 0.5, y: 0.66, near: 0.5)]
+}
+
+private struct BoardTileWords: View {
+    let count: Int
+    let title: String
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
+            Text(count, format: .number).counting(count).font(Typography.heading)
+            Text(title).font(Typography.body)
+        }
+        .foregroundStyle(palette.ink).lineLimit(1).minimumScaleFactor(0.8)
+        .padding(.horizontal, Spacing.panel).padding(.top, Spacing.group)
+    }
 }
 #endif
