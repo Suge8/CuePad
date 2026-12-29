@@ -113,7 +113,7 @@ struct DeliverableTile: View {
         .layoutValue(key: PreviewAspect.self, value: aspect)
     }
 
-    private var state: String { FileStatus.trouble(services.syncing.fileTransfers[preview.key]) ?? kind }
+    private var state: String { FileStatus.trouble(preview.key, services.syncing) ?? kind }
 
     private var kind: String {
         let detail = shown?.detail ?? thumb?.milliseconds.flatMap { DeliverableLooks.clock(Double($0) / 1000) }

@@ -71,7 +71,7 @@ final class SyncDriver {
 
     private func show(_ transfers: [String: FileTransfer]) {
         let now = ContinuousClock.now
-        fetchesBegan = transfers.filter { if case .downloading = $0.value { true } else { false } }.reduce(into: [:]) { $0[$1.key] = fetchesBegan[$1.key] ?? now }
+        fetchesBegan = transfers.filter(\.value.fetching).reduce(into: [:]) { $0[$1.key] = fetchesBegan[$1.key] ?? now }
         let fresh = fetchesBegan.filter { now - $0.value < Pending.delay }
         let shown = transfers.filter { fresh[$0.key] == nil }
         if shown != fileTransfers { fileTransfers = shown }
@@ -235,6 +235,11 @@ final class SyncDriver {
     }
     #endif
 
+    enum FileWait { case turn, offline, notSyncing }
+
+    /// 在等的附件（`FileTransfer.waiting`）此刻在等什么
+    var fileWait: FileWait { canSyncNow ? state.status == .offline ? .offline : .turn : .notSyncing }
+
     var canSyncNow: Bool {
         guard engine != nil else { return false }
         switch state.status {
@@ -244,7 +249,7 @@ final class SyncDriver {
     }
 
     func fetchFile(_ key: String, _ urgency: FileUrgency, waits: Bool) async throws -> URL {
-        if engine == nil, fileTransfers[key] == nil { fileTransfers[key] = .failed(.notSyncing) }
+        if engine == nil, fileTransfers[key] == nil { fileTransfers[key] = .waiting }
         return try await engine.fetchFile(key, urgency, waits: waits)
     }
 
@@ -252,6 +257,15 @@ final class SyncDriver {
         guard case .failed = fileTransfers[key] else { return }
         fileTransfers[key] = nil
         engine?.retryFile(key)
+    }
+}
+
+nonisolated extension FileTransfer {
+    fileprivate var fetching: Bool {
+        switch self {
+        case .waiting, .downloading: true
+        case .uploading, .failed: false
+        }
     }
 }
 

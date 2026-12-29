@@ -9,12 +9,12 @@ enum AttachmentLooks {
     static func follow(_ services: AppServices, in view: CueTextView) -> Task<Void, Never> {
         let (wanted, want) = AsyncStream<String>.makeStream()
         view.fileIcon = { Icon.file(named: $0).platformImage }
-        view.fileStatus = { [services] key, name, file in FileStatus.line(name: name, file: file, transfer: services.syncing.fileTransfers[key]) }
+        view.fileStatus = { [services] key, name, file in FileStatus.line(name: name, file: file, key: key, services.syncing) }
         view.thumb = { [thumbs = services.thumbs] key in thumbs[key].map { ($0.image, $0.size) } }
         view.wantsOriginal = { want.yield($0) }
         return Task { [weak view] in
             let redraws = Task {
-                for await _ in Observations({ (services.syncing.fileTransfers, services.thumbs.latest) }) { view?.refreshAttachments() }
+                for await _ in Observations({ (services.syncing.fileTransfers, services.syncing.fileWait, services.thumbs.latest) }) { view?.refreshAttachments() }
             }
             var fetches: [String: Task<Void, Never>] = [:]
             for await key in wanted where fetches[key] == nil {
@@ -54,7 +54,7 @@ extension Workspace {
 
 extension View {
     /// 画着一份附件的地方（懒加载的列表里是快滚到时）都经这里要原件：到了写进 `file`，滑走就不要了。`urgency` 为 nil 是小图已够清楚，不取。
-    /// 没取成的停着，等失败划掉（他点了再试、又同步上了）再要一次。
+    /// 没取成的停着，等他点了再试才再要。
     func original(of key: String, _ urgency: FileUrgency? = .visible, into file: Binding<URL?>) -> some View {
         modifier(Original(key: key, urgency: urgency, file: file))
     }
@@ -171,8 +171,8 @@ struct MediaMark: View {
 
     private func icon(_ transfer: FileTransfer?) -> Icon? {
         switch transfer {
-        case .downloading: kind == .video ? .play : .toLatest
-        case .offline: .syncOff
+        case .waiting where services.syncing.fileWait != .turn: .syncOff
+        case .waiting, .downloading: kind == .video ? .play : .toLatest
         case .failed: .retry
         case .uploading, nil: kind == .video && size == .corner ? .play : nil
         }

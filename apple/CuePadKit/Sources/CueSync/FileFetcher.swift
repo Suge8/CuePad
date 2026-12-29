@@ -15,7 +15,7 @@ public enum FileUrgency: Int, Comparable, Sendable {
 /// 取文件的唯一一处：谁要、先取哪份、在这种网络上取不取、断了怎么接着，都在这里定；取得怎样写在 `TransferBoard`。
 ///
 /// 要文件就是调 `fetch`，等到它在本机才返回；不要了就取消。要得急的在前，一样急的后来的在前（刚滚到的那张先取）。
-/// 连不上、限流时要的人照样等着，好了接着取；只有再试也没用的（坏了、没了、被拒）才抛给他。
+/// 同步停了再起（`stop`、`start`）还是这一份：没连上、没登录、换账号、连不上、限流，要的人都一直等着，好了接着取；只有再试也没用的（坏了、没了、被拒）才抛给他。
 actor FileFetcher {
   static let parallel = 4
   /// 没点开就自动取的，一份最多这么大：交付物都在这之内。
@@ -36,10 +36,12 @@ actor FileFetcher {
     let answer: Promise<URL>
   }
 
-  private let cloud: any FileCloud
   private let coordinator: SyncCoordinator
   private let board: TransferBoard
-  private let generation: SyncGeneration
+  /// 连着的云；没连上、停着是 nil
+  private var cloud: (any FileCloud)?
+  /// 停了，不会再起
+  private var over = false
   private var files: AttachmentFiles { coordinator.store.files }
   private var wants: [String: [UUID: Want]] = [:]
   /// Mac 还没收下的，后到的先取
@@ -54,17 +56,16 @@ actor FileFetcher {
   private var pumpAgain = false
   private var tasks: [Task<Void, Never>] = []
 
-  init(cloud: any FileCloud, coordinator: SyncCoordinator, board: TransferBoard, generation: SyncGeneration = SyncGeneration()) {
-    self.cloud = cloud
+  init(coordinator: SyncCoordinator, board: TransferBoard) {
     self.coordinator = coordinator
     self.board = board
-    self.generation = generation
   }
 
-  func start() async {
-    guard !generation.isOver else { return }
+  func start(_ cloud: any FileCloud) async {
+    self.cloud = cloud
     let arrivals = coordinator.store.observe { try $0.latestAttachment() }
     let network = NetworkReturns.online(), due = coordinator.retryDue.stream()
+    tasks.forEach { $0.cancel() }
     tasks = [
       Task {
         do { for try await _ in arrivals { await self.recordsChanged() } } catch where !Task.isCancelled { await self.coordinator.failed(error) } catch {}
@@ -72,32 +73,30 @@ actor FileFetcher {
       Task { for await _ in network { self.retry() } },
       Task { for await _ in due { self.retry() } },
     ]
+    retry()
     if !Self.keepsEverything { await trim() }
   }
 
-  func stop() {
-    generation.end()
+  /// `final`：不会再起，等着的、之后来的都当场得到答案。
+  func stop(final: Bool) {
+    cloud = nil
+    over = final
     tasks.forEach { $0.cancel() }
     tasks = []
     running.values.forEach { $0.task.cancel() }
-    for key in Set(wants.keys).union(running.keys) { board.clear(key) }
+    if final { wants.keys.forEach { answer($0, .failure(NotSyncing())) } } else { pump() }
   }
 
-  /// `waits`：等得起的，记录没到（那台还没传完）、没网都等着，自己有时限或会取消；等不起的（导出）当场得到答案。
   func fetch(_ key: String, _ urgency: FileUrgency = .needed, waits: Bool = true) async throws -> URL {
     if let url = files.fileURL(for: key) { return url }
-    guard !generation.isOver else { throw FileFetchFailure.notSyncing }
+    guard !over else { throw NotSyncing() }
     if urgency == .needed { parked.remove(key) } else if let failure = board.failure(key) { throw failure }
     let id = UUID(), answer = Promise<URL>()
     turns += 1
     wants[key, default: [:]][id] = Want(urgency: urgency, waits: waits, turn: turns, answer: answer)
     defer { drop(key, id) }
     pump()
-    do {
-      return try await generation.value(of: answer)
-    } catch is CancellationError where generation.isOver {
-      throw FileFetchFailure.notSyncing
-    }
+    return try await answer.value()
   }
 
   /// 没人要了：在取的那份，这种网络上本来就会自动取的接着取完，其余停下。
@@ -145,7 +144,7 @@ actor FileFetcher {
     guard !pumping else { return }
     pumping = true
     Task {
-      while pumpAgain, !generation.isOver {
+      while pumpAgain {
         pumpAgain = false
         await fill()
       }
@@ -155,8 +154,6 @@ actor FileFetcher {
 
   private func fill() async {
     let usable = await coordinator.canSync, calm = await coordinator.admits(.fileDownload(urgent: false)), urgent = await coordinator.admits(.fileDownload(urgent: true))
-    if await coordinator.halted { return wants.keys.forEach { answer($0, .failure(FileFetchFailure.notSyncing)) } }
-    let held: FileTransfer = await coordinator.unreachable ? .offline : .downloading(0)
     let queue = wants.compactMap { key, asked in asked.values.map { ($0.urgency, $0.turn) }.max { $0 < $1 }.map { (key: key, urgency: $0.0, turn: $0.1) } }
       .sorted { ($0.urgency, $0.turn) > ($1.urgency, $1.turn) }
     for (key, urgency, _) in queue where running[key] == nil {
@@ -164,40 +161,43 @@ actor FileFetcher {
         answer(key, .success(url))
         continue
       }
-      if !usable { refuse(key, FileFetchFailure.notSyncing) }
-      guard let attachment = await record(of: key, meanwhile: held), wants[key] != nil, running[key] == nil else { continue }
-      guard Self.allows(attachment, urgency) else {
+      let attachment: Attachment?
+      do { attachment = try await coordinator.store.attachment(key) } catch {
+        await coordinator.failed(error)
+        refuse(key, error)
+        continue
+      }
+      guard wants[key] != nil, running[key] == nil else { continue }
+      if let attachment, !Self.allows(attachment, urgency) {
         board.clear(key)
         continue
       }
-      guard usable, !parked.contains(key), urgency == .needed ? urgent : calm else {
-        refuse(key, RetryHeld())
-        board.set(key, held)
+      guard let cloud, usable else {
+        hold(key, NotSyncing())
         continue
       }
-      board.set(key, .downloading(0))
-      if urgency == .needed || running.count < Self.parallel { begin(attachment) }
+      guard let attachment else {
+        hold(key, CueStoreError.notFound)
+        continue
+      }
+      guard !parked.contains(key), urgency == .needed ? urgent : calm else {
+        hold(key, RetryHeld())
+        continue
+      }
+      if urgency == .needed || running.count < Self.parallel { begin(attachment, cloud) } else { board.set(key, .waiting) }
     }
-    while usable, calm, running.count < Self.parallel, let key = missing.last(where: { running[$0] == nil && !parked.contains($0) }) {
+    while let cloud, usable, calm, running.count < Self.parallel, let key = missing.last(where: { running[$0] == nil && !parked.contains($0) }) {
       guard files.fileURL(for: key) == nil, let attachment = try? await coordinator.store.attachment(key) else {
         missing.removeAll { $0 == key }
         continue
       }
-      if running[key] == nil { begin(attachment) }
+      if running[key] == nil { begin(attachment, cloud) }
     }
   }
 
-  private func record(of key: String, meanwhile held: FileTransfer) async -> Attachment? {
-    do {
-      if let found = try await coordinator.store.attachment(key) { return found }
-      refuse(key, CueStoreError.notFound)
-      // 那台还没传完，或它的记录还没到
-      if wants[key] != nil { board.set(key, held) }
-    } catch {
-      await coordinator.failed(error)
-      refuse(key, error)
-    }
-    return nil
+  private func hold(_ key: String, _ reason: any Error) {
+    board.set(key, .waiting)
+    refuse(key, reason)
   }
 
   /// 此刻取不了：等不起的当场得到原因，等得起的接着等。
@@ -205,11 +205,12 @@ actor FileFetcher {
     for want in (wants[key] ?? [:]).values where !want.waits { want.answer.resolve(.failure(error)) }
   }
 
-  private func begin(_ attachment: Attachment) {
+  private func begin(_ attachment: Attachment, _ cloud: any FileCloud) {
     let key = attachment.key
+    board.set(key, .downloading(0))
     running[key] = (attachment, Task {
       let result: Result<URL, any Error>
-      do { result = .success(try await download(attachment)) } catch { result = .failure(error) }
+      do { result = .success(try await download(attachment, from: cloud)) } catch { result = .failure(error) }
       await ended(key, result)
     })
   }
@@ -229,14 +230,12 @@ actor FileFetcher {
       answer(key, .failure(failure))
       missing.removeAll { $0 == key }
     case .failure(let error):
-      if cancelled || generation.isOver {
-        if wants[key] == nil { board.clear(key) }
-      } else {
+      if !cancelled {
         parked.insert(key)
         await coordinator.hold(await coordinator.failed(error), waiting: false)
         refuse(key, error)
-        if wants[key] == nil { board.clear(key) }
       }
+      if wants[key] == nil { board.clear(key) }
     }
     pump()
   }
@@ -245,7 +244,7 @@ actor FileFetcher {
     for want in (wants[key] ?? [:]).values { want.answer.resolve(result) }
   }
 
-  private func download(_ attachment: Attachment) async throws -> URL {
+  private func download(_ attachment: Attachment, from cloud: any FileCloud) async throws -> URL {
     let board = board, key = attachment.key, name = attachment.id.uuidString.lowercased()
     let record: CKRecord?
     do {

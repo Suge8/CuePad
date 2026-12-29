@@ -1,4 +1,5 @@
 import CueStore
+import CueSync
 import CueText
 import ImageIO
 import SwiftUI
@@ -26,10 +27,8 @@ enum InspirationShare {
                 else { pictures[key] = asset.image }
                 continue
             }
-            guard let file = try? await services.original(key, .needed, waits: false) else {
-                try Task.checkCancellation()
-                throw Failure.missing
-            }
+            let file: URL
+            do { file = try await services.original(key, .needed, waits: false) } catch where !(error is FileFetchFailure || error is NotSyncing || Task.isCancelled) { throw Failure.missing }
             if originals { originalsFiles.append(file) }
             else {
                 guard let image = await AttachmentLooks.picture(key, pixels: Thumbnail.pixels(height: Spacing.reading, scale: scale), services) else { throw Failure.image }

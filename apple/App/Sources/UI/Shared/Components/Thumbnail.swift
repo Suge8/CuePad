@@ -33,13 +33,7 @@ struct Thumbnail: View {
             .frame(height: height)
             .clipShape(framed ? AnyShape(.rect(cornerRadius: cornerRadius)) : AnyShape(.rect))
             .overlay { if framed { RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(palette.hair) } }
-            .picture(of: hash, pixels: pixels, covered: covered(by: thumb), into: $image)
-    }
-
-    private func covered(by thumb: Thumbs.Drawn?) -> Bool {
-        guard let thumb else { return false }
-        let side = Int(height * scale)
-        return Thumb.covers(LookBox(width: fitWidth.map { Int($0 * scale) } ?? side, height: side, fills: fitWidth == nil).longestSide(of: thumb.size))
+            .picture(of: hash, pixels: pixels, covered: thumb != nil && height <= Thumb.enough, into: $image)
     }
 
     private func width(_ aspect: CGFloat?) -> CGFloat? { fitWidth.map { min($0, height * (aspect ?? 1)) } }

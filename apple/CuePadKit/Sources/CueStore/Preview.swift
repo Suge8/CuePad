@@ -147,12 +147,12 @@ extension CueStore {
       guard size <= PreviewItem.maxBytes else { throw PreviewRejection.tooLarge(path: url.path, bytes: size) }
       return (url: url, kind: kind, size: size)
     }
-    var hashes: [String] = []
+    var hashes: [String] = [], thumbs: [Thumb] = []
     for file in checked {
       guard let key = try? files.store(fileAt: file.url), let hash = AttachmentKey.parts(key)?.hash else {
         throw PreviewRejection.unreadable(path: file.url.path)
       }
-      if try thumb(hash) == nil { await files.keepFilm(of: key) }
+      if Thumb.suits(key), try thumb(hash) == nil, let made = await files.makeThumb(of: key) { thumbs.append(made) }
       hashes.append(hash)
     }
     let ids = urls.map { _ in UUID() }.sorted { $0.uuidString < $1.uuidString }
@@ -168,6 +168,7 @@ extension CueStore {
         try registerAttachment(preview.key)
         try insert(preview)
       }
+      try thumbs.forEach(insertThumb)
       return previews
     }
     return zip(previews, checked).map { preview, file in

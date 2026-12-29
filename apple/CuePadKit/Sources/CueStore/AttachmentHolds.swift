@@ -6,7 +6,6 @@ final class AttachmentRun: Sendable {
   let holds: URL
   let id = UUID().uuidString
   private let lockState = Mutex<Lock>(.notTaken)
-  private let thumbs = Mutex<[String: Thumb]>([:])
 
   private enum Lock {
     case notTaken
@@ -48,16 +47,6 @@ final class AttachmentRun: Sendable {
     }
     return location
   }
-
-  /// 存文件时顺手做好的小图，等登记那份附件的事务取走（`CueStore.registerThumb`）。满了就清掉，少了的由 `CueStore.fillThumbs` 补。
-  func keep(_ thumb: Thumb) {
-    thumbs.withLock { thumbs in
-      if thumbs.count >= 256 { thumbs = [:] }
-      thumbs[thumb.hash] = thumb
-    }
-  }
-
-  func thumb(_ hash: String) -> Thumb? { thumbs.withLock { $0[hash] } }
 
   func end() {
     lockState.withLock { state in

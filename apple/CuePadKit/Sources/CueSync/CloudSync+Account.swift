@@ -135,7 +135,7 @@ extension CloudSync {
     await parts.sender.start()
     guard !generation.isOver else { return false }
     spawn(generation) {
-      await parts.fileFetcher.start()
+      await self.fileFetcher.start(cloud)
       await parts.fileSender.start()
     }
     update(generation) { $0.alertsAttemptedAt = .now }
@@ -172,7 +172,7 @@ extension CloudSync {
     accountChecks.yield(())
     if settled { await coordinator.accountSettled() }
     await coordinator.gateChanged()
-    if outcome == .confirmed { transfers.resumed() } else { await parts?.fileFetcher.retry() }
+    await fileFetcher.retry()
     return outcome == .confirmed
   }
 

@@ -42,12 +42,8 @@ extension AppServices {
     func exportLibrary<T>(into parent: URL, finish: (LibraryExport.Outcome) async throws -> T = { $0 }) async throws -> T {
         try await exclusively(.exporting) {
             let contents = try await store.libraryExport()
-            let (files, sync) = (store.files, sync)
-            return try await finish(try await contents.write(into: parent, at: .now) { key in
-                if let local = files.fileURL(for: key) { return local }
-                // 记录没到的算缺失：那台传不上来（空间满、离线）就一直不来，等着的话导出与删除都卡住
-                return try await sync.fetchFile(key, waits: false)
-            })
+            // 记录没到的算缺失：那台传不上来（空间满、离线）就一直不来，等着的话导出与删除都卡住
+            return try await finish(try await contents.write(into: parent, at: .now) { [self] key in try await original(key, .needed, waits: false) })
         }
     }
 
