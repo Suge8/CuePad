@@ -53,7 +53,16 @@ public struct Session: Identifiable, Sendable, Equatable {
 
     public var capabilities: AgentCapabilities { .of(agent, model: model) }
 
-    var carried: (state: WorkState, times: SessionTimes) { (state, SessionTimes(stateSince: stateSince, busySince: busySince)) }
+    public typealias Standing = (state: WorkState, times: SessionTimes)
+
+    var standing: Standing { (state, SessionTimes(stateSince: stateSince, busySince: busySince)) }
+
+    /// 接上时报的还是 `before` 那一段：一样在忙、一样在等，或都没有活、那之后没再开过一轮。闲置退出的进程被重新叫起来，报的是歇着、从起来那一刻算，
+    /// 可会话没有又停一次；出错的、被打断的换个进程歇着也一样。
+    func stands(as before: Standing) -> Bool {
+        if state.hasPendingWork || before.state.hasPendingWork { return state.phase == before.state.phase }
+        return turnStartedAt.map { $0 <= before.times.stateSince } ?? true
+    }
 
     /// 第一条消息之前不建会话文件；不用会话文件的（OpenCode）一建就算。
     public var spoke: Bool {

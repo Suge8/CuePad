@@ -54,7 +54,8 @@ public final class Bridge {
     @ObservationIgnored let timing: Timing
     @ObservationIgnored let paths: AgentPaths?
     @ObservationIgnored var controls: [Session.ID: any SessionLink] = [:]
-    @ObservationIgnored var carried: [String: (state: WorkState, times: SessionTimes)] = [:]
+    /// 资料库里记着这个会话停在哪、从什么时候起：接上一个不在桥上的会话时问它（`attach`）
+    @ObservationIgnored public var recorded: (_ sessionID: String) -> Session.Standing? = { _ in nil }
     @ObservationIgnored var idleTimers: [Session.ID: Task<Void, Never>] = [:]
     /// 已经请它退出的托管会话：同一个只请一次（Pi 收尾中再收到一次 SIGTERM 会跳过收尾直接退出）
     @ObservationIgnored var releasing: Set<Session.ID> = []

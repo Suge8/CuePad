@@ -15,6 +15,9 @@ final class PiConnection: SessionLink {
     var exitWatcher: ProcessExitWatcher?
     /// 握手时报的扩展版本
     var extensionVersion = 0
+    /// 接上时扩展报的起点，与桥定下的（`Bridge.attach`）。压缩完扩展会回到它自己那个起点（`beforeCompaction`），说的还是同一停
+    var standing: (reported: Date, since: Date)?
+
     init(connection: SocketConnection, file: SocketDirectory.FileIdentity, bridge: Bridge) {
         self.connection = connection
         self.file = file
@@ -23,6 +26,8 @@ final class PiConnection: SessionLink {
     }
 
     var session: Session? { id.flatMap { bridge?.session(id: $0) } }
+
+    func since(_ reported: Date) -> Date { standing.flatMap { $0.reported == reported ? $0.since : nil } ?? reported }
 
     func send(_ message: SessionMessage, in _: Session.ID) async throws -> SendOutcome {
         try await request { try PiWire.sendCommand(id: $0, message) }.joined == true ? .joined : .opened

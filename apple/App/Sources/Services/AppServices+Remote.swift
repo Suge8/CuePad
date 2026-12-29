@@ -6,7 +6,17 @@ import Foundation
 extension AppServices {
 
     static func launch(_ store: CueStore, on host: String, bridge: Bridge) throws {
-        bridge.carryOver(try store.launchMac(host: host) { $0.isRunning })
+        try store.launchMac(host: host) { $0.isRunning }
+        bridge.recorded = { [weak store] sessionID in
+            do {
+                return try store?.snapshot { try $0.sessionState(sessionID) }.value.flatMap { session in
+                    session.state.known.map { ($0, SessionTimes(stateSince: session.stateSince, busySince: session.busySince)) }
+                }
+            } catch {
+                log.error("会话 \(sessionID, privacy: .public) 停在哪一刻没读出来，从接上时算：\(String(describing: error), privacy: .public)")
+                return nil
+            }
+        }
         bridge.hold(try store.sessionsAwaitingConfig())
     }
 
