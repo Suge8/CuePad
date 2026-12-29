@@ -220,52 +220,49 @@ struct RealHostTests {
         try await eventually("认回的进程接着收话、有回答") { fileTexts("assistant", in: file).last == "ECHO 新的 CuePad 认回之后" }
     }
 
-    /// CuePad 更新后，更新前开着的会话跑到一半也读得到新说明；说过就不再说，压缩掉了才补。前面说过的一个字不动，缓存照用。
-    @Test func theBriefIsAppendedOnlyWhenTheConversationLacksTheCurrentOne() async throws {
-        let pi = try await PiProcess(settings: ["compaction": ["keepRecentTokens": 10]])
+    /// CuePad 更新换了说明：收得下中途系统消息的模型当场接在后面，收不下的等压缩过再换，都不动前面发过的、缓存照用；中间出错重跑也一样。
+    @Test(arguments: [false, true]) func aNewBriefNeverCostsTheConversationItsCache(_ appends: Bool) async throws {
+        let pi = try await PiProcess(settings: ["compaction": ["keepRecentTokens": 10]], compat: ["supportsMidConvoSystemMessages": appends])
         defer { pi.stop() }
-        let went = pi.cwd.appending(path: "go")
-        pi.model.on("TWO", .call("bash", ["command": "until [ -e go ]; do sleep 0.05; done"]), .say("ECHO TWO"))
         pi.model.on({ $0.prompt.hasPrefix("<conversation>\n") || $0.prompt.hasPrefix("# Conversation\n") }) { _ in .say("摘要") }
+        pi.model.on("TWO", times: 1, .fail("fake model failure"))
         func bridge(_ version: String) throws -> Bridge {
             let bridge = Bridge(socketDirectory: pi.paths.socketDirectory, brief: SessionBrief(cuepad: URL(filePath: "/\(version)/cuepad")))
             try bridge.start()
             return bridge
         }
-        func told() -> [String] {
-            pi.model.requests.last { !$0.tools.isEmpty }?.system.matches(of: /`\/(\w+)\/cuepad show --help`/).map { String($0.1) } ?? []
-        }
+        var requests: [FakeRequest] { pi.model.requests.filter { !$0.tools.isEmpty } }
+        func told() -> [String] { requests.last?.system.matches(of: /`\/(\w+)\/cuepad show --help`/).map { String($0.1) } ?? [] }
         let first = try bridge("old")
         let host = host(pi, first)
         host.start()
         let id = try await host.open(in: pi.cwd, launchToken: "tok-brief", name: nil, model: nil, thinking: nil)
         let file = try #require(first.session(id: id)?.sessionFile)
-        func say(_ text: String, on bridge: Bridge) async throws {
-            try await bridge.send(SessionMessage(text: text), to: id)
+        func answered(_ text: String, on bridge: Bridge) async throws {
             try await eventually("\(text) 答完") { fileTexts("assistant", in: file).last == "ECHO \(text)" && bridge.session(id: id)?.state == .settled }
         }
-        try await say("ONE", on: first)
+        try await first.send(SessionMessage(text: "ONE"), to: id)
+        try await answered("ONE", on: first)
         #expect(told() == ["old"])
-        let asked = pi.model.requests.last { !$0.tools.isEmpty }?.json["messages"] as? [[String: Any]]
-        #expect(asked.map { String(describing: $0.last ?? [:]).contains("ONE") } == true, "发给模型的最后一句是他说的")
-        try await first.send(SessionMessage(text: "TWO"), to: id)
-        try await eventually("工具跑着") { if case .tool = first.session(id: id)?.state { true } else { false } }
 
         first.stop()
         let next = try bridge("new")
         defer { stopHostedProcesses(next); next.stop() }
         try await eventually("更新后的 CuePad 认回了它") { next.session(id: id) != nil }
-        try Data().write(to: went)
-        try await eventually("这一轮做完") { fileTexts("assistant", in: file).last == "ECHO TWO" && next.session(id: id)?.state == .settled }
-        #expect(told() == ["old", "new"], "跑到一半就读到新的")
-        try await say("THREE", on: next)
-        #expect(told() == ["old", "new"], "说过就不再说")
-        let requests = pi.model.requests.filter { !$0.tools.isEmpty }
+        try await next.send(SessionMessage(text: "TWO"), to: id)
+        try await eventually("出错") { next.session(id: id)?.state == .error }
+        try await next.retry(id)
+        try await answered("TWO", on: next)
+        #expect(told() == (appends ? ["old", "new"] : ["old"]))
         for (earlier, later) in zip(requests, requests.dropFirst()) { #expect(later.extends(earlier), "前面的变了，缓存全丢：\(later.prompt)") }
+        for request in requests { #expect(!zip(request.messages, request.messages.dropFirst()).contains { $0.role == .user && $1.role == .user }, "连着两条用户消息，要求两边轮着说的端点会拒绝") }
 
+        try await next.send(SessionMessage(text: "THREE"), to: id)
+        try await answered("THREE", on: next)
         try await next.command("/compact", in: id)
-        try await say("FOUR", on: next)
-        #expect(told() == ["new"], "压缩掉了就补一份")
+        try await next.send(SessionMessage(text: "FOUR"), to: id)
+        try await answered("FOUR", on: next)
+        #expect(told() == ["new"], "压缩之后只剩现在这份")
     }
 
     @Test func anOldHostedProcessComesBackOnTheNewExtension() async throws {

@@ -7,7 +7,7 @@ import Testing
 /// 这里用钉住的 Pi 的类型声明与随它装的 TypeScript（`Tests/agents.json` 的 `tools`）做严格类型检查：Pi 改了扩展接口，这一条先红。
 private struct PiTypes {
     private var modules: URL { pinnedPi.bin.deletingLastPathComponent().appending(path: "node_modules") }
-    var packageRoot: URL { modules.appending(path: "@earendil-works/pi-coding-agent") }
+    func types(of package: String) -> URL { modules.appending(path: "@earendil-works/\(package)/dist/index.d.ts") }
     var tsc: URL { modules.appending(path: ".bin/tsc") }
     var nodeTypes: URL { modules.appending(path: "@types") }
 }
@@ -22,7 +22,7 @@ struct ExtensionTypesTests {
             "compilerOptions": [
                 "target": "ES2023", "module": "NodeNext", "strict": true, "noEmit": true, "skipLibCheck": true, "allowImportingTsExtensions": true,
                 "types": ["node"], "typeRoots": [pi.nodeTypes.path],
-                "paths": ["@earendil-works/pi-coding-agent": [pi.packageRoot.appending(path: "dist/index.d.ts").path]],
+                "paths": Dictionary(uniqueKeysWithValues: ["pi-coding-agent", "pi-ai"].map { ("@earendil-works/\($0)", [pi.types(of: $0).path]) }),
             ],
             "files": [bridge.path],
         ]
