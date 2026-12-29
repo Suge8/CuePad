@@ -143,8 +143,12 @@ struct WakeAlertTests {
         func waiting() async throws -> [String] { try await phone.services.store.sessionsAwaitingReply().map(\.sessionID) }
 
         func land() async throws {
-            await mac.services.upload(SessionState.recordID(sessionID: Self.ref), CueProfile.recordID, MacPresence.recordID(host: TestApp.hostID))
-            await phone.services.syncing.syncNow()
+            try await eventually("手机跟上了 Mac") {
+                await self.mac.services.upload(SessionState.recordID(sessionID: Self.ref), CueProfile.recordID, MacPresence.recordID(host: TestApp.hostID))
+                await self.phone.services.syncing.syncNow()
+                let here = try await self.row(), there = try await self.phone.services.store.sessionState(Self.ref)
+                return there.map { ($0.state, $0.stateSince, $0.answeredAt) == (here.state, here.stateSince, here.answeredAt) } == true
+            }
         }
 
         @discardableResult
