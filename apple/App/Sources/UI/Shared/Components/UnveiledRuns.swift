@@ -153,7 +153,7 @@ private struct Veil {
 }
 
 /// 第 `y` 点以上，左右和顶上多留一圈：伸出框外的笔画不裁。`.infinity`：不裁，给无限大的范围系统就不挂裁剪那一层（macOS 27 实测）。
-/// 给刚好盖住的范围的话，看着出来的每条话出完了还各留一层，流得越久越多，画面一动系统就逐层过一遍。
+/// 给刚好盖住的范围的话，看着出来的每条话出完了还各留着一层。
 nonisolated private struct Above: Shape {
     let y: CGFloat
 
