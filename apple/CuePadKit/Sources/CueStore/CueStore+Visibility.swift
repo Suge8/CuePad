@@ -16,9 +16,14 @@ extension CueStore {
   }
 
   static func taskOnBoard(_ alias: String? = nil) -> String {
+    "\(taskKept(alias)) AND \(alias.map { "\($0)." } ?? "")archivedAt IS NULL"
+  }
+
+  /// 没删的任务，收进归档的也在。
+  static func taskKept(_ alias: String? = nil) -> String {
     let c = alias.map { "\($0)." } ?? ""
     return """
-      \(c)todoAt IS NOT NULL AND \(c)deletedAt IS NULL AND \(c)archivedAt IS NULL
+      \(c)todoAt IS NOT NULL AND \(c)deletedAt IS NULL
         AND \(c)projectID NOT IN (SELECT id FROM projects WHERE deletedAt IS NOT NULL)
         AND \(notShadowed(alias))
       """

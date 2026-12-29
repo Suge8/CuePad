@@ -81,8 +81,8 @@ struct ReviewBoardReadTests {
         let task = try await store.createTask("修发言乱序", in: project)
         try await store.setStatus(task.id, .done)
         services.startSessionFeed()
-        try await eventually("看板上是今天做完的") { board.done.map(\.id) == [task.id] && board.earlierCount == 0 }
-        try await eventually("过了零点挪进更早做完的") { board.done.isEmpty && board.earlierCount == 1 }
+        try await eventually("看板上是今天做完的") { board.done.map(\.id) == [task.id] && board.count(.done) == 1 }
+        try await eventually("过了零点挪进更早做完的") { board.done.isEmpty && board.count(.done) == 0 && board.doneDays.past == 1 }
         let earlier = try await TaskBoard.earlierItems(from: store, in: nil)
         #expect(earlier.map(\.id) == [task.id], "展开的列表与个数对不上：\(earlier.map(\.id))")
     }
@@ -99,21 +99,21 @@ struct ReviewBoardReadTests {
         let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: Date()))!
         clock.set(midnight.addingTimeInterval(60))
         NotificationCenter.default.post(name: .NSCalendarDayChanged, object: nil)
-        let flipped = try await within(3) { board.done.isEmpty && board.earlierCount == 1 }
-        #expect(flipped, "换了一天，看板仍把昨天做完的摆在今天：done \(board.done.map(\.id)) 更早 \(board.earlierCount)")
+        let flipped = try await within(3) { board.done.isEmpty && board.doneDays.past == 1 }
+        #expect(flipped, "换了一天，看板仍把昨天做完的摆在今天：done \(board.done.map(\.id)) 更早 \(board.doneDays.past)")
 
         _ = try await store.createProject(name: "别的", color: "#111111")
-        try await eventually("库一有变化就翻过来") { board.done.isEmpty && board.earlierCount == 1 }
+        try await eventually("库一有变化就翻过来") { board.done.isEmpty && board.doneDays.past == 1 }
     }
 
     // MARK: 更早做完的
 
-    /// 更早做完的，看板只数个数、列表另读：置顶的、又打开的、等你的都不算，两边数的是同一批。
-    @Test func 审读_更早做完的个数与展开的行是同一批() async throws {
+    /// 做完的数在它做完那天：置顶的、收进归档的都还算，又打开的不算。列表里置顶的在最前、归档的收走。
+    @Test func 审读_做完的算在那一天_归档了也算_列表里收走() async throws {
         let project = try await store.createProject(name: "圆桌", color: "#000000").id
         clock.set(Date().addingTimeInterval(-2 * 86_400))
         var old: [Card] = []
-        for name in ["一", "二", "三", "四"] {
+        for name in ["一", "二", "三", "四", "五"] {
             let task = try await store.createTask(name, in: project)
             try await store.setStatus(task.id, .done)
             old.append(task)
@@ -121,15 +121,23 @@ struct ReviewBoardReadTests {
         clock.set(Date())
         try await store.setStatus(old[0].id, .todo)
         try await store.updateCard(old[1].id) { $0.isPinned = true }
+        try await store.archive(old[4].id)
         services.startSessionFeed()
         try await eventually("看板读到") { board.todo.contains { $0.id == old[0].id } }
         let earlier = try await TaskBoard.earlierItems(from: store, in: nil)
-        #expect(board.earlierCount == earlier.count && Set(earlier.map(\.id)) == [old[2].id, old[3].id],
-                "个数 \(board.earlierCount)，展开 \(earlier.map(\.task.body))")
+        #expect(Set(earlier.map(\.id)) == [old[2].id, old[3].id], "展开 \(earlier.map(\.task.body))")
+        #expect(board.doneDays.past == 4, "重开的那件不算，其余四件都是那天做完的：\(board.doneDays.past)")
         #expect(board.done.map(\.id) == [old[1].id], "置顶的在做完那一列：\(board.done.map(\.task.body))")
         #expect(board.count(.done) == 0, "两天前做完的置顶着，算成了今天做完的")
         let scoped = try await TaskBoard.earlierItems(from: store, in: project)
-        #expect(board.only(project).earlierCount == scoped.count)
+        #expect(scoped.count == 2 && board.only(project).doneDays.past == 4)
+
+        let today = try await store.createTask("今天的", in: project)
+        try await store.setStatus(today.id, .done)
+        try await store.archive(today.id)
+        try await eventually("归档了，今天仍是一件") { board.count(.done) == 1 && !board.done.contains { $0.id == today.id } }
+        try await store.unarchive(today.id)
+        try await eventually("取回来，回到墙上，仍是一件") { board.count(.done) == 1 && board.done.contains { $0.id == today.id } }
     }
 }
 #endif

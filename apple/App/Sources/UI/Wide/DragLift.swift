@@ -2,38 +2,48 @@
 import SwiftUI
 
 /// 触屏上拖的是谁、何时起止。SwiftUI 在 iOS 只从 27 起报拖的起止（`onDragSessionUpdated`），落点自己只收得到拖进拖出与放下：拖到别处放下或取消时它收不到。
-/// 拖的那一头在系统向它要拖的东西时登记是谁（`carry`，`.draggable` 的内容是拖起那一刻才取的）；起止由 UIKit 的落点接收器报：拖进它算开始，
+/// 拖的是谁挂在拖着的那个东西身上（`provider`）；起止由 UIKit 的落点接收器报：拖进它算开始，
 /// 拖结束时 UIKit 对每个见过这一场的接收器都报一次结束（UIDropInteraction.h 的 `sessionDidEnd`），放在哪、取消都收得到。
 /// 接收器是宽屏的块（`WideColumnController`）与页里落点所在托管视图上的 `DropRelay`。
 enum DragLift {
-    private struct Lifted {
+    private final class Lifted {
         let wide: WideDrag
         let workspace: Workspace
         let also: (Bool) -> Void
+
+        init(wide: WideDrag, workspace: Workspace, also: @escaping (Bool) -> Void) {
+            (self.wide, self.workspace, self.also) = (wide, workspace, also)
+        }
     }
 
-    private static var lifted: Lifted?
-    private static var held: (session: ObjectIdentifier, lifted: Lifted)?
+    private static let lifts = NSMapTable<NSItemProvider, Lifted>.weakToStrongObjects()
+    private static var held: (session: any UIDragSession, lifted: Lifted)?
 
-    /// 原样交回 `payload`：写在 `.draggable(…)` 的括号里，拖起时才执行。
-    static func carry<T>(_ payload: T, as wide: WideDrag, workspace: Workspace, also: @escaping (Bool) -> Void = { _ in }) -> T {
-        lifted = Lifted(wide: wide, workspace: workspace, also: also)
-        return payload
+    /// 拖这一块时交给系统的东西，带着它是谁。不能在系统来取的那一刻记下"正在拖的是它"：SwiftUI 只在第一次拖起时来取（`.draggable` 与 `.onDrag` 都是，iOS 27 实测），
+    /// 之后一直用手上那份，拖了没放成、再拖同一张就没人记，哪里都放不下。
+    static func provider(as wide: WideDrag, workspace: Workspace, also: @escaping (Bool) -> Void = { _ in }) -> NSItemProvider {
+        let provider = NSItemProvider()
+        lifts.setObject(Lifted(wide: wide, workspace: workspace, also: also), forKey: provider)
+        return provider
     }
 
-    /// 只认本 App 拖起、带着 CuePad 自己类型的：选中的字拖过来也是本 App 的一场，不能当成上一次按住登记的那张卡。
+    static func provider(_ payload: some Transferable & Sendable, as wide: WideDrag, workspace: Workspace, also: @escaping (Bool) -> Void = { _ in }) -> NSItemProvider {
+        let provider = provider(as: wide, workspace: workspace, also: also)
+        provider.register(payload)
+        return provider
+    }
+
     static func began(_ session: any UIDropSession) {
-        guard let local = session.localDragSession, held?.session != ObjectIdentifier(local), let lifted,
-              session.hasItemsConforming(toTypeIdentifiers: WideDrop.types.map(\.identifier)) else { return }
+        guard let local = session.localDragSession, held?.session !== local,
+              let lifted = local.items.lazy.compactMap({ lifts.object(forKey: $0.itemProvider) }).first else { return }
         ended()
-        self.lifted = nil
-        held = (ObjectIdentifier(local), lifted)
+        held = (local, lifted)
         lifted.workspace.dragging = lifted.wide
         lifted.also(true)
     }
 
     static func ended(_ session: any UIDropSession) {
-        guard let local = session.localDragSession, held?.session == ObjectIdentifier(local) else { return }
+        guard let local = session.localDragSession, held?.session === local else { return }
         ended()
     }
 
@@ -56,16 +66,16 @@ final class DropRelay: NSObject, UIDropInteractionDelegate {
         }
     }
 
-    /// 从 `anchor` 往上找第一个挂着接收器的视图（SwiftUI 把页里的落点都挂在托管视图上）。SwiftUI 的接收器与落点同一轮建起，晚一圈再找。
+    /// 从 `anchor` 往上找第一个挂着接收器的视图（SwiftUI 把页里的落点都挂在托管视图上）。拖起的那一刻装，落点都已建好；SwiftUI 后来又加过接收器的，挪回最后。
     /// 宽屏主区的块里不装：块自己装（`WideColumnController.installDropTargets`），这里先装上的话 UIKit 问的就看先后，主区的落点时有时无（iPadOS 26 实测）。
     static func install(above anchor: UIView) {
-        Task { @MainActor [weak anchor] in
-            guard let anchor, !sequence(first: anchor as UIResponder, next: \.next).contains(where: { ($0 as? WideColumnController)?.pane == true }),
-                  let host = sequence(first: anchor, next: \.superview).first(where: { $0.interactions.contains { $0 is UIDropInteraction } }),
-                  !host.interactions.contains(where: { ($0 as? UIDropInteraction)?.delegate is DropRelay })
-            else { return }
-            host.addInteraction(Interaction(DropRelay()))
-        }
+        guard !sequence(first: anchor as UIResponder, next: \.next).contains(where: { ($0 as? WideColumnController)?.pane == true }),
+              let host = sequence(first: anchor, next: \.superview).first(where: { $0.interactions.contains { $0 is UIDropInteraction } })
+        else { return }
+        let drops = host.interactions.compactMap { $0 as? UIDropInteraction }
+        guard !(drops.last is Interaction) else { return }
+        drops.filter { $0 is Interaction }.forEach(host.removeInteraction)
+        host.addInteraction(Interaction(DropRelay()))
     }
 
     private func sibling(of ours: UIDropInteraction) -> UIDropInteraction? {
@@ -122,17 +132,17 @@ final class DropRelay: NSObject, UIDropInteractionDelegate {
     }
 }
 
-/// 挂在页里放卡的那一层（`cardDragStage`）后面，替它在托管视图上装 `DropRelay`。
+/// 挂在页里放卡的那一层（`cardDragStage`）后面：拖起时从它往上找托管视图，装 `DropRelay`。
 struct DropRelayAnchor: UIViewRepresentable {
-    func makeUIView(context: Context) -> Anchor { Anchor() }
-    func updateUIView(_ view: Anchor, context: Context) {}
+    let drags: CardDrags
 
-    final class Anchor: UIView {
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            isUserInteractionEnabled = false
-            if window != nil { DropRelay.install(above: self) }
-        }
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        drags.anchor = view
+        return view
     }
+
+    func updateUIView(_ view: UIView, context: Context) {}
 }
 #endif

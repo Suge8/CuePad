@@ -282,7 +282,7 @@ private struct RailTarget: ViewModifier {
             .accessibilityActions { SessionActions(session: item.session, task: item.task) }
             .contentShape(.dragPreview, .rect(cornerRadius: Radius.row))
             #if os(iOS)
-            .draggable(DragLift.carry(DraggedSession(sessionID: item.id), as: wide, workspace: workspace))
+            .onDrag { DragLift.provider(DraggedSession(sessionID: item.id), as: wide, workspace: workspace) }
             #else
             .draggable(DraggedSession(sessionID: item.id))
             .reportsWideDrag(wide)

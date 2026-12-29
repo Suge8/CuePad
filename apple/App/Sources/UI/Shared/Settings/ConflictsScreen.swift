@@ -55,7 +55,7 @@ private struct ConflictPair: View {
 
     private func version(_ version: ConflictVersion) -> some View {
         VStack(alignment: .leading, spacing: Spacing.item) {
-            Text(Dotted(version.label, DateLabel.short(version.card.modifiedAt))).font(Typography.captionBold).foregroundStyle(palette.ink3)
+            Text(Dotted(version.label, DateLabel.short(version.card.edited))).font(Typography.captionBold).foregroundStyle(palette.ink3)
             Text(version.card.handout).font(Typography.secondary).foregroundStyle(palette.ink2)
                 .lineLimit(12).frame(maxWidth: .infinity, alignment: .leading)
             Button(SyncChoices.keep) { choices.keep(version.keep, of: conflict, services) }

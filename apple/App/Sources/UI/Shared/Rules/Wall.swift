@@ -15,7 +15,7 @@ nonisolated struct WallTile: Identifiable, Equatable, Sendable {
         entry = CardEntry(card)
         papers = peek?.recent.map(CardEntry.init) ?? []
         count = peek?.count ?? 0
-        movedAt = max(card.modifiedAt, peek?.recent.first?.modifiedAt ?? .distantPast)
+        movedAt = max(card.edited, peek?.recent.first?.edited ?? .distantPast)
     }
 
     var id: UUID { entry.id }

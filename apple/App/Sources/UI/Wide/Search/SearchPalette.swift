@@ -260,7 +260,7 @@ struct SearchPalette: View {
             Spacer()
             Group {
                 if let folder = workspace.catalog?.folders.holding(card) { FolderMark(folder: folder) }
-                Text(DateLabel.short(card.modifiedAt))
+                Text(DateLabel.short(card.edited))
             }
             .font(Typography.meta).foregroundStyle(palette.ink2)
         }
@@ -309,7 +309,7 @@ struct SearchPalette: View {
             let project = workspace.catalog?.project(card.projectID)
             VStack(alignment: .leading, spacing: Spacing.group) {
                 Text(text.label).font(Typography.previewTitle).foregroundStyle(palette.ink)
-                Text(Dotted(project?.shownName, workspace.catalog?.folders.holding(card)?.name, DateLabel.short(card.modifiedAt))).font(Typography.meta).foregroundStyle(palette.ink3)
+                Text(Dotted(project?.shownName, workspace.catalog?.folders.holding(card)?.name, DateLabel.short(card.edited))).font(Typography.meta).foregroundStyle(palette.ink3)
                 if card.isTask, let facts = Self.taskFacts(parent: data.parents[card.id], subtasks: data.subtasks[card.id]) {
                     Text(facts).font(Typography.meta).foregroundStyle(palette.ink2)
                 }

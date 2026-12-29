@@ -67,14 +67,16 @@ struct FolderPage: View {
 /// 从一叠散开到各自的位置：散到几成。只挪不缩放，缩放时字每帧重新栅格化。
 nonisolated struct Dealing: Equatable {
     let from: CGPoint
+    /// `from` 是哪个坐标系里的，没有就是全局。
+    var space: String?
     var spread: CGFloat
 }
 
 extension View {
-    func dealt(_ dealing: Dealing?) -> some View {
+    nonisolated func dealt(_ dealing: Dealing?) -> some View {
         visualEffect { effect, proxy in
             guard let dealing else { return effect.offset(.zero) }
-            let frame = proxy.frame(in: .global), away = 1 - dealing.spread
+            let frame = dealing.space.map { proxy.frame(in: .named($0)) } ?? proxy.frame(in: .global), away = 1 - dealing.spread
             return effect.offset(CGSize(width: (dealing.from.x - frame.midX) * away, height: (dealing.from.y - frame.midY) * away))
         }
     }

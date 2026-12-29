@@ -79,6 +79,8 @@ enum Schema {
     ALTER TABLE cards ADD COLUMN folderAt INTEGER;
     ALTER TABLE cards ADD COLUMN folderID TEXT;
     """,
+    // 122：灵感的正文最后改动的时刻（`editedAt`，`CueStore.editedAt`），项目的先后照它
+    "ALTER TABLE cards ADD COLUMN editedAt INTEGER; DROP INDEX cards_projectID_progress;\n" + cardProgressIndex,
   ]
 
   static let syncRecordsTable = """

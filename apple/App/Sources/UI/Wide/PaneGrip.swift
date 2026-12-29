@@ -24,16 +24,11 @@ struct PaneGrip {
 
     private var lift: Lift? {
         guard let column = drag?.column else { return nil }
-        return { [workspace, title, palette, pane = drag?.pane] scale in
+        return { [workspace, title, palette] scale in
             do {
                 let chip = ImageRenderer(content: PaneChip(title: title, palette: palette))
                 chip.scale = scale
-                let data = try JSONEncoder().encode(column)
-                #if os(iOS)
-                return (DragLift.carry(data, as: pane.map { .pane($0) } ?? .unknown, workspace: workspace), chip)
-                #else
-                return (data, chip)
-                #endif
+                return (try JSONEncoder().encode(column), chip)
             } catch {
                 workspace.fail(error)
                 return nil
@@ -68,11 +63,13 @@ extension PaneGrip: UIViewRepresentable {
 
     func updateUIView(_ view: PaneGripView, context: Context) {
         view.lift = lift
+        view.provider = { [workspace, pane = drag?.pane] in DragLift.provider(as: pane.map { .pane($0) } ?? .unknown, workspace: workspace) }
     }
 }
 
 final class PaneGripView: UIView, UIDragInteractionDelegate {
     var lift: PaneGrip.Lift?
+    var provider: (() -> NSItemProvider)?
 
     init() {
         super.init(frame: .zero)
@@ -82,8 +79,7 @@ final class PaneGripView: UIView, UIDragInteractionDelegate {
     required init?(coder: NSCoder) { nil }
 
     func dragInteraction(_ interaction: UIDragInteraction, itemsForBeginning session: any UIDragSession) -> [UIDragItem] {
-        guard let lifted = lift?(traitCollection.displayScale) else { return [] }
-        let provider = NSItemProvider()
+        guard let lifted = lift?(traitCollection.displayScale), let provider = provider?() else { return [] }
         provider.registerDataRepresentation(forTypeIdentifier: DraggedColumn.type.identifier, visibility: .all) { [data = lifted.data] completion in
             completion(data, nil)
             return nil

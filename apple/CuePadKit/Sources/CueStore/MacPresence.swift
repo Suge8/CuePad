@@ -43,14 +43,13 @@ extension CueStore {
 
   public nonisolated func launchMac(
     host: String, bootID: String? = SystemBoot.id, running: @Sendable (SessionProcess) -> Bool
-  ) throws -> [String: (state: WorkState, times: SessionTimes)] {
+  ) throws {
     let now = timing.now()
-    return try queue!.sync {
+    try queue!.sync {
       try assumeIsolated { store in
-        let open = try store.reconcileSessionStates(host: host, bootID: bootID, running: running, at: now)
+        try store.reconcileSessionStates(host: host, bootID: bootID, running: running, at: now)
         try store.write { try store.settleHostedSessions() }
         try store.recordMacPresence(host: host, bootID: bootID) { true }
-        return open
       }
     }
   }

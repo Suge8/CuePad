@@ -37,6 +37,7 @@ DEFINE SCHEMA
         sessionBindingRevision STRING,
         folderAt               INT64,
         folderID               STRING,
+        editedAt               INT64,
         cueFollows             INT64,
         isFavorite             INT64,
         numbering              STRING,

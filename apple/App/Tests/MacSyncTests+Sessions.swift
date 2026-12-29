@@ -178,7 +178,7 @@ extension MacSyncTests {
         try await eventually("桥上以新扩展接回") { services.bridge.session(sessionID: "s1").map { $0.state == .settled && !$0.upgrading } == true }
         let live = try #require(services.bridge.session(sessionID: "s1"))
         let stored = try await eventually(store, { try $0.allSessionStates().first }, until: {
-            $0?.state == .known(.settled) && abs(($0?.stateSince ?? .distantPast).timeIntervalSince(live.stateSince)) < 0.001
+            $0?.state == .known(.settled) && abs(($0?.stateSince ?? .distantPast).timeIntervalSince(live.snapshot(title: "", projectID: nil).times.stateSince)) < 0.001
         })
         #expect(try await store.macOnline(TestApp.hostID))
         #expect(stored?.runtimeState == .known(.settled))

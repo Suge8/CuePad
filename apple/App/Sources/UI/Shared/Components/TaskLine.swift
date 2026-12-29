@@ -1,6 +1,11 @@
 import CueStore
 import SwiftUI
 
+extension Workspace {
+    /// 列表里这一行叫什么：没起名的用它会话的标题。
+    func shownTitle(of task: Card) -> String { task.name(session: agentLinks.items[task.id]?.sessionTitle(at: services.speech)).title }
+}
+
 /// 一行只说一遍状态：进行中是静止开口弧，子任务做到哪是圈的分段（所以不写"1/4"），会话在做什么是那个会动的状态标；不写分组标题、不写状态词胶囊。要你管的（`BoardPulse`）才写状态词，它占时间那一格的位置。
 /// 旁注的位置：iPhone 与任务气泡里在行尾（窄，行尾就在眼前）；iPad 宽栏与 Mac 的列表紧跟标题（放在行尾时宽窗口里离标题太远，一眼看不到）。
 /// 手机长按直接拖动（`TaskOutline`），不挂长按菜单：系统长按菜单弹出后，把预览往下拉是收起菜单、拖不起来，往下面的组或项目段拖就做不到。菜单那几项在左滑里。
@@ -22,13 +27,11 @@ struct TaskLine: View {
         let next = workspace.next(for: task, in: agents, steps: subtasks)
         let done = task.status == .done
         framed(line(next: next, done: done))
-            .taskSpoken(task, title: title, subtasks: subtasks, next: next, aside: task.isPinned ? String(localized: "已置顶") : nil, open: open) { start(next) }
+            .taskSpoken(task, title: workspace.shownTitle(of: task), subtasks: subtasks, next: next, aside: task.isPinned ? String(localized: "已置顶") : nil, open: open) { start(next) }
     }
 
-    private var title: String { task.name(session: agents.items[task.id]?.sessionTitle(at: workspace.services.speech)).title }
-
     private func line(next: TaskNext?, done: Bool) -> some View {
-        let name = Text(title.textGlyphs)
+        let name = Text(workspace.shownTitle(of: task).textGlyphs)
         let title = (task.isPinned ? Text("\(Text(Image(.pin)).foregroundStyle(palette.ink3)) \(name)") : name).foregroundStyle(titleInk)
             .font(step ? TaskMetrics.stepFont : TaskMetrics.lineFont)
             .lineLimit(titleLines)
