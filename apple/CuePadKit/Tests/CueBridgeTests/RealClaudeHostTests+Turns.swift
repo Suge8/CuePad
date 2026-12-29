@@ -56,26 +56,26 @@ extension RealClaudeHostTests {
 
     /// 模型地址是不转 auto 安全检查的网关（这里的假模型就是）：头一回被拒就换成逐条问，被拒的那一步重做时经 CuePad 问，批准了命令跑成。
     /// 补给模型的那句话不显示在对话里，被拒到重做之间会话不歇下（不报做完）。
-    @Test func aGatewayWithoutAutoModesCheckAsksEachStepInstead() async throws {
+    /// 写文件的与只读、但带 shell 写法的，它拒的说法不一样；在工作目录里 touch 算改文件，auto 不经安全检查就放行。
+    @Test(arguments: [#"python3 -c "open('gateway.txt', 'w'); print('RAN')""#, "echo RAN-$HOME"])
+    func aGatewayWithoutAutoModesCheckAsksEachStepInstead(_ command: String) async throws {
         try await ClaudeTestbed.run { testbed in
             try testbed.startConnected()
             let id = try await testbed.runtime.open(in: testbed.work, launchToken: "t", name: nil, model: nil, thinking: nil)
             let touched = testbed.work.appending(path: "gateway.txt")
-            // 在工作目录里 touch 算改文件，auto 不经安全检查就放行；python3 写文件要检查
-            let command = #"python3 -c "open('\#(touched.path)', 'w')""#
-            let touch = FakeReply.call("Bash", ["command": command, "description": "touch"])
-            testbed.on("GATEWAY") { $0.step == 0 ? touch : .say(FileManager.default.fileExists(atPath: touched.path) ? "DONE" : "REFUSED") }
+            let run = FakeReply.call("Bash", ["command": command, "description": "run"])
+            testbed.on("GATEWAY") { $0.step == 0 ? run : .say($0.results.last?.contains("RAN") == true ? "DONE" : "REFUSED") }
 
             let log = ChangeLog(testbed.bridge)
-            try await testbed.bridge.send(SessionMessage(text: "GATEWAY touch it"), to: id)
+            try await testbed.bridge.send(SessionMessage(text: "GATEWAY run it"), to: id)
             try await eventually("被拒后换成逐条问，重做那一步时问你") { testbed.bridge.session(id: id)?.question != nil }
             let permission = try #require(testbed.bridge.session(id: id)?.question)
-            #expect(permission.text.contains(touched.path), "\(permission.text)")
+            #expect(permission.text.contains("RAN"), "\(permission.text)")
             #expect(!FileManager.default.fileExists(atPath: touched.path), "没答之前不跑")
             try await testbed.bridge.answer(.confirmed(true), to: try #require(permission.promptID), in: id)
 
             // 等事件流里收到歇下（下面数的是它），不等桥上的快照：快照先变，记事件的那一路在负载高时晚到
-            try await eventually("命令跑成、这一轮做完") { FileManager.default.fileExists(atPath: touched.path) && log.states.last == .settled }
+            try await eventually("这一轮做完") { log.states.last == .settled }
             try await testbed.waitForDraftLanded(id)
             let said = try testbed.transcript(testbed.bridge.session(id: id)?.sessionFile).messages
             #expect(said.last?.text == "DONE", "\(said.map(\.text))")

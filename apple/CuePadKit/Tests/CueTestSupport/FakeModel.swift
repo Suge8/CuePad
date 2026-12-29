@@ -19,7 +19,7 @@ public final class FakeModel: Sendable {
   private let queue = DispatchQueue(label: "fake-model")
   private struct State {
     var rules: [Rule] = []
-    var replay: (refused: String, marker: String)?
+    var replay: (refused: [String], marker: String)?
     var requests: [FakeRequest] = []
     var open: [ObjectIdentifier: NWConnection] = [:]
   }
@@ -90,7 +90,7 @@ public final class FakeModel: Sendable {
 
   /// 宿主拒了几步、再补一句话（`marker`）叫模型重做（如 Claude Code 托管会话换成逐条问）：补的话到了之后，模型把被拒的每一步照原样再调一次
   /// （`FakeRequest.unretried`），之后照没被拒过数步（`FakeRequest.replayed`），先于用例的规则认。补的话可能单独一条，也可能并进还在跑的这一轮的提醒里，所以只看整个请求带没带它。
-  public func replays(refused: String, marker: String) {
+  public func replays(refused: String..., marker: String) {
     state.withLock { $0.replay = (refused, marker) }
   }
 

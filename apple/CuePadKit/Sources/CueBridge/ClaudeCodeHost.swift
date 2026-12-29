@@ -10,7 +10,7 @@ import OSLog
 /// 不用 `priority: "now"`：前台工具跑着时它不中止，等工具跑完并进这一轮（实测 2.1.299，各权限模式）。
 /// 大脑（不挂桥）与其余控制请求一律回错误，免得这一轮卡住。
 /// 托管会话的权限模式是 auto（同终端里 Claude Code 的内置默认），所以不另设模式开关：用户的 allow / deny / ask 规则照旧生效。
-/// auto 的安全检查在这个会话里不跑（网关不转它，`ClaudeCodeRuntime.autoModeUnchecked`）时，头一回被拒就换成逐条问（`askEachStep`）。
+/// auto 的安全检查在这个会话里不跑（网关不转它，`ClaudeCodeRuntime.refusedUnchecked`）时，头一回被拒就换成逐条问（`askEachStep`）。
 /// 结束、空闲满时限、让出（桥决定）都经 `end` 下桥、收进程（`HostedProcesses`），后两者不算结束。
 @MainActor
 final class ClaudeHostedSession: SessionLink {
@@ -260,7 +260,7 @@ final class ClaudeHostedSession: SessionLink {
         case "status":
             if ClaudeStream.requestsModel(message) { emit(.turnStarted) }
             turns.facts.compact(message["status"]?.string == "compacting")
-        case "permission_denied" where message["decision_reason_code"]?.string == ClaudeCodeRuntime.autoModeUnchecked:
+        case "permission_denied" where ClaudeCodeRuntime.refusedUnchecked(message):
             askEachStep(at: now)
         case "session_title_changed":
             if let title = message["title"]?.string, let id { bridge?.update(id) { $0.name = title } }
