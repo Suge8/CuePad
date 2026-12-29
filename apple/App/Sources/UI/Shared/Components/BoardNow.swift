@@ -18,7 +18,7 @@ struct BoardNow: View {
                 } else {
                     let line = Text(sentence).frame(maxWidth: .infinity, alignment: .leading)
                     let ink = pulse.tier == .resting ? palette.ink3 : leads ? palette.ink : palette.ink2
-                    if Motion.loops, pulse.isRunning, said != nil {
+                    if Motion.loops, pulse.isRunning, !pulse.speaks {
                         // 墨与光一起从字形里透出来：光盖在画好的字上时，字边叠两遍，流到哪哪就粗一圈，看着像抖
                         line.hidden().overlay { ZStack { ink; LoopLayer(kind: .glide, color: palette.glide) }.mask { line }.allowsHitTesting(false) }
                     } else {
@@ -40,9 +40,10 @@ struct BoardNow: View {
 
     private var shows: Shows { pulse.handoff != nil ? .handoff : .sentence(sentence) }
 
-    /// 在跑时图标与卡沿的流光已经说了在跑，只写做到哪了。
+    /// 在跑时图标与卡沿的流光已经说了在跑，只写做到哪了；还没说到做到哪的写此刻的状态，同一种字：粗体带色只给要他留意的，平常的状态不比一句真进展抢眼。
     private var sentence: AttributedString {
-        guard let shown = pulse.shown, !shown.isOffline, pulse.speaks || !pulse.isRunning || said == nil else { return AttributedString(said ?? "") }
+        guard let shown = pulse.shown, !shown.isOffline else { return AttributedString(said ?? "") }
+        if !pulse.speaks, pulse.isRunning || said == nil { return AttributedString(said ?? shown.label) }
         return shown.sentence(said, tint: pulse.tint(palette), bold: bold)
     }
 }
@@ -60,8 +61,6 @@ extension SessionShown {
 /// 此刻的状态字
 struct BoardWord: View {
     let pulse: BoardPulse
-    /// 挨着名字的：常规字重，平时的不带色，不抢名字
-    var beside = false
     var alignment = Alignment.leadingFirstTextBaseline
     @Environment(\.palette) private var palette
 
@@ -72,7 +71,7 @@ struct BoardWord: View {
     var body: some View {
         TurnCell(shows: shows, alignment: alignment) {
             if let shown = pulse.shown {
-                Text(shown.label).emphasis(beside ? nil : .bold).foregroundStyle(beside && !pulse.speaks ? palette.ink3 : pulse.tint(palette))
+                Text(shown.label).emphasis(.bold).foregroundStyle(pulse.tint(palette))
             }
         }
     }
