@@ -5,6 +5,8 @@ struct NoticeSlot: View {
     enum Place { case head, rail }
 
     let place: Place
+    var maxWidth: CGFloat?
+    var margin: (Workspace.Notice) -> CGFloat = { _ in 0 }
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
@@ -12,6 +14,8 @@ struct NoticeSlot: View {
         ZStack {
             if let notice {
                 NoticeCapsule(notice: notice)
+                    .frame(maxWidth: maxWidth)
+                    .padding(.horizontal, margin(notice))
                     .transition(Motion.surface(from: place == .rail ? .bottom : .top))
             }
         }
@@ -21,6 +25,8 @@ struct NoticeSlot: View {
 }
 
 /// 一条提示：左边的图形说是哪一类事，中间一句话，右边至多一样——点整条过去的箭头，或做一件事的钮。宽随字走，放不下就换行、胶囊长高。
+/// 会话的那种是一张矮卡，同侧栏里等你的卡（`RailWaitCard`）一家：哪家 Agent、哪件任务、它说的那一句，状态只由颜色说；永远两行，铺满给它的宽。
+/// 名字、「新回复」与正文拼成一句粗体的那版折成四行，被说“又有标题又有字”“有点混乱”。
 struct NoticeCapsule: View {
     private enum Part { case link, action }
 
@@ -35,6 +41,7 @@ struct NoticeCapsule: View {
     @Namespace private var undo
 
     private static let height = ControlSize.regular.height
+    private var radius: CGFloat { notice.alert == nil ? Self.height / 2 : Radius.field }
     private var held: Bool { hovering || focus != nil || voiceOver || DebugHooks.noticeHeld }
 
     var body: some View {
@@ -42,11 +49,9 @@ struct NoticeCapsule: View {
             message
             if let action = notice.action { button(action) }
         }
-        .font(Typography.secondary).emphasis(.bold)
-        .lineLimit(4)
         .frame(minHeight: Self.height)
         .fixedSize(horizontal: false, vertical: true)
-        .glass(in: .rect(cornerRadius: Self.height / 2), interactive: notice.link != nil)
+        .glass(in: .rect(cornerRadius: radius), interactive: notice.link != nil, depth: notice.alert == nil ? nil : .thick)
         .elevation(.panel)
         .onHover { hovering = $0 }
         #if os(macOS)
@@ -76,27 +81,55 @@ struct NoticeCapsule: View {
 
     /// 没有去处时不是按钮：停用的按钮整块压淡，字只剩一半深，键盘也不该停在点了没反应的东西上。
     @ViewBuilder private var message: some View {
-        let label = HStack(spacing: Spacing.glyph) {
+        let label = Group { if let alert = notice.alert { card(alert) } else { line } }
+        if let link = notice.link {
+            Button { workspace.go(to: link) } label: { label.pressFace(.rect(cornerRadius: radius)) }
+                .buttonStyle(PressStyle())
+                .focused($focus, equals: .link)
+                .accessibilityLabel(notice.text.spoken)
+        } else {
+            label.contentShape(.rect).onTapGesture { workspace.notice = nil }
+        }
+    }
+
+    private var line: some View {
+        HStack(spacing: Spacing.glyph) {
             Label {
                 ZStack(alignment: .leading) { Text(unwidowed: notice.text).id(notice.id).transition(.handOff) }
             } icon: {
-                ZStack { NoticeMark(tone: notice.tone, undo: undo).id(notice.id) }
-                    .scaleEffect(landed || Motion.reduced ? 1 : 0.6).opacity(landed ? 1 : 0)
+                mark
             }
             if notice.link != nil { Chevron(.forward).foregroundStyle(palette.ink3) }
         }
+        .font(Typography.secondary).emphasis(.bold)
+        .lineLimit(4)
         .multilineTextAlignment(.leading)
         .foregroundStyle(palette.ink)
         .padding(.leading, ControlSize.regular.padding)
         .padding(.trailing, notice.action == nil ? ControlSize.regular.padding : Spacing.item)
         .padding(.vertical, ControlSize.regular.verticalPadding)
-        if let link = notice.link {
-            Button { workspace.go(to: link) } label: { label.pressFace(.rect(cornerRadius: Self.height / 2)) }
-                .buttonStyle(PressStyle())
-                .focused($focus, equals: .link)
-        } else {
-            label.contentShape(.rect).onTapGesture { workspace.notice = nil }
+    }
+
+    private func card(_ alert: SessionAlert) -> some View {
+        HStack(spacing: Spacing.group) {
+            mark
+            ZStack(alignment: .leading) {
+                VStack(alignment: .leading, spacing: Spacing.hair) {
+                    Text(verbatim: alert.name.title).font(Typography.meta).foregroundStyle(palette.ink3)
+                    Text(verbatim: alert.body ?? alert.shown.label).font(Typography.secondary).foregroundStyle(palette.ink)
+                }
+                .lineLimit(1)
+                .id(notice.id).transition(.handOff)
+            }
         }
+        .padding(.horizontal, Spacing.block + Spacing.tight).padding(.vertical, Spacing.block)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .waves(alert.shown, of: alert.session, radius: Radius.field, depth: RailWaitCard.waves, surges: true)
+    }
+
+    private var mark: some View {
+        ZStack { NoticeMark(tone: notice.tone, undo: undo).id(notice.id) }
+            .scaleEffect(landed || Motion.reduced ? 1 : 0.6).opacity(landed ? 1 : 0)
     }
 
     /// 圆钮上下与右边离胶囊的边一样远。
@@ -126,7 +159,7 @@ private struct NoticeMark: View {
 
     var body: some View {
         switch tone {
-        case .session(let status): StateSign(shown: SessionShown(status: status)).transition(.handOff)
+        case .session(let alert): AgentGrain(agent: alert.agent, shown: alert.shown, side: Glyph.largeSize).transition(.handOff)
         case .done: mark(.done, palette.replied)
         case .plain(.undo): Image(.undo).undoArrow(in: undo).transition(Motion.spatial(.rollsBack)).readerHidden(true)
         case .plain(let icon): mark(icon, palette.ink)

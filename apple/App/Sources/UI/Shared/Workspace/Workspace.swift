@@ -19,6 +19,7 @@ final class Workspace {
         var isError: Bool { tone == .failure }
         var takesHits: Bool { next != nil || isError }
         var link: Route? { if case .go(let route) = next { route } else { nil } }
+        var alert: SessionAlert? { if case .session(let alert) = tone { alert } else { nil } }
         var action: NoticeAction? { if case .act(let action) = next { action } else { nil } }
 
         /// 一条提示至多一个去处：点整条过去，或者点行尾的钮做一件事。
@@ -39,7 +40,7 @@ final class Workspace {
             /// 等他处理
             case needsYou(Icon)
             case failure
-            case session(SessionShown.Status)
+            case session(SessionAlert)
             case pick
         }
     }

@@ -168,7 +168,7 @@ struct RailWaitCard: View, Equatable {
 
     /// 底下给浪留的空，与浪自己多高
     private static let shore: CGFloat = 2
-    private static let waves: CGFloat = 58
+    static let waves: CGFloat = 58
 
     /// 卡上写的字与底下的浪，不带纸与点按：卡收成一行落下去的那一份（`RailTrips`）画的也是它。
     struct Face: View {

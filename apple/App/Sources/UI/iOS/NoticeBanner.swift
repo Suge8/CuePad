@@ -15,12 +15,10 @@ struct NoticeBanner: View {
     }
 
     var body: some View {
-        NoticeSlot(place: .head)
+        NoticeSlot(place: .head, maxWidth: Self.maxWidth) { $0.alert == nil ? Self.sideClearance : Spacing.item }
             .dynamicTypeSize(...FloatingHeaderLayout.largestType)
-            .frame(maxWidth: Self.maxWidth)
             .padding(.top, (row - FloatingHeaderLayout.height) / 2)
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, Self.sideClearance)
             .containerCornerOffset(.horizontal, sizeToFit: true)
             .sensoryFeedback(trigger: workspace.notice?.id) { _, _ in
                 guard let notice = workspace.notice, !notice.quiet else { return nil }
@@ -28,7 +26,7 @@ struct NoticeBanner: View {
             }
             .onChange(of: workspace.services.sessionAlert) { _, alert in
                 guard !DebugHooks.settingScene, let alert, workspace.showsAlert(about: alert.session) else { return }
-                workspace.say(alert.text, tone: .session(alert.status), next: .go(.session(alert.session)), sound: alert.fresh ? Sound(alert.kind.tone) : nil, quiet: true)
+                workspace.say(alert.spoken, tone: .session(alert), next: .go(.session(alert.session)), sound: alert.fresh ? Sound(alert.kind.tone) : nil, quiet: true)
                 if alert.fresh, let feel = alert.change.mark.feel { workspace.services.stage.feel(feel) }
             }
             .background { PhoneVoiceEndings() }
