@@ -120,6 +120,8 @@ def page(path, status, platform, directories):
     print(f"通过 {counts['Passed'] + counts['Expected Failure']}  失败 {len(red)}  跳过 {counts['Skipped']}（带参数的一个参数算一条）")
     if red:
         print("红的：", *listing(red), "只重跑这几条：apple/scripts/xc.sh " + shlex.join(rerun(red, platform)), sep="\n")
+        if "GITHUB_ACTIONS" in os.environ:  # 记成这一段的错误标注，red_cases.sh 读它
+            print("::error::" + "\n".join(listing(red)).replace("%", "%25").replace("\n", "%0A"))
     elif status:
         crash = re.search(r"(?:\S+:\d+: )?Fatal error: .*", log)
         print(f"测试宿主崩了：{crash[0]}" if crash else "用例都过了但命令失败：看上面的错误输出（编译、超时、测试宿主崩溃）")

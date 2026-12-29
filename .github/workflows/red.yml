@@ -10,6 +10,7 @@ on:
 
 permissions:
   actions: read
+  checks: read
   contents: read
   issues: write
 
@@ -31,6 +32,6 @@ jobs:
           URL: ${{ github.event.workflow_run.html_url }}
         run: |
           jobs="$(gh run view "$RUN" --attempt "$ATTEMPT" --json jobs --jq '[.jobs[] | select(.conclusion == "failure") | .name] | join("、")')"
-          cases="$(apple/scripts/red_cases.sh "$RUN" "$ATTEMPT" | sed 's/^[[:space:]]*/- /')"
-          printf '主干 %s 第 %s 遍红（%s）：%s\n\n%s\n\n%s\n' "${SHA:0:9}" "$ATTEMPT" "$jobs" "$TITLE" "${cases:-没列出用例，看 run 日志}" "$URL" > body.md
+          cases="$(apple/scripts/red_cases.sh "$RUN" "$ATTEMPT" | sed 's/^/    /')"
+          printf '主干 %s 第 %s 遍红（%s）：%s\n\n%s\n\n%s\n' "${SHA:0:9}" "$ATTEMPT" "$jobs" "$TITLE" "${cases:-没列出原因，看 run 日志}" "$URL" > body.md
           gh issue comment 187 --repo "$GITHUB_REPOSITORY" --body-file body.md
