@@ -8,11 +8,6 @@ nonisolated struct BoardPulse: Equatable {
         static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
     }
 
-    enum Word: Equatable {
-        case state(SessionShown)
-        case context(ContextMeter)
-    }
-
     var shown: SessionShown?
     var session: SessionState?
     var handoff: CueHandoff?
@@ -23,37 +18,33 @@ nonisolated struct BoardPulse: Equatable {
         self.handoff = handoff
     }
 
-    var fullContext: ContextMeter? {
-        session?.context.flatMap(ContextMeter.init).flatMap { $0.level == .critical ? $0 : nil }
+    /// 上下文快满、又没有更要紧的状态要写
+    @MainActor var fullContext: ContextMeter? {
+        speaks ? nil : session?.context.flatMap(ContextMeter.init).flatMap { $0.level == .critical ? $0 : nil }
     }
 
-    @MainActor var word: Word? {
-        if let shown, shown.speaksOnTask { return .state(shown) }
-        return fullContext.map(Word.context)
-    }
+    @MainActor var word: SessionShown? { shown.flatMap { $0.speaksOnTask ? $0 : nil } }
 
     @MainActor var speaks: Bool { word != nil }
 
     var isRunning: Bool { shown?.isRunning ?? false }
 
+    @MainActor private var needsYou: Bool { speaks || fullContext != nil }
+
     @MainActor var tier: Tier {
-        if speaks { return .needsYou }
+        if needsYou { return .needsYou }
         return isRunning ? .running : .resting
     }
 
     @MainActor var steadyTier: Tier {
-        if speaks { return .needsYou }
+        if needsYou { return .needsYou }
         guard let shown else { return .resting }
         if case .ended = shown.status { return .resting }
         return .running
     }
 
     @MainActor func tint(_ palette: Palette) -> Color {
-        switch word {
-        case .state(let shown): shown.labelTint(palette)
-        case .context: palette.failure
-        case nil: isRunning ? palette.signature : palette.ink3
-        }
+        word?.labelTint(palette) ?? (isRunning ? palette.signature : palette.ink3)
     }
 }
 

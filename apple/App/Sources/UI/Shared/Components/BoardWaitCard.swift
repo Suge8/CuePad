@@ -166,7 +166,7 @@ private struct BoardWaitAsk: View {
     private static let lines = 3
 }
 
-/// 这件任务别的步骤还在跑：一行小字，步骤名在前，行尾是它此刻的状态（同进行中卡上的状态字）；窄得放不下时状态落到下一行。
+/// 这件任务别的步骤还在跑：一行小字，步骤名在前，行尾是它此刻的状态（同进行中卡上的状态字），上下文快满时换成读数；放不下时省略步骤名。
 /// 没有自己的步骤名时不把任务名再写一遍，写它做到哪了（`BoardNow`）。
 private struct BoardWaitAside: View {
     let agent: SessionListItem
@@ -175,22 +175,21 @@ private struct BoardWaitAside: View {
 
     var body: some View {
         let pulse = workspace.shownPulse(of: agent)
-        Group {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
             if let step = agent.name(at: workspace.services.speech).step {
-                let name = Text(verbatim: step).foregroundStyle(palette.ink2), word = BoardWord(pulse: pulse, alignment: .trailingFirstTextBaseline).fixedSize()
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
                     if let shown = pulse.shown { AgentGrain(agent: agent.state.agent, shown: shown, side: 13) }
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .firstTextBaseline, spacing: 0) { name; Spacer(minLength: Spacing.item); word }
-                        VStack(alignment: .leading, spacing: Spacing.hair) { name; word }
-                    }
+                    Text(verbatim: step).foregroundStyle(palette.ink2)
+                    Spacer(minLength: Spacing.tight)
+                    if pulse.fullContext == nil { BoardWord(pulse: pulse, alignment: .trailingFirstTextBaseline).fixedSize() }
                 }
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
                     if let shown = pulse.shown { AgentGrain(agent: agent.state.agent, shown: shown, side: 13) }
-                    BoardNow(pulse: pulse, said: SessionProgress.said(of: agent.state))
+                    BoardNow(pulse: pulse, said: SessionProgress.said(of: agent.state), lines: 1)
                 }
             }
+            BoardMeter(meter: pulse.fullContext, gap: .leading)
         }
         .font(TaskMetrics.caption)
         .lineLimit(1)

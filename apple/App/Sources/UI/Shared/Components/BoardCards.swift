@@ -66,7 +66,8 @@ struct BoardProjectTag: View {
             ProjectGlyph(project: project, size: TaskMetrics.cardGlyph).padding(.horizontal, -ProjectGlyph.margin / 2).frame(width: under)
             Text(project.shownName).font(TaskMetrics.caption).foregroundStyle(palette.ink3).lineLimit(1).fact()
         }
-        .frame(maxWidth: BoardCardMetrics.tagMax, alignment: .leading)
+        // `BoardFoot` 放不下时给零宽：收到底、不画，不压住旁边的读数
+        .frame(minWidth: 0, maxWidth: BoardCardMetrics.tagMax, alignment: .leading).clipped()
         .help(project.shownName)
         #if os(macOS)
         .onHover { workspace.hoverProject(project.id, $0) }
