@@ -56,7 +56,7 @@ enum GrokHistory {
         release(meta?["promptId"]?.string ?? update["prompt_id"]?.string, into: &cp, transcript: &transcript)
         switch kind {
         case "agent_message_chunk":
-            if let text = update["content"]?["text"]?.string { cp.spoke(text, entry) }
+            if let text = update["content"]?["text"]?.string { cp.spoke(text, entry, into: &transcript) }
         case "tool_call":
             guard let id = update["toolCallId"]?.string else { return }
             let (name, input) = GrokDialect().step(update)

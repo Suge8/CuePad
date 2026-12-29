@@ -34,12 +34,13 @@ public struct HistoryUpdate: Sendable {
     public var checkpoint: HistoryCheckpoint
     public var history: SessionHistory
     public var messages: [ChatMessage]
+    public var works: [PreviewItem]
     /// `messages` 是从头读出的整段；不是的只有从检查点接着读出的几句
     public var whole: Bool
     public var renamed: Bool
     public var sessionID: String { history.sessionID ?? agent.facts.sessionFiles?.sessionID(of: file) ?? file.deletingPathExtension().lastPathComponent }
     public var recap: Recap { checkpoint.projectedRecap }
-    public var transcript: SessionTranscript { SessionTranscript(sessionID: sessionID, messages: messages, recap: recap) }
+    public var transcript: SessionTranscript { SessionTranscript(sessionID: sessionID, messages: messages, works: works, recap: recap) }
     public var bytesRead: Int
 }
 
@@ -69,6 +70,8 @@ public enum History {
     ///
     /// 你的消息里的图片当场存进 `files`（按内容哈希，已有的不重写），对话里只留 `![](cuepad://file/<键>)`：会话文件是图片唯一的来源，
     /// 终端里贴的图片附件目录里原本没有。不是图片的块跳过；存不下（磁盘错误）时抛错，不留一条缺图的消息。
+    ///
+    /// Agent 说的话里写到的文件也当场存一份，中途说的一样（`AttachmentFiles.works`）。
     ///
     /// `transcript` 为 false 时不要对话（7 天外的会话）：照样逐行读出检查点，丢掉对话、不存图片（工具结果行不做 JSON 解码，
     /// 600 MB 的 Pi 会话文件实测不到 1 秒，不另做只读摘要的快速路径——那会是第二份轮次规则）。
@@ -100,7 +103,7 @@ public enum History {
             sessionID: state.sessionID, cwd: state.cwd, name: state.name, firstMessage: state.firstMessage, lastActivity: state.lastActivity,
             model: state.model, thinking: state.thinking)
         return HistoryUpdate(
-            file: file, agent: agent, checkpoint: state, history: history, messages: transcript.messages, whole: wanted && resumed == nil,
+            file: file, agent: agent, checkpoint: state, history: history, messages: transcript.messages, works: transcript.works, whole: wanted && resumed == nil,
             renamed: state.name != resumed?.name, bytesRead: Int(consumed - start))
     }
 
@@ -174,6 +177,7 @@ public enum History {
         let files: AttachmentFiles?
         var file: URL? = nil
         var messages: [ChatMessage] = []
+        var works: [PreviewItem] = []
 
         mutating func add(
             _ cp: HistoryCheckpoint, _ entry: Entry, role: ChatRole, text: String, tools: ChatMessage.Tools? = nil,
@@ -182,6 +186,12 @@ public enum History {
             messages.append(ChatMessage(
                 sessionID: cp.sessionID ?? fallbackID, entryID: entry.id, seq: entry.seq, role: role, text: text, at: entry.at, tools: tools,
                 roundStartedAt: roundStartedAt, deliveryID: deliveryID.flatMap(UUID.init(uuidString:))))
+        }
+
+        mutating func spoke(_ cp: HistoryCheckpoint, _ entry: Entry, text: String) -> ChatMessage.Spoken {
+            let session = cp.sessionID ?? fallbackID, spoken = ChatMessage.Spoken(id: ChatMessage.recordID(sessionID: session, entryID: entry.id), text: text, at: entry.at)
+            if let files { works += files.works(in: spoken, of: session, from: cp.cwd) }
+            return spoken
         }
 
         /// 这一行读不懂（解不开、缺了该有的字段）：记一笔，对话里在这个位置留一句（接连几行只留一句），不悄悄跳过。

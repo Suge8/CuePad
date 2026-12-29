@@ -125,15 +125,10 @@ extension View {
         #endif
     }
 
-    /// 会话页直接打开 `-CuePadOpenPreview <标题或文件名>` 那张预览（对话里的预览到了再找）；`-CuePadQuotePreview <标题或文件名>` 是回复它（`Workspace.quote`）。
-    func debugOpensPreview(in items: [ChatEntry], session: SessionState, _ opened: Binding<PreviewOpening?>, quote: @escaping (PreviewItem, UUID) -> Void) -> some View {
+    /// 会话页直接打开 `-CuePadOpenPreview <标题或文件名>` 那份作品（对话里的作品到了再找）；`-CuePadQuotePreview <标题或文件名>` 是回复它（`Workspace.quote`）。
+    func debugOpensPreview(in items: [ChatEntry], _ opened: Binding<PreviewOpening?>, quote: @escaping (PreviewItem, UUID) -> Void) -> some View {
         #if DEBUG
-        task(id: items.count) {
-            let openings = items.flatMap { entry in entry.previews.map { PreviewOpening(preview: $0, batch: entry.previews, group: entry.id.uuidString) } }
-            let quoting = DebugScene.args.quotePreview, opening = DebugScene.args.openPreview
-            if let quoted = openings.first(where: { $0.preview.title == quoting || $0.preview.name == quoting }), let entry = quoted.entry { quote(quoted.preview, entry) }
-            if let shown = openings.first(where: { $0.preview.title == opening || $0.preview.name == opening }) { opened.wrappedValue = shown }
-        }
+        modifier(PreviewOpens(items: items, opened: opened, quote: quote))
         #else
         self
         #endif

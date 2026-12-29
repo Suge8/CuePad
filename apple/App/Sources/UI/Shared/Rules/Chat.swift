@@ -3,7 +3,7 @@ import Foundation
 
 nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
     enum Role: Equatable, Sendable {
-        case user, answer, pi, notice(ChatNotice), machine, preview
+        case user, answer, pi, notice(ChatNotice), machine
         case outgoing(DeliveryRequest)
         /// 照他点的名叫来的一位（`cuepad call`），排在点名的那句话下面
         case call(HelperCall)
@@ -14,7 +14,7 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
             switch self {
             case .user, .answer, .outgoing: .you
             case .pi: .reply
-            case .notice, .machine, .preview, .call: nil
+            case .notice, .machine, .call: nil
             }
         }
     }
@@ -31,7 +31,8 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
     var past: [ChatEntry] = []
     /// 回复：它中途说的话还照在跑时那样摆在外面（`ChatDerived`）
     var spoken = false
-    var previews: [PreviewItem] = []
+    /// 回复：更新前用命令发来的，正文里没有写着它的那一处，排在末尾（`Chat.unwritten`）
+    var sent: [PreviewItem] = []
     var question: String?
     var fromCue = false
     /// 叫它来帮忙的那条会话说的（`cuepad call`）：气泡上标出是哪一条，点过去。
@@ -87,13 +88,11 @@ private nonisolated extension ChatEntry.Role {
 
 private nonisolated enum Timed {
     case answer(ChatMessage)
-    case preview(PreviewItem)
     case stranded(DeliveryRequest)
 
     var at: Date {
         switch self {
         case .answer(let message): message.at
-        case .preview(let preview): preview.createdAt
         case .stranded(let request): request.createdAt
         }
     }
@@ -107,26 +106,20 @@ nonisolated enum Chat {
     ) -> [ChatEntry] {
         let tail = outgoing.firstIndex { Speech.trip($0, at: moment).failure == nil } ?? outgoing.endIndex
         let answers = messages.filter { $0.role == .known(.answer) }.map { (at: $0.at, key: $0.id.uuidString, item: Timed.answer($0)) }
-        let batches = previews.map { (at: $0.createdAt, key: $0.id.uuidString, item: Timed.preview($0)) }
         let stranded = outgoing[..<tail].map { (at: $0.createdAt, key: $0.id.uuidString, item: Timed.stranded($0)) }
-        var waiting = (answers + batches + stranded).sorted { ($0.at, $0.key) < ($1.at, $1.key) }.map(\.item)[...]
+        var waiting = (answers + stranded).sorted { ($0.at, $0.key) < ($1.at, $1.key) }.map(\.item)[...]
         let helpers = Dictionary(grouping: calls, by: \.ticket)
+        let sent = unwritten(previews, in: messages)
         var entries: [ChatEntry] = [], asked: Date?
         func place(before time: Date?) {
             while let next = waiting.first, time.map({ next.at < $0 }) ?? true {
                 switch next {
                 case .answer(let message):
                     entries.append(ChatEntry(id: message.id, role: .answer, text: message.shown, question: message.question))
-                    waiting.removeFirst()
-                case .preview(let first):
-                    let batch = waiting.prefix { if case .preview(let preview) = $0 { preview.createdAt == first.createdAt } else { false } }
-                        .compactMap { if case .preview(let preview) = $0 { preview } else { nil } }
-                    entries.append(ChatEntry(id: first.id, role: .preview, text: first.title, previews: batch))
-                    waiting.removeFirst(batch.count)
                 case .stranded(let request):
                     entries.append(.outgoing(request, callers: callers))
-                    waiting.removeFirst()
                 }
+                waiting.removeFirst()
             }
         }
         for message in messages where message.role != .known(.answer) {
@@ -137,7 +130,8 @@ nonisolated enum Chat {
             entries.append(ChatEntry(
                 id: message.deliveryID ?? message.id, role: role, text: message.text, at: message.at,
                 took: role == .pi ? asked.map(message.at.timeIntervalSince) : nil,
-                tools: message.storedTools, fromCue: origin == .cue, caller: ChatCaller(origin, names: callers)))
+                tools: message.storedTools, sent: sent[message.id] ?? [],
+                fromCue: origin == .cue, caller: ChatCaller(origin, names: callers)))
             if let ticket = message.deliveryID { entries += (helpers[ticket] ?? []).map { ChatEntry(id: $0.id, role: .call($0), text: $0.asked) } }
         }
         place(before: nil)
@@ -207,9 +201,10 @@ nonisolated enum Chat {
         return nil
     }
 
-    static func landed(_ pending: ChatMessage.Tools, in reply: ChatMessage?) -> Bool {
-        guard let reply else { return false }
-        return !keys(pending).isDisjoint(with: keys(reply.tools).union([reply.id.uuidString]))
+    /// 在跑的这一轮做到哪了。手机上状态与对话分两条队列同步，回答先到时，已经落进回答的那份不算在跑。
+    static func running(_ pending: ChatMessage.Tools?, after messages: [ChatMessage]) -> ChatMessage.Tools? {
+        guard let pending, let reply = messages.last(where: { $0.role == .known(.pi) }) else { return pending }
+        return keys(pending).isDisjoint(with: keys(reply.tools).union([reply.id.uuidString])) ? pending : nil
     }
 
     static func diffLabel(added: Int?, removed: Int?) -> String {

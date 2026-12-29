@@ -94,7 +94,7 @@ private struct NoteRow: View {
             .accessibilityLabel(
                 note.element != nil ? Text("选取的页面元素：\(note.quote)")
                     : note.preview == nil ? Text("批注：\(note.note)，原文：\(ReplyNote.excerpt(note.quote))")
-                    : note.note.isEmpty ? Text("引用预览：\(note.quote)") : Text("批注：\(note.note)，预览：\(note.quote)"))
+                    : note.note.isEmpty ? Text("引用作品：\(note.quote)") : Text("批注：\(note.note)，作品：\(note.quote)"))
             .accessibilityHint(revealHint)
             NoteRemove(label: removeLabel, action: remove)
         }
@@ -103,12 +103,12 @@ private struct NoteRow: View {
 
     private var revealHint: Text {
         if let element = note.element { return Text(verbatim: element.selector) }
-        return note.preview == nil ? Text("回到原文") : Text("回到这份预览")
+        return note.preview == nil ? Text("回到原文") : Text("回到对话里那一处")
     }
 
     private var removeLabel: LocalizedStringResource {
         if note.element != nil { return "移除这个元素" }
-        return note.preview == nil ? "删除这条批注" : "移除这份预览"
+        return note.preview == nil ? "删除这条批注" : "移除这份引用"
     }
 }
 
@@ -157,7 +157,7 @@ private struct QuoteThumb: View {
         .frame(width: Self.side, height: Self.side)
         .clipShape(shape)
         .overlay(shape.strokeBorder(palette.hair))
-        .accessibilityHidden(true) // 合并在这一行的按钮里，按钮的标签已说是哪份预览
+        .accessibilityHidden(true) // 合并在这一行的按钮里，按钮的标签已说是哪份作品
     }
 
     static func mark(_ icon: Icon, _ palette: Palette) -> some View {

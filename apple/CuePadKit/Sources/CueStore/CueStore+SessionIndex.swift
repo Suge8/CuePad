@@ -3,13 +3,13 @@ import Foundation
 
 extension CueStore {
   public func upsertSession(_ session: IndexedSession, checkpoint: Data? = nil, host: String) throws {
-    _ = try upsertSessions([SessionUpsert(session: session, checkpoint: checkpoint, transcript: nil)], host: host)
+    _ = try write { try upsertSessionRows([SessionUpsert(session: session, checkpoint: checkpoint, transcript: nil)], host: host) }
   }
 
   /// 交回接不上的会话：只读出了新得的几句，库里那段却不是整段（安静满 7 天清掉了、别的 Mac 清掉同步过来、之前有内容没写成）。
   /// 这一条没写，调用方要从头读出整段再写
-  public func upsertSessions(_ batch: [SessionUpsert], host: String) throws -> Set<String> {
-    try write { try upsertSessionRows(batch, host: host) }
+  public func upsertSessions(_ batch: [SessionUpsert], host: String) async throws -> Set<String> {
+    try await write(showing: batch.flatMap { $0.transcript?.works ?? [] }) { try upsertSessionRows(batch, host: host) }
   }
 
   public func seedSession(_ session: IndexedSession, host: String) throws {
@@ -43,8 +43,8 @@ extension CueStore {
   }
 
   /// 只补对话：从头读出的整段，写给库里还缺着它的会话，名字与时刻不动。读的工夫里从库里删掉了、别处已经补上的，不写
-  public func restoreTranscript(_ transcript: SessionTranscript) throws {
-    try write {
+  public func restoreTranscript(_ transcript: SessionTranscript) async throws {
+    try await write(showing: transcript.works) {
       guard try db.first("SELECT 1 FROM piSessions WHERE id = ? AND transcribed IS NULL", [transcript.sessionID], { _ in true }) == true else { return }
       try applyTranscript(transcript)
       try db.run("UPDATE piSessions SET transcribed = 1 WHERE id = ?", [transcript.sessionID])

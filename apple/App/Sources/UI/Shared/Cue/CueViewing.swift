@@ -28,13 +28,12 @@ struct CueViewing: ViewModifier {
     /// 举着要你定的那几件时对话不在眼前：里面的新消息不算看过，Cue 又开口照常通知。
     private var watching: Bool { present && workspace.cue.face == .talk }
 
-    /// 能停到第一条没看过的上了。刚说的那句还在写时先等着：写成了，之前的就都不算没看过；没写成，照样从第一条没看过的看起。
-    private var lands: Bool { watching && !catchingUp && thread != nil && !workspace.launching.contains(.cue) }
     /// 眼前露着的算不算看过
-    private var reading: Bool { watching && !catchingUp && !follow.arrival.passing }
+    private var reading: Bool { watching && !catchingUp && follow.arrival != .owed }
 
     func body(content: Content) -> some View {
         content
+            .environment(\.chatLooked, watching)
             .onChange(of: visiting, initial: true) { _, on in visit(on) }
             .onAppear { appeared = true }
             .onDisappear {
@@ -43,15 +42,11 @@ struct CueViewing: ViewModifier {
             }
             .onChange(of: follow.arrival) { _, arrival in if arrival == .steered { workspace.cue.stay() } }
             .onChange(of: workspace.cue.face) { _, face in if face == .talk { follow.reopen() } }
-            // 每次翻到对话都重新落一次，不只来的那一下：举着的时候 Cue 说的几条，从第一条没看过的看起
             .onChange(of: watching, initial: true) { _, on in
                 services.viewer.showCue(on, by: token)
-                guard on else { return }
-                follow.oweLanding()
-                land()
+                // 走开时翻着旧的，回来有没看过的，照样从那条看起
+                if on, thread?.unread.isEmpty == false { follow.reopen() }
             }
-            .onChange(of: lands) { land() }
-            .onChange(of: thread?.unread) { land() }
             .task(id: Reading(seen: Set(seen.keys), counts: reading)) { await mark() }
     }
 
@@ -68,17 +63,6 @@ struct CueViewing: ViewModifier {
     private struct Reading: Equatable {
         let seen: Set<UUID>
         let counts: Bool
-    }
-
-    private func land() {
-        guard follow.arrival == .owed, lands, let thread else { return }
-        let first: UUID?
-        do { first = try services.store.snapshot { try $0.cueUnread().first }.value } catch {
-            workspace.fail(error)
-            return
-        }
-        if let first, !thread.unread.contains(first) { return }
-        follow.land(on: first)
     }
 
     private func mark() async {

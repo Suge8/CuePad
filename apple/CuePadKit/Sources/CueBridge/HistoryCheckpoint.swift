@@ -45,7 +45,7 @@ public struct HistoryCheckpoint: Sendable, Codable, Equatable {
     }
 
     struct ReadRules: Codable, Equatable {
-        static let current = 10
+        static let current = 11
         let version: Int
 
         init() { version = Self.current }
@@ -179,24 +179,24 @@ extension HistoryCheckpoint {
         round?.declined = true
     }
 
-    mutating func spoke(_ text: String, _ entry: History.Entry) {
+    mutating func spoke(_ text: String, _ entry: History.Entry, into transcript: inout History.Transcript) {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         var current = round ?? Round(startedAt: nil)
-        current.tools.say(text, at: entry.at, record: sessionID.map { ChatMessage.recordID(sessionID: $0, entryID: entry.id) })
+        current.tools.say(transcript.spoke(self, entry, text: text))
         round = current
         reply = Reply(text: text, id: entry.id, seq: entry.seq, at: entry.at)
     }
 
     mutating func answered(_ text: String, _ entry: History.Entry, into transcript: inout History.Transcript) {
-        spoke(text, entry)
+        spoke(text, entry, into: &transcript)
         if reply == nil, let prompt = recap.pendingPrompt { recap = Recap(lastPrompt: prompt, lastReply: "") }
         endRound(at: entry.at, into: &transcript)
     }
 
     mutating func interrupted(_ entry: History.Entry, said: String = "", into transcript: inout History.Transcript) {
         guard let current = round else { return }
-        spoke(said, History.Entry(id: entry.id + "#said", seq: entry.seq, at: entry.at))
+        spoke(said, History.Entry(id: entry.id + "#said", seq: entry.seq, at: entry.at), into: &transcript)
         // 一句没说就停下的，回答记成空的：留着上一轮的，外层会把那句当成这一轮的
         if reply == nil { recap = Recap(lastPrompt: recap.pendingPrompt ?? recap.lastPrompt, lastReply: "") }
         endRound(at: entry.at, into: &transcript)

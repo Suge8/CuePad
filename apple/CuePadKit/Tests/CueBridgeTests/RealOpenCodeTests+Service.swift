@@ -39,7 +39,7 @@ extension RealOpenCodeTests {
                 try await bridge.send(SessionMessage(text: "Reply with exactly the word \(version)."), to: try #require(session(bridge)?.id))
                 try await eventually("答完") { try await replies(store, hosted).last?.contains(version) == true && session(bridge)?.state == .settled }
                 let requests = sandbox.model.requests.filter { !$0.tools.isEmpty && $0.said.first?.contains("HOSTED") == true }
-                #expect(requests.last?.system.contains("\(version) show") == true, "更新后读到的还是旧说明")
+                #expect(requests.last?.system.contains("\(version) live") == true, "更新后读到的还是旧说明")
                 for (earlier, later) in zip(requests, requests.dropFirst()) { #expect(later.extends(earlier), "前面的变了，缓存全丢：\(later.prompt)") }
                 await reconnected.stop()()
             }

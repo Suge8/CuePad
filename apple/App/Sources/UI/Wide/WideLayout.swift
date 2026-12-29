@@ -17,7 +17,7 @@ struct WideMetrics {
         var weight: CGFloat { self == .preview ? 1.5 : 1 }
     }
 
-    /// 排版与滑动认的"同一块"：页换了一页仍是那一块（原地换，不滑不淡），会话、灵感各认各的。
+    /// 排版与滑动认的"同一块"：页换了一页仍是那一块（原地换，不滑不淡），会话、灵感各认各的，会话右边挂着的作品与正在运行的网页是同一块。
     enum Piece: Hashable {
         case page, session(UUID), card(UUID), preview
 
@@ -26,7 +26,7 @@ struct WideMetrics {
             case .page: self = .page
             case .session(let route): self = .session(route.id)
             case .card(let id): self = .card(id)
-            case .preview: self = .preview
+            case .works, .preview: self = .preview
             }
         }
 

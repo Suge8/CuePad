@@ -15,4 +15,7 @@ enum DeterministicID {
       hash[8], hash[9], hash[10], hash[11], hash[12], hash[13], hash[14], hash[15]
     ))
   }
+
+  /// 版本号认得出：这里算出的是 5，`UUID()` 随机的是 4
+  static func made(_ id: UUID) -> Bool { id.uuid.6 >> 4 == 5 }
 }

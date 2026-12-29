@@ -9,9 +9,14 @@ extension MarkdownBlock {
         var fence: (mark: Character, count: Int)?
         var done = false
         func add(_ block: MarkdownBlock) {
-            guard !done else { return }
-            blocks.append(block)
-            done = !more(block)
+            for block in block.parted() where !done {
+                if !block.works.isEmpty, let before = blocks.last?.works, !before.isEmpty {
+                    blocks[blocks.count - 1] = MarkdownBlock(content: .works(before + block.works))
+                } else {
+                    blocks.append(block)
+                }
+                done = !more(block)
+            }
         }
         func flush() {
             if let pending { add(pending) }

@@ -9,6 +9,7 @@ extension DebugScene {
         guard let url = args.layoutOpts.livePreview.flatMap(LiveAddress.url(from:)), let session = workspace.liveSession, let sessionID = session.sessionID,
               case .loaded(let preview) = workspace.livePreviews.receive(.init(url: url, found: false, at: .now), for: session.id, sessionID: sessionID, showing: false)
         else { return }
+        guard !args.works else { return }
         if !workspace.showsLivePreview(session.id) { workspace.toggleLivePreview() }
         if ["window", "remote"].contains(args.layoutOpts.liveViewport) { workspace.liveFill = .init(session: session.id, remote: args.layoutOpts.liveViewport == "remote") }
         if args.layoutOpts.liveViewport == "phone" { preview.viewport = .phone }

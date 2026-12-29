@@ -232,7 +232,7 @@ struct RealHostTests {
             return bridge
         }
         var requests: [FakeRequest] { pi.model.requests.filter { !$0.tools.isEmpty } }
-        func told() -> [String] { requests.last?.system.matches(of: /`\/(\w+)\/cuepad show --help`/).map { String($0.1) } ?? [] }
+        func told() -> [String] { requests.last?.system.matches(of: /`\/(\w+)\/cuepad live --help`/).map { String($0.1) } ?? [] }
         let first = try bridge("old")
         let host = host(pi, first)
         host.start()

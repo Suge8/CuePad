@@ -32,7 +32,7 @@ extension Workspace {
         if opening, !livePreviews.show(route.id, sessionID: route.sessionID) { return }
         switch navigation {
         case .wide(var state):
-            state.togglePreview(of: route.id, room: wideRoom)
+            state.toggle(side: .preview(route.id), room: wideRoom)
             presentWide(state)
         case .narrow:
             liveCover = opening ? route.id : nil
@@ -45,7 +45,7 @@ extension Workspace {
         Task {
             guard let element = await preview.pick() else { return }
             services.settings.quote(element, for: route.id)
-            if layout == .narrow { liveCover = nil } else { endLiveFill() }
+            if layout == .narrow { (liveCover, worksCover) = (nil, nil) } else { endLiveFill() }
             replyFocus = route.id
         }
     }

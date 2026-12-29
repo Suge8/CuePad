@@ -110,19 +110,27 @@ struct IdeaDock: Equatable, Codable {
     }
 }
 
-/// 宽屏主区从左到右的几块（`panes`，不空，窗口放得下时最多 `maxPanes` 块）。块是平等的：页、会话、灵感、预览，谁都可以在最左。
-/// 页至多一块；独占的页（进展）自己一排，不与别的并排。一个会话、一条灵感只在一处。预览至多一块，紧挨在它的会话右边，会话离开这一排它也走。
+/// 宽屏主区从左到右的几块（`panes`，不空，窗口放得下时最多 `maxPanes` 块）。块是平等的：页、会话、灵感，谁都可以在最左。
+/// 页至多一块；独占的页（进展）自己一排，不与别的并排。一个会话、一条灵感只在一处。会话的作品与正在运行的网页共用一块（`owner`），紧挨在它右边，会话离开这一排它也走。
 struct WideNavigation: Equatable, Codable {
     enum Pane: Hashable, Codable {
         case page(Route)
         case session(SessionRoute)
         case card(UUID)
+        case works(UUID)
         case preview(UUID)
 
         var page: Route? { if case .page(let route) = self { route } else { nil } }
         var session: SessionRoute? { if case .session(let route) = self { route } else { nil } }
         var card: UUID? { if case .card(let id) = self { id } else { nil } }
         var previewed: UUID? { if case .preview(let session) = self { session } else { nil } }
+        /// 挂在哪个会话右边
+        var owner: UUID? {
+            switch self {
+            case .works(let session), .preview(let session): session
+            case .page, .session, .card: nil
+            }
+        }
         var standsAlone: Bool { page == .progress }
 
         var route: Route? {
@@ -130,7 +138,7 @@ struct WideNavigation: Equatable, Codable {
             case .page(let route): route
             case .session(let session): .session(session)
             case .card(let id): .card(id)
-            case .preview: nil
+            case .works, .preview: nil
             }
         }
     }
@@ -141,9 +149,9 @@ struct WideNavigation: Equatable, Codable {
     var panes: [Pane] = [empty] {
         didSet {
             var next = panes
-            if let at = next.firstIndex(where: { $0.previewed != nil }) {
-                let preview = next.remove(at: at)
-                if let owner = next.firstIndex(where: { $0.session?.id == preview.previewed }) { next.insert(preview, at: owner + 1) }
+            if let at = next.firstIndex(where: { $0.owner != nil }) {
+                let side = next.remove(at: at)
+                if let owner = next.firstIndex(where: { $0.session?.id == side.owner }) { next.insert(side, at: owner + 1) }
             }
             if next.isEmpty { next = [Self.empty] }
             if next != panes { panes = next }
@@ -175,8 +183,8 @@ struct WideNavigation: Equatable, Codable {
         panes = next
     }
 
-    /// 放到第 `index` 块的位置：`replacing` 换掉那块（已在这一排的两块对调），否则插在它前面。多出 `room` 块时挤掉最右一块（不挤刚放的，也不挤预览的会话）。
-    /// 会话与它的预览挪位置时是一个整体（`anchor`）：挪预览、与预览对调，都是它的会话在对调，预览照旧跟过去。
+    /// 放到第 `index` 块的位置：`replacing` 换掉那块（已在这一排的两块对调），否则插在它前面。多出 `room` 块时挤掉最右一块（不挤刚放的，也不挤它挂着的会话）。
+    /// 会话与挂在它右边的那块挪位置时是一个整体（`anchor`）：挪那一块、与它对调，都是它的会话在对调，它照旧跟过去。
     /// 独占的页旁边不放东西，只能换掉它。
     @discardableResult mutating func place(_ pane: Pane, at index: Int, replacing: Bool, room: Int) -> Bool {
         var next = panes
@@ -194,15 +202,15 @@ struct WideNavigation: Equatable, Codable {
             next[index] = pane
         } else {
             next.insert(pane, at: index)
-            if next.count > max(1, room), let spare = next.lastIndex(where: { $0 != pane && !($0.session.map { $0.id == pane.previewed } ?? false) }) { next.remove(at: spare) }
+            if next.count > max(1, room), let spare = next.lastIndex(where: { $0 != pane && !($0.session.map { $0.id == pane.owner } ?? false) }) { next.remove(at: spare) }
         }
         panes = next
         return true
     }
 
-    /// 第 `index` 块算在哪一块上：预览算在它的会话上，别的就是自己。
+    /// 第 `index` 块算在哪一块上：挂着的算在它的会话上，别的就是自己。
     func anchor(_ index: Int) -> Int {
-        panes[index].previewed.flatMap { session in panes.firstIndex { $0.session?.id == session } } ?? index
+        panes[index].owner.flatMap { session in panes.firstIndex { $0.session?.id == session } } ?? index
     }
 
     func dropping(_ pane: Pane, at index: Int, replacing: Bool, room: Int) -> WideNavigation? {
@@ -211,12 +219,13 @@ struct WideNavigation: Equatable, Codable {
         return next
     }
 
-    mutating func togglePreview(of session: UUID, room: Int) {
-        let open = preview == session
+    /// 开合挂在会话右边的那一块：已开着别的就换成它。
+    mutating func toggle(side: Pane, room: Int) {
+        let open = panes.contains(side)
         var next = self
-        next.panes.removeAll { $0.previewed != nil }
-        if !open, let owner = next.panes.firstIndex(where: { $0.session?.id == session }) {
-            next.place(.preview(session), at: owner + 1, replacing: false, room: max(2, room))
+        next.panes.removeAll { $0.owner != nil }
+        if !open, let owner = next.panes.firstIndex(where: { $0.session?.id == side.owner }) {
+            next.place(side, at: owner + 1, replacing: false, room: max(2, room))
         }
         self = next
     }
@@ -409,6 +418,7 @@ extension Workspace.Navigation {
                 case .page(let route): route.trail
                 case .session: "session"
                 case .card: "card"
+                case .works: "works"
                 case .preview: "preview"
                 }
             }.joined(separator: " | ")

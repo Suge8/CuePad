@@ -44,7 +44,7 @@ struct RealGrokTests {
         }
     }
 
-    /// 做的每一步照别家一样显示：跑了什么命令、读改了哪个文件，不是 Grok 自己的工具名；放预览的那一步不列
+    /// 做的每一步照别家一样显示：跑了什么命令、读改了哪个文件，不是 Grok 自己的工具名
     @Test func itsStepsShowTheCommandAndTheFiles() async throws {
         try await withGrokRig { rig in
             let file = rig.work.appending(path: "a.txt")
@@ -54,7 +54,6 @@ struct RealGrokTests {
                 .call("read_file", ["target_file": file.path]),
                 .call("grep", ["pattern": "two", "path": rig.work.path]),
                 .call("search_replace", ["file_path": file.path, "old_string": "two", "new_string": "2\n3"]),
-                .call("run_terminal_command", ["command": "\(PiProcess.cuepad.path) show missing.md", "description": "preview"]),
             ]
             rig.model.on({ !$0.tools.isEmpty && $0.prompt.contains("STEPS") }) { $0.step < steps.count ? steps[$0.step] : .say("DONE") }
             let log = ChangeLog(rig.bridge)

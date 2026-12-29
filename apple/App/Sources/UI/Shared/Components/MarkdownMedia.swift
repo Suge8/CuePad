@@ -36,7 +36,7 @@ nonisolated enum MarkdownMedia {
             switch block.content {
             case .paragraph(let text), .heading(_, let text), .quote(let text): texts = [text]
             case .table(let table): texts = table.header + table.rows.flatMap { $0 }
-            case .code, .rule: texts = []
+            case .code, .rule, .works: texts = []
             }
             for text in texts {
                 for case .image(let key, _) in parts(text) where !keys.contains(key) { keys.append(key) }

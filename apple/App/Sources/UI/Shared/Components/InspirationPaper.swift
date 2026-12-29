@@ -52,6 +52,8 @@ struct InspirationPaper: View {
             MarkdownTableView(table: table, images: images, exporting: true)
         case .paragraph(let text):
             MarkdownMediaView(source: text, images: images, exporting: true).frame(maxWidth: .infinity, alignment: .leading)
+        case .works(let works):
+            Text(verbatim: works.map(\.name).joined(separator: "\n")).frame(maxWidth: .infinity, alignment: .leading)
         case .rule:
             Rectangle().fill(palette.hair).frame(width: 44, height: 1).padding(.vertical, Spacing.item)
         }

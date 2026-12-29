@@ -6,18 +6,17 @@ enum Help {
       ("printf 'text' | cuepad card add", "add an idea (or pass the text with --body)"),
       ("cuepad task add Write release notes", "add a task"),
       ("cuepad task list", "list open tasks"),
-      ("cuepad show a.png --title 'New home page'", "send a file to the user's CuePad (run from the agent's commands)"),
     ]
     let width = examples.map(\.0.displayWidth).max() ?? 0
     return """
-      cuepad — read and write the local CuePad library (projects, ideas, tasks) and send files to the user's CuePad
+      cuepad — read and write the local CuePad library (projects, ideas, tasks)
 
       Common:
       \(examples.map { "  \($0.padded(to: width))  \($1)" }.joined(separator: "\n"))
 
       Commands: \(Command.nouns.joined(separator: ", ")); options and output fields: cuepad <command> --help (e.g. cuepad card add --help).
       Default scope: run inside a project bound to a directory, commands read and write only that project; --project picks one, --all-projects lifts the limit; anything added elsewhere goes to the default project.
-      In a sandbox, the library and CuePad are both outside it: request to run writing commands (show, live, add, move, etc.) and the live verbs (snapshot, click, etc., which connect to CuePad) outside the sandbox.
+      In a sandbox, the library and CuePad are both outside it: request to run writing commands (live, add, move, etc.) and the live verbs (snapshot, click, etc., which connect to CuePad) outside the sandbox.
       --json prints JSON (on failure stderr is {"error":{"code","message"}}); exit code 0 success, 1 runtime error, 2 usage error.
       Isolated library: CUEPAD_LIBRARY_DIR=<absolute path>; the default is CuePad.app's library (open the app once first); builds from source use ~/Library/Application Support/CuePad Dev.
       """

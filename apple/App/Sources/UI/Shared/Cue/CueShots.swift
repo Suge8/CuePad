@@ -12,7 +12,7 @@ struct CueShots: View {
     #else
     nonisolated static let side: CGFloat = 120
     #endif
-    nonisolated fileprivate static let gap = PreviewBatch.gap
+    nonisolated fileprivate static let gap = Spacing.item
 
     nonisolated static func cell(count: Int, width: CGFloat) -> CGFloat {
         let gaps = gap * CGFloat(count - 1)

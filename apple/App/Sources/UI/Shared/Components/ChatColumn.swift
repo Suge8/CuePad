@@ -10,6 +10,8 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
     let ids: [UUID]
     let paging: ChatPaging
     let holding: Bool
+    /// 从哪条看起（`ChatFollow`）
+    let start: UUID?
     /// 最新处底下还有一面（Cue 页举着的那几件）
     var below: Beyond?
     @ViewBuilder let content: (ChatWindow) -> Content
@@ -22,13 +24,13 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
     @State private var reading = ChatReading()
 
     /// 记下时的可见区可能还不是最终的（iPhone 冷启动时第一次排版的窗口只有图标那么大），按那时记的条数排，可见区长大的那一帧上面就空着。
+    /// 从哪条看起的话连它前面那条一起排：头一行停在顶上时，上面接着他问的那句。
     private func window(_ size: CGSize) -> Int {
-        let screen = min(ids.count, paging.first(size, ids.count))
-        guard let start else { return screen }
-        return max(ids.count - start, screen)
+        let screen = paging.first(size, ids.count), reach = start.flatMap(ids.firstIndex).map { ids.count - $0 + 1 } ?? 0
+        return min(ids.count, max(first.map { ids.count - $0 } ?? 0, screen, reach))
     }
 
-    private var start: Int? {
+    private var first: Int? {
         guard let shown, let first = shown.first else { return nil }
         if let index = ids.firstIndex(of: first) { return index }
         let present = Dictionary(ids.enumerated().map { ($1, $0) }) { earlier, _ in earlier }
@@ -39,7 +41,7 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
         GeometryReader { proxy in
             let size = proxy.size, window = self.window(size), first = ids.count - window
             let margin = ChatLayout.margin(size.width, readingWidth: readingWidth, inset: inset)
-            ChatScroll(readingWidth: readingWidth, inset: inset, follow: $follow, holding: holding, below: below, reading: reading) {
+            ChatScroll(readingWidth: readingWidth, inset: inset, follow: $follow, holding: holding, below: below, reading: reading, start: start) {
                 content(ChatWindow(column: column, count: window, earlier: first > 0 ? paging.step(size, first) : 0) { showEarlier(size) })
                     .environment(\.chatMargin, margin)
             }
@@ -47,7 +49,7 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
                 ChatSteps(place: place, ids: ids, mine: mine, followKey: followKey, reading: reading, below: below?.go, follow: $follow)
             }
             .onChange(of: ids, initial: true) {
-                let index = start ?? ids.count - self.window(size)
+                let index = self.first ?? ids.count - self.window(size)
                 if shown?.first != (ids.indices.contains(index) ? ids[index] : nil) { show(from: index) }
             }
             .onChange(of: follow.wantsEarlier, initial: true) { _, wants in
@@ -60,14 +62,14 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
             .onChange(of: follow.seeking) { if let target = follow.seeking { seek(target, size: size) } }
         }
         .environment(\.chatHighlight, highlight.lights)
-        .environment(\.chatTarget, follow.target?.id)
+        .environment(\.chatTarget, follow.target?.id ?? follow.start(start))
         .environment(\.chatFolds, folds)
         .environment(\.chatJump, ChatJump(column: column) { follow.seek($0) })
         .environment(\.chatStay, ChatStay(column: column) { follow.stay($0, $1) })
     }
 
     private func seek(_ target: ChatFollow.Target, size: CGSize) {
-        if target.flashes { highlight.flash(target.id) }
+        highlight.flash(target.id)
         if let index = ids.firstIndex(of: target.id) { show(from: max(0, min(index - paging.step(size, index), ids.count - window(size)))) }
         follow.jump(to: target)
     }
