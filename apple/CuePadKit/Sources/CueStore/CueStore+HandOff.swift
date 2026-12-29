@@ -35,7 +35,9 @@ extension CueStore {
     switch plan.destination {
     case .session(let sessionID, _, _):
       return try write {
-        try say(opening(of: card.id, false), to: try sessionTarget(sessionID, name: try label(of: card)), card: card.id, host: host, cue: cue)
+        let session = try sessionTarget(sessionID, name: try label(of: card))
+        try requestConfig(try cueConfig(model: model, thinking: thinking, of: sessionID, host: host), in: session, host: host, cue: cue)
+        return try say(opening(of: card.id, false), to: session, card: card.id, host: host, cue: cue)
       }
     case .launch(let project, let host):
       let kind = try launchAgent(agent, on: host)

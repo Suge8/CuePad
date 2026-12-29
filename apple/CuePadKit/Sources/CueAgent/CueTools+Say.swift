@@ -8,8 +8,9 @@ extension CueTools {
   func say(_ args: Args) async throws -> Result {
     let target = try await speaker(args)
     let host = try await host()
-    let config = try await config(args, of: target.session, host: host)
-    let switched = config.map { "先换成 " + [$0.model.map { "\($0.provider)/\($0.id)" }, $0.thinking?.rawValue].compactMap { $0 }.joined(separator: " ") + "，再" } ?? ""
+    let model = args.string("model"), effort = try Self.effort(args)
+    let config = try await store.cueConfig(model: model, thinking: effort, of: target.session, host: host)
+    let switched = Self.switched(model, effort)
     let text = try args.required("text"), awaited = try await store.awaited(by: target.session)
     let request = try await store.speak(
       text, to: target.session, card: target.card, config: config, host: host, answering: try await answering(args, in: target.session), cue: true)
@@ -105,10 +106,8 @@ extension CueTools {
     }
   }
 
-  private func config(_ args: Args, of session: String, host: String) async throws -> SessionConfig? {
-    let effort = try Self.effort(args)
-    guard let raw = args.string("model") else { return effort.map { SessionConfig(thinking: $0) } }
-    let agent = try await store.sessionItems(sessionIDs: [session])[session]?.state.agent.known
-    return SessionConfig(model: try await store.cueModelKey(raw, of: agent ?? .pi, host: host, session: session), thinking: effort)
+  static func switched(_ model: String?, _ effort: ThinkingLevel?) -> String {
+    let wanted = [model, effort?.rawValue].compactMap(\.self)
+    return wanted.isEmpty ? "" : "先换成 \(wanted.joined(separator: " "))，再"
   }
 }
