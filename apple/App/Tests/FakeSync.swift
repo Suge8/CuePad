@@ -80,7 +80,7 @@ nonisolated final class FakeSync: SyncControlling, Sendable {
     let fetching = Mutex<(@Sendable (String) async throws -> URL)?>(nil)
     func retryFile(_ key: String) {}
     func fetchFile(_ key: String, _ urgency: FileUrgency, waits: Bool) async throws -> URL {
-        guard let fetch = fetching.withLock({ $0 }) else { throw FileFetchFailure.notSyncing }
+        guard let fetch = fetching.withLock({ $0 }) else { throw NotSyncing() }
         return try await fetch(key)
     }
 }

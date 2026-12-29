@@ -4,16 +4,21 @@ import Synchronization
 /// 一份文件此刻在传得怎样，只由在传它的那一路说（`FileSender`、`FileFetcher`）；没在传、也没人等的没有。
 public enum FileTransfer: Equatable, Sendable {
   case uploading(Double)
-  /// 0 含排着队、那台还没传完
   case downloading(Double)
-  /// 连不上，连上了自己接着取
-  case offline
+  /// 有人要、还没开始取：排着队、那台还没传完，或这时取不了（离线、没在同步，看 `SyncState`）。能取了自己开始
+  case waiting
   /// 自己再试也没用：不再取，等他点了再试（`CloudSync.retryFile`），或 Agent 又要它
   case failed(FileFetchFailure)
 }
 
+/// 没在同步，等不起的那一方当场得到它。
+public struct NotSyncing: LocalizedError {
+  public init() {}
+  public var errorDescription: String? { String(localized: "未在同步，无法下载 iCloud 里的文件") }
+}
+
+/// 这份文件自己的毛病。
 public enum FileFetchFailure: Error, Equatable, Sendable {
-  case notSyncing
   case damaged
   case gone
   case refused(String)
@@ -22,7 +27,6 @@ public enum FileFetchFailure: Error, Equatable, Sendable {
 extension FileFetchFailure: LocalizedError {
   public var errorDescription: String? {
     switch self {
-    case .notSyncing: String(localized: "未在同步，无法下载 iCloud 里的文件")
     case .damaged: String(localized: "iCloud 里的文件已损坏，无法下载")
     case .gone: String(localized: "iCloud 里已没有这个文件")
     case .refused(let reason): String(localized: "iCloud 拒绝了下载：\(reason)")
@@ -55,16 +59,6 @@ final class TransferBoard: Sendable {
 
   func failure(_ key: String) -> FileFetchFailure? {
     board.withLock { if case .failed(let failure) = $0[key] { failure } else { nil } }
-  }
-
-  /// 再同步上了：因为没在同步而没取成的，要的人可以再要。
-  func resumed() {
-    board.withLock { board in
-      let kept = board.filter { $0.value != .failed(.notSyncing) }
-      guard kept.count != board.count else { return }
-      board = kept
-      snapshots.yield(board)
-    }
   }
 
   func clear(_ key: String) {

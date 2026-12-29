@@ -92,4 +92,25 @@ struct FileSyncTests {
         _ = try await services.original(key, .visible)
         try await eventually("取到了就不再说") { services.syncing.fileTransfers[key] == nil }
     }
+
+    @Test func 换了账号等决定时点开的图_定了以后自己取到() async throws {
+        let picture = pngData(width: 8, height: 8), accounts = NotificationCenter()
+        let (record, key) = try attachment(picture, format: "png")
+        let cloud = SimulatedCloud([.peerFloor(CueStore.peerFloor)])
+        let app = TestApp(sync: .built { CloudSync(store: $0, accountChanges: accounts) { cloud } })
+        let services = app.services!
+        services.startSync()
+        try await eventually("同步上了") { services.syncing.state.reconciled }
+
+        await cloud.signIn("另一个账号")
+        await cloud.put(.peerFloor(CueStore.peerFloor))
+        await cloud.put(record)
+        accounts.post(name: .CKAccountChanged, object: nil)
+        try await eventually("停下等决定") { services.syncing.fileWait == .notSyncing }
+        let asked = Task { try await services.original(key, .needed) }
+        try await eventually("说在等") { services.syncing.fileTransfers[key] == .waiting }
+
+        try await services.syncing.resolve(.uploadLocal)
+        #expect(try Data(contentsOf: await asked.value) == picture)
+    }
 }

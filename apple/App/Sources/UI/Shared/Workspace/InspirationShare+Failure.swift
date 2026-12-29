@@ -1,3 +1,4 @@
+import CueSync
 import Foundation
 
 extension InspirationShare {
@@ -22,7 +23,7 @@ extension InspirationShare {
             switch error {
             case Failure.noImages: recovery = .close
             case Failure.tooLong, Failure.image, MarkdownRemoteImage.Failure.invalidImage, MarkdownRemoteImage.Failure.unreachable: recovery = .edit
-            case Failure.missing, MarkdownRemoteImage.Failure.unavailable: recovery = .retry
+            case Failure.missing, MarkdownRemoteImage.Failure.unavailable, is NotSyncing, is FileFetchFailure: recovery = .retry
             case let error as URLError:
                 recovery = [.timedOut, .cannotFindHost, .cannotConnectToHost, .networkConnectionLost,
                             .dnsLookupFailed, .notConnectedToInternet, .resourceUnavailable].contains(error.code) ? .retry : .edit

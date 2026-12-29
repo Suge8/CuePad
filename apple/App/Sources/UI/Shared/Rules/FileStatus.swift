@@ -16,22 +16,23 @@ nonisolated enum FileStatus {
         return bytes.formatted(.byteCount(style: .file))
     }
 
-    static func trouble(_ transfer: FileTransfer?) -> String? {
-        switch transfer {
-        case .offline: String(localized: "离线")
-        case .failed: String(localized: "下载失败")
-        case .uploading, .downloading, nil: nil
+    @MainActor static func trouble(_ key: String, _ syncing: SyncDriver) -> String? {
+        switch (syncing.fileTransfers[key], syncing.fileWait) {
+        case (.waiting, .offline): String(localized: "离线")
+        case (.waiting, .notSyncing): String(localized: "未在同步")
+        case (.failed, _): String(localized: "下载失败")
+        case (.waiting, .turn), (.uploading, _), (.downloading, _), (nil, _): nil
         }
     }
 
-    static func line(name: String, file: URL?, transfer: FileTransfer?) -> CueFileStatus {
+    @MainActor static func line(name: String, file: URL?, key: String, _ syncing: SyncDriver) -> CueFileStatus {
         let kind = name.isEmpty ? nil : kind(of: name)
         let percent = { (fraction: Double) in fraction.formatted(.percent.precision(.fractionLength(0))) }
-        return switch transfer {
+        return switch syncing.fileTransfers[key] {
         case .uploading(let fraction): CueFileStatus(detail: Dotted(kind, String(localized: "上传中 \(percent(fraction))")).visible, progress: fraction)
-        case .downloading(0): CueFileStatus(detail: Dotted(kind, String(localized: "等待下载")).visible)
         case .downloading(let fraction): CueFileStatus(detail: Dotted(kind, String(localized: "下载中 \(percent(fraction))")).visible, progress: fraction)
-        case .offline, .failed, nil: CueFileStatus(detail: Dotted(kind, trouble(transfer) ?? file.flatMap(size)).visible)
+        case .waiting: CueFileStatus(detail: Dotted(kind, trouble(key, syncing) ?? String(localized: "等待下载")).visible)
+        case .failed, nil: CueFileStatus(detail: Dotted(kind, trouble(key, syncing) ?? file.flatMap(size)).visible)
         }
     }
 }

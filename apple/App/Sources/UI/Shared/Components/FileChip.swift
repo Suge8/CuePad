@@ -22,7 +22,7 @@ struct FileChip: View {
     private var thumbRadius: CGFloat { max(Radius.chip, cornerRadius - Spacing.item) }
 
     var body: some View {
-        let status = FileStatus.line(name: name, file: file, transfer: services.syncing.fileTransfers[key])
+        let status = FileStatus.line(name: name, file: file, key: key, services.syncing)
         Button(action: tap) {
             HStack(spacing: Spacing.item) {
                 picture
