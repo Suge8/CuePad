@@ -172,7 +172,3 @@ extension View {
         onChange(of: sizes.fits, initial: true) { _, fits in workspace.fit(fits) }
     }
 }
-
-extension View {
-    func reachesWindowBottom() -> some View { ignoresSafeArea(.container, edges: .bottom) }
-}
