@@ -25,7 +25,7 @@ extension DebugScene {
             tools.record(.init(kind: .add, target: String(localized: "建任务「首页标题改短」", table: "Demo"), task: task.id, name: name))
             _ = try await store.recordCueRound(nil, startedAt: startedAt, answersYou: true, tools: tools)
             await Task.wait(for: .seconds(1))
-            _ = try await store.addCueMessage(.cue, text: String(localized: "记下了，排在待办里。要现在开工就说一声。", table: "Demo"), task: task.id)
+            _ = try await store.addCueMessage(.cue, text: String(localized: "记下了，排在待办里。要现在开工就说一声。", table: "Demo"), task: task.id, answeredRequests: [said.id])
             try await store.setDemoCueState(.settled)
         }
     }
