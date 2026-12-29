@@ -8,10 +8,12 @@ struct PreviewOpening: Identifiable, Equatable {
     let group: String
     var reply: PreviewReply?
     var looks: [UUID: String] = [:]
+    /// 各份摆在对话的哪一条里；不给的都在 `group` 那一条
+    var entries: [UUID: UUID] = [:]
 
     var id: UUID { preview.id }
 
-    var entry: UUID? { UUID(uuidString: group) }
+    func entry(of preview: PreviewItem) -> UUID? { entries[preview.id] ?? UUID(uuidString: group) }
 
     func index(of current: UUID) -> Int { batch.firstIndex { $0.id == current } ?? 0 }
 

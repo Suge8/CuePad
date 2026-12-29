@@ -36,7 +36,7 @@ final class ChatDerived {
 
     /// 哪几条摆在外面只在刚打开、他没在看（`away`）时定：他批注到一半的那几条（`noted`）不收。
     /// 他看着时不重摆：摆着的不收，收着的不挪出来，在过程里批注的就标在原处。
-    /// `sought`：他点了回复框上的批注要回去的那条，还收着就摆出来，不然没处可去。
+    /// `sought`：他要回去的那条（点了回复框上的批注、作品页上的一句），还收着就摆出来，不然没处可去。
     func refresh(_ digest: SessionDigest?, at moment: Speech.Moment, noted: Set<UUID>, sought: UUID? = nil, away: Bool) -> Facts {
         guard let digest else { return Facts() }
         defer { if let tools = digest.session?.pendingTools { running = Chat.keys(tools) } }
@@ -48,7 +48,7 @@ final class ChatDerived {
         let outgoing = Chat.outgoing(digest.deliveries, messages: digest.messages)
         let entries = Chat.entries(
             digest.messages, previews: digest.previews, outgoing: outgoing, origins: key.origins, callers: key.callers, calls: key.calls, at: moment)
-        var (items, folded) = Chat.folded(entries, keeping: away || shown.isEmpty ? noted : shown.union(noted.filter { $0 == sought }))
+        var (items, folded) = Chat.folded(entries, keeping: (away || shown.isEmpty ? noted : shown).union(sought.map { [$0] } ?? []))
         let tidied = facts.tidied + (shown.isDisjoint(with: folded) && (spoken.isEmpty || !away) ? 0 : 1)
         if away {
             spoken = []

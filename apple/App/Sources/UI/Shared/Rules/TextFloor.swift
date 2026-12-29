@@ -60,6 +60,7 @@ enum TextFloor {
             case .quote(let text): prose(text, lead: block.textIndent + "▎ ")
             case .code(let code): code.split(separator: "\n", omittingEmptySubsequences: false).map { .code(Font.code.width(of: String($0))) }
             case .table(let table): [.block(CGFloat(table.rows.count + 1) * (16 + Font.code.size))]
+            case .works(let works): works.map { .prose(Font.prose.width(of: $0.name)) }
             case .rule: [.prose(0)]
             }
         }

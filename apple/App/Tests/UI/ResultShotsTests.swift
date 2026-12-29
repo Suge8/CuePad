@@ -19,7 +19,7 @@ struct ResultShotsTests {
             try Data(name.utf8).write(to: file)
             return file
         }
-        return try await store.addPreviews(files.enumerated().map { (url: $1, title: "\(title) \($0 + 1)") }, sessionID: "s1").map(\.preview)
+        return try await store.seedAnswer("s1", showing: files.enumerated().map { (url: $1, name: "\(title) \($0 + 1)") })
     }
 
     @Test func 结果卡只带点名的图() async throws {

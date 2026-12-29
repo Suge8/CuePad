@@ -71,9 +71,7 @@ final class ScriptedSession {
     }
 
     func deliver(_ png: Data, title: String, rig: CueHostTests.Rig) async throws {
-        let file = rig.app.directory.appending(path: "\(title).png")
-        try png.write(to: file)
-        _ = try await rig.store.addPreviews([(file, title)], sessionID: id)
+        try await rig.show([(title, "\(title).png", png)], in: id)
     }
 
     private func working(_ rig: CueHostTests.Rig) async throws {

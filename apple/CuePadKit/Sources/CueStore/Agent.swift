@@ -36,7 +36,7 @@ public enum AgentKind: String, CaseIterable, Sendable, Identifiable, Codable {
   }
 
   /// CuePad 的 Pi 扩展设在它所在进程环境里的会话 id：用户在 CuePad 里看的那个会话。FireCode 子代理与它同进程，命令里的
-  /// `PI_SESSION_ID` 是子代理自己的会话（CuePad 不列），所以 `cuepad show` 先认这个，子代理发的卡也落在用户看的对话里。
+  /// `PI_SESSION_ID` 是子代理自己的会话（CuePad 不列），所以 `cuepad` 先认这个，子代理开的预览也落在用户看的对话旁边。
   public static let watchedSessionVariable = "CUEPAD_SESSION_ID"
 
   public var sessionVariable: String {

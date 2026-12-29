@@ -19,7 +19,7 @@ nonisolated struct DraggedColumn: Codable, Sendable {
         case .page: piece = .page
         case .session(let route): piece = .session(recordID: route.id, sessionID: route.sessionID)
         case .card(let id): piece = .card(id)
-        case .preview: return nil
+        case .works, .preview: return nil
         }
         self.windowID = windowID
     }

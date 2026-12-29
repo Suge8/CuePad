@@ -1,5 +1,6 @@
 #if DEBUG
 import CueStore
+import CueText
 import SwiftUI
 
 extension DebugScene {
@@ -315,6 +316,25 @@ extension DebugScene {
                 }
                 workspace.openTask(task)
             }
+        }
+    }
+}
+
+struct PreviewOpens: ViewModifier {
+    let items: [ChatEntry]
+    @Binding var opened: PreviewOpening?
+    let quote: (PreviewItem, UUID) -> Void
+    @Environment(\.works) private var works
+
+    func body(content: Content) -> some View {
+        content.task(id: items.count) {
+            let openings = items.flatMap { entry in
+                let batch = (works?.written(WorkReference.all(in: entry.text), in: entry.id).compactMap(\.item) ?? []).filter { !$0.isMissing } + entry.sent
+                return batch.map { PreviewOpening(preview: $0, batch: batch, group: entry.id.uuidString) }
+            }
+            func named(_ name: String?) -> PreviewOpening? { openings.first { $0.preview.title == name || $0.preview.name == name } }
+            if let quoted = named(DebugScene.args.quotePreview), let entry = quoted.entry(of: quoted.preview) { quote(quoted.preview, entry) }
+            if let shown = named(DebugScene.args.openPreview) { opened = shown }
         }
     }
 }

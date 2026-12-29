@@ -66,7 +66,7 @@ extension DebugScene {
             ("landing-copy", String(localized: "旅行", table: "Demo"), Recap(lastPrompt: String(localized: "把首页标题换成新文案", table: "Demo"), lastReply: String(localized: "改好了，首页标题现在是「把想法写成卡片」。", table: "Demo"))),
             ("keychain-old", "CuePad", Recap(lastPrompt: String(localized: "钥匙串读不到令牌，先查日志", table: "Demo"), lastReply: String(localized: "日志里是 errSecItemNotFound：令牌写进了另一个访问组。上下文快满了，换一条会话接着改。", table: "Demo"))),
             ("weekly", nil, Recap(lastPrompt: String(localized: "汇总这周的提交", table: "Demo"), lastReply: String(localized: "这周 23 个提交，主要是同步和 Agent 页。", table: "Demo"))),
-            ("pricing", String(localized: "个人网站", table: "Demo"), Recap(lastPrompt: String(localized: "重做定价区，三档在窄屏别挤成两行", table: "Demo"), lastReply: String(localized: "改好了，网页、对比表、宽屏截图和改动说明都发给你了。", table: "Demo"))),
+            ("pricing", String(localized: "个人网站", table: "Demo"), Recap(lastPrompt: String(localized: "重做定价区，三档在窄屏别挤成两行", table: "Demo"), lastReply: String(localized: "三档在窄屏改成横滑，不再挤成两行；宽屏还是并排：", table: "Demo"))),
         ]
         // 历史会话直接写成已结束：先写活着再结束的话，宿主补任务那一处（`ensureSessionTask`）会给每条各建一件空任务，演示里就没有"没任务的历史会话"了
         for index in 1...3 {

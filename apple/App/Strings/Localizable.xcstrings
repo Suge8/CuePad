@@ -1104,17 +1104,6 @@
       },
       "shouldTranslate" : false
     },
-    "%@%@%@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@%2$@%3$@"
-          }
-        }
-      },
-      "shouldTranslate" : false
-    },
     "%@/cuepad 已有一个指向 %@ 的链接，没有覆盖" : {
       "localizations" : {
         "en" : {
@@ -2562,22 +2551,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agent 出错"
-          }
-        }
-      }
-    },
-    "Agent 发来的一份内容" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Something an agent sent"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agent 发来的一份内容"
           }
         }
       }
@@ -5094,6 +5067,22 @@
         }
       }
     },
+    "一份作品" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A file from an agent"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一份作品"
+          }
+        }
+      }
+    },
     "一台 Mac 上一份技能或规则的正文" : {
       "localizations" : {
         "en" : {
@@ -6306,18 +6295,18 @@
         }
       }
     },
-    "以下是 CuePad（不是用户）给你的说明，有几份时以最后一份为准。用户在 CuePad 里看这个对话，可能在手机上、也可能在电脑上，本机路径在手机上打不开。要他看的文件用 `%@ show <file…> --title <title>…` 发到 CuePad，两边都能看；第一次用前先看 `%@ show --help`。本机起的网页服务要他看，用 `%@ live` 开在他 Mac 上（手机与 Mac 在同一个网络时也看得到），开着的页面你也能自己看、点，见 `%@ live --help`；只为自己验证起的服务，验完关掉。iOS 模拟器里跑着的应用要他看、上手试，用 `%@ live sim`；你在做的 Mac 应用用 `%@ live app`。别的会话可能也在这个项目里干活：动手前用 `%@ task list` 看哪些任务已有会话在做（列表里标着 ← session \"…\" on it），不重复做；接下一件任务就 `%@ task start <id>` 认领。别的任务、别的步骤做到哪、说了什么、交了什么，用 `%@ task peek <id>` 看。要别的会话配合（等它先合并、请它改、问是不是它弄的），别叫用户去跑：用 `%@ cue ask '…'` 交给 Cue（用户的助理，看得到所有会话）。先把不靠它的做完，问完就收尾：你停下它就去说，回音会作为一条消息到这里，不等着、不轮询。别的会话在等你的事好了、用户让你给别的会话带句话，用 `%@ cue tell '…'`。任务由他在 CuePad 里点完成，或由 Cue 判定做完；他点完成时，在做这件任务的会话没别的任务就跟着休眠。他随手记的想法是灵感，用 `%@ search` 查。这些 cuepad 命令单独跑，或只拿 && 连几条 cuepad，同一条里不夹别的命令、管道、重定向与变量，就不用他批准；%@ 除外，它们每次都要他批准。" : {
+    "以下是 CuePad（不是用户）给你的说明，有几份时以最后一份为准。用户在 CuePad 里看这个对话，可能在手机上、也可能在电脑上，本机路径在手机上打不开。要他亲眼看、上手试或单独拿去用的（图、录屏、网页、文稿），在回复里写成 `![名字](绝对路径)`：它就显示在那一处，手机和电脑上都能看、点得开。挨着说它的那句写，一条回复最多四处；同一画面的几个方案、几端、改前改后并成一张图；专为给他看写的网页是断网也能打开的一个文件，照手机的宽排。回复已经讲清的，不另写成文件放进来；日志、清单、只为自己验证截的图留在本机，写路径就行。本机起的网页服务要他看，用 `%@ live` 开在他 Mac 上（手机与 Mac 在同一个网络时也看得到），开着的页面你也能自己看、点，见 `%@ live --help`；只为自己验证起的服务，验完关掉。iOS 模拟器里跑着的应用要他看、上手试，用 `%@ live sim`；你在做的 Mac 应用用 `%@ live app`。别的会话可能也在这个项目里干活：动手前用 `%@ task list` 看哪些任务已有会话在做（列表里标着 ← session \"…\" on it），不重复做；接下一件任务就 `%@ task start <id>` 认领。别的任务、别的步骤做到哪、说了什么、交了什么，用 `%@ task peek <id>` 看。要别的会话配合（等它先合并、请它改、问是不是它弄的），别叫用户去跑：用 `%@ cue ask '…'` 交给 Cue（用户的助理，看得到所有会话）。先把不靠它的做完，问完就收尾：你停下它就去说，回音会作为一条消息到这里，不等着、不轮询。别的会话在等你的事好了、用户让你给别的会话带句话，用 `%@ cue tell '…'`。任务由他在 CuePad 里点完成，或由 Cue 判定做完；他点完成时，在做这件任务的会话没别的任务就跟着休眠。他随手记的想法是灵感，用 `%@ search` 查。这些 cuepad 命令单独跑，或只拿 && 连几条 cuepad，同一条里不夹别的命令、管道、重定向与变量，就不用他批准；%@ 除外，它们每次都要他批准。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "These instructions are from CuePad, not from the user; if you see more than one copy, the last one applies. The user follows this conversation in CuePad, on their phone or their computer, and local paths don’t open on the phone. To show them files, send them to CuePad with `%@ show <file…> --title <title>…` so they can see them on either device; read `%@ show --help` before first use. To show them a web server running on this machine, open it on their Mac with `%@ live` (their phone sees it too on the same network); you can view and click the open page yourself, see `%@ live --help`. Stop servers you started only for your own checks once you're done with them. To let them see and try an app running in the iOS Simulator, use `%@ live sim`; for a Mac app you’re building, use `%@ live app`. Other sessions may be working in this project too: before starting, run `%@ task list` to see which tasks already have a session on them (marked ← session \"…\" on it) and don’t duplicate them; to take the next task, claim it with `%@ task start <id>`. To see how far another task or step has got, what was said and what was delivered, use `%@ task peek <id>`. When you need another session (to wait for its merge, have it change something, or find out whether something was its doing), don’t send the user there: ask Cue, the user’s assistant who sees every session, with `%@ cue ask '…'`. Do everything that doesn’t depend on it first, then ask and end your turn: Cue takes it up when you stop, and the answer comes here as a message, so don’t wait or poll. When something another session is waiting on you for is done, or the user wants you to pass something on to another session, use `%@ cue tell '…'`. A task is completed when the user checks it off in CuePad or Cue judges it done; when the user completes it, the session working on it goes to sleep if it has no other task. Ideas are the user’s quick notes; search them with `%@ search`. Run these cuepad commands on their own, or chain only cuepad commands with &&, with no other commands, pipes, redirects or variables in the same command, and the user won’t have to approve them, except %@, which need their approval every time."
+            "value" : "These instructions are from CuePad, not from the user; if you see more than one copy, the last one applies. The user follows this conversation in CuePad, on their phone or their computer, and local paths don’t open on the phone. Anything they need to look at, try, or take away and use (an image, a recording, a web page, a document) goes into your reply as `![name](/absolute/path)`: it appears right there, and they can view and open it on either device. Put it next to the sentence about it, at most four in a reply; put variants, platforms, and before/after of the same screen side by side in one image; a page you write just to show them is a single file that works offline, laid out for phone width. If your reply already covers it, don’t add it as a separate file; keep logs, lists, and screenshots taken only for checking on this machine and give their path. To show them a web server running on this machine, open it on their Mac with `%@ live` (their phone sees it too on the same network); you can view and click the open page yourself, see `%@ live --help`. Stop servers you started only for your own checks once you're done with them. To let them see and try an app running in the iOS Simulator, use `%@ live sim`; for a Mac app you’re building, use `%@ live app`. Other sessions may be working in this project too: before starting, run `%@ task list` to see which tasks already have a session on them (marked ← session \"…\" on it) and don’t duplicate them; to take the next task, claim it with `%@ task start <id>`. To see how far another task or step has got, what was said and what was delivered, use `%@ task peek <id>`. When you need another session (to wait for its merge, have it change something, or find out whether something was its doing), don’t send the user there: ask Cue, the user’s assistant who sees every session, with `%@ cue ask '…'`. Do everything that doesn’t depend on it first, then ask and end your turn: Cue takes it up when you stop, and the answer comes here as a message, so don’t wait or poll. When something another session is waiting on you for is done, or the user wants you to pass something on to another session, use `%@ cue tell '…'`. A task is completed when the user checks it off in CuePad or Cue judges it done; when the user completes it, the session working on it goes to sleep if it has no other task. Ideas are the user’s quick notes; search them with `%@ search`. Run these cuepad commands on their own, or chain only cuepad commands with &&, with no other commands, pipes, redirects or variables in the same command, and the user won’t have to approve them, except %@, which need their approval every time."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "以下是 CuePad（不是用户）给你的说明，有几份时以最后一份为准。用户在 CuePad 里看这个对话，可能在手机上、也可能在电脑上，本机路径在手机上打不开。要他看的文件用 `%1$@ show <file…> --title <title>…` 发到 CuePad，两边都能看；第一次用前先看 `%2$@ show --help`。本机起的网页服务要他看，用 `%3$@ live` 开在他 Mac 上（手机与 Mac 在同一个网络时也看得到），开着的页面你也能自己看、点，见 `%4$@ live --help`；只为自己验证起的服务，验完关掉。iOS 模拟器里跑着的应用要他看、上手试，用 `%5$@ live sim`；你在做的 Mac 应用用 `%6$@ live app`。别的会话可能也在这个项目里干活：动手前用 `%7$@ task list` 看哪些任务已有会话在做（列表里标着 ← session \"…\" on it），不重复做；接下一件任务就 `%8$@ task start <id>` 认领。别的任务、别的步骤做到哪、说了什么、交了什么，用 `%9$@ task peek <id>` 看。要别的会话配合（等它先合并、请它改、问是不是它弄的），别叫用户去跑：用 `%10$@ cue ask '…'` 交给 Cue（用户的助理，看得到所有会话）。先把不靠它的做完，问完就收尾：你停下它就去说，回音会作为一条消息到这里，不等着、不轮询。别的会话在等你的事好了、用户让你给别的会话带句话，用 `%11$@ cue tell '…'`。任务由他在 CuePad 里点完成，或由 Cue 判定做完；他点完成时，在做这件任务的会话没别的任务就跟着休眠。他随手记的想法是灵感，用 `%12$@ search` 查。这些 cuepad 命令单独跑，或只拿 && 连几条 cuepad，同一条里不夹别的命令、管道、重定向与变量，就不用他批准；%13$@ 除外，它们每次都要他批准。"
+            "value" : "以下是 CuePad（不是用户）给你的说明，有几份时以最后一份为准。用户在 CuePad 里看这个对话，可能在手机上、也可能在电脑上，本机路径在手机上打不开。要他亲眼看、上手试或单独拿去用的（图、录屏、网页、文稿），在回复里写成 `![名字](绝对路径)`：它就显示在那一处，手机和电脑上都能看、点得开。挨着说它的那句写，一条回复最多四处；同一画面的几个方案、几端、改前改后并成一张图；专为给他看写的网页是断网也能打开的一个文件，照手机的宽排。回复已经讲清的，不另写成文件放进来；日志、清单、只为自己验证截的图留在本机，写路径就行。本机起的网页服务要他看，用 `%1$@ live` 开在他 Mac 上（手机与 Mac 在同一个网络时也看得到），开着的页面你也能自己看、点，见 `%2$@ live --help`；只为自己验证起的服务，验完关掉。iOS 模拟器里跑着的应用要他看、上手试，用 `%3$@ live sim`；你在做的 Mac 应用用 `%4$@ live app`。别的会话可能也在这个项目里干活：动手前用 `%5$@ task list` 看哪些任务已有会话在做（列表里标着 ← session \"…\" on it），不重复做；接下一件任务就 `%6$@ task start <id>` 认领。别的任务、别的步骤做到哪、说了什么、交了什么，用 `%7$@ task peek <id>` 看。要别的会话配合（等它先合并、请它改、问是不是它弄的），别叫用户去跑：用 `%8$@ cue ask '…'` 交给 Cue（用户的助理，看得到所有会话）。先把不靠它的做完，问完就收尾：你停下它就去说，回音会作为一条消息到这里，不等着、不轮询。别的会话在等你的事好了、用户让你给别的会话带句话，用 `%9$@ cue tell '…'`。任务由他在 CuePad 里点完成，或由 Cue 判定做完；他点完成时，在做这件任务的会话没别的任务就跟着休眠。他随手记的想法是灵感，用 `%10$@ search` 查。这些 cuepad 命令单独跑，或只拿 && 连几条 cuepad，同一条里不夹别的命令、管道、重定向与变量，就不用他批准；%11$@ 除外，它们每次都要他批准。"
           }
         }
       }
@@ -6940,6 +6929,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "余额查询失败"
+          }
+        }
+      }
+    },
+    "作品" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Work"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "作品"
+          }
+        }
+      }
+    },
+    "作品「%@」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Work “%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "作品「%@」"
           }
         }
       }
@@ -10124,6 +10145,22 @@
         }
       }
     },
+    "回到对话里那一处" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show in chat"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回到对话里那一处"
+          }
+        }
+      }
+    },
     "回到最新" : {
       "localizations" : {
         "en" : {
@@ -10168,22 +10205,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "回到该问题"
-          }
-        }
-      }
-    },
-    "回到这份预览" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show this preview"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "回到这份预览"
           }
         }
       }
@@ -13766,18 +13787,18 @@
         }
       }
     },
-    "引用预览：%@" : {
+    "引用作品：%@" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quoted preview: %@"
+            "value" : "Quoted work: %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "引用预览：%@"
+            "value" : "引用作品：%@"
           }
         }
       }
@@ -14728,6 +14749,22 @@
         }
       }
     },
+    "批注：%@，作品：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comment: %1$@, on work: %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "批注：%1$@，作品：%2$@"
+          }
+        }
+      }
+    },
     "批注：%@，原文：%@" : {
       "localizations" : {
         "en" : {
@@ -14740,22 +14777,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "批注：%1$@，原文：%2$@"
-          }
-        }
-      }
-    },
-    "批注：%@，预览：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Comment: %1$@, on preview: %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "批注：%1$@，预览：%2$@"
           }
         }
       }
@@ -15605,7 +15626,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Changes"
+            "value" : "Diff"
           }
         },
         "zh-Hans" : {
@@ -16393,6 +16414,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法新建会话：%@"
+          }
+        }
+      }
+    },
+    "无法显示：Mac 上没有这个文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t show: this file isn’t on the Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法显示：Mac 上没有这个文件"
+          }
+        }
+      }
+    },
+    "无法显示：超过 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t show: over %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法显示：超过 %@"
           }
         }
       }
@@ -19731,6 +19784,22 @@
         }
       }
     },
+    "正在运行" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在运行"
+          }
+        }
+      }
+    },
     "正在连接 Mac" : {
       "localizations" : {
         "en" : {
@@ -21941,7 +22010,7 @@
         }
       }
     },
-    "移除这份预览" : {
+    "移除这份引用" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -21952,7 +22021,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "移除这份预览"
+            "value" : "移除这份引用"
           }
         }
       }
@@ -24779,6 +24848,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "还没有任务"
+          }
+        }
+      }
+    },
+    "还没有作品" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No work yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没有作品"
           }
         }
       }
@@ -28020,38 +28105,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "项目还没有同步到这台 Mac，请稍后重试"
-          }
-        }
-      }
-    },
-    "预览「%@」" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preview “%@”"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "预览「%@」"
-          }
-        }
-      }
-    },
-    "预览：%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preview: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "预览：%@"
           }
         }
       }

@@ -35,7 +35,7 @@ import Testing
     try Data("<h1>登录页</h1>".utf8).write(to: page)
     let shot = page.deletingLastPathComponent().appending(path: "shot.png")
     try pngData(width: 40, height: 20).write(to: shot)
-    _ = try await store.addPreviews([(page, "登录页"), (shot, "首屏")], sessionID: "s1")
+    try await store.seedAnswer("s1", showing: [(page, "登录页"), (shot, "首屏")])
     try await store.recordQuota(
       QuotaReport(provider: "anthropic", windows: [QuotaWindow(seconds: 18_000, used: 0.2, resetsAt: .now)], complete: true,
         account: ModelAccount(kind: .oauth, scope: "mapping-account")), host: "mac")

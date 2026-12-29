@@ -61,12 +61,15 @@ extension DebugScene {
         try Self.loginDiff.write(to: change, atomically: true, encoding: .utf8)
         try Self.review.write(to: report, atomically: true, encoding: .utf8)
         try Self.screenshotPNG()?.write(to: shot)
-        var created: [Date] = []
-        for batch in [[(page, String(localized: "登录页 v2：可点的完整页面", table: "Demo"))], [(shot, String(localized: "手机截图：登录钮在键盘上方", table: "Demo")), (report, String(localized: "评审结论：还有三处要改", table: "Demo"))],
-                      [(change, String(localized: "改动：错误提示改成一行字", table: "Demo"))]] {
-            created.append(try await store.addPreviews(batch.map { (url: $0.0, title: $0.1) }, sessionID: "notes")[0].preview.createdAt)
-        }
-        guard let first = created.first, let last = created.last else { return }
+        let reply = """
+            \(notesPreviewReply)
+            ![\(String(localized: "登录页", table: "Demo"))](\(page.path)) ![\(String(localized: "手机上", table: "Demo"))](\(shot.path))
+
+            \(String(localized: "错误提示从弹窗改成了输入框下的一行字：", table: "Demo"))
+            ![\(String(localized: "改动", table: "Demo"))](\(change.path))
+            ![\(String(localized: "评审结论", table: "Demo"))](\(report.path))
+            """
+        let asked = Date.now.addingTimeInterval(-50)
         let screenshot = try screenshotMarkup(store), pdf = try demoPDF(store)
         let looked = try [Self.screenshotPNG()].compactMap { $0 }.map { try store.files.store($0) }
             + [(1600, 240, 0.08), (300, 1400, 0.5), (1800, 200, 0.75), (900, 700, 0.35)].compactMap { try Self.swatchPNG(width: $0.0, height: $0.1, hue: $0.2).map { try store.files.store($0) } }
@@ -74,13 +77,12 @@ extension DebugScene {
             ChatMessage(
                 sessionID: "notes", entryID: "u9", seq: 8, role: .user, text: String(localized: "把登录页的新样子、手机上的截图和评审结论发给我看看，样子参考这张", table: "Demo") + (screenshot.map { "\n" + $0 } ?? "")
                     + "\n" + pdf.markup,
-                at: first.addingTimeInterval(-50)),
+                at: asked),
             ChatMessage(
-                sessionID: "notes", entryID: "p9", seq: 9, role: .pi, text: notesPreviewReply,
-                at: last.addingTimeInterval(2), tools: .init(steps: 2, items: [
+                sessionID: "notes", entryID: "p9", seq: 9, role: .pi, text: reply, at: .now, tools: .init(steps: 2, items: [
                     .init(kind: .command, target: "npx playwright screenshot --device 'iPhone 15' login-v2.html login-mobile.png"),
                     .init(kind: .read, target: "login-mobile.png", images: looked),
-                ], cache: .init(context: 164_000, warmUntil: .now.addingTimeInterval(-3_600))), roundStartedAt: first.addingTimeInterval(-50)),
+                ], cache: .init(context: 164_000, warmUntil: .now.addingTimeInterval(-3_600))), roundStartedAt: asked),
         ]
         try await store.writeTranscript(SessionTranscript(
             sessionID: "notes", messages: messages,

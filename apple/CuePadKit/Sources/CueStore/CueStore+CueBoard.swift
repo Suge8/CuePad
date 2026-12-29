@@ -105,7 +105,7 @@ extension CueStore {
       WITH used(session) AS (\(Self.sessionsUsed(where: "todoAt IS NOT NULL AND id IN (\(Self.subtree(from: "SELECT ?1")))")))
       SELECT DISTINCT \(PreviewItem.columns.names.map { "p.\($0)" }.joined(separator: ", "))
       FROM previews p JOIN used u ON u.session = p.sessionID JOIN cards t ON t.id = ?1
-      WHERE p.createdAt >= COALESCE(t.startedAt, t.todoAt)
+      WHERE p.hash != '' AND p.createdAt >= COALESCE(t.startedAt, t.todoAt)
       ORDER BY p.createdAt, p.id
       """, [task]
     ) { PreviewItem(row: $0) }

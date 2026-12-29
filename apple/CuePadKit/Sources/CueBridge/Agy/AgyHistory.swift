@@ -27,7 +27,7 @@ struct AgyHistory {
         SessionHistory(sessionID: checkpoint.sessionID, cwd: checkpoint.cwd, name: checkpoint.name, firstMessage: checkpoint.firstMessage, lastActivity: checkpoint.lastActivity)
     }
 
-    var whole: SessionTranscript { SessionTranscript(sessionID: checkpoint.sessionID ?? "", messages: transcript.messages, recap: checkpoint.projectedRecap) }
+    var whole: SessionTranscript { SessionTranscript(sessionID: checkpoint.sessionID ?? "", messages: transcript.messages, works: transcript.works, recap: checkpoint.projectedRecap) }
 
     mutating func ingest(_ record: ACPRecord, at: Date) throws {
         checkpoint.lastActivity = at
@@ -107,7 +107,7 @@ struct AgyHistory {
     /// 一段话到下一个工具或这一轮结束才算说完
     private mutating func spoken(at: Date) {
         guard !speech.isEmpty else { return }
-        checkpoint.spoke(speech, entry("a", 1, at))
+        checkpoint.spoke(speech, entry("a", 1, at), into: &transcript)
         speech = ""
     }
 

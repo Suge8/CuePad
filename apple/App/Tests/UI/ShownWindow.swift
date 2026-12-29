@@ -26,7 +26,7 @@ struct ShownWindow {
 }
 
 extension ShownWindow {
-    /// 屏上写着这句，停住了：写着它的那一块收尾在窗口里（长的一段开头常在屏外），过一会儿还在原处；正滚着、正滑进来的不算。
+    /// 屏上写着这句，停住了：写着它的那一块收尾在窗口里（长的一段开头常在屏外；以这句开头的，开头在窗口里也算），过一会儿还在原处；正滚着、正滑进来的不算。
     func shows(_ words: String) async -> Bool {
         guard let seen = place(of: words) else { return false }
         await quietPeriod(.milliseconds(50))
@@ -35,8 +35,12 @@ extension ShownWindow {
 
     private func place(of words: String) -> CGRect? {
         // 换行不拆词的写法在字之间夹了看不见的连接符（`Text(wholeWords:)`）
-        Self.elements(in: window).lazy.filter { $0.accessibilityLabel?.replacing("\u{2060}", with: "").contains(words) == true }.map(\.accessibilityFrame)
-            .first { (window.bounds.minY...window.bounds.maxY).contains($0.maxY) }
+        let screen = window.bounds.minY...window.bounds.maxY
+        return Self.elements(in: window).lazy.compactMap { element -> CGRect? in
+            guard let label = element.accessibilityLabel?.replacing("\u{2060}", with: ""), label.contains(words) else { return nil }
+            let frame = element.accessibilityFrame
+            return screen.contains(frame.maxY) || label.hasPrefix(words) && screen.contains(frame.minY) ? frame : nil
+        }.first
     }
 
     /// 屏上叫这个名字的钮。

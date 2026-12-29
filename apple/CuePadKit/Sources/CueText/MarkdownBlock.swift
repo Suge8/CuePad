@@ -3,6 +3,8 @@ import Foundation
 public struct MarkdownBlock: Equatable, Sendable {
     public enum Content: Equatable, Sendable {
         case paragraph(String), heading(level: Int, text: String), quote(String), code(String), table(MarkdownTable), rule
+        /// 上面那一行写到的文件，挨着的几份是一组
+        case works([WorkReference])
     }
     public struct ListItem: Equatable, Sendable {
         public let marker: String
@@ -36,7 +38,7 @@ public struct MarkdownBlock: Equatable, Sendable {
             switch block.content {
             case _ where block.title != nil: heading = heading ?? block.title
             case .paragraph(let text), .quote(let text): line = first(text)
-            case .heading, .table, .code, .rule: break
+            case .heading, .table, .code, .rule, .works: break
             }
             return line == nil
         }
@@ -58,7 +60,7 @@ public struct MarkdownBlock: Equatable, Sendable {
             let text: String? = switch block.content {
             case .paragraph(let text), .heading(_, let text): text.inlinePlain
             case .quote(let text): Self.opening(text)
-            case .code, .table, .rule: nil
+            case .code, .table, .rule, .works: nil
             }
             for word in (text ?? "").split(whereSeparator: \.isWhitespace) { opening += (opening.isEmpty ? "" : " ") + word }
             return opening.count < openingLimit
@@ -76,6 +78,7 @@ public struct MarkdownBlock: Equatable, Sendable {
             case .code(let text): text
             case .table(let table): ([table.header] + table.rows).map { $0.map(\.inlinePlain).joined(separator: " ") }.joined(separator: "\n")
             case .rule: ""
+            case .works(let works): works.map(\.name).joined(separator: "\n")
             }
         }.joined(separator: "\n")
     }

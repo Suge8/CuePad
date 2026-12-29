@@ -17,7 +17,7 @@ extension CueTools {
       let key = (item["file"] as? String ?? "").trimmingCharacters(in: .whitespaces)
       let hits = key.isEmpty ? [] : try await store.previews(idPrefix: key)
       guard hits.count == 1 else {
-        throw Failure(hits.isEmpty ? "发到手机的里没有 \(key)：照 task peek 里列的 id 写" : "前缀 \(key) 对上了 \(hits.count) 份：多写几位")
+        throw Failure(hits.isEmpty ? "作品里没有 \(key)：照 task peek 里列的 id 写" : "前缀 \(key) 对上了 \(hits.count) 份：多写几位")
       }
       shots.append(CueShot(preview: hits[0].id, look: item["look"] as? String ?? ""))
     }

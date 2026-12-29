@@ -54,9 +54,9 @@ extension Workspace {
         }
     }
 
-    func quote(_ preview: PreviewItem, in entry: UUID, of session: SessionState) {
-        services.settings.quote(preview, in: entry, for: session.id)
-        replyFocus = session.id
+    func quote(_ preview: PreviewItem, in entry: UUID, of session: UUID) {
+        services.settings.quote(preview, in: entry, for: session)
+        replyFocus = session
     }
 
     @discardableResult

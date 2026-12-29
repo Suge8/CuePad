@@ -5,7 +5,7 @@ extension Command {
   private static let channel = """
     Sessions don't talk to each other. Cue is the user's assistant: it sees every session and task, finds the right one and talks to it for you, so the user doesn't have to carry messages between sessions.
     Say which session or task you mean if you know it (cuepad task list shows them), what you need from it and why. Cue sees your last few turns, not your whole conversation, and nothing you don't tell it reaches the other session. When you pass on what the user said, quote them.
-    At most \(CueStore.heardLimit) characters: put details in a file and give its path. The session is found the same way as for cuepad show.
+    At most \(CueStore.heardLimit) characters: put details in a file and give its path. The session is the one whose agent runs this command.
     """
 
   static let cue: [Command] = [

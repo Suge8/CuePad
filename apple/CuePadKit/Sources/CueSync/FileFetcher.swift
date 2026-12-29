@@ -18,8 +18,8 @@ public enum FileUrgency: Int, Comparable, Sendable {
 /// 同步停了再起（`stop`、`start`）还是这一份：没连上、没登录、换账号、连不上、限流，要的人都一直等着，好了接着取；只有再试也没用的（坏了、没了、被拒）才抛给他。
 actor FileFetcher {
   static let parallel = 4
-  /// 没点开就自动取的，一份最多这么大：交付物都在这之内。
-  static let unaskedLimit = PreviewItem.maxBytes
+  /// 没点开就自动取的，一份最多这么大；再大的先画小图，点开才取。
+  static let unaskedLimit = 20_000_000
   static let cacheLimit = 500_000_000
 
   /// Mac 不管有没有人在看，在后台把文件收全：Agent 按路径读得到。手机与 iPad 只取要看的，本机最多留 `cacheLimit`。

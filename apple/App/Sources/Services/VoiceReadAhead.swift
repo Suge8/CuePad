@@ -52,7 +52,7 @@ struct VoiceReadAhead {
         MarkdownBlock.parse(CueFormat.plainText(text)).compactMap { block in
             switch block.content {
             case .paragraph(let text), .heading(_, let text), .quote(let text): text.inlinePlain
-            case .code, .table, .rule: nil
+            case .code, .table, .rule, .works: nil
             }
         }.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
     }

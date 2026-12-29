@@ -22,14 +22,22 @@ struct SessionChat: View {
             followKey: Conversation.FollowKey(messages: digest.messages.count, previews: digest.previews.count, outgoing: chat.trips, state: session.state),
             readingWidth: readingWidth, inset: inset, follow: $follow, place: .session(session.id), mine: chat.mine, ids: items.map(\.id),
             paging: Conversation.paging,
-            holding: services.syncing.isCatchingUp(on: session.hostID)
+            holding: services.syncing.isCatchingUp(on: session.hostID),
+            start: start
         ) { window in
             conversation(window: window).equatable()
         }
+        .environment(\.works, SessionWorks(session: session.id, digest.previews))
         .overlay {
             BlankChat(shown: items.isEmpty && !digest.deliveries.contains { $0.mode.known?.landsAsMessage == true } && !session.hasStarted && session.state != .known(.ended)
                 && session.pendingPrompt == nil && session.lastPrompt == nil, readingWidth: readingWidth, inset: inset)
         }
+    }
+
+    /// 从哪看起：最新那条回答；停下来等他定时，是它刚说的那段。
+    private var start: UUID? {
+        guard let running = Chat.running(session.pendingTools, after: digest.messages) else { return chat.rounds.latest }
+        return session.runtimeState == .known(.waitingForUser) ? running.lastSaid?.record : nil
     }
 
     private func conversation(window: ChatWindow) -> Conversation {

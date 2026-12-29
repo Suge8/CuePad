@@ -117,7 +117,7 @@ extension CueStoreError: LocalizedError {
     case .questionChanged(let title, let now): now == nil ? String(localized: "会话「\(title)」的问题已失效，未提交回答") : String(localized: "会话「\(title)」已换问题，未提交回答")
     case .phrase(let field, let hint, let limit): "\(field)：\(hint)，一行、不超过 \(limit) 字"
     case .shots(let limit): "点名的图至多 \(limit) 张、不能重复"
-    case .shotMissing(let id): "发到手机的里没有 \(id)"
+    case .shotMissing(let id): "作品里没有 \(id)"
     }
   }
 }

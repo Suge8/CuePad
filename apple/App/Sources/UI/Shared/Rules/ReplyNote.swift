@@ -77,8 +77,8 @@ nonisolated struct ReplyNote: Identifiable, Equatable, Codable, Sendable {
 
     static func message(_ notes: [ReplyNote], said text: String) -> String {
         let passages = notes.filter(\.marksPassage), previews = notes.filter { $0.preview != nil }
-        let noted = previews.filter { !$0.note.isEmpty }.map { String(localized: "\(String(localized: "预览「\($0.quote)」"))：\($0.note)") }.joined(separator: "\n")
-        let quoted = previews.filter(\.note.isEmpty).map { String(localized: "预览「\($0.quote)」") }.formatted(.list(type: .and))
+        let noted = previews.filter { !$0.note.isEmpty }.map { String(localized: "\(String(localized: "作品「\($0.quote)」"))：\($0.note)") }.joined(separator: "\n")
+        let quoted = previews.filter(\.note.isEmpty).map { String(localized: "作品「\($0.quote)」") }.formatted(.list(type: .and))
         let said = quoted.isEmpty ? text : text.allSatisfy(\.isWhitespace) ? quoted : String(localized: "\(quoted)：\(text)")
         return [comments(passages), picked(notes.compactMap(\.element)), noted, said].filter { !$0.isEmpty }.joined(separator: "\n\n")
     }

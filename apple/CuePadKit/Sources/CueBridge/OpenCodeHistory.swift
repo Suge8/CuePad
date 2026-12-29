@@ -127,7 +127,7 @@ enum OpenCodeHistory {
             if let cursor = page.cursor?.next, !page.data.isEmpty { next.cursor = cursor }
             guard page.data.count == pageSize else { break }
         }
-        return (next, SessionTranscript(sessionID: info.id, messages: transcript.messages, recap: next.history.projectedRecap))
+        return (next, SessionTranscript(sessionID: info.id, messages: transcript.messages, works: transcript.works, recap: next.history.projectedRecap))
     }
 
     @concurrent private static func page(
@@ -160,7 +160,7 @@ enum OpenCodeHistory {
             }
             let text = (message.content ?? []).compactMap { $0.type == "text" ? $0.text : nil }.joined(separator: "\n")
             let aborted = message.error?.type == "aborted"
-            cp.spoke(text, aborted ? History.Entry(id: message.id + "#said", seq: seq, at: message.at) : entry)
+            cp.spoke(text, aborted ? History.Entry(id: message.id + "#said", seq: seq, at: message.at) : entry, into: &transcript)
             for tool in message.content ?? [] where tool.type == "tool" {
                 let id = tool.id ?? ""
                 cp.toolStarted(id: id, name: tool.name ?? "", arguments: tool.state?.input?.arguments ?? ToolArguments(), at: tool.time?.start ?? message.at)

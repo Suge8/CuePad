@@ -246,6 +246,8 @@ final class Workspace {
     let livePreviews: LivePreviews
     var liveFill: LiveFill?
     var liveCover: UUID?
+    var worksCover: UUID?
+    var chatSought: ChatSought?
     #if os(macOS)
     @ObservationIgnored var liveScanner = LiveServers()
     @ObservationIgnored var liveScanning: Task<Void, any Error>?

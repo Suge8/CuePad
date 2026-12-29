@@ -45,7 +45,7 @@ struct StepView {
       lines.append(step.completedAt == nil ? "  no reply yet" : "  no reply before it was done")
     }
     guard !previews.isEmpty else { return lines }
-    return lines + ["  sent to the user:"] + previews.map { preview in
+    return lines + ["  shown to the user:"] + previews.map { preview in
       "    - \(preview.item.id.shortID) \"\(preview.item.title)\" \(preview.item.kind?.rawValue ?? preview.item.name) · \(minutes(preview.item.createdAt)) · "
         + (preview.path ?? "not synced to this Mac yet")
     }

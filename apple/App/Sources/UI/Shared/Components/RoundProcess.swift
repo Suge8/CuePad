@@ -24,13 +24,16 @@ struct RoundProcess: View {
     var fadesIn = true
     @Environment(\.palette) private var palette
     @Environment(\.chatFolds) private var folds
+    @Environment(\.chatAnchor) private var anchor
 
     var body: some View {
         let items = tools?.items ?? [], steps = tools?.steps ?? 0, says = tools?.lastSaid != nil
         let holds = steps > 0 || !past.isEmpty || says && !spoken, recached = tools?.cache?.recached
         if holds || recached != nil || says || draft != nil {
             let open = folds!.open(Chat.keys(tools).union(message.map { [$0.uuidString] } ?? []))
-            VStack(alignment: .leading, spacing: Spacing.item) {
+            RecordingStack(spacing: Spacing.item, laid: { [anchor] placed, _ in
+                for (subview, top, _) in placed { if let spoken = subview[ChatSpoken.self] { anchor?.speaks(spoken, at: top) } }
+            }) {
                 if holds { line(took.map { String(localized: "用时 \(SessionClock.took($0))") } ?? String(localized: "共 \(steps) 步"), open: open) }
                 if let recached { RecachedNote(tokens: recached) }
                 if spoken { outside(items, open: open.wrappedValue) }
@@ -68,15 +71,17 @@ struct RoundProcess: View {
         Group {
             ForEach(Chat.beats(items)) { beat in
                 if let index = beat.said {
-                    SaidText(text: items[index].target, session: MessageSession(session), reveal: message == nil && index == said.last ? .newest : .landed)
+                    SaidText(text: items[index].target, spoken: items[index].record, session: MessageSession(session), reveal: message == nil && index == said.last ? .newest : .landed)
                         .equatable()
                         .padding(.top, index == newest ? Self.apart : 0)
+                        .id(items[index].record.map(AnyHashable.init) ?? AnyHashable(index))
                         .transition(fadesIn ? .entry : .identity)
+                        .layoutValue(key: ChatSpoken.self, value: message == nil && index == said.last ? items[index].record : nil)
                 }
                 if open, !beat.steps.isEmpty { NoteThread { StepList(items: items[beat.steps], session: session, message: message) } }
             }
             if let draft {
-                MarkdownText(source: draft, reveal: speaking ? .speaking : .landed).equatable()
+                MarkdownText(source: draft, spoken: session.id, reveal: speaking ? .speaking : .landed).equatable()
                     .padding(.top, said.isEmpty || message != nil ? 0 : Self.apart)
                     .transition(.asymmetric(insertion: .entry, removal: .identity))
             }
@@ -85,6 +90,8 @@ struct RoundProcess: View {
     }
 
     static let apart = Spacing.block - Spacing.item
+    /// 中途说的话还摆在回答前面时，从头看回答，上面露出它末尾的这么一截
+    static let lead = Note.lineHeight + Spacing.item
 
     static func icon(_ kind: ChatMessage.Tools.Kind) -> Icon {
         switch kind {
@@ -101,12 +108,13 @@ struct RoundProcess: View {
 
 struct SaidText: View, Equatable {
     let text: String
+    let spoken: UUID?
     var notes: [ReplyNote] = []
     let session: MessageSession
     let reveal: RevealRole
 
     var body: some View {
-        MarkdownText(source: text, notes: notes, reveal: reveal).equatable()
+        MarkdownText(source: text, spoken: spoken, notes: notes, reveal: reveal).equatable()
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
             .contextMenu { MessageActions(text: text, kind: .reply, session: session) }
@@ -146,15 +154,15 @@ private struct PastRow: View {
             } content: {
                 if open {
                     #if os(iOS)
-                    MarkdownText(source: entry.text, notes: notes).equatable().environment(\.passageEntry, entry.id)
+                    MarkdownText(source: entry.text, spoken: entry.id, notes: notes).equatable().environment(\.passageEntry, entry.id)
                     #else
-                    SaidText(text: entry.text, notes: notes, session: MessageSession(session), reveal: .landed).equatable()
+                    SaidText(text: entry.text, spoken: entry.id, notes: notes, session: MessageSession(session), reveal: .landed).equatable()
                     #endif
                 }
             }
         case .machine: MachineCards(text: entry.text).transition(.entry)
         case .notice(let notice): NoteLine(icon: notice.icon) { Text(verbatim: notice.label) }
-        case .user, .answer, .outgoing, .preview, .call: EmptyView()
+        case .user, .answer, .outgoing, .call: EmptyView()
         }
     }
 }
@@ -188,6 +196,14 @@ private struct BeatRow: View {
     @State private var open = false
 
     var body: some View {
+        row
+        if let said = beat.said, let spoken = items[said].record {
+            let works = WorkReference.all(in: items[said].target)
+            if !works.isEmpty { WrittenWorks(works: works, among: works, spoken: spoken, tallest: WorkGroup.past) }
+        }
+    }
+
+    @ViewBuilder private var row: some View {
         let steps = items[beat.steps], images = ChatMessage.Tools(items: Array(steps)).images
         if beat.said == nil, alone || steps.count == 1 {
             if !images.isEmpty { StepImages(hashes: images, collapsed: false) }

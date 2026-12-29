@@ -143,7 +143,7 @@ extension History {
                     cp.toolStarted(id: call.id ?? "", name: call.name ?? "", arguments: call.arguments ?? ToolArguments(), at: entry.at)
                 }
                 switch message.stopReason {
-                case "toolUse": cp.spoke(message.content?.reply ?? "", entry)
+                case "toolUse": cp.spoke(message.content?.reply ?? "", entry, into: &transcript)
                 case "length":
                     cp.answered(message.content?.reply ?? "", entry, into: &transcript)
                     transcript.add(cp, Entry(id: entry.id + "#incomplete", seq: entry.seq, at: entry.at), role: .system, text: ChatNotice.truncated.rawValue)

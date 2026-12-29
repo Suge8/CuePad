@@ -88,7 +88,7 @@ public enum CLI {
     if tokens.count > 1, let verb = Command.all.first(where: { $0.path == [first, tokens[1]] }) {
       return .command(verb, Array(tokens.dropFirst(2)))
     }
-    if let single = Command.all.first(where: { $0.path == [first] }) {
+    if let single = (Command.all + [Command.show]).first(where: { $0.path == [first] }) {
       return .command(single, Array(tokens.dropFirst()))
     }
     let verbs = Command.all.filter { $0.path.count == 2 && $0.path[0] == first }

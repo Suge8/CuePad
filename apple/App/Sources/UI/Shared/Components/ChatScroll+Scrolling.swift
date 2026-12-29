@@ -45,9 +45,12 @@ extension ChatScroll {
             sliding = nil
             follow.wrappedValue.departed()
             guard follow.wrappedValue.following else { return }
-            lift.travel(to: .infinity, over: anchor)
+            lift.travel(to: newest, over: anchor)
         }
     }
+
+    /// 滑到最新处要去内容的哪。到底的不报数：读数报的最新处比滚动区真用上的内容高早一步
+    private var newest: CGFloat { offset.starts ? offset.newest : .infinity }
 
     /// 他滚着、按着，或正和 iCloud 对的时候，底下长出来的没有跟。都过去了还算跟着最新、画面却不在那里，就滑过去。
     func catchUp() { if pinned, !offset.near { slide() } }
@@ -55,7 +58,9 @@ extension ChatScroll {
     /// 去某一条。
     func go(to target: ChatFollow.Target) {
         guard let spot = anchor.spot(of: target) else { return }
-        lift.travel(to: spot.top + target.share * (spot.height - offset.container), over: anchor, glides: target.flashes)
+        let into = target.share * (spot.height - offset.container)
+        // 比一屏还高的几份作品从头看
+        lift.travel(to: spot.top + (target.work == nil ? into : min(0, into)), over: anchor)
     }
 
     /// 补滚到了没有：读数报的最新处比滚动区真用上的内容高早一步（回复框一帧里接连长高两次，第二次补滚按旧的内容高被截在半路），
@@ -66,18 +71,19 @@ extension ChatScroll {
             try? await Task.sleep(for: .seconds(delay))
             await NextFrame.wait()
             guard pinned, sliding == nil, offset.read < offset.end || lift.room < -1 else { return }
-            if animated { lift.travel(to: .infinity, over: anchor) } else { toEnd(reader) }
+            if animated { lift.travel(to: newest, over: anchor) } else { toEnd(reader) }
         }
     }
 
-    func toNewest(_ cause: ChatFollow.ToNewest.Cause, _ reader: ScrollViewProxy) {
-        switch cause {
+    func toNewest(_ request: ChatFollow.ToNewest, _ reader: ScrollViewProxy) {
+        if request.passes { follow.wrappedValue.pass(start) }
+        switch request.cause {
         case .sent: held = bottomPadding
         // 只收掉没露出来的那截：全收的话画面越过了新的底，一下掉下去
         case .asked: fill(offset.end - offset.read)
         case .reopened: held = nil
         }
-        guard cause == .reopened else { return slide() }
+        guard request.cause == .reopened else { return slide() }
         follow.wrappedValue.departed()
         toEnd(reader)
         settle(reader, animated: false)
@@ -88,9 +94,14 @@ extension ChatScroll {
     /// 不写进滚动位置（`position`）：那里存着的点
     /// 内容一变就过时了，之后哪次更新滚动区把它再用一遍，整段就退回那时的最新处（Mac 上发出一句后退回发送前、之后的全在下面看不见）；
     /// 每长一下改记一次又要多排一遍版。也不用滚动位置的"滚到底边"：存着它时内容一变高滚动区自己就一下跳过去，在对的期间、跳去某一条之后都不该跟。
-    /// 它到下一次更新才生效，所以当场也放一次，并记下这一帧归过位（`ContentLift.Mark`）。
+    /// 它到下一次更新才生效，所以当场也放一次，并记下这一帧归过位（`ContentLift.Mark`）。到那时回复框可能刚量出高、可见区已经变了，
+    /// 所以请求本身就是那条规则（`ChatOffset.Place.newest`）：要那一条的头一行到顶上，底下不够长时滚动区自己停在末尾。
     func toEnd(_ reader: ScrollViewProxy) {
-        reader.scrollTo(Self.end, anchor: .bottom)
+        if offset.starts {
+            if let start, anchor.begins(at: start) { reader.scrollTo(start, anchor: .top) }
+        } else {
+            reader.scrollTo(Self.end, anchor: .bottom)
+        }
         lift.follow(to: offset.newest, glides: false)
     }
 }

@@ -45,12 +45,12 @@ import SwiftUI
 
     /// 去内容里的 `y`（停在可见区上沿，滚不到那么远就到头）。
     /// 滑过的地方不能露出离屏的空白（`ChatSegments`），太远的也不必一路画出来：出发与到达两头各只走真排着的那一截，连不上的中间一段在走得最快的那一刻略过，看不出断。
-    func travel(to y: CGFloat, over anchor: ChatAnchor, glides: Bool = true) {
+    func travel(to y: CGFloat, over anchor: ChatAnchor) {
         guard let content, let shown else { return }
         anchor.leaves()
         let to = bounded(y)
         guard abs(to - shown.minY) > 0.5 else { return }
-        if glides, !Motion.reduced {
+        if !Motion.reduced {
             // 上一趟要略过的那一截还没略过：画面仍在它前面，从那里走。照滚动位置算的话先闪去上一趟的那头，再被拉回来
             let from = shown.minY - unskip(), way = to - from, down = way > 0, sign: CGFloat = down ? 1 : -1
             let reach = min(abs(way), Motion.Glide.reach * shown.height), ahead = anchor.real(from: down ? from + shown.height : from, down: down)

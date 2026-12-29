@@ -50,14 +50,20 @@ nonisolated final class ChatAnchor: Sendable {
     }
 
     private struct State {
-        var asked: CGFloat?
         var runs: [Span] = []
-        /// 各段之后还有在跑的那一轮，连它一起到哪
+        /// 各段之后还有在跑的那一轮：从哪起，连它一起到哪
+        var live: CGFloat = 0
         var end: CGFloat = 0
+        /// 在跑的那一轮最新说的那段，从那一轮的上沿往下多远
+        var spoken: (id: UUID, top: CGFloat)?
+        /// 摆着的作品各在内容的哪
+        var works: [UUID: Span] = [:]
         var real: Set<UUID> = []
         var segments: [UUID: Segment] = [:]
         /// 各条在它那段里占的高（到下一条的上沿；段里最后一条是它自己的高），按最近一次真排记。
         var extents: [UUID: CGFloat] = [:]
+        /// 那一条从离它上沿多远看起：回答前面还摆着中途说的话时不是 0。按最近一次真排记
+        var leads: [UUID: CGFloat] = [:]
         var width: CGFloat = 0
         var layout = 0
         var seen = 0
@@ -84,8 +90,10 @@ nonisolated final class ChatAnchor: Sendable {
         var lastRead = CGFloat.nan
         /// 他该在哪：读数里的，连同还没反映出来的
         var place: CGFloat { lastRead + owing + inFlight }
-        /// 跟过去之后露着的从哪起
-        var top: CGFloat { keeping ? max(place + risen + pending, highest) : lastRead }
+        /// 停在最新处时露着的从哪起
+        var newest: CGFloat = 0
+        /// 跟过去之后露着的从哪起。跟着最新的按马上要停的那一处认，不按读数：放过去之前的那次读数里，那里还是别的几条
+        var top: CGFloat { keeping ? max(place + risen + pending, highest) : newest }
         var eased = false
     }
 
@@ -94,10 +102,11 @@ nonisolated final class ChatAnchor: Sendable {
 
     private let state = Mutex(State())
 
-    func laid(runs: [Span], real: Set<UUID>, to end: CGFloat, width: CGFloat) {
+    func laid(runs: [Span], real: Set<UUID>, live: CGFloat, to end: CGFloat, width: CGFloat) {
         guard width > 0 else { return }
         state.withLock { state in
             for run in runs where real.contains(run.id) { state.segments[run.id, default: Segment()].height = run.height }
+            state.live = live
             guard runs != state.runs || end != state.end || real != state.real || width != state.width else { return }
             state.runs = runs
             state.end = end
@@ -123,8 +132,20 @@ nonisolated final class ChatAnchor: Sendable {
     /// 那一条排没排过
     func laid(_ row: UUID) -> Bool { state.withLock { $0.extents[row] != nil } }
 
-    /// 等他定的那一句在内容里的哪（`AskMark`）
-    func asks(at y: CGFloat?) { state.withLock { $0.asked = y } }
+    func leads(_ lead: CGFloat, of row: UUID) { state.withLock { $0.leads[row] = lead } }
+
+    func speaks(_ spoken: UUID, at top: CGFloat) { state.withLock { $0.spoken = (spoken, top) } }
+
+    /// 从它自己的上沿看起：按编号就滚得到
+    func begins(at id: UUID) -> Bool { state.withLock { $0.spoken?.id == id || Self.span(of: id, in: $0) != nil && $0.leads[id] ?? 0 == 0 } }
+
+    /// 那一条从内容的哪看起；在跑的那一轮里最新说的那段也算
+    func start(of row: UUID) -> CGFloat? {
+        state.withLock { state in
+            if let spoken = state.spoken, spoken.id == row { return state.live + spoken.top }
+            return Self.span(of: row, in: state).map { $0.top + (state.leads[row] ?? 0) }
+        }
+    }
 
     /// 内容这次变高变矮带不带动画：带着的（点开一块、细节晚到）系统一帧帧挪，不带的（新到的、收走的）一下挪完
     var eased: Bool { state.withLock(\.eased) }
@@ -150,9 +171,15 @@ nonisolated final class ChatAnchor: Sendable {
     /// 他去了别处（`ContentLift.travel`）
     func leaves() { state.withLock { ($0.trips, $0.hold) = ($0.trips + 1, nil) } }
 
+    func shows(_ works: [UUID], at place: CGRect?) {
+        state.withLock { state in for id in works { state.works[id] = place.map { Span(id: id, top: $0.minY, height: $0.height) } } }
+    }
+
     /// 要去的那一处在内容里的位置；还没真排出来的没有。
     func spot(of target: ChatFollow.Target) -> (top: CGFloat, height: CGFloat)? {
-        state.withLock { state in target.landing == .ask ? state.asked.map { ($0, 0) } : Self.span(of: target.id, in: state) }
+        state.withLock { state in
+            Self.span(of: target.id, in: state).map { row in target.work.flatMap { state.works[$0] }.map { ($0.top, $0.height) } ?? row }
+        }
     }
 
     /// 从 `y` 往下（或往上）连着多长都是真排着的，到离屏的空白为止。
@@ -203,7 +230,7 @@ nonisolated final class ChatAnchor: Sendable {
         }
     }
 
-    func track(read: CGFloat, height: CGFloat, newest: CGFloat, keeping: Bool) -> Tracked {
+    func track(read: CGFloat, height: CGFloat, bottom: CGFloat, newest: CGFloat, keeping: Bool) -> Tracked {
         state.withLock { state in
             if keeping != state.keeping { (state.pending, state.risen, state.inFlight, state.owing) = (0, 0, 0, 0) }
             state.keeping = keeping
@@ -212,12 +239,12 @@ nonisolated final class ChatAnchor: Sendable {
             if read != state.lastRead {
                 let was = state.place, landed = state.inFlight != 0 && abs(read - was) < 1
                 // 内容变矮，他原来在的地方越过了新的底、跟上挪的那截又够得着，读数却停在新的底：平台抢先裁到底的（有辅助功能客户端连着时），不是他滚的
-                let cut = was > newest && was + state.risen + state.pending <= newest + 1 && abs(read - newest) <= 1
+                let cut = was > bottom && was + state.risen + state.pending <= bottom + 1 && abs(read - bottom) <= 1
                 state.owing = landed ? was - read : 0
                 state.inFlight = cut && !landed ? was - read : 0
                 state.lastRead = read
             }
-            (state.height, state.highest) = (height, min(read, 0, newest))
+            (state.height, state.highest, state.newest) = (height, min(read, 0, bottom), newest)
             Self.mark(&state)
             let top = state.top, shift = keeping ? max(state.inFlight + state.risen + Self.whole(state.pending), state.highest - read) : 0
             return Tracked(
