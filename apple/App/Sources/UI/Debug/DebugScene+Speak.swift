@@ -42,10 +42,12 @@ extension DebugScene {
                 services.bridge.setDraft(live.id, LiveDraft(text: String(reply[..<at]), since: since))
             }
             await Task.wait(for: .milliseconds(300))
-            services.bridge.setDraft(live.id, nil)
             let answer = ChatMessage(sessionID: sessionID, entryID: "speak-p\(round)", seq: seq + 1, role: .pi, text: String(reply), at: .now, roundStartedAt: you.at)
             try await store.writeTranscript(SessionTranscript(sessionID: sessionID, messages: [answer], recap: Recap(lastPrompt: you.text, lastReply: answer.text)))
             try await set(.settled)
+            // 各家说完也还供着那句，落进对话之后才清；先清的话这里会空一下，真会话没有
+            await Task.wait(for: .seconds(1))
+            services.bridge.setDraft(live.id, nil)
         }
     }
 

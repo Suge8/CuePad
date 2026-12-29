@@ -15,7 +15,7 @@ struct GroundedColumn<Rows: View>: View {
     /// 每个代码块占哪几行
     let codes: [Range<Int>]
     let spacing: CGFloat
-    /// 末行不量，占满给的宽和剩下的高
+    /// 末行不量，占满给的宽和剩下的高；给的高没到的底不垫、只到一半的垫到那里（出字时一截截露出来，`UnveiledRuns`）
     var fills = false
     /// 出字中的那几段摆在哪，告诉逐帧画它们的那一层
     var lines: RevealLines?
@@ -50,8 +50,13 @@ private struct GroundedLayout: Layout {
             if let start = row[RevealStart.self] { growing[start] = frame.minY }
         }
         lines?.place(growing)
+        let shown = fills ? proposal.height ?? .infinity : .infinity
         for (ground, code) in zip(subviews, codes) {
-            let top = rows[code.lowerBound].minY, bottom = rows[code.upperBound - 1].maxY
+            let top = rows[code.lowerBound].minY, bottom = min(rows[code.upperBound - 1].maxY, shown)
+            guard top < shown else {
+                ground.place(at: bounds.origin, proposal: .zero)
+                continue
+            }
             let frame = CGRect(x: bounds.minX, y: bounds.minY + top, width: bounds.width, height: bottom - top).insetBy(dx: -Spacing.item, dy: -Spacing.item)
             ground.place(at: frame.origin, proposal: ProposedViewSize(frame.size))
         }

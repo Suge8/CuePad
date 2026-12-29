@@ -24,8 +24,6 @@ struct MarkdownText: View, Equatable {
     @Environment(\.palette) private var palette
     @Environment(\.revealLedger) private var revealLedger
     @Environment(\.revealEntry) private var revealEntry
-    /// 出完的是哪一次（那只时钟停下的时刻）
-    @State private var settled: Double?
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.source == rhs.source && lhs.notes == rhs.notes && lhs.ask == rhs.ask && lhs.style == rhs.style && lhs.reveal == rhs.reveal
@@ -39,8 +37,12 @@ struct MarkdownText: View, Equatable {
 
     var body: some View {
         let (runs, asked) = Run.of(source, palette, notes: notes, style: style).marking(ask, palette)
-        if let clock = revealClock(runs), settled != clock.settles {
-            RevealedRuns(runs: runs, clock: clock, speaking: reveal == .speaking) { settled = clock.settles }
+        if let revealed = revealed(runs) {
+            #if os(macOS)
+            UnveiledRuns(runs: runs, asked: asked, reveal: revealed, speaking: reveal == .speaking)
+            #else
+            RevealedRuns(runs: runs, clock: revealed.clock, speaking: reveal == .speaking)
+            #endif
         } else {
             VStack(alignment: .leading, spacing: Spacing.item) {
                 ForEach(Array(runs.enumerated()), id: \.offset) { index, run in RunView(run: run).passage(runs, at: index).askSpot(asked, in: runs, at: index) }
@@ -49,9 +51,14 @@ struct MarkdownText: View, Equatable {
         }
     }
 
-    private func revealClock(_ runs: [Run]) -> RevealClock? {
+    private func revealed(_ runs: [Run]) -> Reveal? {
         guard let reveal, let revealLedger, !Motion.reduced else { return nil }
-        return revealLedger.clock(for: source, of: revealEntry, length: runs.reduce(0) { $0 + $1.length }, role: reveal, at: Date.now.timeIntervalSinceReferenceDate)
+        let now = Date.now.timeIntervalSinceReferenceDate
+        let revealed = revealLedger.reveal(for: source, of: revealEntry, length: runs.reduce(0) { $0 + $1.length }, role: reveal, at: now)
+        #if os(iOS)
+        if let clock = revealed?.clock, reveal != .speaking, now >= clock.settles + RevealClock.linger { return nil }
+        #endif
+        return revealed
     }
 
     enum Run {
@@ -63,7 +70,7 @@ struct MarkdownText: View, Equatable {
         /// 出字时占几个字（UTF-16）：表格、单独成块的代码与列表整块淡入，按它们的字数占时间。
         var length: Int {
             switch self {
-            case .prose(let text): text.characters.reduce(0) { $0 + $1.utf16.count }
+            case .prose(let text): text.utf16.count
             case .table(let block), .code(let block): block.revealLength
             case .list(let items): items.reduce(0) { $0 + $1.revealLength }
             }
@@ -275,16 +282,13 @@ private struct AskMark: ViewModifier {
 
 struct RunView: View {
     let run: MarkdownText.Run
-    var paragraphs: Int?
-    /// 出字时整块淡入的表格、代码块、列表淡到几成。
-    var fade = 1.0
     @Environment(\.palette) private var palette
     @Environment(\.readingColumnBleeds) private var columnBleeds
 
     var body: some View {
         switch run {
         case .prose(let text):
-            Paragraphs(text, lineSpacing: Typography.readingLineSpacing, paragraphs: paragraphs)
+            Paragraphs(text, lineSpacing: Typography.readingLineSpacing)
         case .table(let block):
             if case .table(let table) = block.content {
                 ScrollView(.horizontal) { MarkdownBlockFrame(block: block) { MarkdownTableView(table: table).selectable() } }
@@ -292,10 +296,9 @@ struct RunView: View {
                     .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                     .scrollClipDisabled(columnBleeds)
                     .modifier(MoreToTheRight(enabled: !columnBleeds))
-                    .opacity(fade)
             }
         case .list(let items):
-            ListRows(items: items).opacity(fade)
+            ListRows(items: items)
         case .code(let block):
             if case .code(let code) = block.content {
                 MarkdownBlockFrame(block: block) {
@@ -306,7 +309,6 @@ struct RunView: View {
                     .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
                     .background(palette.fill, in: ChatBlock.shape)
                 }
-                .opacity(fade)
             }
         }
     }
