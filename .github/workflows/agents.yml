@@ -1,0 +1,93 @@
+name: Agents
+
+# 测试连的真 Agent 每周换成各家此刻的最新版，跑一遍连它们的两套测试：绿了把新版本号推进主干；红了主干不动，下一个合并的人会听到（land.py 的 aftermath）。
+# 版本号靠人抬就会落后，厂商改了行为要等用户碰到才知道。
+# 推进主干用流程自己的令牌，GitHub 不为它触发 Swift：只换了测试用的版本，不为它多发一版测试版。
+on:
+  schedule:
+    - cron: "30 20 * * 0" # 北京时间每周一 04:30
+  workflow_dispatch:
+  # 有人改了清单也看一遍：新版弄红的，修好合进来之后在这里转绿
+  push:
+    branches: [main]
+    paths: [apple/CuePadKit/Tests/agents.json]
+
+concurrency: agents
+
+permissions:
+  contents: read
+
+jobs:
+  latest:
+    runs-on: ubuntu-latest
+    outputs:
+      changes: ${{ steps.latest.outputs.changes }}
+      manifest: ${{ steps.latest.outputs.manifest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: latest
+        run: |
+          python3 apple/scripts/agents.py latest > changes
+          cat changes
+          [ -s changes ] || exit 0
+          {
+            echo 'changes<<END'; cat changes; echo END
+            echo 'manifest<<END'; cat apple/CuePadKit/Tests/agents.json; echo END
+          } >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: latest
+    if: needs.latest.outputs.changes
+    name: ${{ matrix.args }}
+    runs-on: xcode-27
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        args: [test kit, test mac]
+    env:
+      # 三条都同 swift.yml
+      TEST_RUNNER_PATH: /opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
+      TEST_RUNNER_CUEPAD_AGENT_MATRIX: full
+      TEST_RUNNER_CUEPAD_AGENT_TESTS: all
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/xcode
+      - env:
+          MANIFEST: ${{ needs.latest.outputs.manifest }}
+        run: printf '%s\n' "$MANIFEST" > apple/CuePadKit/Tests/agents.json
+      - run: apple/scripts/xc.sh agents install
+      - run: apple/scripts/xc.sh ${{ matrix.args }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: logs-${{ strategy.job-index }}
+          path: apple/.derived/test-*.log
+          include-hidden-files: true
+          if-no-files-found: ignore
+
+  keep:
+    needs: [latest, test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      statuses: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          CHANGES: ${{ needs.latest.outputs.changes }}
+          MANIFEST: ${{ needs.latest.outputs.manifest }}
+        run: |
+          printf '%s\n' "$MANIFEST" > apple/CuePadKit/Tests/agents.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qam "test: 真 Agent 换成各家最新版" -m "$CHANGES"
+          git pull -q --rebase origin main
+          # 主干只收带 signoff 状态的提交（ruleset「保护 main」），状态只能标在仓库里已有的提交上：先放到一个临时分支
+          git push -qf origin HEAD:refs/heads/agents-latest
+          gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$(git rev-parse HEAD)" -f context=signoff -f state=success -f description="连真 Agent 的两套测试过了"
+          git push -q origin HEAD:main
+          git push -q origin --delete agents-latest
