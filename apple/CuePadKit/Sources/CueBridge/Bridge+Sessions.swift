@@ -4,18 +4,11 @@ import Darwin
 import Foundation
 
 extension Bridge {
-    public func carryOver(_ before: [String: (state: WorkState, times: SessionTimes)]) { carried = before }
-
     public func attach(_ session: Session, via link: any SessionLink) {
         controls[session.id] = link
         var session = session
         session.waking = stillWaking(session)
-        let before = slots.first { $0.id == session.id && !$0.session.upgrading }.map(\.session.carried)
-            ?? (session.upgrading ? nil : carried.removeValue(forKey: session.sessionID))
-        if let before, before.state.phase == session.state.phase {
-            session.stateSince = before.times.stateSince
-            session.busySince = before.times.busySince ?? session.busySince
-        }
+        if !session.upgrading, let row = recorded(session.sessionID) { session.carryOn(from: row) }
         guard let slot = slots.first(where: { $0.id == session.id }) else {
             session = compacting(session, after: nil)
             kept.removeAll { $0.cutOff && $0.sessionID == session.sessionID }

@@ -244,7 +244,9 @@ nonisolated final class FakeExtension: @unchecked Sendable {
                    "status": status, "windows": windows, "complete": complete])
     }
 
-    func setState(_ state: [String: Any]) {
+    /// `turnSince`：断开再接上的同一个进程记得的那一轮
+    func setState(_ state: [String: Any], turnSince turn: Date? = nil) {
+        if let turn { shared.withLock { $0.turnSince = Int(turn.stored) } }
         var s = state
         if s["since"] == nil { s["since"] = Self.nowMillis }
         let turnSince = shared.withLock { shared -> Int? in
