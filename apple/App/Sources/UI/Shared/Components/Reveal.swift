@@ -54,7 +54,34 @@ nonisolated struct RevealClock: Equatable {
         return min(1, max(0, (t - leg.at - (x - leg.from) / leg.rate) / leg.develop))
     }
 
+    /// 显影做完的位置：它之前的字都已冷却成墨，画法与不出字时一样。
+    func developed(_ t: Double) -> Double {
+        for (index, leg) in legs.enumerated() {
+            let end = index + 1 < legs.count ? legs[index + 1].from : leg.to
+            guard leg.from < end else { continue }
+            let at = leg.from + leg.rate * (t - leg.at - leg.develop)
+            if at < end { return max(leg.from, at) }
+        }
+        return Double(length)
+    }
+
+    /// 第 `index` 个字落下的时刻；早就落下的、打开时就在的是最早
+    func time(of index: Int) -> Double {
+        let x = Double(index)
+        guard let leg = legs.last(where: { $0.from <= x && x < $0.to }) else { return -.infinity }
+        return leg.at + (x - leg.from) / leg.rate
+    }
+
+    /// 最后一个字落下后，显影与笔尖淡完要这么久
+    static let linger = max(Motion.Reveal.develop, Motion.Reveal.penFade)
+
     private static let kept = 31
+}
+
+/// 一段话出到哪：它的时钟，与排好的行。正在说的那句落进对话换一个视图来画时，照这份行接着画，不用等新的那份排完。
+nonisolated struct Reveal {
+    let clock: RevealClock
+    let lines: RevealLines
 }
 
 /// 一个对话区里出过字的那几段。一只时钟归一条消息（`revealEntry`），在它里面按文字认是哪一段。在跑的过程、正在说的那句还没落成哪一条，先不归谁，
@@ -66,6 +93,7 @@ nonisolated struct RevealClock: Equatable {
     private struct Entry {
         var text: String
         var clock: RevealClock?
+        let lines = RevealLines()
         var owner: UUID?
         /// 起头时最新说的是哪条：它早说完了，接的不是它
         var after: UUID?
@@ -83,7 +111,8 @@ nonisolated struct RevealClock: Equatable {
     /// 离开（页不在前台、窗口看不见、应用在后台）后回来：接下来排出来的是离开期间到的，和刚打开时一样直接显示。
     func reopen() { opened = Date.now.timeIntervalSinceReferenceDate }
 
-    func clock(for source: String, of owner: UUID?, length: @autoclosure () -> Int, role: RevealRole, at t: Double) -> RevealClock? {
+    /// 没出过字的是 `nil`；出完了的照样给，换不换回平时那份由画它的定
+    func reveal(for source: String, of owner: UUID?, length: @autoclosure () -> Int, role: RevealRole, at t: Double) -> Reveal? {
         let text = source.trimmingCharacters(in: .whitespacesAndNewlines)
         let opening = covered || t - opened < Self.opening
         if let index = entries.lastIndex(where: { belongs($0, to: owner) && $0.matches(text) }) {
@@ -95,7 +124,7 @@ nonisolated struct RevealClock: Equatable {
             entries[index].text = text
             entries[index].clock = clock
             entries[index].owner = owner
-            return role == .speaking || t < clock.settles + Self.linger ? clock : nil
+            return Reveal(clock: clock, lines: entries[index].lines)
         }
         guard role != .landed else { return nil }
         let length = length()
@@ -106,8 +135,9 @@ nonisolated struct RevealClock: Equatable {
         }
         // 最新那条一直记着：在跑的一轮中途说得多时把它挤掉的话，往上翻回去看它，会当成新来的从头出一遍
         if entries.count > Self.kept, let oldest = entries.firstIndex(where: { $0.owner == nil || $0.owner != newest }) { entries.remove(at: oldest) }
-        entries.append(Entry(text: text, clock: clock, owner: owner, after: newest))
-        return clock
+        let entry = Entry(text: text, clock: clock, owner: owner, after: newest)
+        entries.append(entry)
+        return clock.map { Reveal(clock: $0, lines: entry.lines) }
     }
 
     private func belongs(_ entry: Entry, to owner: UUID?) -> Bool {
@@ -122,7 +152,6 @@ nonisolated struct RevealClock: Equatable {
 
     /// 打开对话的这一会儿里排出来的都是早已在的，不出字。
     private static let opening = 1.0
-    private static let linger = max(Motion.Reveal.develop, Motion.Reveal.penFade)
     private static let kept = 15
 }
 
@@ -163,8 +192,7 @@ nonisolated struct RevealFrame {
     }
 
     var head: Double { clock.head(t) }
-    /// 显影做完的位置：它之前的字都已冷却成墨，画法与不出字时一样。
-    var developed: Double { clock.head(t - Motion.Reveal.develop) }
+    var developed: Double { clock.developed(t) }
 
     private static func pen(_ clock: RevealClock, at t: Double, speaking: Bool, breathes: Bool) -> Double {
         guard clock.head(t) >= Double(clock.length) else { return 1 }
@@ -173,57 +201,75 @@ nonisolated struct RevealFrame {
     }
 }
 
-/// 一块正文里出字中的那几段：每段排好的、有字的行，与那一段摆在这一块的哪里。
-/// 行由画定住那几行的那一层（`SettledLines`）每画一遍记下，摆在哪由排版记下（`GroundedColumn`）；出字那一层（`RevealingColumn`）逐帧照着画还在长的那几行。
-nonisolated final class RevealLines: @unchecked Sendable {
-    nonisolated struct Line {
-        let line: Text.Layout.Line
-        let base: Int
-        let low: Int
-        let high: Int
-        /// 它那一段的顶在这一块里多低
-        var top: CGFloat = 0
+/// 排好的一行：在整段话里从第几个字到第几个字，在这一块里的哪。
+nonisolated struct RevealLine {
+    let line: Text.Layout.Line
+    /// 它那一段从整段话的第几个字起；头一个、最后一个字在那一段里数第几
+    let base: Int
+    let low: Int
+    let high: Int
+    /// 它那一份 `Text` 的顶在这一块里多低
+    var top: CGFloat = 0
 
-        /// 这一行最后一个字之后的位置（整段话里）。
-        var end: Int { base + high + 1 }
-        /// 在这一块里的位置
-        var rect: CGRect { line.typographicBounds.rect.offsetBy(dx: 0, dy: top) }
+    /// 这一行最后一个字之后的位置（整段话里）。
+    var end: Int { base + high + 1 }
+    /// 在这一块里的位置
+    var rect: CGRect { line.typographicBounds.rect.offsetBy(dx: 0, dy: top) }
+}
+
+/// 一段话排好的、有字的行。每份 `Text` 画的时候记下自己的几行，摆在哪由排版记下（`GroundedColumn`）；出字那一层逐帧照着画还在长的那几行。
+/// 只记着，不触发界面更新：要它的那一层逐帧在读。
+nonisolated final class RevealLines: @unchecked Sendable {
+    private struct Row {
+        var lines: [RevealLine] = []
+        /// 记到整段话的第几个字；还没画过的是 `nil`
+        var end: Int?
+        var top: CGFloat = 0
     }
 
     private let lock = NSLock()
-    private var laid: [Int: [Line]] = [:]
-    private var tops: [Int: CGFloat] = [:]
-    private var stored: [Line] = []
+    /// 各份 `Text`，按它的头一个字
+    private var rows: [Int: Row] = [:]
+    private var stored: [RevealLine] = []
 
-    /// 从上往下。
-    var all: [Line] { lock.withLock { stored } }
-
-    /// 从整段话的第 `start` 个字起的那一段排成的行。
-    func store(_ layout: Text.Layout, start: Int) -> [Line] {
+    /// 一份 `Text` 排成的行：里面各段从整段话的第几个字起，这一份到哪为止。这一截字以前是分成几份、还是断在别处记的，都由它接替。
+    @discardableResult func store(_ layout: Text.Layout, starts: [Int], end: Int) -> [RevealLine] {
         var paragraph = -1
-        let lines = layout.numbered(after: &paragraph).map { Line(line: $0.line, base: start, low: $0.low, high: $0.high) }
+        let lines = layout.numbered(after: &paragraph).filter { starts.indices.contains($0.paragraph) }
+            .map { RevealLine(line: $0.line, base: starts[$0.paragraph], low: $0.low, high: $0.high) }
         lock.withLock {
-            laid[start] = lines
+            rows = rows.filter { $0.key <= starts[0] || $0.key >= end }
+            rows[starts[0], default: Row()].lines = lines
+            rows[starts[0]]?.end = end
             join()
         }
         return lines
     }
 
-    /// 出字中的各段（按起点）的顶；不在里面的不再出字。
+    /// 几份 `Text`（按头一个字）的顶
     func place(_ tops: [Int: CGFloat]) {
         lock.withLock {
-            guard tops != self.tops else { return }
-            self.tops = tops
-            laid = laid.filter { tops[$0.key] != nil }
+            guard tops.contains(where: { rows[$0]?.top != $1 }) else { return }
+            for (start, top) in tops { rows[start, default: Row()].top = top }
             join()
         }
     }
 
+    /// 从上往下。
+    var all: [RevealLine] { lock.withLock { stored } }
+
+    /// 在 `span` 里的那几行，从上往下；`whole`：这一块的字都在里面了，没有刚到、还没排完的
+    func laid(in span: Range<Int>) -> (lines: [RevealLine], whole: Bool) {
+        lock.withLock {
+            (stored.filter { span.contains($0.base) }, rows.contains { span.contains($0.key) && $0.value.end == span.upperBound })
+        }
+    }
+
     private func join() {
-        stored = tops.sorted { $0.key < $1.key }.flatMap { start, top in
-            (laid[start] ?? []).map { line in
+        stored = rows.sorted { $0.key < $1.key }.flatMap { _, row in
+            row.lines.map { line in
                 var line = line
-                line.top = top
+                line.top = row.top
                 return line
             }
         }
@@ -253,140 +299,4 @@ nonisolated extension Text.Layout {
 nonisolated extension Text.Layout.CharacterIndex {
     /// 包着一个整数的冻结结构，没有公开取值的口子。
     var offset: Int { unsafeBitCast(self, to: Int.self) }
-}
-
-/// 出字的 `Text` 本身：只画整行都在 `inked` 之前的行（画法同不出字），顺手记下排好的行（`RevealLines`）。
-/// `inked` 只在又有一行冷却下来时变，这一层一秒重画几次，不逐帧排版、重画整段。
-nonisolated struct SettledLines: TextRenderer {
-    let inked: Int
-    let start: Int
-    let lines: RevealLines
-
-    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
-        let rows = lines.store(layout, start: start), settled = rows.filter { $0.end <= inked }
-        guard !settled.isEmpty else { return }
-        RevealPainter.pin(rows.reduce(CGRect.null) { $0.union($1.rect) }, in: context)
-        for row in settled { context.draw(row.line) }
-    }
-}
-
-/// 还在长的那几行与笔尖：盖在各段 `Text` 上的几格画布逐帧画（`RevealingColumn`），用 `Text` 自己排好的行，与它画的同一处、同一套字形。
-nonisolated struct RevealPainter {
-    let frame: RevealFrame
-    /// 这一块第一个字在整段话里的位置、最后一个字之后的位置。
-    let start: Int
-    let end: Int
-    let cell: CGFloat
-    let hot: Color
-    let warm: Color
-
-    /// 画到这一块的框外多远：光晕（外扩 8、模糊 4）与笔尖。画布只画自己框里的，铺得比这一块大这一圈。
-    static let bleed: CGFloat = 12
-
-    /// 画布一格多高
-    static let tile: CGFloat = 240
-
-    /// 从这一块的顶往下切成一格格，还有字在长的那几格的顶。一格的位置与大小从不变；回答再长，逐帧画的也只有眼下这几格。
-    static func tiles(over lines: [RevealLines.Line], inked: Int) -> [CGFloat] {
-        guard let last = lines.last else { return [] }
-        let first = lines.first { $0.end > inked } ?? last
-        return Array(stride(from: (first.rect.minY / tile).rounded(.down) * tile, to: last.rect.maxY + 2 * bleed, by: tile))
-    }
-
-    /// 对角各点一个看不见的点，这一层画过的地方就一直是整个 `box`。
-    /// 系统把每层裁到只包住画过的地方，这块地方一变就换一块新的画面缓存：层当场挪过去、新画面却晚一帧才换上，旧画面整个错开几十点
-    /// （macOS 27 录屏逐帧看：代码涌出来时中间空出一两行）；换一块还要主线程向渲染服务登记一次，几十行一起长时一秒停几百毫秒。
-    static func pin(_ box: CGRect, in context: GraphicsContext) {
-        var unseen = context
-        unseen.opacity = 0.001
-        let corners = [box.origin, CGPoint(x: box.maxX - 1, y: box.maxY - 1)]
-        unseen.fill(Path { path in for corner in corners { path.addRect(CGRect(origin: corner, size: CGSize(width: 1, height: 1))) } }, with: .color(.black))
-    }
-
-    /// 笔尖在这一块里：出到了它、还没出过它的末尾，笔尖还没淡完。
-    var penHere: Bool { frame.pen > 0 && Double(start) < frame.head && frame.head <= Double(end) + 1 }
-
-    /// 在顶为 `top` 的这一格画布上画各段没画的那些行（有字在 `inked` 之后的）。
-    func draw(_ lines: [RevealLines.Line], inked: Int, from top: CGFloat, on canvas: GraphicsContext, size: CGSize) {
-        let t = frame.t, head = frame.head, developed = frame.developed
-        let growing = lines.filter { $0.end > inked && Double($0.base + $0.low) < head }
-        let here = growing.filter { $0.rect.minY < top + size.height && $0.rect.maxY + 2 * Self.bleed > top }
-        guard penHere || !here.isEmpty else { return }
-        Self.pin(CGRect(origin: .zero, size: size), in: canvas)
-        var page = canvas
-        page.translateBy(x: Self.bleed, y: Self.bleed - top)
-        for item in here {
-            var context = page
-            context.translateBy(x: 0, y: item.top)
-            if Double(item.base + item.high) < developed {
-                context.draw(item.line)
-                continue
-            }
-            for run in item.line {
-                for slice in run {
-                    guard let index = slice.characterIndices.first.map({ item.base + $0.offset }), let p = frame.clock.progress(index, at: t) else { continue }
-                    if p >= 1 {
-                        context.draw(slice)
-                    } else {
-                        var glyph = context
-                        develop(slice, p, in: &glyph)
-                    }
-                }
-            }
-        }
-        guard penHere, let last = growing.last ?? lines.last(where: { $0.end <= inked }) else { return }
-        let tip = last.line.lazy.flatMap(\.self).last { slice in slice.characterIndices.first.map { Double(last.base + $0.offset) < head } ?? false }
-        if let tip { pen(after: tip.typographicBounds.rect.offsetBy(dx: 0, dy: last.top), in: &page) }
-    }
-
-    /// 浮上来、网点聚成实心、从玫红经紫冷却回字自己的颜色，刚落下那一下带一点光。
-    private func develop(_ slice: Text.Layout.RunSlice, _ p: Double, in context: inout GraphicsContext) {
-        let rise = Self.smooth(p / 0.4), cover = Self.smooth(p / 0.45), heat = 1 - Self.smooth(p / 0.32), glow = 1 - Self.smooth(p / 0.22)
-        let rect = slice.typographicBounds.rect.insetBy(dx: -2, dy: -2)
-        context.translateBy(x: 0, y: (1 - rise) * 3)
-        if glow > 0 {
-            var halo = context
-            halo.opacity = 0.32 * glow
-            halo.addFilter(.blur(radius: 4))
-            halo.drawLayer { layer in
-                layer.draw(slice)
-                layer.blendMode = .sourceAtop
-                layer.fill(Path(rect.insetBy(dx: -8, dy: -8)), with: .color(hot))
-            }
-        }
-        if rise < 1 { context.addFilter(.blur(radius: (1 - rise) * 1.5)) }
-        context.drawLayer { layer in
-            if cover < 1 { layer.clip(to: Self.dots(covering: rect, level: cover, cell: cell)) }
-            layer.draw(slice)
-            guard heat > 0 else { return }
-            layer.blendMode = .sourceAtop
-            layer.opacity = min(1, heat * 2)
-            layer.fill(Path(rect), with: .color(heat > 0.5 ? warm.mix(with: hot, by: (heat - 0.5) * 2) : warm))
-        }
-    }
-
-    private func pen(after glyph: CGRect, in context: inout GraphicsContext) {
-        let height = glyph.height * 0.78, bar = CGRect(x: glyph.maxX + 1.5, y: glyph.midY - height / 2 + 0.5, width: 1.5, height: height)
-        var caret = context
-        caret.opacity = 0.55 * frame.pen
-        caret.fill(Capsule().path(in: bar), with: .color(warm))
-    }
-
-    private static func smooth(_ x: Double) -> Double {
-        let t = min(max(x, 0), 1)
-        return t * t * (3 - 2 * t)
-    }
-
-    /// 格子对齐排版的原点，跨字连成一片（`Halftone`）。
-    private static func dots(covering rect: CGRect, level: Double, cell: CGFloat) -> Path {
-        var path = Path()
-        let x0 = Int((rect.minX / cell).rounded(.down)), x1 = Int((rect.maxX / cell).rounded(.up))
-        let y0 = Int((rect.minY / cell).rounded(.down)), y1 = Int((rect.maxY / cell).rounded(.up))
-        for y in y0..<y1 {
-            for x in x0..<x1 where Halftone.bayer(x, y) < level {
-                path.addRect(CGRect(x: CGFloat(x) * cell, y: CGFloat(y) * cell, width: cell, height: cell))
-            }
-        }
-        return path
-    }
 }

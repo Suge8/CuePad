@@ -6,7 +6,29 @@ nonisolated struct StillRevealing: PreferenceKey {
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
-/// 出字中的一条：显完（正在说的那句等下一截时笔尖呼吸，不呼吸的话也一样）就停；说完、显完了 Mac 上报一声（`done`），换回不出字的那一份。
+/// 出字中的一段从整段话的第几个字起；不在出字的没有。
+nonisolated struct RevealStart: LayoutValueKey {
+    static let defaultValue: Int? = nil
+}
+
+/// 表格这类整块淡入的：淡完就停。
+struct FadingRun: View {
+    let run: MarkdownText.Run
+    let offset: Int
+    let clock: RevealClock
+    @State private var shownAt: Double?
+
+    var body: some View {
+        TimelineView(.animation(paused: shownAt == clock.settles)) { context in
+            let progress = clock.progress(offset, at: context.date.timeIntervalSinceReferenceDate) ?? 0
+            RunView(run: run).opacity(progress)
+                .onChange(of: progress >= 1, initial: true) { _, done in if done { shownAt = clock.settles } }
+        }
+    }
+}
+
+#if os(iOS)
+/// iPhone、iPad 上出字中的一条（Mac 上是 `UnveiledRuns`）：显完（正在说的那句等下一截时笔尖呼吸，不呼吸的话也一样）就停。
 /// 出字那一层盖在一份不出字、排到同一处（`Extent`）的占位上：SwiftUI 里逐帧换内容的视图会让它上面每一层重新量尺寸，
 /// 直到整栏对话（三个会话流式输出时主线程四成花在这里）；盖在上面的那一层不参与量尺寸，占位只在来字、出到新的一块或新的一段时才变。
 /// 出到哪一块、哪一段（`reached`）由一个只算位置的时钟隔 `Motion.Reveal.step` 报一次；每块正文自己出字（`RevealingText`），逐帧的活只跟还在长的那几行有关，
@@ -16,8 +38,6 @@ struct RevealedRuns: View {
     let runs: [MarkdownText.Run]
     let clock: RevealClock
     let speaking: Bool
-    /// Mac 上出字时逐段排、平时整串一个，出完当场换回去才能跨段拖选。iPhone、iPad 两时排法一样，不报：换掉会丢了正按着选的字。
-    let done: () -> Void
     @LoopsPlay private var play
     @State private var settledAt: Double?
     @State private var reached: Extent?
@@ -28,12 +48,16 @@ struct RevealedRuns: View {
     }
 
     var body: some View {
-        let still = clock.settles + (speaking ? Motion.Reveal.develop : max(Motion.Reveal.develop, Motion.Reveal.penFade))
+        let still = clock.settles + (speaking ? Motion.Reveal.develop : RevealClock.linger)
         let offsets = Self.offsets(runs)
         let extent = reached.map { Extent(runs: min($0.runs, runs.count), paragraphs: $0.paragraphs) } ?? self.extent(offsets, at: Date.now.timeIntervalSinceReferenceDate)
         VStack(alignment: .leading, spacing: Spacing.item) {
             ForEach(0..<extent.runs, id: \.self) { index in
-                RunView(run: runs[index], paragraphs: index == extent.runs - 1 ? extent.paragraphs : nil)
+                if case .prose(let text) = runs[index] {
+                    Paragraphs(text, lineSpacing: Typography.readingLineSpacing).first(index == extent.runs - 1 ? extent.paragraphs : nil)
+                } else {
+                    RunView(run: runs[index])
+                }
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -43,7 +67,8 @@ struct RevealedRuns: View {
                 ForEach(0..<extent.runs, id: \.self) { index in
                     let paragraphs = index == extent.runs - 1 ? extent.paragraphs : nil
                     if case .prose(let text) = runs[index] {
-                        Paragraphs(text, lineSpacing: Typography.readingLineSpacing, revealing: .init(offset: offsets[index], clock: clock, speaking: speaking, play: play), paragraphs: paragraphs)
+                        Paragraphs(text, lineSpacing: Typography.readingLineSpacing)
+                            .first(paragraphs, revealing: .init(offset: offsets[index], clock: clock, speaking: speaking, play: play))
                             .passage(runs, at: index)
                     } else {
                         FadingRun(run: runs[index], offset: offsets[index], clock: clock)
@@ -61,9 +86,6 @@ struct RevealedRuns: View {
         .task(id: still) {
             guard (try? await Task.sleep(for: .seconds(max(0, still - Date.now.timeIntervalSinceReferenceDate)))) != nil else { return }
             settledAt = still
-            #if os(macOS)
-            if !speaking { done() }
-            #endif
         }
     }
 
@@ -152,14 +174,9 @@ struct RevealingText: View {
 
     var body: some View {
         Text(text).lineSpacing(lineSpacing).selectable()
-            .textRenderer(SettledLines(inked: min(max(page.inked, start), end), start: start, lines: page.lines))
+            .textRenderer(SettledLines(inked: min(max(page.inked, start), end), start: start, end: end, lines: page.lines))
             .layoutValue(key: RevealStart.self, value: start)
     }
-}
-
-/// 出字中的一段从整段话的第几个字起；不在出字的没有。
-nonisolated struct RevealStart: LayoutValueKey {
-    static let defaultValue: Int? = nil
 }
 
 /// 出字的那份话：这一块在整段话里从哪起，共用的时钟，在不在说、笔尖怎么放。
@@ -170,19 +187,19 @@ nonisolated struct RevealSource {
     let play: LoopPlay
 }
 
-/// 表格这类整块淡入的：淡完就停。
-private struct FadingRun: View {
-    let run: MarkdownText.Run
-    let offset: Int
-    let clock: RevealClock
-    @State private var shownAt: Double?
+/// 出字的 `Text` 本身：只画整行都在 `inked` 之前的行（画法同不出字），顺手记下排好的行（`RevealLines`）。
+/// `inked` 只在又有一行冷却下来时变，这一层一秒重画几次，不逐帧排版、重画整段。
+nonisolated struct SettledLines: TextRenderer {
+    let inked: Int
+    let start: Int
+    let end: Int
+    let lines: RevealLines
 
-    var body: some View {
-        TimelineView(.animation(paused: shownAt == clock.settles)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            let progress = clock.progress(offset, at: t) ?? 0
-            RunView(run: run, fade: progress)
-                .onChange(of: progress >= 1, initial: true) { _, done in if done { shownAt = clock.settles } }
-        }
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        let rows = lines.store(layout, starts: [start], end: end), settled = rows.filter { $0.end <= inked }
+        guard !settled.isEmpty else { return }
+        RevealPainter.pin(rows.reduce(CGRect.null) { $0.union($1.rect) }, in: context)
+        for row in settled { context.draw(row.line) }
     }
 }
+#endif
