@@ -10,10 +10,11 @@ extension CueSelectionAction {
 }
 
 extension Workspace {
-    func saveVariables(_ values: [String: String], of card: Card) {
-        let id = card.id
-        guard values != card.variableValues else { return }
-        perform { try await $0.updateCard(id) { $0.variableValues = values } }
+    /// 只写这回改的那几个：别处同时填的别的变量不动。
+    func saveVariables(_ values: [String: String], since old: [String: String], of card: Card) {
+        let id = card.id, edited = values.filter { old[$0.key] != $0.value && card.variableValues[$0.key] != $0.value }
+        guard !edited.isEmpty else { return }
+        perform { try await $0.updateCard(id) { $0.variableValues.merge(edited) { $1 } } }
     }
 
     func convertToTasks(_ stored: String, in project: UUID) {

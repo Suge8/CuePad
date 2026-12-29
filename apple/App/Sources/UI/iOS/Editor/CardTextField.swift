@@ -16,7 +16,7 @@ struct CardTextField: View {
     var body: some View {
         @Bindable var handle = editing.handle
         IOSEditorHost(
-            initialText: editing.initialText,
+            initialText: { [editing] in editing.text },
             theme: theme,
             handle: handle,
             onChange: { [editing] in editing.changed($0) },

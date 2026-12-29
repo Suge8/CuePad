@@ -5778,6 +5778,22 @@
         }
       }
     },
+    "两边改了同一处，留了两个版本" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same spot edited twice; both versions kept"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "两边改了同一处，留了两个版本"
+          }
+        }
+      }
+    },
     "中" : {
       "localizations" : {
         "en" : {
@@ -7880,22 +7896,6 @@
         }
       }
     },
-    "内容已在别处修改，未保存的文字加在了末尾" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Changed elsewhere; your unsaved text was added at the end"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "内容已在别处修改，未保存的文字加在了末尾"
-          }
-        }
-      }
-    },
     "内容相同，整理后改用全局规则" : {
       "localizations" : {
         "en" : {
@@ -8401,6 +8401,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "删除（⌘⌫），可撤销"
+          }
+        }
+      }
+    },
+    "别处同时改了这条，打开后选择一份" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Also edited elsewhere; open it to pick one"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "别处同时改了这条，打开后选择一份"
+          }
+        }
+      }
+    },
+    "别处同时改了这条，请选择一份" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Also edited elsewhere; pick one"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "别处同时改了这条，请选择一份"
           }
         }
       }
@@ -9216,38 +9248,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "另一台设备删除了这条"
-          }
-        }
-      }
-    },
-    "另一台设备同时改了这条，打开后选择一份" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edited on another device at the same time. Open to choose one"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "另一台设备同时改了这条，打开后选择一份"
-          }
-        }
-      }
-    },
-    "另一台设备同时改了这条，请选择一份" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Edited on another device at the same time. Choose one to keep"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "另一台设备同时改了这条，请选择一份"
           }
         }
       }

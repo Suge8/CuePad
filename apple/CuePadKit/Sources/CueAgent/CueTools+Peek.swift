@@ -99,7 +99,10 @@ extension CueTools {
       lines.append(head)
       if let session = leaf.session { lines += Self.subagentLines(session.session, now: now) }
       let opened = leaf.session.map { Self.opening(in: $0, body: leaf.leaf.body) } ?? false
-      if !opened, let rest = leaf.leaf.rest { lines.append("  正文：\(Self.body(rest))") }
+      if !opened, let rest = leaf.leaf.rest {
+        lines.append("  正文：\(Self.body(rest))")
+        if CueFormat.plainText(rest).count <= Self.latestReplyLimit { try await store.noteRead(leaf.leaf, by: CueStore.cueReader) }
+      }
       if let session = leaf.session { lines += Self.conversation(session, opening: opened ? leaf.leaf.body : nil) }
     }
     lines += deliveredLines(try await store.deliverables(of: detail.task.id))

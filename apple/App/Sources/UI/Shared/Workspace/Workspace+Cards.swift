@@ -79,15 +79,13 @@ extension Workspace {
         say("已新建任务「\(task.title.textGlyphs)」", next: .undo("新建任务", undo))
     }
 
-    func leaveEditing(_ id: UUID, flush: Autosave?) {
+    func leaveEditing(_ id: UUID, flush: Autosave, unsaved: @escaping () -> UnsavedBody) {
         let store = services.store
         attempt {
             do {
-                try await flush?.flush()
+                try await flush.flush()
             } catch {
-                if let text = flush?.unsaved {
-                    self.unsavedBodies[id] = UnsavedBody(text: text, base: try? await store.card(id)?.body)
-                }
+                self.unsavedBodies[id] = unsaved()
                 throw error
             }
             try await store.dropIfBlank(id)

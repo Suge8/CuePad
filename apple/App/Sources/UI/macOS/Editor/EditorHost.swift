@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 import CueEditor
+import CueText
 import SwiftUI
 
 final class EditorHandle {
@@ -9,14 +10,16 @@ final class EditorHandle {
     fileprivate var refocus = false
 
     var text: String? { textView?.storedText }
+    var composing: Bool { textView?.hasMarkedText() == true }
     func focus() {
         if let textView { textView.window?.makeFirstResponder(textView) }
     }
     func replace(_ text: String) {
         guard let textView else { return }
-        let location = textView.selectedRange().location
+        let before = textView.string, location = textView.selectedRange().location
         textView.storedText = text
-        textView.setSelectedRange(NSRange(location: min(location, (textView.string as NSString).length), length: 0))
+        textView.setSelectedRange(NSRange(location: TextMerge.caret(location, from: before, to: textView.string), length: 0))
+        textView.invalidateIntrinsicContentSize()
     }
 }
 
@@ -57,7 +60,8 @@ extension EditorHandle {
 }
 
 struct EditorHost: NSViewRepresentable {
-    let initialText: String
+    /// 建文本视图那一刻才取：同一份编辑重新上屏（收起再展开）时要写着现在的字，不是刚打开那会儿的。
+    let initialText: () -> String
     let theme: CueEditorTheme
     let handle: EditorHandle
     let onChange: (String) -> Void
@@ -82,7 +86,7 @@ struct EditorHost: NSViewRepresentable {
 
     func makeNSView(context: Context) -> CueEditorView {
         let view = CueEditorView(files: services.store.files, theme: theme)
-        view.textView.storedText = initialText
+        view.textView.storedText = initialText()
         context.coordinator.watching = AttachmentLooks.follow(services, in: view.textView)
         view.scrollerStyle = .overlay
         if header != nil {
@@ -157,7 +161,7 @@ struct FittedEditorHost: NSViewRepresentable {
     func makeNSView(context: Context) -> CueTextView {
         let textView = CueTextView(files: services.store.files, theme: host.theme)
         context.coordinator.watching = AttachmentLooks.follow(services, in: textView)
-        textView.storedText = host.initialText
+        textView.storedText = host.initialText()
         // 高只由 `sizeThatFits` 定，文本视图不自己改：光标进了标题后面那一行空行，末尾空行的高跟着输入属性变矮几点，
         // 它自己缩高时底边不动（上层不是翻转坐标），标题就往下跳，打第一个字又跳回去
         textView.isVerticallyResizable = false

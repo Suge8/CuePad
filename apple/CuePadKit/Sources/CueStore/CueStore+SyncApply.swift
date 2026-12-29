@@ -169,8 +169,10 @@ extension CueStore {
       let content = unpushed ? try keepingContent(local: local, remote: remote) : nil
       let winner = content ?? newer
       var merged = Self.mergingSessionBinding(local: local, remote: remote, into: winner)
-      if merged != newer || content != nil {
-        if content == nil { try keepLosingEdit(local: local, remote: remote, remoteWins: winner == remote) }
+      let body = unpushed && content == nil && remote.modifiedAt > pushed ?? .min ? try mergingBody(local: local, remote: remote) : nil
+      if let body { merged.fields["body"] = .text(body) }
+      if merged != newer || content != nil || body != nil {
+        if content == nil, body == nil { try keepLosingEdit(local: local, remote: remote, remoteWins: winner == remote) }
         if merged != remote { merged.fields["modifiedAt"] = .int(max(local.modifiedAt, remote.modifiedAt) + 1) }
         try overwrite(merged)
         try setMetadata(remote, systemFields, pushed: remote.modifiedAt)
@@ -274,6 +276,14 @@ extension CueStore {
     try apply(try CardLinks(db).repairs(touching: changed))
   }
 
+  /// 两边都从服务器上那一版（`syncedBody`）改了正文、改的不是同一处：合成一份。改到了同一处的合不了，照后写的赢、另一份留副本（`keepLosingEdit`）。
+  private func mergingBody(local: SyncRow, remote: SyncRow) throws -> String? {
+    guard let base = try syncedContent(of: local.id)?.content?.body, let mine = local.text("body"), let theirs = remote.text("body"),
+      ![base, theirs].contains(mine), theirs != base, [local, remote].allSatisfy({ ($0.fields["deletedAt"] ?? .null) == .null }) else { return nil }
+    let merge = TextMerge(base: base, mine: mine, theirs: theirs)
+    return merge.parted ? nil : merge.text
+  }
+
   /// 后写的赢、两边正文不同时，输的那一边真的改过它自己的正文、置顶（本机的：`contentChangedHere`；拉到的：`contentChangedThere`）
   /// 才给它留一份冲突副本（"两个版本"）；只拿着旧内容的那一边（只调过顺序、换过项目、标过完成、在下面加了一步）没有东西会丢。
   private func keepLosingEdit(local: SyncRow, remote: SyncRow, remoteWins: Bool) throws {
@@ -282,7 +292,7 @@ extension CueStore {
     try insertConflictCopy(of: remoteWins ? local : remote, keeping: remoteWins ? remote : local)
   }
 
-  private func insertConflictCopy(of loser: SyncRow, keeping winner: SyncRow) throws {
+  func insertConflictCopy(of loser: SyncRow, keeping winner: SyncRow) throws {
     let id = Self.conflictCopyID(of: winner.id, body: loser.text("body") ?? "")
     guard try db.first("SELECT 1 FROM cards WHERE id = ?", [id], { _ in true }) == nil else { return }
     let first = try db.first("SELECT MIN(sortKey) FROM cards WHERE projectID = ?", [winner.fields["projectID"] ?? .null]) { $0.textOrNil(0) } ?? nil

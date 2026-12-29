@@ -61,6 +61,7 @@ extension Command {
       } else {
         task = try await call.store.createTask(body, in: try await call.scope().target)
       }
+      try await call.store.noteRead(task, by: reader(call))
       return reply(try await call.cardViews([task])[0])
     },
     Command(path: ["task", "start"], summary: "start a task: mark it in progress; run from an agent session, it also records that this session is on it (shown in task list, so other sessions don't duplicate it; once the session goes to sleep the list says asleep)", arguments: "<task>",

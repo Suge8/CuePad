@@ -24,6 +24,9 @@ extension Command {
     return session
   }
 
+  /// 整份换掉一张卡前读到哪一版记在谁名下（`CueStore.replaceCard`）：在会话里是那条会话，不在的都是终端这一个
+  static func reader(_ call: Call) -> String { callingSession(call) ?? "terminal" }
+
   static func callingSession(_ call: Call) -> String? {
     AgentKind.sessionVariables.lazy.compactMap { call.environment[$0] }.first { !$0.isEmpty }
   }

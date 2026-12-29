@@ -1,23 +1,22 @@
 import Foundation
 
+/// 只管什么时候存：停手一会儿、离开时、进后台时，一次只写一趟。存什么由 `save` 当场取，这里不留字：留一份，编辑器换上新内容之后它就是旧的。
 final class Autosave {
     private static let delay: Duration = .milliseconds(400)
 
-    private let save: (String) async throws -> Void
+    private let save: () async throws -> Void
     private let onError: (any Error) -> Void
-    private var pending: String?
+    private var pending = false
     private var timer: Task<Void, Never>?
     private var writing: Task<Void, any Error>?
 
-    init(save: @escaping (String) async throws -> Void, onError: @escaping (any Error) -> Void) {
+    init(save: @escaping () async throws -> Void, onError: @escaping (any Error) -> Void) {
         self.save = save
         self.onError = onError
     }
 
-    var unsaved: String? { pending }
-
-    func changed(_ text: String) {
-        pending = text
+    func changed() {
+        pending = true
         timer?.cancel()
         timer = Task { [weak self] in
             try? await Task.sleep(for: Self.delay)
@@ -28,7 +27,7 @@ final class Autosave {
     }
 
     func discard() {
-        pending = nil
+        pending = false
         timer?.cancel()
         timer = nil
         writing?.cancel()
@@ -42,13 +41,13 @@ final class Autosave {
                 try await writing.value
                 continue
             }
-            guard let text = pending else { return }
-            pending = nil
+            guard pending else { return }
+            pending = false
             let save = save
             writing = Task {
                 defer { writing = nil }
-                do { try await save(text) } catch {
-                    if pending == nil, !Task.isCancelled { pending = text }
+                do { try await save() } catch {
+                    if !Task.isCancelled { pending = true }
                     throw error
                 }
             }

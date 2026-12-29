@@ -160,6 +160,7 @@ extension CueTools {
       made = "拿出来单独成一件（原来那件的标题还包着它，就用 edit 改准）："
     } else {
       top = try await store.createTask(CueLines.joined(title: heading, rest: rest), steps: names, session: session?.sessionID, in: projectID)
+      try await store.noteRead(top, by: CueStore.cueReader)
       made = "建好了"
     }
     var text = made + "\(try await quoted(top))（\(top.id.shortID)）" + (names.isEmpty ? "" : "，\(names.count) 个子任务")
@@ -229,15 +230,19 @@ extension CueTools {
       done.append("改回了没做完")
     }
     if let heading {
-      try await store.updateCard(card.id) { $0.body = CueLines.renamed($0.body, to: heading) }
+      try await store.updateCard(card.id, by: CueStore.cueReader) { $0.body = CueLines.renamed($0.body, to: heading) }
       done.append("改了标题")
     }
     if let body = args.string("body") {
       let cleared = body.trimmingCharacters(in: .whitespacesAndNewlines) == Self.cleared
-      try await store.updateCard(card.id) { $0.rest = cleared ? nil : body }
+      if let card = try await store.card(card.id), card.rest == nil { try await store.noteRead(card, by: CueStore.cueReader) }
+      if let current = try await store.replaceCard(card.id, by: CueStore.cueReader, { $0.rest = cleared ? nil : body }) {
+        done.append("正文没换：你读过之后有人改过它，或你没读过原文。现在的正文是下面这段，在它上面改好，再 edit 一次 body：\n\(current.rest ?? "")")
+        return Result(text: "\(try await quoted(current))" + done.joined(separator: "；"), isError: true)
+      }
       done.append(cleared ? "清掉了正文" : "换了正文")
     } else if let more = args.string("append")?.trimmingCharacters(in: .whitespacesAndNewlines), !more.isEmpty {
-      try await store.updateCard(card.id) { card in card.rest = [card.rest, more].compactMap(\.self).joined(separator: "\n\n") }
+      try await store.updateCard(card.id, by: CueStore.cueReader) { card in card.rest = [card.rest, more].compactMap(\.self).joined(separator: "\n\n") }
       done.append("正文后面接上了这段")
     }
     if heading != nil || args.string("body") != nil || args.string("append") != nil, try await !store.sessionsBound(to: card.id).isEmpty {

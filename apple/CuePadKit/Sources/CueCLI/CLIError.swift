@@ -3,7 +3,7 @@ import Foundation
 
 struct CLIError: Error {
   enum Kind: String {
-    case usage, notFound = "not_found", ambiguous, invalid, noLibrary = "no_library", readOnly = "read_only", store
+    case usage, notFound = "not_found", ambiguous, changed, invalid, noLibrary = "no_library", readOnly = "read_only", store
   }
 
   let kind: Kind
@@ -14,6 +14,9 @@ struct CLIError: Error {
   static func usage(_ message: String) -> CLIError { CLIError(kind: .usage, message: message) }
   static func notFound(_ message: String) -> CLIError { CLIError(kind: .notFound, message: message) }
   static func invalid(_ message: String) -> CLIError { CLIError(kind: .invalid, message: message) }
+  static func changed(_ card: Card) -> CLIError {
+    CLIError(kind: .changed, message: "not written: the text isn't the version you last read (the user or another session changed it, or you haven't read it). Current text, now counted as read; make your change on it and run this again:\n\n\(card.body)")
+  }
 }
 
 extension CLIError {

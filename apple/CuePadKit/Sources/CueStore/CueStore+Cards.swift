@@ -56,15 +56,48 @@ extension CueStore {
 
   func homeLeaf(_ task: UUID) throws -> UUID { try CardLinks(db, around: [task]).home(of: task) }
 
-  public func updateCard(_ id: UUID, _ edit: @Sendable (inout Card) -> Void) throws {
+  /// `reader`：谁改的。改之前读过的就是这一版的，改出来的也算它读到了（`replaceCard`）。
+  public func updateCard(_ id: UUID, by reader: String? = nil, _ edit: @Sendable (inout Card) -> Void) throws {
     try write {
-      guard var card = try find(Card.self, id) else { throw CueStoreError.notFound }
-      let old = card.body
-      edit(&card)
-      card.modifiedAt = stamp
-      try update(card)
-      try registerAttachments(in: card.body)
-      if card.body != old { try dropSaid(of: id, from: old, to: card.body) }
+      guard let card = try find(Card.self, id) else { throw CueStoreError.notFound }
+      let next = try rewrite(card, edit)
+      if let reader, try hasRead(card, by: reader) { try recordRead(next, by: reader) }
+    }
+  }
+
+  private func rewrite(_ card: Card, _ edit: (inout Card) -> Void) throws -> Card {
+    var next = card
+    edit(&next)
+    next.modifiedAt = stamp
+    try update(next)
+    try registerAttachments(in: next.body)
+    if next.body != card.body { try dropSaid(of: card.id, from: card.body, to: next.body) }
+    return next
+  }
+
+  /// 存下从 `base` 那一版改出来的正文，交回库里现在的正文。这期间别处也改过的合成一份（`TextMerge`）；两边把同一处改成了不同的字，
+  /// 正文留这边的，别处那一份整份留成冲突副本（`parted`）。
+  public func saveBody(_ body: String, of id: UUID, from base: String) throws -> (body: String, parted: Bool) {
+    try write {
+      guard let card = try find(Card.self, id) else { throw CueStoreError.notFound }
+      let merge = TextMerge(base: base, mine: body, theirs: card.body)
+      guard merge.text != card.body else { return (card.body, false) }
+      if merge.parted, let row = try readSyncRow(.cards, id.uuidString.lowercased()) { try insertConflictCopy(of: row, keeping: row) }
+      return (try rewrite(card) { $0.body = merge.text }.body, merge.parted)
+    }
+  }
+
+  /// `reader`（一条会话，或 Cue）整份换掉这张卡的内容：它读过的就是现在这一版才换。读过之后又有人改了、或它没读过，一字不写，
+  /// 交回现在的卡，算它读到了。空着的卡没什么会被盖掉，直接写。
+  public func replaceCard(_ id: UUID, by reader: String, _ edit: @Sendable (inout Card) -> Void) throws -> Card? {
+    try write {
+      guard let card = try find(Card.self, id) else { throw CueStoreError.notFound }
+      guard try card.handout.isEmpty || hasRead(card, by: reader) else {
+        try recordRead(card, by: reader)
+        return card
+      }
+      try recordRead(try rewrite(card, edit), by: reader)
+      return nil
     }
   }
 
