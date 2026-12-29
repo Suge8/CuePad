@@ -15,7 +15,7 @@ struct AgentGrain: View {
     var body: some View { GrainMark(shape: agent?.known.map { .brand($0.mark) } ?? .state(shown.status.symbol), shown: shown, side: side, announces: announces) }
 }
 
-/// 不属于哪一家、或说不出是哪家时（几件在跑、一步工具、一条提示）的状态记号：这个状态自己的图形，同样填细颗粒。
+/// 不属于哪一家、或说不出是哪家时（几件在跑、一步工具）的状态记号：这个状态自己的图形，同样填细颗粒。
 struct StateSign: View {
     let shown: SessionShown
     var side: CGFloat = 14
