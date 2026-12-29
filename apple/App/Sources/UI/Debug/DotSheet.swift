@@ -28,9 +28,9 @@ private struct DotColumn: View {
             HStack(spacing: 12) {
                 ForEach([SessionShown.Status.asking, .awaitsReply], id: \.self) { status in
                     HStack(alignment: .firstTextBaseline) {
-                        Text("旧记忆怎么处理？").font(.system(size: 22)).foregroundStyle(palette.ink)
+                        Text(verbatim: "旧记忆怎么处理？").font(.system(size: 22)).foregroundStyle(palette.ink)
                         Spacer()
-                        Text("8 分钟").font(.system(size: 13)).foregroundStyle(palette.ink3)
+                        Text(verbatim: "8 分钟").font(.system(size: 13)).foregroundStyle(palette.ink3)
                     }
                     .padding(20).frame(width: 300, height: 148, alignment: .top)
                     .waves(SessionShown(status: status), of: Self.card, radius: Radius.field)
