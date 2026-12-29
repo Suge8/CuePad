@@ -297,11 +297,6 @@ extension DebugScene {
         return cards.filter { $0.body.hasPrefix(prefix) }.max { $0.modifiedAt < $1.modifiedAt }?.id
     }
 
-    static func scrollIfNeeded(_ proxy: ScrollViewProxy) {
-        guard scene == "older" else { return }
-        later(.milliseconds(300)) { proxy.scrollTo(OlderGroup.anchor, anchor: UnitPoint(x: 0.5, y: 0.35)) }
-    }
-
     private static func lengthen(_ task: Card, in store: CueStore) async throws {
         guard try await store.children(of: task.id).filter(\.isTask).count < 12 else { return }
         let line = String(localized: "跑一下 scheduler 的测试，找出 5 人以上时谁被排到了最前\n先别改代码，告诉我原因和改法", table: "Demo")

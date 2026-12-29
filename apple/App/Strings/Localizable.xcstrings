@@ -9708,22 +9708,6 @@
         }
       }
     },
-    "含附件的灵感" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Idea with attachments"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "含附件的灵感"
-          }
-        }
-      }
-    },
     "听写语言包未下载完，请稍后再试" : {
       "localizations" : {
         "en" : {
@@ -13306,22 +13290,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已送达"
-          }
-        }
-      }
-    },
-    "已选" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Selected"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已选"
           }
         }
       }
@@ -17298,22 +17266,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最近的灵感，点按发给 Cue。"
-          }
-        }
-      }
-    },
-    "最近移回的旧灵感" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Just brought back from older ideas"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近移回的旧灵感"
           }
         }
       }

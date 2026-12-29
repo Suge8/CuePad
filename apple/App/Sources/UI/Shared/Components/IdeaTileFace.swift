@@ -7,7 +7,6 @@ struct IdeaTileFace: View {
     private static let inset = Spacing.block
     static let text = CGPoint(x: inset, y: inset)
     let entry: CardEntry
-    let floated: Bool
     @Environment(\.palette) private var palette
     @ScaledMetric(relativeTo: .body) private var height = NoteTile.height
     #if os(iOS)
@@ -40,7 +39,7 @@ struct IdeaTileFace: View {
                 } else {
                     Spacer(minLength: 0)
                 }
-                CardMeta(card: card, text: text, floated: floated, font: small ? Typography.caption2 : Typography.meta)
+                CardMeta(card: card, text: text, font: small ? Typography.caption2 : Typography.meta)
             }
             .multilineTextAlignment(.leading)
             .padding(small ? Spacing.group : Self.inset)

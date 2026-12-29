@@ -3,7 +3,6 @@ import SwiftUI
 
 struct IdeaTile: View {
     let entry: CardEntry
-    let floated: Bool
     @Environment(Workspace.self) private var workspace
     @Environment(\.zoomNamespace) private var zoom
 
@@ -21,7 +20,7 @@ struct IdeaTile: View {
             }
         }
         .buttonStyle(PressStyle(.card))
-        .cardFlightSource(card, face: IdeaTileFace(entry: entry, floated: floated))
+        .cardFlightSource(card, face: IdeaTileFace(entry: entry))
         .zoomSource(card.id, in: zoom)
         .rowSwipes(.card(card, workspace: workspace), clipped: false)
         .contextMenu { CardActions(card: card) }
@@ -29,7 +28,7 @@ struct IdeaTile: View {
     }
 
     private var face: some View {
-        IdeaTileFace(entry: entry, floated: floated)
+        IdeaTileFace(entry: entry)
             .note()
             .contentShape(.rect(cornerRadius: Radius.card))
     }

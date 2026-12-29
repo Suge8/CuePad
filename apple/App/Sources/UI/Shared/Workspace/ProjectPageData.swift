@@ -19,8 +19,6 @@ nonisolated struct ProjectPageData: Sendable, Equatable {
         let doneShown: Int
     }
 
-    var stamps: [CardStamp] { cards.map { CardStamp(id: $0.id, modifiedAt: $0.modifiedAt, isPinned: $0.isPinned) } }
-
     static func read(_ project: UUID, doneShown: Int = donePage, from store: isolated CueStore) throws -> ProjectPageData {
         let tasks = try store.projectTasks(in: project, doneLimit: doneShown + donePage)
         let cards = try store.cards(in: project)
@@ -32,30 +30,5 @@ nonisolated struct ProjectPageData: Sendable, Equatable {
             doneCount: tasks.doneCount,
             subtasks: tasks.progress,
             entries: Dictionary(uniqueKeysWithValues: cards.map { ($0.id, CardEntry($0)) }))
-    }
-}
-
-nonisolated struct WallBoard: Equatable, Sendable {
-    private(set) var arrangement: WallArrangement?
-    private(set) var floated: Set<UUID> = []
-    private(set) var older: [OlderGroup] = []
-
-    @discardableResult
-    mutating func refresh(with data: ProjectPageData, project: UUID, now: Date = .now, calendar: Calendar = .current) -> Bool {
-        let stamps = data.stamps
-        defer {
-            let stamps = Dictionary(uniqueKeysWithValues: stamps.map { ($0.id, $0) })
-            older = OlderGroup.group(arrangement?.older.compactMap { stamps[$0] } ?? [], now: now, calendar: calendar)
-        }
-        guard let previous = arrangement else {
-            arrangement = WallArrangement.arrange(stamps, project: project, now: now)
-            return true
-        }
-        let next = previous.refreshed(with: stamps, project: project, now: now, calendar: calendar)
-        floated = next.arrangedAt == previous.arrangedAt
-            ? floated.union(Set(previous.older).intersection(next.wall + next.pinned))
-            : []
-        arrangement = next
-        return false
     }
 }
