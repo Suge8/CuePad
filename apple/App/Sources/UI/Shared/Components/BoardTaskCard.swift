@@ -72,8 +72,8 @@ struct BoardTaskCard: View {
                 if let project { BoardProjectTag(project: project) } else { Color.clear.frame(width: 0) }
                 HStack(spacing: 0) {
                     Spacer(minLength: 0)
-                    BoardVitals(meter: pulse.session?.notableContext, clock: pulse.clock(beside: project))
-                    if let session = pulse.session { BoardRescue(session: session) }
+                    BoardVitals(pulse: pulse, project: project)
+                    if let session = pulse.session { BoardRescue(session: session, rescue: pulse.rescue) }
                 }
                 .font(TaskMetrics.caption).lineLimit(1)
             }
