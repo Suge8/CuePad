@@ -24,7 +24,7 @@ ICON_MONO = ROOT / "apple/App/Sources/AppIcon.icon/Assets/cue-mono.svg"
 STATE_SWIFT = ROOT / "apple/App/Sources/UI/Shared/Theme/InkStateGeometry.swift"
 LANDING_MARK = ROOT / "landing/static/assets/mark.svg"
 ICON_GRID_PX = 36  # 剪影在 1024 画布上一格多少像素：全身约 810 × 780，四周留足图标蒙版的边
-WIDGET_SYMBOLS = ("done",)  # 小组件与实时活动用到的（`WidgetIcon`）
+STATE_SYMBOLS = (ROOT / "apple/App/AppGroup/StateSymbol.swift").read_text()  # 里面写到的符号，小组件也要一份
 PREFIX = "cue"
 
 
@@ -132,7 +132,7 @@ def symbol_files():
             f'      "filename" : "{full}.svg",\n      "idiom" : "universal"\n    }}\n  ]\n}}\n')
         files[folder / f"{full}.svg"] = svg
         files[folder / "Contents.json"] = info
-        if name in WIDGET_SYMBOLS:
+        if f'"{name}"' in STATE_SYMBOLS:
             widget = WIDGET_OUT / folder.name
             files[widget / f"{full}.svg"] = svg
             files[widget / "Contents.json"] = info

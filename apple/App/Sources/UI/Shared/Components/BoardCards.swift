@@ -2,9 +2,8 @@ import CueStore
 import SwiftUI
 
 extension View {
-    /// `lit`：卡沿透出这条会话此刻状态的光（等你的卡，`StateGlow`），字往里让
-    func boardCard(running: Bool = false, lit: SessionShown? = nil) -> some View {
-        modifier(BoardCardFrame(running: running, lit: lit))
+    func boardCard(running: Bool = false) -> some View {
+        modifier(BoardCardFrame(running: running))
     }
 
     func boardDim(project: UUID?) -> some View {
@@ -18,13 +17,11 @@ extension View {
 
 private struct BoardCardFrame: ViewModifier {
     let running: Bool
-    let lit: SessionShown?
     @Environment(\.palette) private var palette
 
     func body(content: Content) -> some View {
-        content.padding(.trailing, TaskMetrics.cardPadding).padding(.leading, lit == nil ? TaskMetrics.cardPadding : BoardCardMetrics.glow)
+        content.padding(.horizontal, TaskMetrics.cardPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background { if let lit { StateGlow(shown: lit, reach: BoardCardMetrics.glow, radius: Radius.card) } }
             .paper(cornerRadius: Radius.card)
             .overlay { if running, Motion.loops { LoopLayer(kind: .aura(radius: Radius.card), color: palette.signature).allowsHitTesting(false) } }
             .contentShape(.rect(cornerRadius: Radius.card))
@@ -57,14 +54,16 @@ struct BoardPin: View {
 
 struct BoardProjectTag: View {
     let project: Project
+    /// 标题前有图标的卡：项目图标与它同一列，项目名与标题同一条左缘
+    var under: CGFloat?
     #if os(macOS)
     @Environment(Workspace.self) private var workspace
     #endif
     @Environment(\.palette) private var palette
 
     var body: some View {
-        HStack(spacing: Spacing.hair) {
-            ProjectGlyph(project: project, size: TaskMetrics.cardGlyph)
+        HStack(spacing: under == nil ? Spacing.glyph : Spacing.item) {
+            ProjectGlyph(project: project, size: TaskMetrics.cardGlyph).padding(.horizontal, -ProjectGlyph.margin / 2).frame(width: under)
             Text(project.shownName).font(TaskMetrics.caption).foregroundStyle(palette.ink3).lineLimit(1).fact()
         }
         .frame(maxWidth: BoardCardMetrics.tagMax, alignment: .leading)
@@ -94,12 +93,14 @@ struct BoardCardTitle: View {
     let title: String
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(_ title: String) { self.title = title }
+    var lines: Int?
+
+    init(_ title: String, lines: Int? = nil) { (self.title, self.lines) = (title, lines) }
 
     var body: some View {
         let text = title.textGlyphs
         Text(unwidowed: Self.joined(text))
-            .lineLimit(Self.oneWord(text) ? 1 : BoardCardMetrics.lines(typeSize))
+            .lineLimit(Self.oneWord(text) ? 1 : lines ?? BoardCardMetrics.lines(typeSize))
             .allowsTightening(true)
     }
 

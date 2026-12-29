@@ -12,15 +12,18 @@ extension AppServices {
 
     func consumeSessionChanges(_ changes: AsyncStream<SessionChange>) async throws {
         var mirror = SessionMirror(recorder: stateRecorder)
-        let namer = SessionNamer(bridge: bridge, store: store)
+        let namer = SessionNamer(bridge: bridge, store: store), progress = ProgressWriter(bridge: bridge, store: store)
         for await change in bridge.aligningTitlesAtStop(changes, store: store, timing: timing) {
             if case .quota(let report) = change, !isConnected(report.reporter) { continue }
             try await mirror.apply(change)
             switch change {
             case .appeared(let session):
                 namer.consider(session)
+                progress.consider(session)
                 Task { [bridge, store] in await bridge.alignTitle(of: session.id, store: store) }
-            case .stateChanged(let session, _), .infoChanged(let session): namer.consider(session)
+            case .stateChanged(let session, _), .infoChanged(let session):
+                namer.consider(session)
+                progress.consider(session)
             default: break
             }
         }

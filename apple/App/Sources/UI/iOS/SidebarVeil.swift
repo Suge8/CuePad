@@ -1,8 +1,7 @@
 #if os(iOS)
-import CoreImage
 import SwiftUI
 
-/// 侧栏底下那层：左边是此刻的天（Cue 页的那张，`SkyPeriod`）糊成的一片颜色，三格拉出来都是这一片，字底下再垫一层薄的页底色；
+/// 侧栏底下那层：左边是此刻的天（Cue 页的那张，`SkyPeriod`）糊成的一片颜色，三格拉出来都是这一片；
 /// 过了侧栏里的字它就淡掉、不到屏的右沿淡完，右边空着的一条里底下那一页透上来（它自己糊着，`NarrowRoot`）。淡掉的那道边是一条起伏的软边（`edge`），不是一条竖线（被说生硬）。
 /// 天是这一层自己带的，不靠那一页透上来：进展、项目两格的页底是灰的，透上来只有一片灰白。
 /// 天与那道边各画一次、存成小图铺开，不蒙毛玻璃、不在遮罩里糊：毛玻璃带一层发白的底，把透上来的颜色冲淡；现糊的遮罩每帧都要重算。
@@ -28,7 +27,7 @@ struct SidebarVeil: View {
                 // 实底不留右边那一条：整屏一张，从左边外面进来（按那一整张的宽铺的话，右边露出一条糊着的页、一道竖直的硬边）
                 palette.desk.visualEffect { effect, proxy in effect.offset(x: (progress - 1) * proxy.size.width) }
             } else if let drawn {
-                let sky = Color.clear.overlay { Image(decorative: drawn.haze, scale: 1).resizable().scaledToFill() }.clipped().overlay(palette.veilGlass)
+                let sky = Color.clear.overlay { Image(decorative: drawn.haze, scale: 1).resizable().scaledToFill() }.clipped()
                 // 右边空着的那一条里也留一层薄的天色：全空的话那一页的颜色与天色各是各的，接不上。它铺满整屏、原地显出来，不跟着幕铺开：
                 // 跟着的话它的右沿就是幕的右沿，滑到一半是一道竖线
                 sky.opacity(Self.wash * progress)
@@ -44,7 +43,7 @@ struct SidebarVeil: View {
         }
         .ignoresSafeArea()
         .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.leading } action: { lead = $0 }
-        .task(id: period) { drawn = await Self.draw(asset: period.asset(wide: false)) }
+        .task(id: job) { [job] in drawn = await Self.draw(job) ?? drawn }
     }
 
     private static let wash = 0.3
@@ -54,13 +53,21 @@ struct SidebarVeil: View {
         effect.scaleEffect(x: NarrowSlide.span(in: width) / width, anchor: .leading).offset(x: lead + NarrowSlide.shift(progress, in: width, lead: lead))
     }
 
-    /// 天画得很小再糊：反正要糊开，原图解开常驻 6 MB（收着也占着）。不在主线程做，不进启动的第一帧。
-    @concurrent nonisolated private static func draw(asset: String) async -> Drawn? {
-        guard let sky = UIImage(named: asset)?.preparingThumbnail(of: CGSize(width: 64, height: 96))?.cgImage, let edge else { return nil }
-        let frame = CGRect(x: 0, y: 0, width: sky.width, height: sky.height)
-        guard let haze = CIContext().createCGImage(CIImage(cgImage: sky).clampedToExtent().applyingGaussianBlur(sigma: 10), from: frame) else { return nil }
-        return Drawn(haze: haze, edge: edge)
+    /// 天画得很小：反正要糊开，铺满时再拉大。明暗收匀同宽屏的会话条（`SkyHaze`）。不在主线程做，不进启动的第一帧。
+    private static func draw(_ job: DitherGPU.Job) async -> Drawn? {
+        guard let edge = await Task.detached(operation: { edge }).value else { return nil }
+        return Drawn(haze: await DitherGPU.shared.render(job), edge: edge)
     }
+
+    /// 出图一格合原图 16 个像素
+    private var job: DitherGPU.Job {
+        let cells = SIMD2<Float>(64, 96)
+        return DitherGPU.Job(
+            asset: period.asset(wide: false), width: UInt32(cells.x), height: UInt32(cells.y), origin: .zero, extent: cells, cell: 1, fade: 0,
+            haze: .init(tone: palette.haze, step: Self.step))
+    }
+
+    private static let step: Float = 96
 
     /// 蒙到哪为止：左边实、右边空，交界是两道波叠出来的一条曲线，沿着它从实到空匀着淡过去（`soft` 那么宽）；拉伸到那一整张用（`slid`），横竖都按它的比例算。
     /// 淡过去的那一段要比起伏的摆幅窄（现在摆幅约是它的一倍）：宽过摆幅时起伏被淡出吃掉，看着仍是一条竖直的边，拖到一半最明显。

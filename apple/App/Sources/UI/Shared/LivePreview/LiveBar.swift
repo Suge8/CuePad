@@ -126,7 +126,7 @@ private struct LiveDriven: View {
     static let width: CGFloat = 12
 
     var body: some View {
-        StateDot(shown: SessionShown(status: .working(.thinking)), side: Self.width)
+        StateSign(shown: SessionShown(status: .working(.thinking)), side: Self.width)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("Agent 正在操作这个页面"))
             .help(Text("Agent 正在操作这个页面"))

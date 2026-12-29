@@ -76,8 +76,8 @@ struct CueHold: View {
     private static let rise: CGFloat = 80
     /// 离页头的名牌多远
     private static let lift = Spacing.part
-    /// 名字一行、那句话一行、去处一颗
-    private static let least: CGFloat = 132
+    /// 名字一行、那句话一两行
+    private static let least: CGFloat = 96
 }
 
 /// 叠着的一摞：面上一张，后面最多露两张的下沿。横着一翻，面上的那张滑走，后面的长上来接位；是系统的横滑，跟手、能打断、能往回翻。

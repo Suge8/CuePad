@@ -871,6 +871,22 @@
         }
       }
     },
+    "三处登录已换好，还有一条测试没过" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Three logins switched, one test still failing"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三处登录已换好，还有一条测试没过"
+          }
+        }
+      }
+    },
     "三档价格对比表" : {
       "localizations" : {
         "en" : {
@@ -1991,6 +2007,22 @@
         }
       }
     },
+    "列表已能显示，在做没有任务时的样子" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "List shows up, now the empty look"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "列表已能显示，在做没有任务时的样子"
+          }
+        }
+      }
+    },
     "剪产品演示短片" : {
       "localizations" : {
         "en" : {
@@ -2803,6 +2835,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "多 Agent 调度本月可上线"
+          }
+        }
+      }
+    },
+    "多记一条的原因找到了，正在改" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Found why one extra step is recorded, fixing it"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多记一条的原因找到了，正在改"
           }
         }
       }

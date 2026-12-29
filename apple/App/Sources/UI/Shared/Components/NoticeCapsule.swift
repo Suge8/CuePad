@@ -126,7 +126,7 @@ private struct NoticeMark: View {
 
     var body: some View {
         switch tone {
-        case .session(let status): StateDot(shown: SessionShown(status: status)).transition(.handOff)
+        case .session(let status): StateSign(shown: SessionShown(status: status)).transition(.handOff)
         case .done: mark(.done, palette.replied)
         case .plain(.undo): Image(.undo).undoArrow(in: undo).transition(Motion.spatial(.rollsBack)).readerHidden(true)
         case .plain(let icon): mark(icon, palette.ink)

@@ -17,8 +17,21 @@ enum Chrome {
     #endif
     static var control: CGFloat { ControlSize.regular.height }
     static let rail: CGFloat = 256
+    #if os(iOS)
+    static let icon: CGFloat = 24
+    static let railGap: CGFloat = 10
+    #else
     static let icon: CGFloat = 20
-    static var row: CGFloat { RowMetrics.height }
+    static let railGap: CGFloat = 8
+    #endif
+    #if os(iOS)
+    /// 比别处的列表矮一档：行与行之间另有一档空，合起来一行仍有 44 接手指
+    static let row: CGFloat = 42
+    #else
+    static let row = RowMetrics.height
+    #endif
+    /// 会话条里字与图形的两条竖线离行的两头多远：项目图标在它那一列里居中，两边各空出来的一截。标题、卡里的字、行尾的数都落在这两条线上
+    static var railEdge: CGFloat { (icon - Glyph.railProject) / 2 }
     static let groupHeader: CGFloat = 28
     static let pad = Spacing.tight
     static let groupGap = Spacing.group

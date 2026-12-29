@@ -13,7 +13,7 @@ struct LinkRow<Leading: View, Trailing: View>: View {
     @ViewBuilder var icon: Leading
     @ViewBuilder var trailing: Trailing
     @Environment(\.palette) private var palette
-    @ScaledMetric(relativeTo: .body) private var iconColumn = Chrome.icon
+    @ScaledMetric(relativeTo: .body) private var iconColumn = Glyph.largeSize
 
     var body: some View {
         if let open {

@@ -103,7 +103,7 @@ struct StyleBoard: View {
     private var motion: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 16) {
-                StateDot(shown: SessionShown(status: working ? .working(.tool) : .idle), side: 18)
+                StateSign(shown: SessionShown(status: working ? .working(.tool) : .idle), side: 18)
                 Spacer()
                 Text("\(count)").font(.title.weight(.semibold).monospacedDigit()).foregroundStyle(palette.ink).counting(count)
             }
@@ -111,7 +111,7 @@ struct StyleBoard: View {
                 ForEach(Self.statuses, id: \.self) { status in
                     let shown = SessionShown(status: status)
                     HStack(spacing: 6) {
-                        StateDot(shown: shown)
+                        StateSign(shown: shown)
                         Text(shown.label).font(.subheadline.weight(shown.isNewReply ? .semibold : .medium)).foregroundStyle(shown.labelTint(palette))
                             .lineLimit(1)
                     }

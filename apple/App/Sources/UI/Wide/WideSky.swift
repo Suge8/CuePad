@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 整个宽屏窗口底下的一片天：各块是浮在它上面的纸，会话条与 Cue 直接待在天上，没有自己的板。
-/// 会话条那一列的天是糊开、蒙一层薄雾的（`SkyHaze`，同手机的侧栏）：一行行小字压在清晰的网点上读不出来（做成画面比过）。
+/// 会话条那一列的天是糊开、明暗收匀的（`SkyHaze`，同手机的侧栏）：一行行小字压在清晰的网点上读不出来（做成画面比过）。
 /// 雾往右淡进清的天，淡的那一截在纸底下；iPad 顶上状态栏那一条也蒙着，状态栏的字不分左右都读得出。
 struct WideSky: View {
     let sizes: WideMetrics
@@ -82,7 +82,7 @@ private struct SheetShade: View {
 /// Cue 站的那朵云画在图里，落在 Cue 那一栏正中（`cloud`）。比图还大的窗口才整张放大。
 struct WindowSky: View {
     let window: CGSize
-    var hazy = false
+    var haze: SIMD3<Float>?
     var onDraw: () -> Void = {}
     @Environment(\.palette) private var palette
 
@@ -100,9 +100,9 @@ struct WindowSky: View {
         let surface = CGPoint(x: sky.width - hidden.width - Self.cloud.x * scale, y: sky.height - hidden.height - Self.cloud.y * scale)
         DitherImage(
             asset: CueSky.period(dark: palette.dark).windowAsset, placement: CGRect(x: -hidden.width, y: -hidden.height, width: sky.width, height: sky.height),
-            size: CGSize(width: sky.width - hidden.width, height: sky.height - hidden.height), hazy: hazy,
+            size: CGSize(width: sky.width - hidden.width, height: sky.height - hidden.height), haze: haze,
             clouds: surface.y) { image in
-                if !hazy { CueCloud.Cut.shared.take(from: image, surface: surface) }
+                if haze == nil { CueCloud.Cut.shared.take(from: image, surface: surface) }
                 onDraw()
             }
             .offset(x: sky.minX + hidden.width, y: sky.minY + hidden.height)
@@ -125,7 +125,7 @@ struct WindowSky: View {
     }
 }
 
-/// 同一片天糊开，蒙一层薄的页底色：小字垫在它上面。
+/// 同一片天糊开、明暗收匀：小字垫在它上面。
 struct SkyHaze: View {
     let window: CGSize
     @Environment(\.palette) private var palette
@@ -135,7 +135,7 @@ struct SkyHaze: View {
         if reduceTransparency {
             palette.sidebar
         } else {
-            WindowSky(window: window, hazy: true).overlay(palette.skyVeil)
+            WindowSky(window: window, haze: palette.haze)
         }
     }
 }

@@ -1,52 +1,50 @@
 import SwiftUI
 
-/// 总览里在跑的一行：状态记号、名字、此刻在做什么，行尾是多久了；最大几档字号下名字自己占一行，其余在它下面。要你管的（没能送达、出错）状态字带色，平时的不抢名字。
+/// 总览里在跑的一件：最前面是它那家 Agent 的图标，状态填在图标里（`AgentGrain`），然后是名字，行尾是多久了；底下一行是做到哪了（卡上的 `BoardNow`，只占一行）；没有那一句时状态字挨着名字，不另起一行。
 /// 自己垫一块与页同色的底，两边各宽出一截（`bleed`）：长按时系统把这一行从页上拎起来，没有底就只剩字浮在影子里。
 struct BoardLine: View {
     let title: String
     let pinned: Bool
     let pulse: BoardPulse
+    let said: String?
     @Environment(\.palette) private var palette
     @Environment(\.rowSurface) private var surface
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    nonisolated static let height: CGFloat = 44
+    nonisolated static let height: CGFloat = 60
     static let bleed = RowMetrics.bleed
-    private static let mark: CGFloat = 16
+    private static let mark: CGFloat = 17
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-            if let shown = pulse.shown { StateDot(shown: shown, side: Self.mark) } else { Color.clear.frame(width: Self.mark, height: 1) }
-            if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: Spacing.hair) {
-                    name.lineLimit(2)
-                    HStack(alignment: .firstTextBaseline, spacing: Spacing.item) { word; clock }
-                }
-                .padding(.vertical, Spacing.tight)
+            if let shown = pulse.shown, let session = pulse.session {
+                AgentGrain(agent: session.agent, shown: shown, side: Self.mark)
             } else {
-                name.layoutPriority(1)
-                FlooredWidth { word }
-                Spacer(minLength: Spacing.tight)
-                clock
+                Color.clear.frame(width: Self.mark, height: 1)
             }
+            VStack(alignment: .leading, spacing: Spacing.hair) {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
+                    name.lineLimit(typeSize.isAccessibilitySize ? 2 : 1).layoutPriority(1)
+                    if !told { BoardWord(pulse: pulse, beside: true).font(Typography.secondary).lineLimit(1) }
+                    Spacer(minLength: Spacing.tight)
+                    if let clock = pulse.shown?.clock { TimeSpent(clock: clock).font(Typography.secondary).fixedSize() }
+                }
+                if told { BoardNow(pulse: pulse, said: said, lines: 1, leads: true) }
+            }
+            .padding(.vertical, Spacing.tight)
         }
-        .lineLimit(1)
         .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .leading)
         .padding(.horizontal, Self.bleed)
         .background(surface ?? palette.desk, in: .rect(cornerRadius: Radius.card))
         .contentShape(.rect)
     }
 
+    private var told: Bool { said != nil || pulse.handoff != nil }
+
     private var name: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
             if pinned { BoardPin() }
-            Text(verbatim: title.textGlyphs).font(Typography.bodyBold).foregroundStyle(pulse.tier == .resting ? palette.ink2 : palette.ink)
+            Text(verbatim: title.textGlyphs).font(Typography.secondary).foregroundStyle(palette.ink2)
         }
-    }
-
-    private var word: some View { BoardWord(pulse: pulse, beside: true).font(Typography.secondary) }
-
-    @ViewBuilder private var clock: some View {
-        if let clock = pulse.shown?.clock { TimeSpent(clock: clock).font(Typography.secondary).fixedSize() }
     }
 }

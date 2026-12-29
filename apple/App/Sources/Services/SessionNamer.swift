@@ -17,7 +17,7 @@ final class SessionNamer {
     }
 
     func consider(_ session: CueBridge.Session) {
-        guard session.name == nil, session.firstMessage != nil, !session.upgrading, bridge.canNameItself(session.id),
+        guard session.name == nil, session.firstMessage != nil, !session.upgrading, bridge.writesLines(session.id),
               tried.insert(session.sessionID).inserted else { return }
         Task { await name(session.id, sessionID: session.sessionID) }
     }

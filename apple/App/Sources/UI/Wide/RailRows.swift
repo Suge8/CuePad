@@ -9,11 +9,12 @@ struct RailLine<Lead: View, Rest: View>: View {
     @ViewBuilder let rest: Rest
 
     var body: some View {
-        HStack(spacing: Spacing.item) {
+        HStack(spacing: Chrome.railGap) {
             lead.frame(width: leadWidth)
             HStack(spacing: Spacing.glyph) { rest }
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .padding(.trailing, Chrome.railEdge)
         .frame(height: height)
         .contentShape(.rect)
     }
@@ -64,7 +65,8 @@ struct RailHome: View {
         HStack(spacing: Spacing.item) {
             tile(Text(verbatim: cue.name), selected: workspace.cueVisible) { workspace.toggleCue() } content: {
                 CueAvatar(cue.beat, size: .card, plate: false, cue: cue).relaySpot(cue: workspace.cueVisible ? nil : .entry)
-                    .cornerDot { CueDot() }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(alignment: .topTrailing) { CueDot().padding(Spacing.group + Spacing.hair) }
             }
             tile(Text("进展"), selected: workspace.shownPane == .progress) { workspace.selectPane(.progress) } content: {
                 Image(.task).font(Glyph.at(Self.glyph)).foregroundStyle(palette.signature)
@@ -94,7 +96,7 @@ struct RailHome: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    private static let height: CGFloat = 88
+    private static let height: CGFloat = 76
     private static let glyph: CGFloat = 30
 }
 
@@ -155,7 +157,7 @@ struct RailSessions: View, Equatable {
         let cap = waitingCap.flatMap { cards.count > $0 + 1 ? $0 : nil }, out = waitingUnfolded ? cards.count : cap ?? cards.count
         let motion = Motion.nudge
         ScrollView {
-            VStack(spacing: Chrome.groupGap) {
+            VStack(spacing: Spacing.block) {
                 if !rows.waiting.isEmpty {
                     // 浮着的那一条里卡没有投影，挨得近了连成一片
                     VStack(spacing: afloat ? Spacing.item : Spacing.tight) {
@@ -237,10 +239,7 @@ struct RailSessions: View, Equatable {
         return Button { workspace.selectPane(.projects) } label: {
             HStack(spacing: Spacing.glyph) {
                 Text("项目").emphasis(selected ? .bold : nil).foregroundStyle(selected ? palette.ink : palette.ink3).lineLimit(1)
-                // 触屏上行尾那一列是展开钮，个数挨着标题、同"等你"一个写法；Mac 上行尾是一列数，个数排进那一列
-                if !RailInput.touch { Spacer(minLength: 0) }
-                Text(workspace.lineup.projects?.count ?? 0, format: .number).foregroundStyle(palette.ink3)
-                if RailInput.touch { Spacer(minLength: 0) }
+                Spacer(minLength: 0)
             }
             .font(Typography.railHead)
             .railHeadInset()
@@ -335,6 +334,6 @@ private struct RailHeadInset: ViewModifier {
     @Environment(\.afloat) private var afloat
 
     func body(content: Content) -> some View {
-        content.padding(.leading, afloat ? (Chrome.icon - Glyph.railProject) / 2 : 0)
+        content.padding(.horizontal, afloat ? Chrome.railEdge : 0)
     }
 }

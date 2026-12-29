@@ -21,14 +21,29 @@ private struct DotColumn: View {
     private static let sides: [CGFloat] = [10, 12, 14, 16, 18, 20]
     private static let zoom: CGFloat = 3
     private static let pitch: CGFloat = 64
+    private static let card = UUID()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                ForEach([SessionShown.Status.asking, .awaitsReply], id: \.self) { status in
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(verbatim: "旧记忆怎么处理？").font(.system(size: 22)).foregroundStyle(palette.ink)
+                        Spacer()
+                        Text(verbatim: "8 分钟").font(.system(size: 13)).foregroundStyle(palette.ink3)
+                    }
+                    .padding(20).frame(width: 300, height: 148, alignment: .top)
+                    .waves(SessionShown(status: status), of: Self.card, radius: Radius.field)
+                }
+            }
             row(Text(verbatim: "")) { side in Text(verbatim: "\(Int(side))").font(.system(size: 11)).foregroundStyle(palette.ink2) }
             ForEach(Self.statuses, id: \.1) { name, status in
                 let shown = SessionShown(status: status)
-                row(Text(verbatim: name).foregroundStyle(shown.labelTint(palette))) { side in
-                    StateDot(shown: shown, side: side).scaleEffect(Self.zoom)
+                HStack(spacing: 18) {
+                    row(Text(verbatim: name).foregroundStyle(shown.labelTint(palette))) { side in
+                        StateSign(shown: shown, side: side * Self.zoom)
+                    }
+                    ForEach([AgentKind.pi, .claudeCode, .codex, .opencode, .grok], id: \.self) { AgentGrain(agent: .known($0), shown: shown, side: 17) }
                 }
             }
         }

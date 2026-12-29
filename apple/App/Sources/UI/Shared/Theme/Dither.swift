@@ -6,8 +6,8 @@ struct DitherImage: View {
     let placement: CGRect
     let size: CGSize
     var fade: CGFloat = 0
-    /// 糊开的那一份：不抖成网点，画那片网点糊开以后的颜色
-    var hazy = false
+    /// 糊开的那一份：不抖成网点，画那片网点糊开以后的颜色，明暗与浓淡照 `Palette.haze` 收过
+    var haze: SIMD3<Float>?
     /// 云面离上沿多远：网点贴着它最实，越往高处越匀（着色器里的 `calm`）。没给的整片都实
     var clouds: CGFloat?
     /// 画好的那一份，一格一像素
@@ -19,7 +19,7 @@ struct DitherImage: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             if let image {
-                Image(decorative: image, scale: 1).resizable().interpolation(hazy ? .medium : .none)
+                Image(decorative: image, scale: 1).resizable().interpolation(haze == nil ? .none : .medium)
                     .frame(width: CGFloat(job.width) * cellPx / scale, height: CGFloat(job.height) * cellPx / scale)
                     .transition(.opacity)
             }
@@ -40,7 +40,7 @@ struct DitherImage: View {
         }
     }
 
-    private var cellPx: CGFloat { DitherGPU.cell * max(1, scale.rounded()) * (hazy ? DitherGPU.hazeCells : 1) }
+    private var cellPx: CGFloat { DitherGPU.cell * max(1, scale.rounded()) * (haze == nil ? 1 : DitherGPU.hazeCells) }
 
     private var job: DitherGPU.Job {
         let px = { (v: CGFloat) in Float(v * scale) }
@@ -48,7 +48,7 @@ struct DitherImage: View {
         return DitherGPU.Job(
             asset: asset, width: cells(size.width), height: cells(size.height),
             origin: SIMD2(px(placement.minX), px(placement.minY)), extent: SIMD2(px(placement.width), px(placement.height)),
-            cell: Float(cellPx), fade: px(fade), calm: clouds.map { SIMD2(px($0 - Self.high), px($0 - Self.low)) } ?? DitherGPU.Job.crisp, hazy: hazy)
+            cell: Float(cellPx), fade: px(fade), calm: clouds.map { SIMD2(px($0 - Self.high), px($0 - Self.low)) } ?? DitherGPU.Job.crisp, haze: haze.map { .init(tone: $0) })
     }
 
     /// 云面以上多高起网点开始匀开、到多高匀到头
@@ -57,6 +57,26 @@ struct DitherImage: View {
 
 extension Halftone {
     static func cell(scale: CGFloat) -> CGFloat { DitherGPU.cell * 2 / scale }
+}
+
+extension MTLCommandBuffer {
+    /// 交给显卡，等它画完
+    func finish() async {
+        await withCheckedContinuation { done in
+            addCompletedHandler { @Sendable _ in done.resume() }
+            commit()
+        }
+    }
+}
+
+extension MTLBuffer {
+    /// 着色器写好的一张 RGBA
+    func image(width: Int, height: Int) -> CGImage {
+        CGImage(
+            width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+            provider: CGDataProvider(data: Data(bytes: contents(), count: length) as CFData)!, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
+    }
 }
 
 /// 显卡那一份，全 App 共用：着色器第一次用时在运行时编（同 `FigureGPU`，项目不装 Metal 编译工具链）。
@@ -77,16 +97,24 @@ final class DitherGPU {
         let fade: Float
         /// 网点从哪儿起变实、到哪儿全实（设备像素，从上沿数）
         var calm = crisp
-        var hazy = false
+        var haze: Haze?
+
+        struct Haze: Hashable {
+            /// `Palette.haze`
+            let tone: SIMD3<Float>
+            /// 糊多开：高斯的 σ 是它的 1.7 倍，按原图的像素
+            var step: Float = 8
+        }
 
         static let crisp = SIMD2<Float>(-2, -1)
     }
 
     private struct Uniforms {
         var origin, extent, texel, calm: SIMD2<Float>
+        var haze: SIMD3<Float>
         var width, height: UInt32
         var cell, fade: Float
-        var hazy: UInt32
+        var step: Float
     }
 
     private let device = MTLCreateSystemDefaultDevice()!
@@ -119,8 +147,8 @@ final class DitherGPU {
         let width = Int(job.width), height = Int(job.height)
         let out = device.makeBuffer(length: width * height * 4, options: .storageModeShared)!
         var uniforms = Uniforms(
-            origin: job.origin, extent: job.extent, texel: SIMD2(1 / Float(texture.width), 1 / Float(texture.height)), calm: job.calm,
-            width: job.width, height: job.height, cell: job.cell, fade: job.fade, hazy: job.hazy ? 1 : 0)
+            origin: job.origin, extent: job.extent, texel: SIMD2(1 / Float(texture.width), 1 / Float(texture.height)), calm: job.calm, haze: job.haze?.tone ?? .zero,
+            width: job.width, height: job.height, cell: job.cell, fade: job.fade, step: job.haze?.step ?? 0)
         let commands = queue.makeCommandBuffer()!, encoder = commands.makeComputeCommandEncoder()!
         encoder.setComputePipelineState(pipeline)
         encoder.setTexture(texture, index: 0)
@@ -129,15 +157,8 @@ final class DitherGPU {
         encoder.setBytes(Halftone.table, length: Halftone.table.count * MemoryLayout<Float>.stride, index: 2)
         encoder.dispatchThreads(MTLSize(width: width, height: height, depth: 1), threadsPerThreadgroup: MTLSize(width: 16, height: 16, depth: 1))
         encoder.endEncoding()
-        await withCheckedContinuation { done in
-            commands.addCompletedHandler { @Sendable _ in done.resume() }
-            commands.commit()
-        }
-        let pixels = CGDataProvider(data: Data(bytes: out.contents(), count: out.length) as CFData)!
-        return CGImage(
-            width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
-            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
-            provider: pixels, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
+        await commands.finish()
+        return out.image(width: width, height: height)
     }
 
     private func source(_ asset: String) -> Source {
@@ -155,9 +176,10 @@ struct Job {
     float2 extent;   // 图的宽高（像素）
     float2 texel;    // 原图一个像素在 uv 里的大小
     float2 calm;     // 网点从哪儿起变实、到哪儿全实（设备像素）
+    float3 haze;     // 糊开的那份明度收在哪一段、留几成浓
     uint width, height;  // 出图多少格（一格一像素）
     float cell, fade;    // 一格、上沿散开那一截（设备像素）
-    uint hazy;           // 出糊开的那一份
+    float step;          // 糊开的那份每隔几个原图像素取一处；0 是不糊
 };
 
 // 先略提饱和与对比：每通道只剩四级，抖完的颜色比原图灰一点
@@ -165,6 +187,15 @@ static float3 tone(float3 c) { return saturate((mix(float3(dot(c, float3(0.2126,
 
 static float3 light(float3 c) { return select(pow((c + 0.055) / 1.055, 2.4), c / 12.92, c <= 0.04045); }
 static float3 ink(float3 c) { return select(1.055 * pow(c, 1.0 / 2.4) - 0.055, c * 12.92, c <= 0.0031308); }
+
+// 明度按比例收进 x 到 y 那一段，颜色留 z 成浓，色相不变
+static float3 tame(float3 c, float3 haze) {
+    float3 m = float3x3(float3(0.4122, 0.2119, 0.0883), float3(0.5363, 0.6807, 0.2817), float3(0.0514, 0.1074, 0.6300)) * c;
+    float3 lab = float3x3(float3(0.2105, 1.9780, 0.0259), float3(0.7936, -2.4286, 0.7828), float3(-0.0041, 0.4506, -0.8087)) * pow(m, 1.0 / 3.0);
+    lab = float3(mix(haze.x, haze.y, saturate(lab.x)), lab.yz * haze.z);
+    m = float3x3(float3(1.0), float3(0.3963, -0.1056, -0.0895), float3(0.2158, -0.0639, -1.2915)) * lab;
+    return saturate(float3x3(float3(4.0767, -1.2684, -0.0042), float3(-3.3077, 2.6098, -0.7034), float3(0.2310, -0.3413, 1.7076)) * (m * m * m));
+}
 
 // 抖成网点以后那一小片有多亮：相邻两级各占几成，按光算
 static float3 dotted(float3 c) { return mix(light(floor(c * 3.0) / 3.0), light(min(floor(c * 3.0) + 1.0, 3.0) / 3.0), fract(c * 3.0)); }
@@ -185,17 +216,17 @@ kernel void dither(texture2d<float> src [[texture(0)]], constant Job &j [[buffer
         if (fract(sin(dot(float2(gid), float2(12.9898, 78.233))) * 43758.5453) >= r * r) { out[index] = uchar4(0); return; }
     }
     float2 uv = (at - j.origin) / j.extent;
-    if (j.hazy) {
-        // 高斯，σ 约 14 格：每 8 格取一处，那一处先由 mip 平均过
+    if (j.step > 0) {
+        // 高斯：每隔一步取一处，那一处先由 mip 平均过
         float3 sum = 0;
         float all = 0;
         for (int y = -4; y <= 4; y++)
             for (int x = -4; x <= 4; x++) {
                 float share = exp(-float(x * x + y * y) / 6.0);
-                sum += share * dotted(tone(src.sample(s, uv + float2(x, y) * j.texel * 8.0, level(3.0)).rgb));
+                sum += share * dotted(tone(src.sample(s, uv + float2(x, y) * j.texel * j.step, level(log2(j.step))).rgb));
                 all += share;
             }
-        out[index] = uchar4(uchar3(round(saturate(ink(sum / all)) * 255.0)), 255);
+        out[index] = uchar4(uchar3(round(saturate(ink(tame(sum / all, j.haze))) * 255.0)), 255);
         return;
     }
     // 九点取平均压掉原图的压缩块；临近下沿起改取越来越粗的一级 mip，出了下沿一小截就只剩一片匀的颜色：边上那一行的起伏不往下拉成竖纹

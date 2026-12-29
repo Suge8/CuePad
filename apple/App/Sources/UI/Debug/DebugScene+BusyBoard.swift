@@ -12,11 +12,12 @@ extension DebugScene {
         let recorder = demoRecorder(store)
         guard try await store.sessionPage(SessionQuery(text: "share")).items.isEmpty else { return }
         let now = Date.now
-        func session(_ id: String, _ state: WorkState, _ detail: String?, busy minutes: Double, earlier: [Double] = [], prompt: String, subagents: [SubagentState]? = nil) async throws {
+        func session(_ id: String, _ state: WorkState, _ detail: String?, busy minutes: Double, earlier: [Double] = [], prompt: String, progress: String? = nil, subagents: [SubagentState]? = nil) async throws {
             let since = now.addingTimeInterval(-minutes * 60)
             _ = try await recorder.update(
                 sessionID: id, state: state, detail: detail, title: id, directory: id,
                 times: SessionTimes(stateSince: since, busySince: state == .interrupted ? nil : since), subagents: subagents)
+            if let progress { try await store.writeProgress(progress, of: id, began: since) }
             let lastPrompt = String(localized: "先读一遍相关代码", table: "Demo")
             let said = earlier.map { (lastPrompt, $0) } + [(prompt, minutes)]
             let messages = said.enumerated().map { index, line in
@@ -24,14 +25,14 @@ extension DebugScene {
             }
             try await store.writeTranscript(SessionTranscript(sessionID: id, messages: messages, recap: Recap(lastPrompt: lastPrompt, lastReply: String(localized: "读完了。", table: "Demo"), pendingPrompt: prompt)))
         }
-        try await session("widget", .tool, "edit · Widgets/TaskEntry.swift", busy: 12, earlier: [170, 150, 95, 70, 40, 25], prompt: String(localized: "小组件里列出进行中的任务", table: "Demo"))
-        try await session("undo", .thinking, nil, busy: 3, earlier: [18], prompt: String(localized: "把连续拖拽合并成一条撤销记录", table: "Demo"))
+        try await session("widget", .tool, "edit · Widgets/TaskEntry.swift", busy: 12, earlier: [170, 150, 95, 70, 40, 25], prompt: String(localized: "小组件里列出进行中的任务", table: "Demo"), progress: String(localized: "列表已能显示，在做没有任务时的样子", table: "Demo"))
+        try await session("undo", .thinking, nil, busy: 3, earlier: [18], prompt: String(localized: "把连续拖拽合并成一条撤销记录", table: "Demo"), progress: String(localized: "多记一条的原因找到了，正在改", table: "Demo"))
         try await session("export", .delegating, nil, busy: 26, earlier: [40], prompt: String(localized: "导出 PNG 时保留透明背景", table: "Demo"), subagents: [
             SubagentState(name: String(localized: "渲染", table: "Demo"), role: String(localized: "工程师", table: "Demo"), phase: .known(.running), action: String(localized: "改 Exporter.render", table: "Demo"), startedAt: now.addingTimeInterval(-600)),
             SubagentState(name: String(localized: "截图对比", table: "Demo"), role: String(localized: "哨兵", table: "Demo"), phase: .known(.running), action: String(localized: "运行 pnpm test export", table: "Demo"), startedAt: now.addingTimeInterval(-300)),
         ])
         try await session("share", .interrupted, nil, busy: 48, earlier: [90, 60], prompt: String(localized: "分享扩展一次收多张图片", table: "Demo"))
-        try await session("gateway", .tool, "bash · pnpm test -- auth", busy: 7, earlier: [35, 20], prompt: String(localized: "换成统一网关并跑测试", table: "Demo"))
+        try await session("gateway", .tool, "bash · pnpm test -- auth", busy: 7, earlier: [35, 20], prompt: String(localized: "换成统一网关并跑测试", table: "Demo"), progress: String(localized: "三处登录已换好，还有一条测试没过", table: "Demo"))
         let tasks = try await store.tasks(.todo).flatMap(\.tasks)
         func task(_ prefix: String) -> Card? { tasks.first { $0.parentID == nil && $0.body.hasPrefix(prefix) } }
         for (prefix, id) in [(String(localized: "小组件显示进行中的任务", table: "Demo"), "widget"), (String(localized: "撤销栈合并连续拖拽", table: "Demo"), "undo"), (String(localized: "导出 PNG 时保留透明背景", table: "Demo"), "export"), (String(localized: "分享扩展支持多张图片", table: "Demo"), "share")] {

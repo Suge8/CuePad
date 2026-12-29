@@ -54,15 +54,8 @@ struct RailProjectRow: View, Equatable {
                 ProjectGlyph(project: project, size: Glyph.railProject).opacity(RailInput.touch || !hovering ? 1 : 0)
             } rest: {
                 Text(verbatim: project.shownName).font(selected ? Typography.bodyBold : Typography.body).foregroundStyle(palette.ink).lineLimit(1)
+                if running > 0 { RailCount(running).transition(Motion.pop) }
                 Spacer(minLength: Spacing.item)
-                if running > 0 {
-                    HStack(spacing: Spacing.glyph) {
-                        StateDot(shown: SessionShown(status: .working(.thinking)), side: Glyph.railMark)
-                        Text(running, format: .number).font(Typography.railNote).foregroundStyle(palette.ink3).counting(running)
-                    }
-                    .transition(Motion.pop)
-                    .opacity(RailInput.touch || !hovering ? 1 : 0)
-                }
                 if RailInput.touch { Color.clear.frame(width: ControlSize.inline.height - RailHoverTool.overhang) }
             }
         }
@@ -102,6 +95,22 @@ struct RailProjectRow: View, Equatable {
         .help(open ? Text("收起") : Text("展开"))
         .accessibilityLabel(open ? Text("收起") : Text("展开"))
         .accessibilityValue(Text(verbatim: project.shownName))
+    }
+}
+
+/// 项目里几件在跑：垫圆底的数字，跟在名字后面，同「等你」后面的数一个读法；行尾留给展开、新会话。
+/// 否决过数字前放一道起伏的图形（被说“怪怪的”，看不出是什么意思）。
+private struct RailCount: View {
+    let count: Int
+    @ScaledMetric(relativeTo: .footnote) private var side: CGFloat = RailInput.touch ? 22 : 18
+    @Environment(\.palette) private var palette
+
+    init(_ count: Int) { self.count = count }
+
+    var body: some View {
+        Text(count, format: .number).font(Typography.railHead).foregroundStyle(palette.signature).counting(count)
+            .padding(.horizontal, Spacing.tight).frame(minWidth: side, minHeight: side)
+            .background(palette.frost, in: .capsule)
     }
 }
 
@@ -262,7 +271,7 @@ private struct RailTaskHead: View {
         RailLine(leadWidth: SessionRailCell.mark) {
             let running = items.first { $0.wait == nil && $0.pulse.isRunning }
             ZStack {
-                if let running { StateDot(shown: running.shown, side: SessionRailCell.mark).transition(Motion.pop) }
+                if let running { AgentGrain(agent: running.session.agent, shown: running.shown, side: SessionRailCell.mark).transition(Motion.pop) }
             }
         } rest: {
             Text(verbatim: items[0].name.title).foregroundStyle(palette.ink).lineLimit(1).font(Typography.railChild)

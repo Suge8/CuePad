@@ -65,6 +65,8 @@ enum Schema {
     "ALTER TABLE cueLines ADD COLUMN said TEXT;",
     // 118：会话对 Cue 说的、它还没接过去的（`CueStore.unheard`）。会话归谁每次都要读它
     unheardIndex,
+    // 119：在跑的这一轮做到哪了（`progress`，`CueStore.writeProgress`）
+    "ALTER TABLE piSessionStates ADD COLUMN progress TEXT;",
   ]
 
   static let syncRecordsTable = """

@@ -40,7 +40,7 @@ struct SessionRailCell: View, Equatable {
     static let mark = Glyph.railMark
     static let height = Chrome.row
     /// 名字从那块底（`ground`）的左沿往里多远
-    static let titleSpot = RowMetrics.bleed + mark + Spacing.item
+    static let titleSpot = RowMetrics.bleed + mark + Chrome.railGap
     /// 行按下时那块底：从缩进处起，两边各伸出一圈
     static let margins = EdgeInsets(top: 0, leading: indent - RowMetrics.bleed, bottom: 0, trailing: -RowMetrics.bleed)
     static func ground(_ frame: CGRect) -> CGRect {
@@ -71,7 +71,7 @@ struct SessionRailCell: View, Equatable {
 
         var body: some View {
             RailLine(leadWidth: SessionRailCell.mark) {
-                if !bare { StateDot(shown: item.shown, side: SessionRailCell.mark).changeRing(item.task?.id) }
+                if !bare { AgentGrain(agent: item.session.agent, shown: item.shown, side: SessionRailCell.mark).changeRing(item.task?.id) }
             } rest: {
                 Text(verbatim: item.title(step: step))
                     .emphasis(selected ? .bold : nil)
@@ -88,8 +88,8 @@ struct SessionRailCell: View, Equatable {
 }
 
 /// 会话条顶上等你的一张卡（`SessionRailRows.waitCards`）：一件任务一张。第一行是任务名与等了多久，下面每个在等你的步骤一行，
-/// 写它问你的那句（`line`）；步骤名在悬停提示与读屏里。最先等你的那一步是什么状态，卡沿就透什么光（`StateGlow`），不另画状态记号。
-///整张卡点进最先等你的那一步，其余各行点进各自的会话；同看板等你列的卡（`BoardWaitCard`）一套分法，
+/// 写它问你的那句（`line`）；步骤名在悬停提示与读屏里。最先等你的那一步是什么状态，底下就起什么颜色的浪，不另画状态记号。
+/// 整张卡点进最先等你的那一步，其余各行点进各自的会话；同看板等你列的卡（`BoardWaitCard`）一套分法，
 /// 看板放得下，那里步骤名与问的那句都写。
 struct RailWaitCard: View, Equatable {
     let items: [SessionRailRows.Item]
@@ -146,12 +146,15 @@ struct RailWaitCard: View, Equatable {
     /// 浮着的那一条里卡的两边伸到与选中行的底同宽（`RowMetrics.bleed`）：没有板托着，卡比它底下那行的底窄一圈像没对齐。
     /// 伸出去的那一圈就是卡的内边距，行尾与卡外各行同列；会话条的板上卡不伸。
     fileprivate static func outset(_ afloat: Bool) -> CGFloat { afloat ? RowMetrics.bleed : 0 }
-    fileprivate static func inset(_ afloat: Bool) -> CGFloat { afloat ? 0 : Spacing.item }
+    static let edge = RowMetrics.bleed + Chrome.railEdge
+    /// 触屏的字大一档，行与行、字与卡边跟着多空一点
+    private static let gap = RailInput.touch ? Spacing.glyph : Spacing.tight
+    private static let head: CGFloat = RailInput.touch ? 14 : edge
     /// 名字那一行的左端、半高处从卡的左上角往里多远（浮着的那一条里；会话条都是浮着的）
-    static let titleSpot = CGPoint(x: Chrome.icon + Spacing.item + RowMetrics.bleed, y: RowMetrics.bleed + RowMetrics.height / 4)
+    static let titleSpot = CGPoint(x: edge, y: head + RowMetrics.height / 4)
 
     private var card: some View {
-        let edge = Self.inset(afloat) + Self.outset(afloat)
+        let edge = Self.edge
         return Face(items: items, selected: selected, yields: finishing != nil, open: open)
             .rowContainer(RoundedRectangle(cornerRadius: Radius.card, style: .continuous), padding: edge)
             .modifier(CardSurface(afloat: afloat))
@@ -163,7 +166,11 @@ struct RailWaitCard: View, Equatable {
             .padding(.horizontal, -Self.outset(afloat))
     }
 
-    /// 卡上写的字与左沿那道光，不带纸与点按：卡收成一行落下去的那一份（`RailTrips`）画的也是它。
+    /// 底下给浪留的空，与浪自己多高
+    private static let shore: CGFloat = 2
+    private static let waves: CGFloat = 58
+
+    /// 卡上写的字与底下的浪，不带纸与点按：卡收成一行落下去的那一份（`RailTrips`）画的也是它。
     struct Face: View {
         let items: [SessionRailRows.Item]
         let selected: Bool
@@ -176,10 +183,8 @@ struct RailWaitCard: View, Equatable {
 
         var body: some View {
             let first = items[0], project = workspace.catalog?.project(first.session.projectID ?? Project.defaultID)
-            let inset = RailWaitCard.inset(afloat), edge = inset + RailWaitCard.outset(afloat)
-            // 卡外各行放图标的那一列，卡里是那道光（`StateGlow`）；字与卡外各行的字从同一条线起（`RailLine`）
-            let lead = Chrome.icon + Spacing.item - inset
-            VStack(alignment: .leading, spacing: Spacing.tight) {
+            let edge = RailWaitCard.edge
+            VStack(alignment: .leading, spacing: RailWaitCard.gap) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                     Text(verbatim: first.name.title)
                         .emphasis(selected ? .bold : nil).foregroundStyle(palette.ink).lineLimit(1)
@@ -187,6 +192,7 @@ struct RailWaitCard: View, Equatable {
                     Spacer(minLength: 0)
                     HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
                         MacOffMark(session: first.session)
+                        AgentMark(session: first.session, font: Typography.railNote, named: false)
                         SessionRailTime(item: first).font(Typography.railNote).fixedSize()
                     }
                     .opacity(yields ? 0 : 1)
@@ -199,10 +205,9 @@ struct RailWaitCard: View, Equatable {
                     #endif
                 }
             }
-            .padding(.leading, lead)
-            .padding(edge)
+            .padding(.horizontal, edge).padding(.vertical, RailWaitCard.head).padding(.bottom, RailWaitCard.shore)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background { StateGlow(shown: first.shown, reach: lead + edge, radius: Radius.card) }
+            .waves(first.shown, of: first.session.id, radius: Radius.card, depth: RailWaitCard.waves, surges: true)
         }
     }
 }
@@ -217,16 +222,20 @@ private struct RailAskLine: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
             if leads, let project { ProjectGlyph(project: project, size: Glyph.railCard).padding(.horizontal, -ProjectGlyph.margin / 2) }
-            Text(verbatim: line).foregroundStyle(palette.ink3).multilineTextAlignment(.leading)
+            Text(line).foregroundStyle(palette.ink3).multilineTextAlignment(.leading)
             Spacer(minLength: Spacing.item)
-            if let agent = item.session.agent.known { agent.mark.image.font(Glyph.row).foregroundStyle(palette.ink2).readerHidden(true) }
+            // 头一件的在时间旁边
+            if !leads { AgentMark(session: item.session, font: Typography.railNote, named: false).readerHidden(true) }
         }
         .font(Typography.railNote)
-        .lineLimit(2).truncationMode(.head)
+        .lineLimit(1).truncationMode(.tail)
     }
 
-    /// 一步那一行：它问你的那句（放不下截的是末行的开头：等你定什么多半在句尾）；没有话可写时（出错、中断）写步骤名，再没有写项目名，行不空着。
-    private var line: String { item.ask ?? item.name.step ?? project?.shownName ?? "" }
+    /// 只写一样东西：它等你什么。问了你的、有新回复的写那句话；没有话的（出错、被打断）写出了什么事，同看板。
+    /// 写不出就退到项目名的那版，一列里有的是问题、有的是「默认」，被问“怎么样设计才合理”；是哪个项目只由图标说。
+    private var line: AttributedString {
+        item.ask.map { AttributedString($0) } ?? item.shown.sentence(leads ? nil : item.name.step, tint: item.shown.labelTint(palette), bold: Typography.railHead)
+    }
 }
 
 /// 等你的卡里第二件起的那一行：点它进自己的会话，悬停、按下的底只在这一行。

@@ -13,7 +13,13 @@ extension CueStore {
       if writesCatalog, let catalog { try writeCatalog(catalog) }
       let assignments = SessionState.columns.names.dropFirst()
         .filter { $0 != "createdAt" && $0 != "createdForTaskID" && $0 != "calledBy" && $0 != "restoredAt" && $0 != "notify" && !SessionState.recapColumns.contains($0) }
-        .map { ["turnStartedAt", "turnDelivery", "turnByCue", "launchToken"].contains($0) ? "\($0) = COALESCE(excluded.\($0), piSessionStates.\($0))" : "\($0) = excluded.\($0)" }
+        .map {
+          switch $0 {
+          case "turnStartedAt", "turnDelivery", "turnByCue", "launchToken": "\($0) = COALESCE(excluded.\($0), piSessionStates.\($0))"
+          case "progress": "progress = CASE WHEN excluded.busySince = piSessionStates.busySince THEN piSessionStates.progress END"
+          default: "\($0) = excluded.\($0)"
+          }
+        }
         .joined(separator: ", ")
       let placeholders = SessionState.columns.names.map { _ in "?" }.joined(separator: ", ")
       try db.run(
@@ -41,6 +47,15 @@ extension CueStore {
       if let written = try sessionState(sessionID) { try commandOpened(written) }
       try concludeRound(of: sessionID, after: previous)
       try dropUnusedCatalogs(host: hostID)
+    }
+  }
+
+  /// 记下从 `began`（`busySince`）忙到现在的这一轮做到哪了；写好时它已经停下或换了一轮就不记。停下、换了一轮时，这一句随状态那一笔清掉（`writeSessionState`）
+  public func writeProgress(_ line: String, of sessionID: String, began: Date) throws {
+    try write {
+      try db.run(
+        "UPDATE piSessionStates SET progress = ?1, modifiedAt = ?2 WHERE id = ?3 AND busySince = ?4 AND progress IS NOT ?1",
+        [line, stamp, SessionState.recordID(sessionID: sessionID), began])
     }
   }
 
@@ -133,7 +148,7 @@ extension CueStore {
     for stored in sessions { try concludeCall(of: stored.sessionID, after: stored) }
   }
 
-  private static let cleared = "detail = NULL, question = NULL, notify = NULL, busySince = NULL, subagents = NULL, failure = NULL"
+  private static let cleared = "detail = NULL, question = NULL, notify = NULL, busySince = NULL, progress = NULL, subagents = NULL, failure = NULL"
 
   func deleteUnindexedHostedStates(host: String, agent: AgentKind, except live: Set<String>) throws {
     let arguments: [any SQLBindable] = [host, agent.rawValue, JSONColumn.encode(live.sorted())]

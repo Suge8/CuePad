@@ -8,7 +8,7 @@ struct FailureMark: View {
     }
 }
 
-/// 有一句话没送到：说的是那句话，不是会话的状态（那是 `StateDot`）。
+/// 有一句话没送到：说的是那句话，不是会话的状态（那是 `AgentGrain`）。
 struct UndeliveredMark: View {
     @Environment(\.palette) private var palette
 

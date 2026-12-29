@@ -64,7 +64,7 @@ private struct LiveMoreFold: View {
                 Spacer(minLength: 0)
             }
             .font(style.line).emphasis(.bold).foregroundStyle(palette.ink3)
-            .padding(.leading, style.dot + Spacing.item)
+            .padding(.leading, style.mark + Spacing.item)
             .frame(minHeight: 28)
             .contentShape(.rect)
         }

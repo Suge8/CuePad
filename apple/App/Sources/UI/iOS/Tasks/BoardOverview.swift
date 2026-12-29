@@ -2,9 +2,9 @@
 import CueStore
 import SwiftUI
 
-/// 看板的总览：四列并排放不下时的排法（手机竖着拿、iPad 上窄的窗口）。从上往下是该看的次序：一个大数说此刻最要紧的有几件；等你的一张张大卡横着翻；
+/// 看板的总览：四列并排放不下时的排法（手机竖着拿、iPad 上窄的窗口）。从上往下是该看的次序：等你的一张张大卡横着翻；
 /// 在跑的一行一件；待办与今天做完的各收成一块。在跑的露几行按这一屏剩多高排，让底下两块露在第一屏里；整列点开看（`LanePage`）。
-/// 否决过四列排成四行、每行横滑一条卡：四行一样重，最急的等你排在第三，每行只露一张半。
+/// 否决过页顶一个大数说有几件等你：那一行右边全空。否决过四列排成四行、每行横滑一条卡：四行一样重，最急的等你排在第三，每行只露一张半。
 struct BoardOverview: View {
     let board: TaskBoard
     @Environment(\.boardBlank) private var blank
@@ -28,7 +28,6 @@ struct BoardOverview: View {
                     let lines = workspace.byAttention(board.advancing).flatMap(\.work)
                     let shown = max(Self.fewest, Int((room.size.height - (whole - rows)) / row))
                     VStack(alignment: .leading, spacing: Self.gap) {
-                        BoardHeadline(board: board, folds: lines.count > shown)
                         if !board.held.isEmpty {
                             VStack(alignment: .leading, spacing: Spacing.group) {
                                 if let off = board.unreachable(at: workspace.services.speech) {
@@ -44,6 +43,7 @@ struct BoardOverview: View {
                         }
                         .padding(.horizontal, Self.margin)
                     }
+                    .padding(.top, Spacing.item)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { whole = $0 }
                     .padding(.bottom, Self.gap)
                     .frame(maxWidth: Self.widest).frame(maxWidth: .infinity)
@@ -60,18 +60,16 @@ struct BoardOverview: View {
 
     private func running(_ lines: [TaskBoard.Work], shown: Int) -> some View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
-            if board.lead != .advancing {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-                    HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-                        Text(TaskBoard.Column.advancing.title).font(Typography.heading)
-                        BoardCount(column: .advancing, count: board.count(.advancing)).font(Typography.bodyBold)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel(TaskBoard.Column.advancing.title).accessibilityValue("\(board.count(.advancing))")
-                    .accessibilityAddTraits(.isHeader)
-                    Spacer(minLength: Spacing.item)
-                    if lines.count > shown { BoardWhole(column: .advancing) }
+                    Text(TaskBoard.Column.advancing.title).font(Typography.heading)
+                    BoardCount(column: .advancing, count: board.count(.advancing)).font(Typography.bodyBold)
                 }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel(TaskBoard.Column.advancing.title).accessibilityValue("\(board.count(.advancing))")
+                .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: Spacing.item)
+                if lines.count > shown { BoardWhole(column: .advancing) }
             }
             VStack(spacing: 0) {
                 ForEach(lines.prefix(shown)) { work in
@@ -94,36 +92,6 @@ struct BoardOverview: View {
             return AnyView(BoardTaskCard(item: work.item, column: .advancing, line: true, opened: .constant(nil)).paper())
         }
         return board.held.first { $0.id == flight }.map { AnyView(BoardWaitCard(held: $0, great: true)) }
-    }
-}
-
-/// 顶上那个大数：最要紧的一列有几件（`TaskBoard.lead`）。那一列是在跑的时，底下不再写一遍它的标题，整列的入口（`folds`）也在这一行。
-private struct BoardHeadline: View {
-    let board: TaskBoard
-    let folds: Bool
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        HStack(alignment: .lastTextBaseline, spacing: Spacing.item) {
-            if let lead = board.lead {
-                let count = board.count(lead)
-                BoardCount(column: lead, count: count).font(Typography.great)
-                    .frame(height: Typography.greatHeight, alignment: .leadingLastTextBaseline)
-                Text(lead.counted).font(Typography.heading)
-                Spacer(minLength: Spacing.item)
-                if lead == .advancing, folds { BoardWhole(column: lead) }
-            } else {
-                Text("还没有任务").font(Typography.heading)
-            }
-        }
-        .foregroundStyle(palette.ink)
-        .lineLimit(1)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .padding(.horizontal, BoardOverview.margin + Spacing.tight)
-        .padding(.top, Spacing.item)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(board.lead.map { "\(board.count($0)) \($0.counted)" } ?? String(localized: "还没有任务"))
-        .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -157,7 +125,7 @@ private struct BoardWhole: View {
 /// 等你的那几张，横着一张张翻：一张几乎占满一屏宽，露出下一张的一条边。只有一张时占满。
 private struct WaitShelf: View {
     let held: [TaskBoard.Held]
-    @ScaledMetric(relativeTo: .title) private var height: CGFloat = 208
+    @ScaledMetric(relativeTo: .title) private var height: CGFloat = 148
 
     private static let share = 0.88
     private static let widest: CGFloat = 400
@@ -216,17 +184,5 @@ private struct BoardTile: View {
     }
 
     private static let height: CGFloat = 76
-}
-
-private extension TaskBoard.Column {
-    /// 接在大数后面的那几个字。
-    var counted: String {
-        switch self {
-        case .waiting: String(localized: "件等你")
-        case .advancing: String(localized: "件进行中")
-        case .todo: String(localized: "件待办")
-        case .done: String(localized: "件今天完成")
-        }
-    }
 }
 #endif

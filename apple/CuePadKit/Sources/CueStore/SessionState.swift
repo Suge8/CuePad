@@ -29,6 +29,8 @@ public struct SessionState: Identifiable, Equatable, Sendable {
   public var lastReply: String?
   public var pendingPrompt: String?
   public var pendingTools: ChatMessage.Tools?
+  /// 这一轮做到哪了，一句（`CueStore.writeProgress`）
+  public var progress: String?
   public var answeredAt: Date?
   public var question: Question?
   public var notify: AlertPush?
@@ -59,7 +61,7 @@ public struct SessionState: Identifiable, Equatable, Sendable {
     subagents: [SubagentState] = [], pendingPrompt: String? = nil, pendingTools: ChatMessage.Tools? = nil, model: ModelOption? = nil,
     thinking: Open<ThinkingLevel>? = nil, fast: Bool? = nil, context: ContextUsage? = nil, agent: Open<AgentKind> = .known(.pi), catalogID: UUID? = nil,
     turnStartedAt: Date? = nil, turnOpener: TurnOpener? = nil, answeredAt: Date? = nil, failure: Open<FailureKind>? = nil, bootID: String? = nil,
-    runtimeUntil: Date? = nil, createdForTaskID: UUID? = nil, calledBy: String? = nil, restoredAt: Date? = nil
+    runtimeUntil: Date? = nil, createdForTaskID: UUID? = nil, calledBy: String? = nil, restoredAt: Date? = nil, progress: String? = nil
   ) {
     self.id = id
     self.sessionID = sessionID
@@ -97,6 +99,7 @@ public struct SessionState: Identifiable, Equatable, Sendable {
     self.turnOpener = turnOpener
     self.answeredAt = answeredAt
     self.failure = failure
+    self.progress = progress
   }
 
   public var capabilities: AgentCapabilities { agent.known.map { .of($0, model: model) } ?? [] }
@@ -161,7 +164,7 @@ extension SessionState: Record {
     .plain("state", \.state), .encrypted("detail", \.detail), .plain("notify", \.notify), .encrypted("folder", \.folder),
     .encrypted("lastPrompt", \.lastPrompt), .encrypted("lastReply", \.lastReply), .encrypted("question", \.question),
     .plain("busySince", \.busySince), .encrypted("launchToken", \.launchToken), .plain("hosted", \.hostedFlag),
-    .encrypted("subagents", \.subagents), .encrypted("pendingPrompt", \.pendingPrompt), .encrypted("pendingTools", \.pendingTools),
+    .encrypted("subagents", \.subagents), .encrypted("pendingPrompt", \.pendingPrompt), .encrypted("pendingTools", \.pendingTools), .encrypted("progress", \.progress),
     .encrypted("model", \.model), .encrypted("thinking", \.thinking), .encrypted("context", \.context),
     .plain("agent", \.agent, nullable: true), .plain("catalogID", \.catalogID), .plain("turnStartedAt", \.turnStartedAt),
     .plain("answeredAt", \.answeredAt), .plain("failure", \.failure), .plain("bootID", \.bootID), .encrypted("fast", \.fast),
@@ -185,7 +188,7 @@ extension SessionState: Record {
       catalogID: row[\.catalogID], turnStartedAt: row[\.turnStartedAt],
       turnOpener: row[\.turnOpener?.delivery].map { TurnOpener(delivery: $0, cue: row[\.turnOpener?.cue] == true) },
       answeredAt: row[\.answeredAt], failure: row[\.failure], bootID: row[\.bootID], createdForTaskID: row[\.createdForTaskID],
-      calledBy: row[\.calledBy], restoredAt: row[\.restoredAt])
+      calledBy: row[\.calledBy], restoredAt: row[\.restoredAt], progress: ended ? nil : row[\.progress])
   }
 }
 

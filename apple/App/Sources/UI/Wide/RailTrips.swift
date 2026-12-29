@@ -118,7 +118,7 @@ private struct RailTripView: View {
 }
 
 /// 每一帧照落点此刻的框走：底下的几行这时也在让位。两份字与光都按起点、终点的大小排好，一路只平移、收口（`Closing`）：
-/// 跟着变大小的话，里面那几层（`StateGlow`、`GrainTide`）每动一下就要整条重排，一帧里排好几遍。
+/// 跟着变大小的话，里面那几层（浪、`GrainTide`）每动一下就要整条重排，一帧里排好几遍。
 private struct RailTripFrame: View, Animatable {
     let trip: RailTrips.Trip
     let trips: RailTrips

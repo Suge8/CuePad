@@ -92,6 +92,7 @@ DEFINE SCHEMA
         subagents        ENCRYPTED STRING,
         pendingPrompt    ENCRYPTED STRING,
         pendingTools     ENCRYPTED STRING,
+        progress         ENCRYPTED STRING,
         model            ENCRYPTED STRING,
         thinking         ENCRYPTED STRING,
         context          ENCRYPTED STRING,

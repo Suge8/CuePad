@@ -44,8 +44,11 @@ struct Palette {
         let whole = depth == .thick || highContrast ? 0.88 : dark ? 0.82 : 0.66
         return paperLit.opacity(1 - pow(1 - whole, 1 / Double(coats)))
     }
-    var veilGlass: Color { desk.opacity(dark ? 0.72 : 0.6) }
-    /// 蒙在糊开的天上的薄雾（`SkyHaze`）：比手机侧栏那层（`veilGlass`）薄，窗口里要认得出还是那片天。
+    /// 侧栏底下糊开的天：明度（Oklab，0 黑 1 白）收进哪一段、颜色留几成浓。色相不动，一天里几段天各是各的颜色；提亮的主要是最暗的地方。
+    /// 侧栏里字的颜色照这一段定。否决过两头：只蒙一层固定厚薄的雾、靠加深字——夜里那片中灰配黑字白字都不够，彩色的更不够；
+    /// 收得更浅更淡——最清楚，但天的颜色没了（被问“原本的底色不是挺好看的吗”）。
+    var haze: SIMD3<Float> { dark ? [0.1, highContrast ? 0.35 : 0.56, 0.62] : [highContrast ? 0.88 : 0.75, 0.96, 0.45] }
+    /// iPad 状态栏那一条、外观小样里蒙在天上的薄雾
     var skyVeil: Color { desk.opacity(highContrast ? 0.75 : dark ? 0.4 : 0.52) }
 
 
@@ -60,7 +63,7 @@ struct Palette {
     }
     var ink3: Color {
         if onSky { return ink }
-        return ink.opacity(firm ? 0.75 : (dark ? 0.6 : 0.64))
+        return ink.opacity(firm ? 0.8 : (dark ? 0.6 : 0.64))
     }
     private var firm: Bool { highContrast || afloat }
     var hair: Color { ink.opacity(highContrast ? 0.3 : (dark ? 0.09 : 0.07)) }
@@ -89,7 +92,7 @@ struct Palette {
 
     var signature: Color {
         if onSky, dark { return Color(hex: 0x5CE6FF) }
-        return switch (dark, highContrast) {
+        return switch (dark, firm) {
         case (false, false): Color(hex: 0x2F4A9E)
         case (false, true): Color(hex: 0x243A80)
         case (true, false): Color(hex: 0x8FA8E2)
@@ -156,7 +159,7 @@ struct Palette {
     var waiting: Color {
         switch (dark, firm) {
         case (false, false): Color(hex: 0xBE420B)
-        case (false, true): Color(hex: 0x9E360A)
+        case (false, true): Color(hex: 0x7C2805)
         case (true, _): Color(hex: 0xFF9D5C)
         }
     }
@@ -200,7 +203,14 @@ struct Palette {
         }
     }
 
-    var failure: Color { dark ? Color(hex: 0xF0789E) : Color(hex: 0xAD2B5C) }
+    var failure: Color {
+        switch (dark, firm) {
+        case (false, false): Color(hex: 0xAD2B5C)
+        case (false, true): Color(hex: 0x8F1D48)
+        case (true, false): Color(hex: 0xF0789E)
+        case (true, true): Color(hex: 0xFFA3BE)
+        }
+    }
     var failureFill: Color { dark ? Color(hex: 0xB8325F) : Color(hex: 0xAD2B5C) }
     var replied: Color {
         switch (dark, highContrast) {
