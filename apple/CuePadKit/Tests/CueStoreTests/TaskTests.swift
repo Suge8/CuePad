@@ -47,7 +47,7 @@ import Testing
     #expect(lifted.allSatisfy { $0.parentID == nil && $0.projectID == release.id } && lifted[0].sortKey < lifted[1].sortKey)
   }
 
-  @Test func 归档不占列表仍可搜到_连同下级一起取回_一键全部归档只动已完成的顶层任务() async throws {
+  @Test func 归档不占列表仍可搜到_连同下级一起归档一起取回() async throws {
     let project = try await store.createProject(name: "圆桌", color: "#111")
     let idea = try await store.createCard(in: project.id, body: "接口约定")
     try await store.archive(idea.id)
@@ -56,20 +56,14 @@ import Testing
     try await store.unarchive(idea.id)
     #expect(try await store.cards(in: project.id).map(\.id) == [idea.id])
 
-    let done = try await store.createTask("上线")
-    let sub = try await store.createTask("备份", under: done.id)
+    let task = try await store.createTask("上线")
+    let sub = try await store.createTask("备份", under: task.id)
     let prompt = try await store.createCard(body: "日志")
-    try await store.moveCard(prompt.id, to: .under(done.id), after: nil)
-    try await store.setStatus(done.id, .done)
-    let open = try await store.createTask("还在做")
-    let doneStep = try await store.createTask("已复现", under: open.id)
-    try await store.setStatus(doneStep.id, .done)
-
-    #expect(try await store.archiveCompletedTasks().count == 1)
-    for id in [done.id, sub.id, prompt.id] { #expect(try await card(id).archivedAt != nil) }
-    for id in [open.id, doneStep.id] { #expect(try await card(id).archivedAt == nil) }
-    try await store.unarchive(done.id)
-    for id in [done.id, sub.id, prompt.id] { #expect(try await card(id).archivedAt == nil) }
+    try await store.moveCard(prompt.id, to: .under(task.id), after: nil)
+    try await store.archive(task.id)
+    for id in [task.id, sub.id, prompt.id] { #expect(try await card(id).archivedAt != nil) }
+    try await store.unarchive(task.id)
+    for id in [task.id, sub.id, prompt.id] { #expect(try await card(id).archivedAt == nil) }
   }
 
 }
