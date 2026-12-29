@@ -52,7 +52,7 @@ enum CloudKitSchema {
       var fields: [(name: String, declaration: String)] = [("\"___recordID\"", "REFERENCE QUERYABLE")]
       for field in table.syncedFields where field.name != "id" {
         let queryable = AlertSubscriptions.queriedColumns[table]?.contains(field.name) == true
-        let type = sqlTypes[field.name] == "INTEGER" ? "INT64" : "STRING"
+        let type = ["INTEGER": "INT64", "BLOB": "BYTES"][sqlTypes[field.name]] ?? "STRING"
         fields.append((field.name, [field.storage == .encrypted ? "ENCRYPTED" : nil, type, queryable ? "QUERYABLE" : nil].compactMap { $0 }.joined(separator: " ")))
       }
       if table == .attachments { fields.append((RecordMapper.fileKey, "ASSET")) }

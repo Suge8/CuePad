@@ -80,17 +80,13 @@ struct DeliverableTile: View {
     let zoom: PreviewZoomKey
     let open: (PreviewItem) -> Void
     @Environment(AppServices.self) private var services
-    @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @Environment(\.displayScale) private var scale
-    @State private var place = AttachmentPlace.unchecked
     @State private var look: DeliverableLook?
     @State private var slow = false
 
-    private var file: URL? { place.file(preview.key, in: services.store.files) }
-
     var body: some View {
-        Button { if file == nil { workspace.fetchFile(preview.key) } else { open(preview) } } label: {
+        Button { open(preview) } label: {
             VStack(alignment: .leading, spacing: Self.captionGap) {
                 framed
                 if captioned { caption }
@@ -98,43 +94,41 @@ struct DeliverableTile: View {
             .contentShape(.rect)
         }
         .buttonStyle(PressStyle(.card))
-        .accessibilityLabel(Dotted(String(localized: "预览：\(label)"), kind).spoken)
-        .accessibilityHint(file == nil ? "从 iCloud 下载" : "全屏查看")
+        .accessibilityLabel(Dotted(String(localized: "预览：\(label)"), state).spoken)
+        .accessibilityHint("全屏查看")
         #if os(macOS)
         .help(label)
         #endif
-        .observingArrival(of: preview.key, in: services, into: $place)
-        .task(id: file) {
-            guard let file else { return }
-            let waited = shown == nil
-            let loaded = await DeliverableLooks.load(preview, file: file, box: box, scale: scale, caches: services.store.files.caches)
-            withAnimation(waited ? Motion.fade : nil) { look = loaded }
+        .look(of: preview, in: box, into: $look)
+        .task(id: blank) {
+            if blank { try? await Task.sleep(for: Pending.delay) }
+            guard !Task.isCancelled, slow != blank else { return }
+            withAnimation(Motion.fade) { slow = blank }
         }
-        .task(id: loading) {
-            if loading { try? await Task.sleep(for: Pending.delay) }
-            guard !Task.isCancelled, slow != loading else { return }
-            withAnimation(Motion.fade) { slow = loading }
-        }
-        .debugSettling(loading)
+        .debugSettling(blank && !slow)
         .layoutValue(key: PreviewAspect.self, value: aspect)
     }
 
+    private var state: String { FileStatus.trouble(services.syncing.fileTransfers[preview.key]) ?? kind }
+
     private var kind: String {
-        [preview.kind?.label ?? String(localized: "文件"), shown?.detail].compactMap { $0 }.joined(separator: " ")
+        let detail = shown?.detail ?? thumb?.milliseconds.flatMap { DeliverableLooks.clock(Double($0) / 1000) }
+        return [preview.kind?.label ?? String(localized: "文件"), detail].compactMap { $0 }.joined(separator: " ")
     }
 
+    private var thumb: Thumbs.Drawn? { services.thumbs[preview.key] }
     private var shown: DeliverableLook? { look ?? DeliverableLooks.cached(preview, box: box) }
+    private var pictured: Bool { shown?.image != nil || thumb != nil }
+    private var blank: Bool { shown == nil && thumb == nil }
 
     private var aspect: CGFloat {
-        let raw = shown?.aspect ?? (preview.kind == .pdf ? 3 / 4 : 4 / 3)
+        let raw = thumb?.aspect ?? shown?.aspect ?? (preview.kind == .pdf ? 3 / 4 : 4 / 3)
         return switch shape {
         case .hero: min(max(raw, 4 / 3), 16 / 9)
         case .column: min(max(raw, 1 / 2), 2)
         case .strip, .shot: raw
         }
     }
-
-    private var loading: Bool { file != nil && shown == nil }
 
     private var isShot: Bool { if case .shot = shape { true } else { false } }
 
@@ -170,31 +164,21 @@ struct DeliverableTile: View {
 
     private var picture: some View {
         let shape = RoundedRectangle(cornerRadius: radius)
-        let waiting = loading && !slow
+        let waiting = blank && !slow
         let crop: Alignment = isShot ? .center : .top
-        let ground: Color = switch (shown?.image != nil, isShot, waiting) {
+        let ground: Color = switch (pictured, isShot, waiting) {
         case (true, true, _): palette.mediaGround
         case (false, _, true): .clear
         default: palette.fill
         }
         return Rectangle().fill(ground)
             .overlay(alignment: crop) {
-                if let image = shown?.image {
-                    Image(decorative: image, scale: 1).resizable().scaledToFill()
+                if pictured {
+                    Sharpening(thumb: isShot ? thumb?.detail : thumb?.image, sharp: shown?.image, aspect: isShot ? 1 : thumb?.aspect ?? shown?.aspect, mode: .fill)
                         .overlay { if preview.kind != .video, !isShot, !DeliverableLooks.drawn(preview.kind) { palette.mediaDim } }
                         .allowsHitTesting(false)
                         .transition(.opacity)
-                } else if waiting {
-                    EmptyView()
-                } else if file == nil {
-                    VStack(spacing: Spacing.tight) {
-                        Image(.downloading).font(Glyph.control)
-                        Text(verbatim: AttachmentLooks.awayLine(preview.key, services)).font(Typography.caption).multilineTextAlignment(.center)
-                    }
-                    .padding(.horizontal, Spacing.tight)
-                    .foregroundStyle(palette.ink3)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
+                } else if !waiting {
                     VStack(spacing: Spacing.tight) {
                         Image(kindIcon).font(radius < Radius.block ? Glyph.control : Glyph.large)
                         if preview.kind == .audio, let detail = shown?.detail { Text(detail).font(Typography.caption) }
@@ -203,32 +187,23 @@ struct DeliverableTile: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            .overlay(alignment: .bottomLeading) {
-                if preview.kind == .video, shown?.image != nil {
-                    Image(.play).font(Glyph.small).foregroundStyle(palette.onMedia)
-                        .padding(Spacing.item).background(palette.mediaScrim, in: .circle).padding(Spacing.item)
-                }
-            }
+            .overlay(alignment: .bottomLeading) { MediaMark(key: preview.key, kind: pictured ? preview.kind : nil).padding(Spacing.item) }
             .clipShape(shape)
             .overlay(shape.strokeBorder(isShot ? palette.mediaEdge : palette.hair, lineWidth: 1))
-            .previewSource(zoom, cornerRadius: radius, aspect: isShot ? nil : shown?.aspect, crop: isShot ? .detail : .aligned(crop)) { [image = shown?.image, whole] in
-                await whole?() ?? image
+            .previewSource(zoom, cornerRadius: radius, aspect: isShot ? nil : thumb?.aspect ?? shown?.aspect, crop: isShot ? .detail : .aligned(crop)) { [services, preview, box, whole] in
+                await whole?() ?? DeliverableLooks.cached(preview, box: box)?.image ?? services.thumbs[preview.key]?.image
             }
     }
 
     private var whole: (() async -> CGImage?)? {
         guard case .shot(let side) = shape else { return nil }
-        return { [files = services.store.files, hash = preview.key, scale] in await Thumbnail.picture(hash, height: side, scale: scale, in: files) }
+        return { [services, key = preview.key, scale] in
+            await AttachmentLooks.picture(key, pixels: Thumbnail.pixels(height: side, scale: scale), services)
+        }
     }
 
     private var caption: some View {
-        Group {
-            if file == nil {
-                Text(verbatim: AttachmentLooks.awayLine(preview.key, services)).foregroundStyle(palette.ink3)
-            } else {
-                Text("\(Text(label).foregroundStyle(palette.ink2))\(Dotted.inline)\(Text(kind))").foregroundStyle(palette.ink3)
-            }
-        }
+        Text("\(Text(label).foregroundStyle(palette.ink2))\(Dotted.inline)\(Text(verbatim: state))").foregroundStyle(palette.ink3)
         .font(Typography.caption).lineLimit(2)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)

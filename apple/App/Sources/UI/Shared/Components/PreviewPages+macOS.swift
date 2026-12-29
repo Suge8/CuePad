@@ -14,29 +14,31 @@ struct PreviewPage: View {
     let preview: PreviewItem
     let file: URL
     let active: Bool
+    @Environment(AppServices.self) private var services
 
     var body: some View {
         switch preview.kind {
-        case .image: PreviewImage(preview: preview.id, file: file).ignoresSafeArea()
+        case .image: PreviewImage(preview: preview, file: file).ignoresSafeArea()
             .accessibilityElement().accessibilityLabel(Text(verbatim: preview.title)).accessibilityAddTraits(.isImage)
         case .pdf: PreviewPDF(preview: preview.id, file: file).ignoresSafeArea()
-        case .video, .audio: PreviewPlayer(file: file, active: active)
+        case .video, .audio: PreviewPlayer(file: file, active: active, thumb: services.thumbs[preview.key]?.image)
         default: QuickLookPage(file: file)
         }
     }
 }
 
 private struct PreviewImage: NSViewRepresentable {
-    let preview: UUID
+    let preview: PreviewItem
     let file: URL
+    @Environment(AppServices.self) private var services
     @Environment(\.previewInsets) private var chrome
     @Environment(\.previewFlight) private var flight
 
-    func makeNSView(context: Context) -> PreviewZoom { PreviewZoom(file: file) }
+    func makeNSView(context: Context) -> PreviewZoom { PreviewZoom(file: file, thumb: services.thumbs[preview.key]) }
 
     func updateNSView(_ view: PreviewZoom, context: Context) {
         view.chrome = NSEdgeInsets(top: chrome.top, left: chrome.leading, bottom: chrome.bottom, right: chrome.trailing)
-        flight?.showing(preview, view)
+        flight?.showing(preview.id, view)
     }
 }
 
@@ -106,12 +108,23 @@ extension PreviewPDF {
 private struct PreviewPlayer: NSViewRepresentable {
     let file: URL
     let active: Bool
+    let thumb: CGImage?
 
     func makeNSView(context: Context) -> AVPlayerView {
         let view = Player()
         view.controlsStyle = .floating
         view.showsFullScreenToggleButton = false
         view.player = AVPlayer(url: file)
+        guard let thumb, let overlay = view.contentOverlayView else { return view }
+        let cover = NSImageView(frame: overlay.bounds)
+        cover.image = NSImage(cgImage: thumb, size: .zero)
+        cover.imageScaling = .scaleProportionallyUpOrDown
+        cover.autoresizingMask = [.width, .height]
+        overlay.addSubview(cover)
+        view.ready = view.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak cover] _, change in
+            guard change.newValue == true else { return }
+            MainActor.assumeIsolated { cover?.removeFromSuperview() }  // AVKit 在主线程改它，类型上没带隔离
+        }
         return view
     }
 
@@ -122,6 +135,8 @@ private struct PreviewPlayer: NSViewRepresentable {
     static func dismantleNSView(_ view: AVPlayerView, coordinator: ()) { view.player?.pause() }
 
     private final class Player: AVPlayerView {
+        var ready: NSKeyValueObservation?
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             guard let window, !(window.firstResponder is NSText) else { return }

@@ -70,6 +70,7 @@ final class AppServices {
         statusChanged: { [weak self] in self?.syncStatusChanged(to: $0) },
         report: { [weak self] in self?.reportIssue($0) })
     @ObservationIgnored private let syncStart: SyncStatus
+    @ObservationIgnored private(set) lazy var thumbs = Thumbs(store: store)
     @ObservationIgnored private(set) lazy var snapshots = SnapshotPublisher(store: store, directory: location.snapshotsDirectory) { [weak self] digest, first, resend in
         guard let self else { throw CancellationError() }
         return try await present(digest, first: first, resend: resend)

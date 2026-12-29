@@ -15,10 +15,9 @@ struct FileChip: View {
     @Environment(\.openPreview) private var openPreview
     @Environment(\.palette) private var palette
     @Environment(\.displayScale) private var scale
-    @State private var place = AttachmentPlace.unchecked
-    @State private var thumbnail: CGImage?
+    @State private var file: URL?
+    @State private var chip: CGImage?
 
-    private var file: URL? { place.file(key, in: services.store.files) }
     private var thumbSide: CGFloat { height - 2 * Spacing.item }
     private var thumbRadius: CGFloat { max(Radius.chip, cornerRadius - Spacing.item) }
 
@@ -50,17 +49,17 @@ struct FileChip: View {
         }
         .buttonStyle(PressStyle(.card))
         .accessibilityLabel(Dotted(name, status.detail).spoken)
-        .accessibilityHint(file == nil ? "从 iCloud 下载" : "打开")
-        .observingArrival(of: key, in: services, into: $place)
+        .accessibilityHint("打开")
+        .original(of: key, into: $file)
         .task(id: file) {
-            guard let file else { return thumbnail = nil }
-            thumbnail = await Thumbnails.chip(at: file, side: thumbSide, scale: scale)
+            guard let file, services.thumbs[key] == nil else { return }
+            chip = await Thumbnails.chip(at: file, side: thumbSide, scale: scale)
         }
     }
 
     private var picture: some View {
         Group {
-            if let thumbnail {
+            if let thumbnail = services.thumbs[key]?.image ?? chip {
                 Image(decorative: thumbnail, scale: scale).resizable().scaledToFit()
                     .clipShape(.rect(cornerRadius: thumbRadius))
             } else {
@@ -68,8 +67,8 @@ struct FileChip: View {
             }
         }
         .frame(width: thumbSide, height: thumbSide)
-        .previewSource(PreviewZoomKey(group: group, preview: PreviewItem.id(of: key)), cornerRadius: thumbRadius) { [files = services.store.files, key] in
-            await AttachmentLooks.picture(key, in: files)
+        .previewSource(PreviewZoomKey(group: group, preview: PreviewItem.id(of: key)), cornerRadius: thumbRadius) { [services, key] in
+            await AttachmentLooks.picture(key, services)
         }
     }
 
@@ -93,8 +92,8 @@ struct ImageTile: View {
             workspace.openAttachment(DraftFile(key: key, name: ""), among: among, group: group, with: openPreview)
         } label: {
             Thumbnail(hash: key, height: side, cornerRadius: ComposerMetrics.tileRadius).frame(width: side)
-                .previewSource(PreviewZoomKey(group: group, preview: PreviewItem.id(of: key)), cornerRadius: ComposerMetrics.tileRadius) { [files = services.store.files, key, side, scale] in
-                    await Thumbnail.picture(key, height: side, scale: scale, in: files)
+                .previewSource(PreviewZoomKey(group: group, preview: PreviewItem.id(of: key)), cornerRadius: ComposerMetrics.tileRadius) { [services, key, side, scale] in
+                    await AttachmentLooks.picture(key, pixels: Thumbnail.pixels(height: side, scale: scale), services)
                 }
                 .pressFace(.rect(cornerRadius: ComposerMetrics.tileRadius))
         }

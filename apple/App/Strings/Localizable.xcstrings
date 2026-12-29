@@ -4305,6 +4305,22 @@
         }
       }
     },
+    "iCloud 拒绝了下载：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud refused the download: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 拒绝了下载：%@"
+          }
+        }
+      }
+    },
     "iCloud 拒绝了这次同步，会自动重试" : {
       "localizations" : {
         "en" : {
@@ -4493,6 +4509,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iCloud 账号暂时不可用，未删除任何内容。请稍后重试"
+          }
+        }
+      }
+    },
+    "iCloud 里已没有这个文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This file is no longer in iCloud"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 里已没有这个文件"
           }
         }
       }
@@ -5090,6 +5122,22 @@
         }
       }
     },
+    "一张预览图" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A preview image"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一张预览图"
+          }
+        }
+      }
+    },
     "一条分享内容无法读取，已移到资料库的 CaptureUnreadable 文件夹" : {
       "localizations" : {
         "en" : {
@@ -5602,6 +5650,22 @@
         }
       }
     },
+    "下载失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download failed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下载失败"
+          }
+        }
+      }
+    },
     "下载完成后可安装，或在退出时自动安装" : {
       "localizations" : {
         "en" : {
@@ -6078,22 +6142,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "仍然新建"
-          }
-        }
-      }
-    },
-    "从 iCloud 下载" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Downloads from iCloud"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "从 iCloud 下载"
           }
         }
       }
@@ -10284,18 +10332,34 @@
         }
       }
     },
-    "图片未下载，请在正文中点按下载后重试" : {
+    "图片下载失败，请联网后重试" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This image isn’t on this device yet. Tap it in the notes to download, then try again."
+            "value" : "Couldn’t download the image. Check your connection and try again"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "图片未下载，请在正文中点按下载后重试"
+            "value" : "图片下载失败，请联网后重试"
+          }
+        }
+      }
+    },
+    "图片与视频的预览图已停止更新" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview images have stopped updating"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图片与视频的预览图已停止更新"
           }
         }
       }
@@ -20781,22 +20845,6 @@
         }
       }
     },
-    "点按从 iCloud 下载" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap to download from iCloud"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "点按从 iCloud 下载"
-          }
-        }
-      }
-    },
     "点按后输入新的组合键（Esc 取消）" : {
       "localizations" : {
         "en" : {
@@ -21497,6 +21545,38 @@
         }
       }
     },
+    "离线" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离线"
+          }
+        }
+      }
+    },
+    "离线，联网后自动下载" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline. Downloads when you’re back online"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离线，联网后自动下载"
+          }
+        }
+      }
+    },
     "移到项目" : {
       "localizations" : {
         "en" : {
@@ -22045,6 +22125,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "等待 %@ 完成"
+          }
+        }
+      }
+    },
+    "等待下载" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting to download"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待下载"
           }
         }
       }
@@ -27147,22 +27243,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "附件标识无效"
-          }
-        }
-      }
-    },
-    "附件记录没有文件" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Attachment has no file"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "附件记录没有文件"
           }
         }
       }

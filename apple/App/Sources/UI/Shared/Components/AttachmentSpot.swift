@@ -1,4 +1,3 @@
-import CueEditor
 import CueStore
 import CueText
 import SwiftUI
@@ -35,8 +34,8 @@ struct AttachmentSpotLayer: View {
                 Rectangle()
                     .frame(width: spot.frame.width, height: spot.frame.height)
                     .opacity(0.001)
-                    .previewSource(PreviewZoomKey(group: AttachmentSpot.group, preview: PreviewItem.id(of: key)), cornerRadius: Radius.chip) { [files = services.store.files] in
-                        await AttachmentLooks.picture(key, in: files)
+                    .previewSource(PreviewZoomKey(group: AttachmentSpot.group, preview: PreviewItem.id(of: key)), cornerRadius: Radius.chip) { [services] in
+                        await AttachmentLooks.picture(key, services)
                     }
                     // 用留白摆位置（不用 offset）：来源的框按排版算，偏移不算
                     .padding(.leading, spot.frame.minX).padding(.top, spot.frame.minY)
@@ -48,14 +47,4 @@ struct AttachmentSpotLayer: View {
         .allowsHitTesting(false)
         .readerHidden(true)
     }
-}
-
-extension AttachmentLooks {
-    @concurrent static func picture(_ key: String, in files: AttachmentFiles) async -> CGImage? {
-        guard let file = files.fileURL(for: key) else { return nil }
-        if AttachmentKey.isImage(key) { return Thumbnails.image(at: file, maxPixel: flightPixels) }
-        return await Thumbnails.system(at: file, fitting: CGSize(width: flightPixels, height: flightPixels), scale: 2, icons: false)
-    }
-
-    nonisolated private static let flightPixels = 1200
 }

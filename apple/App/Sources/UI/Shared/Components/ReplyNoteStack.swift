@@ -169,12 +169,12 @@ private struct QuoteThumb: View {
         @Environment(AppServices.self) private var services
         @Environment(\.palette) private var palette
         @Environment(\.displayScale) private var scale
-        @State private var place = AttachmentPlace.unchecked
-        @State private var image: CGImage?
+        @State private var look: DeliverableLook?
 
         var body: some View {
+            let pixels = Int(QuoteThumb.side * scale)
             Group {
-                if let image {
+                if let image = look?.image ?? services.thumbs[preview.key]?.image {
                     Image(decorative: image, scale: 1).resizable().scaledToFill()
                         .frame(width: QuoteThumb.side, height: QuoteThumb.side, alignment: .top)
                         .overlay { if preview.kind != .video, !DeliverableLooks.drawn(preview.kind) { palette.mediaDim } }
@@ -182,14 +182,7 @@ private struct QuoteThumb: View {
                     QuoteThumb.mark(DeliverableTile.icon(preview.kind), palette)
                 }
             }
-            .observingArrival(of: preview.key, in: services, into: $place)
-            .task(id: place.file(preview.key, in: services.store.files)) {
-                guard let file = place.file(preview.key, in: services.store.files) else { return }
-                let pixels = Int(QuoteThumb.side * scale)
-                image = await DeliverableLooks.load(
-                    preview, file: file, box: LookBox(width: pixels, height: pixels, fills: true, dark: palette.dark), scale: scale, caches: services.store.files.caches
-                ).image
-            }
+            .look(of: preview, in: LookBox(width: pixels, height: pixels, fills: true, dark: palette.dark), into: $look)
         }
     }
 }

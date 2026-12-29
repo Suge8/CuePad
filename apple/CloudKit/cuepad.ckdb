@@ -367,6 +367,17 @@ DEFINE SCHEMA
         GRANT CREATE TO "_icloud"
     );
 
+    RECORD TYPE thumbs (
+        "___recordID" REFERENCE QUERYABLE,
+        width         ENCRYPTED INT64,
+        height        ENCRYPTED INT64,
+        milliseconds  ENCRYPTED INT64,
+        image         ENCRYPTED BYTES,
+        modifiedAt    INT64,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud"
+    );
+
     RECORD TYPE syncFloor (
         "___recordID" REFERENCE QUERYABLE,
         version       INT64,

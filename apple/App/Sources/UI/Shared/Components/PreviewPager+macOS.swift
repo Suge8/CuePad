@@ -34,6 +34,7 @@ private struct PreviewPager: View {
     @State var current: UUID
     @State private var barHeight: CGFloat = 0
     @State private var landed = false
+    @State private var arrived: [UUID: URL] = [:]
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
     @Environment(\.closePanel) private var close
@@ -49,7 +50,7 @@ private struct PreviewPager: View {
 
     var body: some View {
         ZStack {
-            PreviewContent(preview: preview, file: file(of: preview))
+            PreviewContent(preview: preview, file: Binding { [preview] in file(of: preview) } set: { [id = preview.id] in arrived[id] = $0 })
                 .safeAreaPadding(chrome)
                 .id(preview.id)
                 .transition(.opacity)
@@ -144,7 +145,7 @@ private struct PreviewPager: View {
     }
 
     private func file(of preview: PreviewItem) -> URL? {
-        services.store.files.fileURL(for: preview.key)
+        arrived[preview.id] ?? services.store.files.fileURL(for: preview.key)
     }
 
     private static let edge = Spacing.group

@@ -58,6 +58,12 @@ extension Schema {
       BEGIN UPDATE piSessions SET transcribed = NULL WHERE id = old.sessionID AND transcribed IS NOT NULL; END;
     """
 
+  /// 同一份内容的最后一条附件记录删了，小图跟着删：本机清理、别处同步来的删除、清空这台设备，都经过这里。
+  static let thumbsFollowAttachments = """
+    CREATE TRIGGER attachments_thumbs AFTER DELETE ON attachments WHEN NOT EXISTS (SELECT 1 FROM attachments WHERE hash = old.hash)
+      BEGIN DELETE FROM thumbs WHERE id = old.hash; END;
+    """
+
   private static let cueMessageWrites = """
     \(stamped("cueMessages", when: ["answeredRequests"]))
     CREATE INDEX cueMessages_writeSeq ON cueMessages(writeSeq);

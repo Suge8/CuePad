@@ -19,6 +19,7 @@ extension AppServices {
         }
         follow { [timing] in await self.historyStore.keepPruned(timing: timing) }
         startStrayFileCleanup()
+        startThumbs()
         startDeliveryCleanup()
         startRuntimes()
         follow(stopping: { String(localized: "Agent 状态已停止保存，手机与 iPad 上可能过时。请重新打开 CuePad") }, stopsWork: true) {

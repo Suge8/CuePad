@@ -146,7 +146,7 @@ extension PreviewFlight.Source {
         guard case .detail = crop else { return FlightFrame(filling: rect, radius: radius, with: contents, crop: alignment) }
         let whole: CGImage? = if contents is IOSurface { await image() } else { (contents as! CGImage) }
         guard let whole, whole.width > 0, whole.height > 0 else { return FlightFrame(filling: rect, radius: radius, with: contents, crop: .center) }
-        let region = await DeliverableLooks.detailRegion(whole, aspect: rect.width / max(rect.height, 1))
+        let region = DeliverableLooks.detailRegion(whole, aspect: rect.width / max(rect.height, 1))
         let width = CGFloat(whole.width), height = CGFloat(whole.height)
         return FlightFrame(rect: rect, radius: radius, shown: CGRect(
             x: region.minX / width, y: 1 - region.maxY / height, width: region.width / width, height: region.height / height))

@@ -3,6 +3,7 @@ public enum Table: String, Codable, Sendable, CaseIterable {
   case piSessionStates, agentCatalogs, deliveryRequests, directoryBindings, piMessages, previews, accountQuotas
   case cueMessages, cueLines, cueProfile, cueState, marks, macPresence, macAgents, sessionViewers, agentLibraries, agentLibraryFiles
   case activityDestinations
+  case thumbs
   case writeCounter
   case syncRecords
 }
@@ -12,7 +13,7 @@ extension Table {
     .projects, .cards, .sendRecords, .attachments, .piSessionStates, .agentCatalogs, .deliveryRequests, .directoryBindings, .piMessages,
     .previews, .accountQuotas,
     .cueMessages, .cueLines, .cueProfile, .cueState, .marks, .macPresence, .macAgents, .sessionViewers, .agentLibraries,
-    .agentLibraryFiles, .activityDestinations,
+    .agentLibraryFiles, .activityDestinations, .thumbs,
   ]
 
   package static let live: [Table: Urgency] = [
@@ -63,6 +64,7 @@ extension Table {
     case .agentLibraryFiles: LibraryFileText.self
     case .sessionViewers: Viewer.self
     case .activityDestinations: ActivityDestination.self
+    case .thumbs: Thumb.self
     case .marks, .projectDirectories, .writeCounter, .syncRecords: nil
     }
   }

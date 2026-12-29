@@ -53,6 +53,8 @@ final class EditorCore {
         CueFileStatus(detail: AttachmentKey.format(ofName: name).uppercased())
     }
     var fileIcon: (String) -> CueImage? = { _ in nil }
+    var thumb: (_ key: String) -> (image: CGImage, size: CGSize)? = { _ in nil }
+    var wantsOriginal: (_ key: String) -> Void = { _ in }
 
     init(host: any CueEditorHost, files: any CueFileStore, style: CueEditorTheme, storage: NSTextStorage, content: NSTextContentStorage, layout: NSTextLayoutManager) {
         self.host = host
@@ -168,7 +170,8 @@ final class EditorCore {
     func fileChip(key: String, name: String, size: CGSize) -> CueImage {
         let url = files.fileURL(for: key)
         let status = fileStatus(key, name, url)
-        let thumbnail = url.flatMap { thumbnails.chip(key: key, at: $0) }
+        if url == nil { wantsOriginal(key) }
+        let thumbnail = url.flatMap { thumbnails.chip(key: key, at: $0) } ?? thumb(key)?.image
         var style = style
         style.imagePlaceholderColor = resolved(style.imagePlaceholderColor)
         style.textColor = resolved(style.textColor)
@@ -180,6 +183,11 @@ final class EditorCore {
     }
 
     func missingImageLabel(_ key: String) -> String { fileStatus(key, "", nil).detail }
+
+    func missingImage(_ key: String, size: CGSize) -> CueImage {
+        wantsOriginal(key)
+        return thumbnails.thumb(key, size: size) ?? CueImageRendering.placeholder(size: size, style: style, label: missingImageLabel(key))
+    }
 
     func openableAttachment(at index: Int) -> (key: String, name: String)? {
         guard index >= 0, index < storage.length else { return nil }

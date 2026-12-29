@@ -5,7 +5,10 @@ import Foundation
 @Observable
 final class SyncDriver {
     private(set) var state: SyncState
+    /// 界面与编辑器说一份附件在传、断了、没取成，都只看这里；刚开始取的（`Pending.delay` 之内）不在里面：多半一下就到，说了只是闪。
     private(set) var fileTransfers: [String: FileTransfer] = [:]
+    @ObservationIgnored private var fetchesBegan: [String: ContinuousClock.Instant] = [:]
+    @ObservationIgnored private var showingFetches: Task<Void, Never>?
     private(set) var conflicts: [CardConflict] = []
     private var syncNowWaits = 0 { didSet { followLasting() } }
     var isSyncingNow: Bool { syncNowWaits > 0 }
@@ -54,7 +57,7 @@ final class SyncDriver {
             for await state in engine.stateUpdates { self.apply(state) }
         }
         tasks.add {
-            for await transfers in engine.fileTransfers { self.fileTransfers = transfers }
+            for await transfers in engine.fileTransfers { self.show(transfers) }
         }
         tasks.add {
             do {
@@ -64,6 +67,20 @@ final class SyncDriver {
             } catch {}
         }
         startPolling()
+    }
+
+    private func show(_ transfers: [String: FileTransfer]) {
+        let now = ContinuousClock.now
+        fetchesBegan = transfers.filter { if case .downloading = $0.value { true } else { false } }.reduce(into: [:]) { $0[$1.key] = fetchesBegan[$1.key] ?? now }
+        let fresh = fetchesBegan.filter { now - $0.value < Pending.delay }
+        let shown = transfers.filter { fresh[$0.key] == nil }
+        if shown != fileTransfers { fileTransfers = shown }
+        showingFetches?.cancel()
+        guard let next = fresh.values.min() else { return }
+        showingFetches = Task {
+            guard (try? await Task.sleep(until: next + Pending.delay, clock: .continuous)) != nil else { return }
+            show(transfers)
+        }
     }
 
     func connectSync() {
@@ -226,7 +243,16 @@ final class SyncDriver {
         }
     }
 
-    func fetchFile(_ key: String) async throws -> URL { try await engine.fetchFile(key) }
+    func fetchFile(_ key: String, _ urgency: FileUrgency, waits: Bool) async throws -> URL {
+        if engine == nil, fileTransfers[key] == nil { fileTransfers[key] = .failed(.notSyncing) }
+        return try await engine.fetchFile(key, urgency, waits: waits)
+    }
+
+    func retryFile(_ key: String) {
+        guard case .failed = fileTransfers[key] else { return }
+        fileTransfers[key] = nil
+        engine?.retryFile(key)
+    }
 }
 
 nonisolated extension SyncState {

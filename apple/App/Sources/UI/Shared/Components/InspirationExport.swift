@@ -35,7 +35,7 @@ struct InspirationExport: View {
         .task(id: loading) {
             guard loading else { return }
             do {
-                let payload = try await InspirationShare.prepare(source, originals: originals, files: services.store.files, colorScheme: colorScheme)
+                let payload = try await InspirationShare.prepare(source, originals: originals, services: services, colorScheme: colorScheme)
                 try Task.checkCancellation()
                 ready(payload)
             } catch is CancellationError {

@@ -7,6 +7,7 @@ extension AppServices {
     func start() {
         startCaptureIngest()
         startStrayFileCleanup()
+        startThumbs()
         startDeliveryCleanup()
         startSnapshots()
         startSync()

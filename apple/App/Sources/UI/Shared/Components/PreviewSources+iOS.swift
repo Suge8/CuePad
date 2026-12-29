@@ -23,7 +23,6 @@ import SwiftUI
     func taken(_ key: PreviewZoomKey) -> Look? { looks[key] }
 
     @discardableResult func prepare(_ key: PreviewZoomKey) async -> Look? {
-        if let look = looks[key] { return look }
         guard let source = sources[key], let image = await source.image() else { return nil }
         let look = Look(image: image, aspect: source.aspect ?? CGFloat(image.width) / CGFloat(max(image.height, 1)))
         looks[key] = look
@@ -34,8 +33,9 @@ import SwiftUI
 struct PreviewLook {
     let sources: PreviewSources
     let key: PreviewZoomKey
+    let thumb: Thumbs.Drawn?
 
-    var now: PreviewSources.Look? { sources.taken(key) }
+    var now: PreviewSources.Look? { sources.taken(key) ?? thumb.map { .init(image: $0.image, aspect: $0.aspect) } }
     func load() async -> PreviewSources.Look? { await sources.prepare(key) }
 }
 

@@ -1,4 +1,5 @@
 import CoreGraphics
+import CueText
 import Foundation
 import ImageIO
 import QuickLookThumbnailing
@@ -12,6 +13,8 @@ public enum Thumbnails {
         return image
     }
 
+    public static func cached(at url: URL, maxPixel: Int) -> CGImage? { cache.object(forKey: key(url, maxPixel)) }
+
     public static func decoded(at url: URL, longestSide: (CGSize) -> Int) -> CGImage? {
         source(url).flatMap { downsample($0, longestSide: longestSide) }
     }
@@ -20,33 +23,12 @@ public enum Thumbnails {
 
     private static func source(_ url: URL) -> CGImageSource? { CGImageSourceCreateWithURL(url as CFURL, options) }
 
-    /// 编辑器里图片的点尺寸，只读文件头：按图片自带 DPI 折算（截图 144dpi → 像素的一半），计入方向标记（全屏页也用它取图的真实比例）。
-    public static func pointSize(at url: URL) -> CGSize? {
-        guard let header = source(url).flatMap(header) else { return nil }
-        func dpi(_ key: CFString) -> Double { (header.props[key] as? NSNumber).map(\.doubleValue).flatMap { $0 > 0 ? $0 : nil } ?? 72 }
-        let size = CGSize(width: header.pixels.width * 72 / dpi(kCGImagePropertyDPIWidth), height: header.pixels.height * 72 / dpi(kCGImagePropertyDPIHeight))
-        return header.turned ? CGSize(width: size.height, height: size.width) : size
-    }
+    public static func pointSize(at url: URL) -> CGSize? { source(url).flatMap(ImageSize.points(of:)) }
 
-    public static func pixelSize(at url: URL) -> CGSize? {
-        guard let header = source(url).flatMap(header) else { return nil }
-        return header.turned ? CGSize(width: header.pixels.height, height: header.pixels.width) : header.pixels
-    }
-
-    private static func header(_ source: CGImageSource) -> (props: [CFString: Any], pixels: CGSize, turned: Bool)? {
-        guard let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let width = (props[kCGImagePropertyPixelWidth] as? NSNumber)?.doubleValue,
-              let height = (props[kCGImagePropertyPixelHeight] as? NSNumber)?.doubleValue,
-              width > 0, height > 0
-        else { return nil }
-        let orientation = (props[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1
-        return (props, CGSize(width: width, height: height), (5...8).contains(orientation))
-    }
+    public static func pixelSize(at url: URL) -> CGSize? { source(url).flatMap(ImageSize.pixels(of:)) }
 
     private static func downsample(_ source: CGImageSource, longestSide: (CGSize) -> Int) -> CGImage? {
-        guard let header = header(source) else { return nil }
-        let size = header.pixels
-        return downsample(source, maxPixel: longestSide(header.turned ? CGSize(width: size.height, height: size.width) : size))
+        ImageSize.pixels(of: source).flatMap { downsample(source, maxPixel: longestSide($0)) }
     }
 
     private static func downsample(_ source: CGImageSource, maxPixel: Int) -> CGImage? {

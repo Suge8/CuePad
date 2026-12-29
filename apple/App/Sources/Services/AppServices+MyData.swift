@@ -46,7 +46,7 @@ extension AppServices {
             return try await finish(try await contents.write(into: parent, at: .now) { key in
                 if let local = files.fileURL(for: key) { return local }
                 // 记录没到的算缺失：那台传不上来（空间满、离线）就一直不来，等着的话导出与删除都卡住
-                return try await sync.fetchFile(key, awaitsRecord: false)
+                return try await sync.fetchFile(key, waits: false)
             })
         }
     }

@@ -78,23 +78,18 @@ private struct ChatImage: View {
     let zoom: PreviewZoomKey
     let open: () -> Void
     @Environment(AppServices.self) private var services
-    @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @Environment(\.displayScale) private var scale
-    @State private var place = AttachmentPlace.unchecked
 
     var body: some View {
-        Button { if place.isAway { workspace.fetchFile(hash) } else { open() } } label: {
+        Button(action: open) {
             Thumbnail(hash: hash, height: side, cornerRadius: Radius.block, fitWidth: fitWidth)
-                .previewSource(zoom, cornerRadius: Radius.block) { [files = services.store.files, hash, side, scale] in
-                    await Thumbnail.picture(hash, height: side, scale: scale, in: files)
+                .previewSource(zoom, cornerRadius: Radius.block) { [services, hash, side, scale] in
+                    await AttachmentLooks.picture(hash, pixels: Thumbnail.pixels(height: side, scale: scale), services)
                 }
+                .overlay(alignment: .bottomLeading) { MediaMark(key: hash, kind: .image).padding(Spacing.item) }
                 .overlay {
-                    if place.isAway {
-                        Text(verbatim: AttachmentLooks.awayLine(hash, services))
-                            .font(Typography.caption).foregroundStyle(palette.ink3)
-                            .multilineTextAlignment(.center).padding(Spacing.tight)
-                    } else if more > 0 {
+                    if more > 0 {
                         Text(verbatim: "+\(more)").font(Typography.bodyBold).foregroundStyle(palette.onMedia)
                             .frame(maxWidth: .infinity, maxHeight: .infinity).background(palette.mediaScrim, in: .rect(cornerRadius: Radius.block))
                             .transition(.opacity)
@@ -103,8 +98,7 @@ private struct ChatImage: View {
         }
         .buttonStyle(PressStyle(.card))
         .accessibilityLabel(more > 0 ? Text("图片，另有 \(more) 张") : Text("图片"))
-        .accessibilityHint(place.isAway ? "从 iCloud 下载" : "查看大图")
-        .observingArrival(of: hash, in: services, into: $place)
+        .accessibilityHint("查看大图")
     }
 }
 

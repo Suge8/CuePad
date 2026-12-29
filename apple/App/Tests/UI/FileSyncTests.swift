@@ -45,9 +45,9 @@ struct FileSyncTests {
         try await eventually("没有要传的附件了，提示收掉") { !services.syncing.state.filesOverQuota }
     }
 
-    @Test func 别的设备的文件先到记录_手机只自动取小的_大的用到时取() async throws {
+    @Test func 别的设备的文件先到记录_看到时取小的_点开才取大的() async throws {
         let small = pngData(width: 8, height: 8)
-        let big = Data(repeating: 7, count: FileFetcher.phoneAutoLimit + 1)
+        let big = Data(repeating: 7, count: FileFetcher.unaskedLimit + 1)
         let (smallRecord, smallKey) = try attachment(small, format: "png")
         let (bigRecord, bigKey) = try attachment(big, format: "bin")
         let cloud = SimulatedCloud([.peerFloor(CueStore.peerFloor), smallRecord, bigRecord])
@@ -61,16 +61,35 @@ struct FileSyncTests {
             let big = try await services.store.hasAttachment(bigKey)
             return small && big
         }
-        try await eventually("小文件自动取到") { files.fileURL(for: smallKey) != nil }
         #if os(macOS)
-        try await eventually("Mac 大文件也自动取") { files.fileURL(for: bigKey) != nil }
+        try await eventually("Mac 在后台收全") { files.fileURL(for: smallKey) != nil && files.fileURL(for: bigKey) != nil }
         #else
-        try await eventually("自动取的都结束了") { services.syncing.fileTransfers.isEmpty }
+        let seen = Task { try await services.original(bigKey, .visible) }
+        #expect(try Data(contentsOf: await services.original(smallKey, .visible)) == small)
         #expect(files.fileURL(for: bigKey) == nil)
+        #expect(try Data(contentsOf: await services.original(bigKey, .needed)) == big)
+        #expect(try await seen.value == files.fileURL(for: bigKey))
         #endif
+    }
 
-        let url = try await services.syncing.fetchFile(bigKey)
-        #expect(try Data(contentsOf: url) == big)
-        #expect(try Data(contentsOf: try #require(files.fileURL(for: smallKey))) == small)
+    @Test func 云里的文件坏了_说没取成_再试时重取() async throws {
+        let (record, key) = try attachment(pngData(width: 8, height: 8), format: "png")
+        let broken = record.copy() as! CKRecord
+        let file = directory.appending(path: "broken")
+        try Data("坏了".utf8).write(to: file)
+        broken[RecordMapper.fileKey] = CKAsset(fileURL: file)
+        let cloud = SimulatedCloud([.peerFloor(CueStore.peerFloor), broken])
+        let app = TestApp(sync: .built { CloudSync(store: $0) { cloud } })
+        let services = app.services!
+        services.startSync()
+        try await eventually("记录到了") { try await services.store.hasAttachment(key) }
+
+        await #expect(throws: FileFetchFailure.damaged) { try await services.original(key, .needed) }
+        try await eventually("说没取成") { services.syncing.fileTransfers[key] == .failed(.damaged) }
+
+        await cloud.put(record)
+        services.syncing.retryFile(key)
+        _ = try await services.original(key, .visible)
+        try await eventually("取到了就不再说") { services.syncing.fileTransfers[key] == nil }
     }
 }

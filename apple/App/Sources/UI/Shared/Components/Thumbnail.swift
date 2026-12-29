@@ -1,6 +1,5 @@
 import CueEditor
 import CueStore
-import CueText
 import SwiftUI
 
 struct Thumbnail: View {
@@ -13,47 +12,35 @@ struct Thumbnail: View {
     @Environment(\.palette) private var palette
     @Environment(\.displayScale) private var scale
     @State private var image: CGImage?
-    @State private var place = AttachmentPlace.unchecked
 
-    private struct Request: Equatable {
-        let hash: String
-        let height: CGFloat
-        let scale: CGFloat
-        let place: AttachmentPlace
-    }
+    static func pixels(height: CGFloat, scale: CGFloat) -> Int { Int(height * 3 * scale) }
+
+    private var pixels: Int { Self.pixels(height: height, scale: scale) }
 
     var body: some View {
+        let thumb = services.thumbs[hash]
+        let sharp = image ?? Thumbnails.cached(at: services.store.files.directory.appending(path: hash), maxPixel: pixels)
+        let aspect = thumb?.aspect ?? sharp.map { CGFloat($0.width) / CGFloat(max($0.height, 1)) }
         Rectangle()
             .fill(palette.fill)
             .overlay {
-                if let image {
-                    Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: fitWidth == nil ? .fill : .fit)
-                        .overlay { palette.mediaDim }
-                        // 铺满时裁掉的那截还接着指针（裁切只管画）：宽图会盖住旁边的格子，悬停亮错、点了没反应
-                        .allowsHitTesting(false)
-                }
+                Sharpening(thumb: thumb?.image, sharp: sharp, aspect: aspect, mode: fitWidth == nil ? .fill : .fit)
+                    .overlay { if aspect != nil { palette.mediaDim } }
+                    // 铺满时裁掉的那截还接着指针（裁切只管画）：宽图会盖住旁边的格子，悬停亮错、点了没反应
+                    .allowsHitTesting(false)
             }
-            .frame(maxWidth: width ?? .infinity)
+            .frame(maxWidth: width(aspect) ?? .infinity)
             .frame(height: height)
             .clipShape(framed ? AnyShape(.rect(cornerRadius: cornerRadius)) : AnyShape(.rect))
             .overlay { if framed { RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(palette.hair) } }
-            .observingArrival(of: hash, in: services, into: $place)
-            .task(id: Request(hash: hash, height: height, scale: scale, place: place)) {
-                guard place != .unchecked else { return }
-                image = await Self.picture(hash, height: height, scale: scale, in: services.store.files)
-            }
+            .picture(of: hash, pixels: pixels, covered: covered(by: thumb), into: $image)
     }
 
-    static func picture(_ hash: String, height: CGFloat, scale: CGFloat, in files: AttachmentFiles) async -> CGImage? {
-        guard let url = files.fileURL(for: hash) else { return nil }
-        return await decode(url, pixels: Int(height * 3 * scale))
+    private func covered(by thumb: Thumbs.Drawn?) -> Bool {
+        guard let thumb else { return false }
+        let side = Int(height * scale)
+        return Thumb.covers(LookBox(width: fitWidth.map { Int($0 * scale) } ?? side, height: side, fills: fitWidth == nil).longestSide(of: thumb.size))
     }
 
-    @concurrent private static func decode(_ url: URL, pixels: Int) async -> CGImage? { Thumbnails.image(at: url, maxPixel: pixels) }
-
-    private var width: CGFloat? {
-        guard let fitWidth else { return nil }
-        guard let image, image.height > 0 else { return height }
-        return min(fitWidth, height * CGFloat(image.width) / CGFloat(image.height))
-    }
+    private func width(_ aspect: CGFloat?) -> CGFloat? { fitWidth.map { min($0, height * (aspect ?? 1)) } }
 }

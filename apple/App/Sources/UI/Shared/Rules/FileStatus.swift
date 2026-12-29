@@ -16,14 +16,22 @@ nonisolated enum FileStatus {
         return bytes.formatted(.byteCount(style: .file))
     }
 
+    static func trouble(_ transfer: FileTransfer?) -> String? {
+        switch transfer {
+        case .offline: String(localized: "离线")
+        case .failed: String(localized: "下载失败")
+        case .uploading, .downloading, nil: nil
+        }
+    }
+
     static func line(name: String, file: URL?, transfer: FileTransfer?) -> CueFileStatus {
         let kind = name.isEmpty ? nil : kind(of: name)
-        if let transfer {
-            let percent = transfer.fraction.formatted(.percent.precision(.fractionLength(0)))
-            let doing = transfer.direction == .upload ? String(localized: "上传中 \(percent)") : String(localized: "下载中 \(percent)")
-            return CueFileStatus(detail: Dotted(kind, doing).visible, progress: transfer.fraction)
+        let percent = { (fraction: Double) in fraction.formatted(.percent.precision(.fractionLength(0))) }
+        return switch transfer {
+        case .uploading(let fraction): CueFileStatus(detail: Dotted(kind, String(localized: "上传中 \(percent(fraction))")).visible, progress: fraction)
+        case .downloading(0): CueFileStatus(detail: Dotted(kind, String(localized: "等待下载")).visible)
+        case .downloading(let fraction): CueFileStatus(detail: Dotted(kind, String(localized: "下载中 \(percent(fraction))")).visible, progress: fraction)
+        case .offline, .failed, nil: CueFileStatus(detail: Dotted(kind, trouble(transfer) ?? file.flatMap(size)).visible)
         }
-        guard let file else { return CueFileStatus(detail: Dotted(kind, String(localized: "点按从 iCloud 下载")).visible) }
-        return CueFileStatus(detail: Dotted(kind, size(of: file)).visible)
     }
 }

@@ -63,7 +63,7 @@ extension DebugScene {
             }
             if let path = args.inspirationOpts.export,
                let card = try await store.cards(in: Project.defaultID).first(where: { $0.body.hasPrefix(body.prefix(20)) }) {
-                let payload = try await InspirationShare.prepare(card.body, originals: args.inspirationOpts.originals, files: store.files, colorScheme: services.settings.theme == .dark ? .dark : .light)
+                let payload = try await InspirationShare.prepare(card.body, originals: args.inspirationOpts.originals, services: services, colorScheme: services.settings.theme == .dark ? .dark : .light)
                 let target = URL(filePath: path)
                 if FileManager.default.fileExists(atPath: target.path) { try FileManager.default.removeItem(at: target) }
                 try FileManager.default.copyItem(at: payload.urls[0], to: target)
@@ -84,9 +84,10 @@ extension DebugScene {
             if try await !store.cards(in: Project.defaultID).contains(where: { $0.body == body }) {
                 _ = try await store.createCard(in: Project.defaultID, body: body)
             }
+            arriving.withLock { $0 = store.files }
             Task {
                 await Task.wait(for: .seconds(delay))
-                transfers.continuation.yield([key: FileTransfer(direction: .download, fraction: 0.5)])
+                transfers.continuation.yield([key: .downloading(0.5)])
                 await Task.wait(for: .milliseconds(500))
                 do { _ = try store.files.store(picture) }
                 catch { abandon("图片没落地", error) }

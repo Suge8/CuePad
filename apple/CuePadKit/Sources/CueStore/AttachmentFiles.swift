@@ -23,20 +23,36 @@ public struct AttachmentFiles: Sendable {
 
   public func store(_ data: Data) throws -> String {
     guard data.count <= Self.maxBytes else { throw CueStoreError.fileTooLarge(limit: Self.maxBytes) }
-    let key = AttachmentKey.make(hash: SHA256.hash(data: data).hex, format: Self.imageFormat(CGImageSourceCreateWithData(data as CFData, nil)))
-    try place(key) { try data.write(to: $0) }
+    let source = CGImageSourceCreateWithData(data as CFData, nil), hash = SHA256.hash(data: data).hex
+    let key = AttachmentKey.make(hash: hash, format: Self.imageFormat(source))
+    if try place(key, write: { try data.write(to: $0) }), let source { keepThumb(of: source, key, hash) }
     return key
   }
 
   public func store(fileAt source: URL) throws -> String {
     let size = try FileManager.default.attributesOfItem(atPath: source.path)[.size] as? Int ?? 0
     guard size <= Self.maxBytes else { throw CueStoreError.fileTooLarge(limit: Self.maxBytes) }
-    let hash = try Self.hash(of: source)
+    let hash = try Self.hash(of: source), picture = CGImageSourceCreateWithURL(source as CFURL, nil)
     var format = AttachmentKey.format(ofName: source.lastPathComponent)
-    if format.isEmpty { format = Self.imageFormat(CGImageSourceCreateWithURL(source as CFURL, nil)) }
+    if format.isEmpty { format = Self.imageFormat(picture) }
     let key = AttachmentKey.make(hash: hash, format: format)
-    try place(key) { try FileManager.default.copyItem(at: source, to: $0) }
+    if try place(key, write: { try FileManager.default.copyItem(at: source, to: $0) }), let picture { keepThumb(of: picture, key, hash) }
     return key
+  }
+
+  private func keepThumb(of source: CGImageSource, _ key: String, _ hash: String) {
+    if Thumb.suits(key), let thumb = Thumb.picture(source, hash: hash) { run.keep(thumb) }
+  }
+
+  /// 视频的封面要异步取，`store` 里做不了：要跟消息同一批到的，登记之前先等它。
+  func keepFilm(of key: String) async {
+    if PreviewKind(fileName: key) == .video, let thumb = await makeThumb(of: key) { run.keep(thumb) }
+  }
+
+  @concurrent func makeThumb(of key: String) async -> Thumb? {
+    guard let hash = AttachmentKey.parts(key)?.hash, let file = fileURL(for: key) else { return nil }
+    if PreviewKind(fileName: key) == .video { return await Thumb.film(file, hash: hash) }
+    return CGImageSourceCreateWithURL(file as CFURL, nil).flatMap { Thumb.picture($0, hash: hash) }
   }
 
   public func fileURL(for key: String) -> URL? {
@@ -47,7 +63,7 @@ public struct AttachmentFiles: Sendable {
   package func adopt(fileAt source: URL, key: String) throws {
     guard let hash = AttachmentKey.parts(key)?.hash else { throw CueStoreError.invalidAttachmentHash }
     guard try Self.hash(of: source) == hash else { throw CueStoreError.attachmentHashMismatch }
-    try place(key, held: false) { try FileManager.default.copyItem(at: source, to: $0) }
+    _ = try place(key, held: false) { try FileManager.default.copyItem(at: source, to: $0) }
   }
 
   func uploaded(_ key: String) throws {
@@ -73,11 +89,12 @@ public struct AttachmentFiles: Sendable {
     return (parts.hash, size, parts.format)
   }
 
-  private func place(_ key: String, held: Bool = true, write: (URL) throws -> Void) throws {
+  /// 交回是不是头一次存下这份内容。
+  private func place(_ key: String, held: Bool = true, write: (URL) throws -> Void) throws -> Bool {
     let url = directory.appending(path: key)
     if let existing = restoredFromAnyRun(key) {
-      guard held else { return }
-      if (try? hold(existing, as: key)) != nil { return }
+      guard held else { return false }
+      if (try? hold(existing, as: key)) != nil { return false }
     }
     let partial = try run.folder().appending(path: ".\(key).\(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: partial) }
@@ -87,6 +104,7 @@ public struct AttachmentFiles: Sendable {
     do { try FileManager.default.moveItem(at: partial, to: url) } catch {
       guard FileManager.default.fileExists(atPath: url.path) else { throw error }
     }
+    return true
   }
 
   func restored(_ key: String, from sources: [URL]) -> URL? {
@@ -127,9 +145,11 @@ extension CueStore {
     for key in Set(CueFormat.attachmentKeys(in: text)) { try registerAttachment(key) }
   }
 
-  public func hasAttachment(_ key: String) throws -> Bool {
-    guard let parts = AttachmentKey.parts(key) else { return false }
-    return try db.first("SELECT 1 FROM attachments WHERE hash = ? AND format = ?", [parts.hash, parts.format], { _ in true }) != nil
+  public func hasAttachment(_ key: String) throws -> Bool { try attachment(key) != nil }
+
+  package func attachment(_ key: String) throws -> Attachment? {
+    guard let parts = AttachmentKey.parts(key) else { return nil }
+    return try select(Attachment.self, where: "hash = ? AND format = ?", [parts.hash, parts.format], limit: 1).first
   }
 
   package func attachmentUploaded(_ id: String) throws {
@@ -155,6 +175,7 @@ extension CueStore {
     let attachment = Attachment(id: UUID(), hash: metadata.hash, byteCount: metadata.byteCount, format: metadata.format, createdAt: now, modifiedAt: now)
     try insert(attachment)
     try db.run("UPDATE attachments SET registeredHere = 1 WHERE id = ?", [attachment.id])
+    try registerThumb(of: key)
   }
 }
 

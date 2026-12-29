@@ -69,6 +69,8 @@ extension DebugScene {
 
     protocol StandInSyncing: SyncControlling {}
 
+    /// 演示里“还在路上”的文件由种数据的那段自己放进本机，替身在这里等它（`fetchFile`）
+    nonisolated static let arriving = Mutex<AttachmentFiles?>(nil)
     nonisolated static let transfers = AsyncStream<[String: FileTransfer]>.makeStream(bufferingPolicy: .bufferingNewest(1))
 
     nonisolated final class OfflineSync: StandInSyncing {
@@ -271,6 +273,12 @@ nonisolated extension DebugScene.StandInSyncing {
     func resolve(_ resolution: SyncResolution) async throws {}
     func eraseEverything() async throws {}
     var fileTransfers: AsyncStream<[String: FileTransfer]> { DebugScene.transfers.stream }
-    func fetchFile(_ key: String, awaitsRecord: Bool) async throws -> URL { throw FileFetchFailure.notSyncing }
+    func fetchFile(_ key: String, _ urgency: FileUrgency, waits: Bool) async throws -> URL {
+        while true {
+            if let url = DebugScene.arriving.withLock({ $0 })?.fileURL(for: key) { return url }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+    }
+    func retryFile(_ key: String) {}
 }
 #endif

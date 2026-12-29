@@ -146,7 +146,8 @@ struct Loopback {
     try await deliverFiles(from: from, to: to)
   }
 
-  private func deliver(from: Rig, to: Rig, lane: Lane) async throws {
+  /// 只送记录，文件还没到。
+  func deliver(from: Rig, to: Rig, lane: Lane) async throws {
     let batch = try await from.coordinator.nextBatch(lane, limit: .max)
     guard !batch.isEmpty else { return }
     let deletions: [(id: CKRecord.ID, recordType: String)] = try batch.deletes.compactMap { id in

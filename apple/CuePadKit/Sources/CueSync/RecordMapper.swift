@@ -24,13 +24,15 @@ enum RecordMapper {
         switch value {
         case .text(let text): record.encryptedValues[column] = text
         case .int(let number): record.encryptedValues[column] = number
-        case .null, .blob: record.encryptedValues[column] = nil
+        case .blob(let data): record.encryptedValues[column] = data
+        case .null: record.encryptedValues[column] = nil
         }
       } else {
         switch value {
         case .text(let text): record[column] = text as NSString
         case .int(let number): record[column] = number as NSNumber
-        case .null, .blob: record[column] = nil
+        case .blob(let data): record[column] = data as NSData
+        case .null: record[column] = nil
         }
       }
     }
@@ -45,6 +47,7 @@ enum RecordMapper {
       switch raw {
       case let text as String: fields[field.name] = .text(text)
       case let number as NSNumber: fields[field.name] = .int(number.int64Value)
+      case let data as Data: fields[field.name] = .blob(data)
       default: fields[field.name] = .null
       }
     }

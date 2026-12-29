@@ -57,6 +57,9 @@ extension SyncCoordinator {
     }
   }
 
+  /// 此刻连不上 iCloud：没有网，或有网而请求到不了。
+  var unreachable: Bool { !NetworkReturns.isOnline || facts.outage?.fault.isOffline == true }
+
   /// 交出要上传的那一刻问（`reserveForUpload`、`takeFile`）：开始备的时候问过 `admits`，可对门槛、读库的工夫里，别的路可能刚被限流、账号可能刚换。
   func cleared() throws {
     guard canSync else { throw SyncPaused() }

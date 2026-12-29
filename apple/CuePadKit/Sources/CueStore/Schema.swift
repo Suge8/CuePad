@@ -9,7 +9,7 @@
 /// - 软删除只有 `deletedAt`；
 /// - 没有 FOREIGN KEY、UNIQUE：同步乱序送达记录，引用可能先于目标到达，
 ///   引用完整性由写入逻辑维护（同一事务内清理），同哈希附件的并发重复可容忍；
-/// - 列只用 TEXT / INTEGER，能直接映射 CKRecord 字段。
+/// - 列只用 TEXT / INTEGER / BLOB，能直接映射 CKRecord 字段。
 ///
 /// 每张表的列与去向（明文、加密、只留本机）在它的记录类型上声明一次（`Record.columns`，`RecordColumn`），建表、读写与同步都从那里推出。
 ///
@@ -67,6 +67,13 @@ enum Schema {
     unheardIndex,
     // 119：在跑的这一轮做到哪了（`progress`，`CueStore.writeProgress`）
     "ALTER TABLE piSessionStates ADD COLUMN progress TEXT;",
+    // 120：图与视频的小图（`Thumb`），跟着消息同步。之前登记的附件由 `CueStore.fillThumbs` 在后台补
+    """
+    CREATE TABLE thumbs (
+      id TEXT PRIMARY KEY NOT NULL, width INTEGER NOT NULL, height INTEGER NOT NULL, milliseconds INTEGER, image BLOB NOT NULL, modifiedAt INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX thumbs_modified ON thumbs(id, modifiedAt);
+    """ + thumbsFollowAttachments,
   ]
 
   static let syncRecordsTable = """

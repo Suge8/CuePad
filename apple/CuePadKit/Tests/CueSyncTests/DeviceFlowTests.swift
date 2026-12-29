@@ -1,5 +1,6 @@
 import CloudKit
 import CueStore
+import CueTestSupport
 import Foundation
 import Testing
 
@@ -73,6 +74,21 @@ import Testing
     try await mac.store.pruneMessages(olderThan: 7 * 86_400, now: .now.addingTimeInterval(8 * 86_400))
     try await cloud.exchange()
     #expect(try await phone.store.previews(of: "s1").isEmpty && phone.store.files.fileURL(for: seen.key) == nil)
+  }
+
+  @Test func aPictureIsSeenOnThePhoneBeforeItsFileArrivesAndGoesWithIt() async throws {
+    let source = mac.fixture.directory.appending(path: "shot.png")
+    try pngData(width: 1200, height: 600).write(to: source)
+    let preview = try await mac.store.addPreviews([(source, "首屏")], sessionID: "s1")[0].preview
+    let made = try #require(try await mac.store.thumb(preview.hash))
+    #expect(made.width == 1200 && made.height == 600 && made.image.count < 20_000)
+    try await cloud.deliver(from: mac, to: phone, lane: .bulk)
+
+    #expect(try await phone.store.thumb(preview.hash) == made && phone.store.files.fileURL(for: preview.key) == nil)
+
+    try await mac.store.pruneMessages(olderThan: 7 * 86_400, now: .now.addingTimeInterval(8 * 86_400))
+    try await cloud.exchange()
+    #expect(try await phone.store.thumb(preview.hash) == nil)
   }
 
   @Test func modelChoicesTravelToThePhoneAndTheConfigRequestTravelsBackToTheMac() async throws {
