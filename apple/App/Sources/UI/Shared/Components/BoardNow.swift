@@ -42,8 +42,8 @@ struct BoardNow: View {
 
     /// 在跑时图标与卡沿的流光已经说了在跑，只写做到哪了；还没说到做到哪的写此刻的状态，同一种字：粗体带色只给要他留意的，平常的状态不比一句真进展抢眼。
     private var sentence: AttributedString {
-        guard let shown = pulse.shown, !shown.isOffline else { return AttributedString(said ?? "") }
-        if !pulse.speaks, pulse.isRunning || said == nil { return AttributedString(said ?? shown.label) }
+        guard let shown = pulse.shown else { return AttributedString(said ?? "") }
+        if !pulse.speaks, pulse.isRunning || shown.isOffline || said == nil { return AttributedString(said ?? shown.label) }
         return shown.sentence(said, tint: pulse.tint(palette), bold: bold)
     }
 }

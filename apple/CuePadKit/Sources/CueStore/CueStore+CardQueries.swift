@@ -132,12 +132,12 @@ extension CueStore {
     // GROUP BY 写成 +t.projectID：不然 SQLite 为省排序沿按项目的卡片索引逐张翻全部卡片，而不走 cards_todoAt 只翻任务
     let rows = try db.query(
       """
-      SELECT t.projectID, SUM(t.completedAt IS NULL AND began), SUM(t.completedAt IS NULL AND NOT began), SUM(t.completedAt IS NOT NULL)
-      FROM (SELECT t.projectID, t.completedAt, t.startedAt IS NOT NULL AS began \(Self.taskWithParent)
+      SELECT t.projectID, SUM(t.completedAt IS NULL), SUM(t.completedAt IS NOT NULL)
+      FROM (SELECT t.projectID, t.completedAt \(Self.taskWithParent)
       WHERE \(Self.taskOnBoard("t")) AND \(Self.topLevel) \(scope)) t
       GROUP BY +t.projectID
       """, arguments
-    ) { (project: $0.uuid(0), counts: TaskCounts(inProgress: Int($0.int(1)), todo: Int($0.int(2)), done: Int($0.int(3)))) }
+    ) { (project: $0.uuid(0), counts: TaskCounts(open: Int($0.int(1)), done: Int($0.int(2)))) }
     return Dictionary(uniqueKeysWithValues: rows.map { ($0.project, $0.counts) })
   }
 

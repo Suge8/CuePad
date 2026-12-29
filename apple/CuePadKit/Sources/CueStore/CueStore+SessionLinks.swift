@@ -133,6 +133,7 @@ extension CueStore {
       let card = try requireLeaf(task)
       guard card.piSessionID != nil || card.sessionBindingRevision?.explicit != true else { return }
       try detachSession(from: card)
+      try db.run("UPDATE cards SET startedAt = NULL WHERE id = ? AND completedAt IS NULL", [task])
     }
   }
 

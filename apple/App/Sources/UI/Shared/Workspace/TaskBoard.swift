@@ -9,7 +9,6 @@ nonisolated struct TaskBoard: Sendable, Equatable {
 
         static func of(_ task: Card, in tally: CueTally) -> Column {
             if tally.held.contains(task.id) { return .waiting }
-            if tally.advancing.contains(where: { $0.id == task.id }) { return .advancing }
             switch task.status {
             case .done: return .done
             case .inProgress: return .advancing
@@ -38,7 +37,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         var leaf: Card?
         var agent: SessionListItem?
         var reaching = false
-        /// 这件事还没了结的开新会话请求（`pendingLaunches`），只给名字用（`TaskName`）。
+        /// 这件事还没了结的开新会话请求（`CueBoardItem.launch`）
         var launch: DeliveryRequest?
         /// 做完时 Cue 交的结论与第一张图
         var evidence: [String] = []
@@ -230,14 +229,14 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         let finished = done.recent.filter { Column.of($0, in: tally) == .done }
         let held = try tally.held.compactMap { try store.card($0) }
         let parts = try ItemParts(store, tally: tally, cards: todo + finished + held, finished: finished)
-        let away = Self.away(tally), first = DoneDays.first(before: done.today), calendar = Calendar.current
+        let away = tally.held, first = DoneDays.first(before: done.today), calendar = Calendar.current
         return TaskBoard(
             todo: todo.map(parts.item),
             advancing: tally.advancing.map { Work(item: parts.item($0.task)) },
             held: try heldCards(tally, from: store, item: parts.item),
             done: (finished.filter(\.isPinned) + finished.filter { !$0.isPinned }).map(parts.finished),
             earlier: done.earlier.reduce(into: [:]) { days, past in
-                guard !away.contains(past.id) else { return }
+                guard !away.contains(past.id) else { return }  // 做完了、却还在等你（`Column.of`）
                 days[past.project, default: [:]][past.at < first ? .distantPast : calendar.startOfDay(for: past.at), default: 0] += 1
             },
             today: done.today)
@@ -250,12 +249,9 @@ nonisolated struct TaskBoard: Sendable, Equatable {
 
     /// 今天以前做完的，最近的 `limit` 件，`project` 为 nil 是全部项目。
     static func earlierItems(from store: isolated CueStore, in project: UUID?, limit: Int = -1) throws -> [Item] {
-        let tally = try store.cueTally(), away = Self.away(tally)
+        let tally = try store.cueTally(), away = tally.held
         let cards = try store.tasksDoneEarlier(in: project, limit: limit < 0 ? limit : limit + away.count).filter { !away.contains($0.id) }
         let parts = try ItemParts(store, tally: tally, cards: cards, finished: cards)
         return cards.map(parts.finished)
     }
-
-    /// 做完了、却还在等你或在进行中的（`Column.of`）：不算进做完那一列。
-    private static func away(_ tally: CueTally) -> Set<UUID> { tally.held.union(tally.advancing.map(\.id)) }
 }

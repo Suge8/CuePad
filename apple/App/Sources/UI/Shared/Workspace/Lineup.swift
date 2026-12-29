@@ -91,7 +91,7 @@ extension Lineup.Frame {
     }
 
     fileprivate var advancing: [TaskBoard.Flight] {
-        BoardPulse.byAttention(board.advancing) { $0.flatMap { pulses[$0.state.sessionID] } ?? BoardPulse() }.flatMap(\.work).map(\.id)
+        BoardPulse.byAttention(board.advancing) { work in work.agent.flatMap { pulses[$0.state.sessionID] } ?? BoardPulse(opening: work.item.launch, at: .always()) }.flatMap(\.work).map(\.id)
     }
 }
 
@@ -115,6 +115,11 @@ extension Workspace {
     func rearrange(_ change: (SessionFeed) -> Void, _ animation: Animation? = nil) {
         change(services.sessionFeed)
         lineup.show(Lineup.Frame(self), animation)
+    }
+
+    /// 看板上这件任务的样子：在做它的那条会话的；会话还没开出来的照开它的请求。
+    func shownPulse(of item: TaskBoard.Item) -> BoardPulse {
+        item.agent == nil && item.task.status == .inProgress ? BoardPulse(opening: item.launch, at: services.speech) : shownPulse(of: item.agent)
     }
 
     /// 会话条与看板上这条会话的样子。不在眼前的看板停在旧的一份上，里面走掉的会话这一份里没有，照它自己算。

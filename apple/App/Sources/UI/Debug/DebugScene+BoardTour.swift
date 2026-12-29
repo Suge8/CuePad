@@ -50,7 +50,8 @@ extension DebugScene {
         for project in try await store.projects().reversed().filter({ !$0.isPinned }) {
             guard let started = try await store.tasks(in: project.id, .todo).first(where: { $0.parentID == nil && $0.id != task.id }) else { continue }
             await pause()
-            try await store.setStatus(started.id, .inProgress)
+            _ = try await recorder.update(sessionID: "tour-start", state: .thinking, title: started.heading, projectID: project.id, turnStartedAt: .now)
+            try await store.linkCard(started.id, toSession: "tour-start")
             break
         }
         func session(_ state: WorkState) async throws {

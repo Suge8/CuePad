@@ -15,33 +15,24 @@ struct BoardLine: View {
     nonisolated static let height: CGFloat = 60
     static let bleed = RowMetrics.bleed
     private static let mark: CGFloat = 17
-    /// 没有图标可画时照样空出它那么宽：图标跟着字号放大（`AgentGrain`）
-    @ScaledMetric private var markRoom: CGFloat = Self.mark
 
     var body: some View {
-        let tells = pulse.tells(said)
         HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-            if let shown = pulse.shown, let session = pulse.session {
-                AgentGrain(agent: session.agent, shown: shown, side: Self.mark)
-            } else {
-                Color.clear.frame(width: markRoom, height: 1)
-            }
+            if let shown = pulse.shown { AgentGrain(agent: pulse.agent, shown: shown, side: Self.mark) }
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                     name.lineLimit(typeSize.isAccessibilitySize ? 2 : 1).layoutPriority(1)
                     Spacer(minLength: Spacing.tight)
                     if let clock = pulse.shown?.clock { TimeSpent(clock: clock).font(Typography.doingName).fixedSize() }
                 }
-                if tells || pulse.fullContext != nil {
-                    HStack(alignment: .firstTextBaseline, spacing: 0) {
-                        if tells { BoardNow(pulse: pulse, said: said, lines: 1, leads: true) } else { Spacer(minLength: 0) }
-                        BoardMeter(meter: pulse.fullContext, gap: .leading).font(Typography.doingName)
-                    }
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    BoardNow(pulse: pulse, said: said, lines: 1, leads: true)
+                    BoardMeter(meter: pulse.fullContext, gap: .leading).font(Typography.doingName)
                 }
             }
             .padding(.vertical, Spacing.tight)
         }
-        .frame(maxWidth: .infinity, minHeight: tells ? Self.height : ControlSize.target, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .leading)
         .padding(.horizontal, Self.bleed)
         .background(surface ?? palette.desk, in: .rect(cornerRadius: Radius.card))
         .contentShape(.rect)

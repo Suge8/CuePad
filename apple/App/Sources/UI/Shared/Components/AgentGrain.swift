@@ -5,14 +5,14 @@ import SwiftUI
 /// 在跑、在问你的，一道亮光从左下往右上扫过去，在问你的扫得慢；别的不动，出错的颗粒更碎。
 /// 认不出是哪家的（别的设备上更新的版本才有的）没有图标可填，画状态自己的图形（`StateSign`）。
 struct AgentGrain: View {
-    let agent: Open<AgentKind>
+    let agent: Open<AgentKind>?
     let shown: SessionShown
     var side = Self.side
     var announces = false
 
     static let side: CGFloat = 15
 
-    var body: some View { GrainMark(shape: agent.known.map { .brand($0.mark) } ?? .state(shown.status.symbol), shown: shown, side: side, announces: announces) }
+    var body: some View { GrainMark(shape: agent?.known.map { .brand($0.mark) } ?? .state(shown.status.symbol), shown: shown, side: side, announces: announces) }
 }
 
 /// 不属于哪一家、或说不出是哪家时（几件在跑、一步工具、一条提示）的状态记号：这个状态自己的图形，同样填细颗粒。

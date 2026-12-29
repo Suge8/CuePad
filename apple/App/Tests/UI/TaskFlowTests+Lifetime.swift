@@ -5,25 +5,26 @@ import Testing
 @testable import CuePad
 
 extension TaskFlowTests {
-    @Test func 明确退回待办保留已完成子任务_新子任务推进才重新开始父任务() async throws {
+    @Test func 进行中只看有没有Agent接手_自己点完一步仍在待办_一步交出去整件开始_收回就退回待办() async throws {
         let workspace = Workspace(services: rig.services)
         let task = try await workspace.createTask("发布", in: Project.defaultID)
         let done = try await store.createTask("备份", under: task.id)
         let next = try await store.createTask("上传", under: task.id)
         try await workspace.complete(done.id)
-        #expect(try await store.card(task.id)?.status == .inProgress)
         let id = task.id
-        workspace.perform { try await $0.setStatus(id, .todo) }
-        try await eventually("明确回到待办") { try await store.card(id)?.status == .todo }
+        #expect(try await store.card(id)?.status == .todo, "自己点完一步，没有 Agent 接手")
         #expect(try await store.card(done.id)?.status == .done)
         #expect(try await TaskBoard.read(from: store).todo.map(\.id) == [id])
         #expect(try await CueDigest.read(from: store).tally.advancing.count == 0)
         let step = next.id
-        workspace.perform { try await $0.setStatus(step, .inProgress) }
-        try await eventually("新的一步推进父任务") { try await store.card(id)?.status == .inProgress }
+        try await store.linkCard(step, toSession: "upload")
+        #expect(try await store.card(id)?.status == .inProgress, "一步有 Agent 接手，整件就算")
         #expect(try await TaskBoard.read(from: store).advancing.map(\.item.id) == [id])
         #expect(try await CueDigest.read(from: store).tally.advancing.count == 1)
         #expect(try await store.cueBoard().active.isEmpty)
+        workspace.perform { try await $0.setStatus(id, .todo) }
+        try await eventually("收回") { try await store.card(id)?.status == .todo }
+        #expect(try await store.card(done.id)?.status == .done)
     }
 
     #if os(macOS)

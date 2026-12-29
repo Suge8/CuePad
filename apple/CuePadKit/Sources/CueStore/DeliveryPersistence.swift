@@ -81,7 +81,7 @@ extension CueStore {
             status.rawValue])
     guard db.changes > 0 else { return }
     try noteYourStop(request, done: true)
-    if status == .failed { try revertLaunch(request) }
+    if status == .failed { try revertHandoff(request) }
     guard status == .succeeded else { return }
     try reconcileDeliveredCards(deliveries: [id])
     guard let request = try find(DeliveryRequest.self, id), !request.isFromCue, let answer = request.answer, let session = request.target.ref
