@@ -27,7 +27,7 @@ public struct Session: Identifiable, Sendable, Equatable {
     var handed: TurnOpener? = nil
     /// 有活在办，或有一句随时会接手
     var occupied: Bool { state.hasPendingWork || handed != nil }
-    /// 那活是谁的：Cue 只打断它自己的
+    /// 那活是谁的
     var owner: TurnOpener? { handed ?? command ?? turnOpener }
     public internal(set) var name: String? = nil { didSet { named = SessionName.display(name: name, firstMessage: firstMessage) } }
     public internal(set) var firstMessage: String? = nil {
@@ -163,14 +163,21 @@ public struct MessageImage: Sendable, Equatable {
         self.mimeType = mimeType
         self.data = data
     }
+
+    var dataURL: String { "data:\(mimeType);base64,\(data.base64EncodedString())" }
 }
 
 public enum SendPolicy: Sendable, Equatable {
+    /// 在跑就停下那一轮，以这句开新一轮
     case user
+    /// 从不打断：在跑就并进那一轮，做完手上这一步读到，开轮者不变；歇着才由它开新一轮。这会儿并不进去就不交（`RejectReason.busy`）
     case cue
     /// 叫它来帮忙的那条说的（`cuepad call`）：它手上有活时不交，那是他直接对它说的一轮，或它自己接着做的，都不打断。
     case caller
 }
+
+/// 一句话交出去成了什么：开了新一轮，或并进了在跑的那一轮
+public enum SendOutcome: Sendable { case opened, joined }
 
 public struct SessionMessage: Sendable, Equatable {
     public var text: String
@@ -209,20 +216,19 @@ enum RejectReason: String {
     case noPrompt = "no_prompt", stalePrompt = "stale_prompt", badAnswer = "bad_answer"
     case noAuth = "no_auth"
     case nothingToRetry = "nothing_to_retry"
+    /// 扩展 86 之前不收 Cue 中途说的话：在跑的 Pi 会话歇下、换上新扩展之前还会这样回
     case unconfirmedTurn = "unconfirmed_turn", userTurn = "user_turn"
     case previousTurnRunning = "previous_turn_running", stopped
     case noTurn = "no_turn"
-    case helperBusy = "helper_busy"
+    case busy
     case compacting
 
     var shown: String.LocalizationValue? {
         switch self {
         case .empty, .noTurn: nil
-        case .userTurn: "会话已进入另一轮，Cue 没有打断"
-        case .unconfirmedTurn: "无法确认本轮由谁发起，Cue 没有打断"
         case .previousTurnRunning: "上一轮没有停下，消息未发出"
         case .stopped: "会话已停下，消息未发出"
-        case .helperBusy: "它正忙，这次请求未成功"
+        case .busy, .userTurn, .unconfirmedTurn: "它正忙，这次请求未成功"
         case .compacting: "正在压缩上下文，无需重复操作"
         case .noPrompt, .stalePrompt: "这个问题已回答或已失效"
         case .badAnswer: "回答与问题不匹配"

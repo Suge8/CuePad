@@ -161,7 +161,8 @@ struct DeliveryRecoveryTests {
         await app.services.executor.beginStop()()
     }
 
-    @Test func Cue旧请求不能越过派发时新开始的人类轮() async throws {
+    /// Cue 排着的话，派发时赶上他刚开的一轮：并进去，不停它，这一轮还是他开的；Agent 收下就算送到
+    @Test func Cue排着的话赶上他新开的一轮_并进去不打断() async throws {
         let app = TestApp(timing: clock.timing), store = app.services.store
         let (target, ext) = try await session(app, reply: "ack")
         defer { ext.close(bye: "quit") }
@@ -189,10 +190,11 @@ struct DeliveryRecoveryTests {
         ext.sendRaw(#"{"t":"state","state":{"kind":"thinking","since":\#(newTurn),"turnSince":\#(newTurn),"opener":{"delivery":"\#(UUID().uuidString)","cue":false}}}"#)
         try await eventually("桥看到后来的一轮") { app.bridge.session(id: ext.id)?.turnStartedAt != began }
         try await app.services.executor.start()
-        let rejected = try await outcome(second, in: store)
-        #expect(rejected.status == .known(.failed))
-        #expect(ext.messages.map(\.text) == ["先检查一次"])
-        #expect(app.bridge.session(id: ext.id)?.state == .thinking)
+        #expect(try await outcome(second, in: store).status == .known(.succeeded))
+        #expect(ext.messages.map(\.text) == ["先检查一次", "接着检查上传"])
+        #expect(!ext.commands.contains { $0.json["t"] as? String == "abort" })
+        let session = app.bridge.session(id: ext.id)
+        #expect(session?.state == .thinking && session?.turnOpener?.cue == false)
         await app.services.executor.beginStop()()
     }
 

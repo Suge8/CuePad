@@ -24,8 +24,8 @@ final class PiConnection: SessionLink {
 
     var session: Session? { id.flatMap { bridge?.session(id: $0) } }
 
-    func send(_ message: SessionMessage, in _: Session.ID) async throws {
-        _ = try await request { try PiWire.sendCommand(id: $0, message) }
+    func send(_ message: SessionMessage, in _: Session.ID) async throws -> SendOutcome {
+        try await request { try PiWire.sendCommand(id: $0, message) }.joined == true ? .joined : .opened
     }
 
     func remind(_ note: String, in _: Session.ID) async throws { _ = try await request { try PiWire.remindCommand(id: $0, note) } }

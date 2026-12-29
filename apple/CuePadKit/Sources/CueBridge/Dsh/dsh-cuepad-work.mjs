@@ -291,6 +291,8 @@ export function inProgress(ctx, report) {
     },
     /** 插得进在跑的这一轮：没有谁排着要接手、要停下 */
     get steerable() { return main.status === "running" && line.size === 0; },
+    /** 在办的这一段收得下一句话：它歇着等子代理交回时也叫醒它来看，还是这一段 */
+    get joinable() { return run?.asks === true && line.size === 0; },
     say: (compose, by) => takeOver(compose, (message) => main.steer(message), by),
     command: (execute, by) => takeOver(async () => {}, execute, by),
     async stop() {

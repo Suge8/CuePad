@@ -20,7 +20,7 @@ extension RealClaudeHostTests {
             try await eventually("在跑") { testbed.bridge.session(id: id)?.state.isWorking == true }
             try await testbed.bridge.abort(id)
             try await eventually("停下") { testbed.bridge.session(id: id)?.state == .settled }
-            try await writing.value
+            _ = try await writing.value
             try await eventually("假模型被断开") { gate.waiting == 0 }
 
             let after = Date()
@@ -46,7 +46,7 @@ extension RealClaudeHostTests {
             #expect((try? testbed.transcript(testbed.bridge.session(id: id)?.sessionFile))?.recap.lastReply == nil)
 
             gate.open()
-            try await sending.value
+            _ = try await sending.value
             try await testbed.waitForTurn(id, since: after)
             try await testbed.waitForDraftLanded(id)
             #expect(try testbed.transcript(testbed.bridge.session(id: id)?.sessionFile).recap.lastReply == "前半句，后半句")

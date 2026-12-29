@@ -12,23 +12,33 @@ extension ClaudeHostedSession {
         return process
     }
 
-    func send(_ message: SessionMessage, in _: Session.ID) async throws {
+    func send(_ message: SessionMessage, in _: Session.ID) async throws -> SendOutcome {
         guard !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !message.images.isEmpty else {
             throw BridgeError.rejected(.empty)
         }
-        try await deliver(hosted(ClaudeStream.content(text: message.text, images: message.images), uuid: message.deliveryID), opener: message.opener, opens: true)
+        let line = line(message)
+        if try await turns.join(message, hand: { [self] in try live.write(line); return true }) { return .joined }
+        try await deliver(line, opener: turns.opener(of: message), opens: true)
         // stream-json 不报首条消息，由这里记
         if !message.text.isEmpty, let id {
             bridge?.update(id) { if $0.firstMessage == nil { $0.firstMessage = message.text } }
         }
+        return .opened
+    }
+
+    private func line(_ message: SessionMessage) -> JSONValue {
+        hosted(ClaudeStream.content(text: message.text, images: message.images), uuid: message.deliveryID)
     }
 
     /// 做完手上这一步并进这一轮（2.1.332 实测）。没有一轮在跑就不交：刚报完 `result` 时交，它会多开一轮。
-    /// 交出去时这一轮正好结束的，`shouldQuery` 为 false 让它只记进会话；那时它报的 started 不是一轮，按 `uuid` 认出来不理（`received`）。
     func remind(_ note: String, in _: Session.ID) async throws {
         guard turns.running else { throw BridgeError.rejected(.noTurn) }
-        let uuid = UUID().uuidString.lowercased()
-        try live.write(Self.userMessage(.string(note), extra: ["session_id": "", "uuid": .string(uuid), "priority": "next", "shouldQuery": false]))
+        try mention(.string(note), uuid: UUID().uuidString.lowercased())
+    }
+
+    /// 在跑就并进这一轮，这一轮正好结束的只记进会话（`shouldQuery` 为 false），不因它开一轮；那时它报的 started 不是一轮，按 `uuid` 认出来不理（`received`）。
+    private func mention(_ content: JSONValue, uuid: String) throws {
+        try live.write(Self.userMessage(content, extra: ["session_id": "", "uuid": .string(uuid), "priority": "next", "shouldQuery": false]))
         reminders.insert(uuid)
     }
 
@@ -53,7 +63,18 @@ extension ClaudeHostedSession {
     }
 
     func abort(_: Session.ID) async throws {
-        try await turns.abort { [self] in try await interrupt() }
+        try await turns.abort { [self] in
+            for said in turns.unread { await setAside(said) }
+            try await interrupt()
+        }
+    }
+
+    /// 停下之后它接着办还排着的，又开一轮：Cue 说了、它还没读到的撤回来，换成只记进会话的，他下次开口就读到。
+    /// 撤不回的（刚读到、没答理）不耽误停下。它按 `uuid` 认重复、分大小写，撤回过的不再收（2.1.332 实测），所以换成小写的；读回来是同一个编号。
+    private func setAside(_ said: SessionMessage) async {
+        guard let uuid = said.deliveryID, (try? await live.request(["subtype": "cancel_async_message", "message_uuid": .string(uuid)]))?["cancelled"]?.bool == true,
+            (try? mention(ClaudeStream.content(text: said.text, images: said.images), uuid: uuid.lowercased())) != nil else { return }
+        turns.forget(said)
     }
 
     func configure(_ config: SessionConfig, in _: Session.ID) async throws {

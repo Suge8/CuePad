@@ -4,18 +4,27 @@ import Foundation
 
 /// 斜杠命令就是 `/` 开头的一句话（ACP 的约定）。
 extension ACPSession: SessionLink {
-    func send(_ message: SessionMessage, in _: Session.ID) async throws {
+    func send(_ message: SessionMessage, in _: Session.ID) async throws -> SendOutcome {
         guard !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !message.images.isEmpty else {
             throw BridgeError.rejected(.empty)
         }
-        try await hand(ACPContent.prompt(text: message.text, images: message.images), deliveryID: message.deliveryID, opener: message.opener, opens: true)
+        if try await turns.join(message, hand: { [self] in try await steer(message.text, images: message.images, deliveryID: message.deliveryID) }) { return .joined }
+        try await hand(ACPContent.prompt(text: message.text, images: message.images), deliveryID: message.deliveryID, opener: turns.opener(of: message), opens: true)
         if !message.text.isEmpty, let id {
             bridge?.update(id) { if $0.firstMessage == nil { $0.firstMessage = message.text } }
         }
+        return .opened
     }
 
     func remind(_ note: String, in _: Session.ID) async throws {
-        guard steerable, let sessionID, try await dialect.steer(note, images: [], session: sessionID, on: live) != nil else { throw BridgeError.rejected(.noTurn) }
+        guard try await steer(note) else { throw BridgeError.rejected(.noTurn) }
+    }
+
+    private func steer(_ text: String, images: [MessageImage] = [], deliveryID: String? = nil) async throws -> Bool {
+        guard steerable, let sessionID,
+              let steer = try await dialect.steer(text, images: images, deliveryID: deliveryID, session: sessionID, on: live) else { return false }
+        if let taken = steers.add(deliveryID.flatMap(UUID.init(uuidString:)) ?? UUID(), text: text, claim: steer.claim) { emit(.received(taken)) }
+        return true
     }
 
     func command(_ line: String, opener: TurnOpener?, in _: Session.ID) async throws {

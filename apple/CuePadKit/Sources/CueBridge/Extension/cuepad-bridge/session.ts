@@ -13,8 +13,8 @@ type UserContent = Parameters<ExtensionAPI["sendUserMessage"]>[0];
 export type Ack = (fields: object) => void;
 /** 一句要开新一轮的话。`text` 是认它的文字：会话里落成的那条用户消息据此认出（`landed`）。 */
 type Said = { content: UserContent; expand: boolean; text: string; id?: string; ack?: Ack; cue: boolean };
-/** 开这一轮的那句：CuePad 交的话落成消息时记下（`landed`），扩展命令在它开出第一轮时记下（`commanding`）；之后不经 CuePad 开的轮（FireCode 交回、重试）沿用。
- * Cue 的话只插进 Cue 开的轮（`rejectSend`）。 */
+/** 开这一轮的那句：CuePad 交的话落成消息时记下（`landed`），扩展命令在它开出第一轮时记下（`commanding`）；之后不经 CuePad 开的轮（FireCode 交回、重试）沿用，
+ * 并进来的（`joining`）不换它。 */
 export type Opener = { delivery: string; cue: boolean };
 export type Firecode = { waiting: string | null; subagents: Subagent[] };
 type Identity = { extensionVersion: number; launchToken: string | null };
@@ -28,7 +28,7 @@ export class Session {
 	 * 取每个回合而不取 agent_start：一次运行里接着处理排队的话，最后的回答出自最后一个回合 */
 	turnSince: number | null = null;
 	opener: Opener | null = null;
-	/** CuePad 交来的手动压缩：压着时活是它的（Cue 不打断），但不算说了一句，开轮者不变 */
+	/** CuePad 交来的手动压缩：压着时活是它的，但不算说了一句，开轮者不变 */
 	command: Opener | null = null;
 	/** 处理函数正在跑的扩展命令。哪一轮是它开的，Pi 没有回执，按异步上下文认：处理函数等完别的再开的也在内，不开轮的命令（`/quota`）不沾后来的轮 */
 	readonly commanding = new AsyncLocalStorage<{ opener: Opener | null }>();
@@ -43,6 +43,10 @@ export class Session {
 	 * 按交出先后排队：交出到落成之间宿主仍是空闲的，下一句照样交出，各认各的（`landed`）。
 	 */
 	readonly starting: Said[] = [];
+	/** Cue 在会话有活时说的（在跑，或歇着等子代理交回）：在跑的等 Pi 做完手上这一步、下次请求模型前读到，停下不清它，留到下一轮开头落成。 */
+	private readonly joining: Said[] = [];
+	/** 收下了、却没轮到交给 Pi 的 Cue 的话（压缩时他停下、预检没过）：下一轮一开始并进去。 */
+	private readonly held: Said[] = [];
 	/** 同时只预检队首；预检中的消息也属于 pending，停止或结束会话可以一次收回整队。 */
 	private dispatching = false;
 	retrying: Ack | null = null;
@@ -143,7 +147,7 @@ export class Session {
 			this.since = resume?.phase === next ? resume.since : now;
 			this.busySince = resume?.phase === next ? resume.busySince : next === "working" || next === "waiting" ? this.busySince ?? now : null;
 			this.phase = next;
-			this.idleExit.follow(this.phase);
+			this.idleExit.follow(this.phase, this.joining.length + this.held.length > 0);
 			this.reload.whenIdle();
 		}
 		const state = this.wireState(current), sent = JSON.stringify(state);
@@ -163,7 +167,7 @@ export class Session {
 	}
 
 	private canReload() {
-		return !this.lifetime.signal.aborted && (this.phase === "idle" || this.phase === "error") && !this.asking && !this.ctx.hasPendingMessages();
+		return !this.lifetime.signal.aborted && (this.phase === "idle" || this.phase === "error") && !this.asking && !this.ctx.hasPendingMessages() && this.held.length === 0;
 	}
 
 	/** 只发变了的那几项：模型表（几百个）与命令清单很大，上下文用量每轮都变，不能每次带上整份。
@@ -234,45 +238,71 @@ export class Session {
 	/** 所有新一轮请求先入同一队列；预检、等待宿主歇下、交出之间不转移到隐形等待队列。 */
 	startRound(said: Said) {
 		this.pending.push(said);
+		if (said.cue && (this.working || !this.ctx.isIdle() || this.starting.length > 0)) this.accept(said);
 		this.submitPending();
+	}
+
+	/** 有一轮的活在办：在跑，或歇着等子代理交回、等你回答 */
+	private get working() {
+		return this.phase === "working" || this.phase === "waiting";
+	}
+
+	/** Cue 的话收下就回：轮到它要等会话手上那一步、那次压缩做完，可能要几分钟 */
+	private accept(said: Said) {
+		said.ack?.({ ok: true, joined: true });
+		said.ack = undefined;
+	}
+
+	/** CuePad 交给了 Pi、还没落成的 */
+	awaits(text: string) {
+		return [...this.starting, ...this.joining].some((said) => said.text === text);
+	}
+
+	/** 他在手动压缩、他刚交出的一句还没落成时，Cue 的话等着；他的照常办 */
+	private next() {
+		return this.command || this.starting.length > 0 ? this.pending.find((said) => !said.cue) : this.pending[0];
 	}
 
 	private async dispatchNext() {
 		if (this.dispatching || this.lifetime.signal.aborted) return;
-		const said = this.pending[0];
+		const said = this.next();
 		if (!said) return;
+		const take = () => this.pending.splice(this.pending.indexOf(said), 1);
 		this.dispatching = true;
 		try {
-			if (this.rejectSend(said)) { this.pending.shift(); return; }
 			const failure = await preflight(this.ctx);
 			// 等预检时可能已停止、结束或换了会话；被移出的请求已经收尾，不能再确认或交出。
-			if (this.lifetime.signal.aborted || this.pending[0] !== said) return;
+			if (this.lifetime.signal.aborted || !this.pending.includes(said)) return;
 			if (failure) {
-				this.pending.shift();
+				take();
 				this.reportFailure(failure.detail);
-				said.ack?.({ ok: false, error: failure.code });
+				this.refuse(said, failure.code);
 				return;
 			}
-			if (this.rejectSend(said)) { this.pending.shift(); return; }
 			// 预检后的当下状态决定下一步；判断与交出之间没有 await，不依赖过去发过的歇下事件。
-			if (!this.ctx.isIdle()) { this.stopRound(); return; }
-			this.pending.shift();
-			this.submit(said);
+			const idle = this.ctx.isIdle();
+			if (!idle && !said.cue) return this.stopRound();
+			if (!idle && !this.tracker.active) return; // 在压缩，压完再来（`finishCompaction`）
+			take();
+			this.submit(said, said.cue && this.working ? this.joining : this.starting);
 		} finally {
 			this.dispatching = false;
-			if (this.pending[0] !== said) this.submitPending();
+			if (this.next() !== said) this.submitPending();
 		}
 	}
 
-	private submit(said: Said) {
-		this.starting.push(said);
+	/** `starting`：以这句开新一轮；`joining`：并进会话手上的活。 */
+	private submit(said: Said, waiting: Said[]) {
+		const joins = waiting === this.joining;
+		waiting.push(said);
 		try {
-			this.pi.sendUserMessage(said.content, said.expand ? { expandPromptTemplates: true } : undefined);
+			this.pi.sendUserMessage(said.content, { deliverAs: joins ? "steer" : undefined, expandPromptTemplates: said.expand });
 		} catch (error) {
-			this.starting.splice(this.starting.indexOf(said), 1);
+			waiting.splice(waiting.indexOf(said), 1);
 			this.reportFailure(reason(error));
-			said.ack?.({ ok: false, error: `failed: ${reason(error)}` });
+			return this.refuse(said, `failed: ${reason(error)}`);
 		}
+		if (joins) this.accept(said);
 	}
 
 	async prepare(ack?: Ack) {
@@ -304,31 +334,32 @@ export class Session {
 
 	/** 普通停止清空尚未交出的整队，包含正在预检的队首；按回合停止不调用它。 */
 	abortQueued() {
-		for (const said of this.pending.splice(0)) said.ack?.({ ok: false, error: "failed: aborted before it started" });
+		for (const said of this.pending.splice(0)) this.refuse(said, "failed: aborted before it started");
+	}
+
+	/** 没交成。已经回过收下的（`accept`）留到下一轮。 */
+	private refuse(said: Said, error: string) {
+		if (said.ack) said.ack({ ok: false, error });
+		else this.held.push(said);
+	}
+
+	joinHeld() {
+		for (const said of this.held.splice(0)) this.submit(said, this.joining);
 	}
 
 	/** 先交的先认，文字要整句相同：带图的 Pi 把图缩小或转格式时在原文后空一行附上说明（`原文\n\n[Image: …]`，Pi 的 `_normalizePromptImages`）；模板与 skill 落成的是展开后的文字，认不出原话，
-	 * 取最早的（它们只经 `submit` 在歇着时交出，交出后的第一条你的消息就当是它）。
+	 * 取最早的：交出后的第一条你的消息就当是它。
 	 * 排在它前面的没认到的就是没落成（别的扩展在 input 里接走、交出后被拒收），不再等：回未知，CuePad 不重发。 */
-	landed(text: string): Said | undefined {
-		const at = this.starting.findIndex((said) => said.expand || text === said.text || (typeof said.content !== "string" && text.startsWith(`${said.text}\n\n`)));
-		if (at < 0) return undefined;
+	landed(text: string): { said: Said; opens: boolean } | undefined {
+		const same = (said: Said) => said.expand || text === said.text || (typeof said.content !== "string" && text.startsWith(`${said.text}\n\n`));
+		const at = this.starting.findIndex(same);
+		if (at < 0) {
+			const joined = this.joining.findIndex(same);
+			return joined < 0 ? undefined : { said: this.joining.splice(joined, 1)[0]!, opens: false };
+		}
 		const [said, ...lost] = this.starting.splice(0, at + 1).reverse();
 		for (const gone of lost) gone.ack?.({ ok: false, error: "failed: not delivered to the session" });
-		return said;
-	}
-
-	private rejectSend(said: Said) {
-		if (!said.cue) return false;
-		// isIdle 不含 SDK 队列；交出了还没落成的（starting）与 SDK 排着的都还说不出开轮的是谁，不能抢到它们前面停下这一轮。
-		if (this.starting.length || this.ctx.hasPendingMessages()) {
-			said.ack?.({ ok: false, error: "unconfirmed_turn" });
-			return true;
-		}
-		const owner = this.command ?? this.opener;
-		if ((this.ctx.isIdle() && !this.command) || owner?.cue) return false;
-		said.ack?.({ ok: false, error: owner ? "user_turn" : "unconfirmed_turn" });
-		return true;
+		return { said: said!, opens: true };
 	}
 
 	/**

@@ -2,7 +2,7 @@
 import Foundation
 import Testing
 
-/// 归 Cue 的会话停在一问上：要么 Cue 还欠着它、要么在「等你」里，不会两边都没有（`owedStops`）。审查（12-26）找到的几种会漏的先后。
+/// 归 Cue 的会话停在一问上：要么 Cue 还欠着它、要么在「等你」里，不会两边都没有（`owed`）。审查（12-26）找到的几种会漏的先后。
 @Suite struct OwedStopTests {
   let clock = ManualTiming()
   let fixture: Fixture

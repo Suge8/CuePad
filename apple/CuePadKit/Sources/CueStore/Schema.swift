@@ -63,7 +63,9 @@ enum Schema {
     "DROP TABLE cueSummaries;",
     // 117：记忆带上他说这条时的原话（`CueMemoryLine.said`）
     "ALTER TABLE cueLines ADD COLUMN said TEXT;",
-    // 118：在跑的这一轮做到哪了（`progress`，`CueStore.writeProgress`）
+    // 118：会话对 Cue 说的、它还没接过去的（`CueStore.unheard`）。会话归谁每次都要读它
+    unheardIndex,
+    // 119：在跑的这一轮做到哪了（`progress`，`CueStore.writeProgress`）
     "ALTER TABLE piSessionStates ADD COLUMN progress TEXT;",
   ]
 

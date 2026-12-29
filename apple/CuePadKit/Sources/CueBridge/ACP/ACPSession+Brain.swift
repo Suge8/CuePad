@@ -46,7 +46,7 @@ extension ACPSession: HostedSession {
         while turns.running {
             let connection = try live
             guard let sessionID else { throw HostedSessionError.notRunning }
-            if steerable, let steer = try await dialect.steer(text, images: images, session: sessionID, on: connection) {
+            if steerable, let steer = try await dialect.steer(text, images: images, deliveryID: nil, session: sessionID, on: connection) {
                 if let taken = steers.add(id, text: text, claim: steer.claim) { emit(.received(taken)) }
                 return
             }

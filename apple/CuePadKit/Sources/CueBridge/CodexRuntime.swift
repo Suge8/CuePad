@@ -8,7 +8,7 @@ import OSLog
 /// 权限确认与提问是它发来的服务端请求，子代理、压缩、不挡着这一轮的提问看线程的推送。不往 Codex 的配置里写任何东西。
 /// 子线程没有订阅者，它的推送广播给所有连接（实测、文档没写），所以子代理只认 app-server 的子线程推送。
 /// 父线程歇着时子代理做完，Codex 不自己接着跑（结果在它的历史或邮箱里等下一轮）：最后一个落定时 CuePad 补一轮空输入（`wake`）。
-/// 说话在跑就先 `turn/interrupt`（`turn/steer` 要等在跑的工具做完才读到，不是打断）。
+/// 你说话在跑就先 `turn/interrupt`；Cue 说的不打断，经 `turn/steer` 并进去，在跑的工具做完才读到。
 /// Plan 模式提问有两种：
 /// - 不挡着这一轮的（`request_user_input_async`，0.162 起 Plan 模式的默认，gpt-6 一档才有）：问题是一条 `delivery` 为 async 的 `agentMessage`，
 ///   Codex 登记了就接着做事、睡着等或歇下，你的下一句话就是答案：显示成等你回答，从 CuePad 作答就是对它说这句话（`deliver`），你说了下一句就收起。

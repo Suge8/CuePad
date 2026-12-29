@@ -46,20 +46,29 @@ struct RealHostedTurnTests {
         }
     }
 
-    /// 审查（12-27）：他在 Cue 带着的会话里压缩上下文，开轮者还是上一轮的 Cue，Cue 接着的一句就把它打断了，排在压缩后面、
-    /// 紧跟着交出的那句也是（Codex 的开始从事件流晚到）。压着时活是他的；压完不是新的一轮，连按两次（后一次停下前一次重压）也不是：
+    /// 审查（12-27）：他在 Cue 带着的会话里压缩上下文，Cue 接着的一句把它打断了，排在压缩后面、紧跟着交出的那句也是（Codex 的开始从事件流晚到）。
+    /// 压着时 Cue 的话收得下的排到压完再办，收不下的不交。压完不是新的一轮，连按两次（后一次停下前一次重压）也不是：
     /// 开轮者、歇下的时刻都照旧，不会响一声、也不会又进"等你"。
     @Test(arguments: Hosting.allCases)
     func yourCompactionIsNotCutOffByCueAndIsNotAnotherStop(_ hosting: Hosting) async throws {
         try await withCompactable(hosting) { rig, id, summary in
             let rested = try #require(rig.bridge.session(id: id))
             for _ in 1...2 { try await rig.bridge.command("/compact", opener: TurnOpener(delivery: UUID(), cue: false), in: id) }
-            await #expect(throws: BridgeError.rejected(.userTurn)) { try await rig.bridge.send(SessionMessage(text: "CUE-NEXT", policy: .cue), to: id) }
+            let cue = SessionMessage(text: "CUE-NEXT", deliveryID: UUID().uuidString, policy: .cue)
+            var refused: (any Error)?
+            do { try await rig.bridge.send(cue, to: id) } catch { refused = error }
             try await summary.reached()
+            #expect(!rig.asked("CUE-NEXT"), "压着时不办它")
             summary.openForever()
-            try await eventually("压完歇下") { rig.bridge.session(id: id)?.state == .settled }
-            let after = try #require(rig.bridge.session(id: id))
-            #expect(after.turnOpener == rested.turnOpener && after.stateSince == rested.stateSince && !rig.asked("CUE-NEXT"))
+            if let refused {
+                #expect(refused as? BridgeError == .rejected(.busy))
+                try await eventually("压完歇下") { rig.bridge.session(id: id)?.state == .settled }
+                let after = try #require(rig.bridge.session(id: id))
+                #expect(after.turnOpener == rested.turnOpener && after.stateSince == rested.stateSince && !rig.asked("CUE-NEXT"))
+            } else {
+                try await rig.replied("CUE-NEXT", in: rested)
+                try await eventually("压完办了它、歇下") { rig.bridge.session(id: id).map { $0.state == .settled && $0.turnOpener == cue.opener } == true }
+            }
         }
     }
 

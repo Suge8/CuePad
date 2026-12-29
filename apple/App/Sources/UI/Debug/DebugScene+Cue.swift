@@ -113,9 +113,13 @@ extension DebugScene {
                 try await store.recordCueRound(nil, startedAt: .now, answersYou: false, tools: tools, wake: wake)
             }
             try await later(1)
+            if presence != "disabled" {
+                _ = try await store.tellCue(String(localized: "投送队列那节要等 cuepad 的补丁合进去才有数据，合了告诉我", table: "Demo"), from: "docs", asking: true)
+                _ = try await store.wait("docs", on: "cuepad")
+            }
             try await store.recordCueRound(nil, startedAt: .now, answersYou: false, tools: process(
                 step(.read, String(localized: "看 docs 的近况", table: "Demo"), session: "docs"),
-                step(.talk, String(localized: "对 cuepad 说：补丁合进去后告诉 docs 填投送队列的数据", table: "Demo"), session: "cuepad")), wake: stirred(.settled, "docs"))
+                step(.talk, String(localized: "对 cuepad 说：补丁合进去后告诉我，docs 在等投送队列的数据", table: "Demo"), session: "cuepad")), wake: stirred(.asked, "docs"))
             try await seedSchedules(store, task: task(String(localized: "续费域名", table: "Demo")))
             let context = CueContext(used: 70_000)
             try await store.setDemoCueState(.settled, context: context)

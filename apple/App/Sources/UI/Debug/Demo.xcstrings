@@ -3287,18 +3287,34 @@
         }
       }
     },
-    "对 cuepad 说：补丁合进去后告诉 docs 填投送队列的数据" : {
+    "对 cuepad 说：补丁合进去后告诉我，docs 在等投送队列的数据" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tell cuepad: once the patch lands, have docs fill in the delivery queue numbers"
+            "value" : "Told cuepad: tell me once the patch is merged, docs is waiting for the delivery queue data"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "对 cuepad 说：补丁合进去后告诉 docs 填投送队列的数据"
+            "value" : "对 cuepad 说：补丁合进去后告诉我，docs 在等投送队列的数据"
+          }
+        }
+      }
+    },
+    "对 docs 说：补丁合了，数据在 docs/queue.md，接着填" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Told docs: the patch is merged and the data is in docs/queue.md, carry on"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对 docs 说：补丁合了，数据在 docs/queue.md，接着填"
           }
         }
       }
@@ -4499,6 +4515,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "投送队列超时报错不发键"
+          }
+        }
+      }
+    },
+    "投送队列那节要等 cuepad 的补丁合进去才有数据，合了告诉我" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The delivery queue section needs data from cuepad’s patch. Tell me when it’s merged"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "投送队列那节要等 cuepad 的补丁合进去才有数据，合了告诉我"
           }
         }
       }
@@ -7315,6 +7347,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "补 3 个重连用例"
+          }
+        }
+      }
+    },
+    "补丁合了，数据在 docs/queue.md，接着填" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The patch is merged and the data is in docs/queue.md, carry on"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "补丁合了，数据在 docs/queue.md，接着填"
+          }
+        }
+      }
+    },
+    "补丁合进主干了，投送队列的数据在 docs/queue.md" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The patch is on main. The delivery queue data is in docs/queue.md"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "补丁合进主干了，投送队列的数据在 docs/queue.md"
           }
         }
       }

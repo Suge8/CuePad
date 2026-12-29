@@ -36,11 +36,10 @@ public enum CueStoreError: Error, Equatable {
   case cannotStop(String)
   case sessionInUse(String)
   case sessionTaken(String)
-  case cannotSpeakNow(String, String)
   case macOffline(String, String)
   case sessionUnconfirmed(String)
-  case turnSourceUnconfirmed(String)
   case notStopped(String)
+  case cannotWait(String, CannotWait)
   case unknownModel(agent: String, model: String, choices: [String])
   case cannotChangeModel(String)
   case invalidAnswer([String])
@@ -91,16 +90,21 @@ extension CueStoreError: LocalizedError {
     case .unknownModel(let agent, let model, _): "\(agent) 没有 \(model)"
     case .cannotChangeModel(let title): "会话「\(title)」换不了模型（它的记录还没到）"
     case .cannotStop(let title): "会话「\(title)」现在停不了：没在跑一轮，或在等回答"
-    case .cannotSpeakNow(let title, let why): "会话「\(title)」\(why)：没说出去"
     case .macOffline(let title, let mac):
       "会话「\(title)」所在的「\(mac)」此刻不在线（睡着、关机或 CuePad 没开）：这次没有发出，那台开机前对它做什么都送不到"
     case .sessionUnconfirmed(let title):
       "会话「\(title)」此刻在做什么还没确认（它所在的 Mac 这次开机后还没报过它，或报的状态这个版本不认识）：这次没有发出"
-    case .turnSourceUnconfirmed(let title): "会话「\(title)」正在跑的这一轮查不到是谁开的：现在说会打断它，没说出去"
     case .sessionEnding: String(localized: "会话正在休眠，完成后才能关联或发送")
     case .sessionInUse(let title): "会话「\(title)」还在用（没做完的事绑着它、下一步要接着用它、它在干活，或有话正送进去），没结束"
     case .sessionTaken(let task): String(localized: "这个会话正在做「\(task)」：先把它做完，或给这件事开个新会话")
     case .notStopped(let title): "会话「\(title)」没停着（在跑或已结束）"
+    case .cannotWait(let title, let why):
+      switch why {
+      case .notResting: "会话「\(title)」没歇着（在提问、出错、被打断或已结束），等不了别的会话"
+      case .helping: "会话「\(title)」是别的会话叫来帮忙的，停下就是交回：没让它等"
+      case .over: "会话「\(title)」要等的那条已经结束，不会再停下：没让它等"
+      case .circular: "会话「\(title)」要等的那条自己在等它，两头都不会动：没让它等"
+      }
     case .invalidAnswer(let options): "会话在等提问的回答，答案要是其中之一（原文或从 1 起的序号）：\(options.joined(separator: " / "))"
     case .memoryLineTooLong(let limit): String(localized: "太长了，最多 \(limit) 字")
     case .cueNotEnabled: "Cue 没有启用"

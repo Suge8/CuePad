@@ -14,11 +14,13 @@ extension OpenCodeRuntime {
 
     /// `interrupt` 受理即回、清掉这一轮已记下的唤醒，之后收进来的话在被停下的这一轮收尾时开出新一轮（服务的 `SessionRunCoordinator`），所以不会并进被停下的这一轮。
     /// 原生的 `interrupt?resume=true` 是“先收话再打断”：两次请求之间这一轮到了步骤边界就会把话读进将被停下的这一轮，不用。
-    public func send(_ message: SessionMessage, in id: Session.ID) async throws {
+    public func send(_ message: SessionMessage, in id: Session.ID) async throws -> SendOutcome {
         let (connection, tracked, sessionID) = try await live(id)
-        try await tracked.turns.send(opener: message.opener, opens: true, stop: { [self] in try await interrupt(sessionID, connection) }) {
+        if try await tracked.turns.join(message, hand: { [self] in try await prompt(message, sessionID, connection); return true }) { return .joined }
+        try await tracked.turns.send(opener: tracked.turns.opener(of: message), opens: true, stop: { [self] in try await interrupt(sessionID, connection) }) {
             try await prompt(message, sessionID, connection)
         }
+        return .opened
     }
 
     private func prompt(_ message: SessionMessage, _ sessionID: String, _ connection: Connection) async throws {
@@ -26,7 +28,7 @@ extension OpenCodeRuntime {
         struct Metadata: Encodable { var cuepadDelivery: String }
         struct Prompt: Encodable { var text: String; var files: [File]; var metadata: Metadata? }
         let prompt = Prompt(
-            text: message.text, files: message.images.map { File(uri: "data:\($0.mimeType);base64,\($0.data.base64EncodedString())") },
+            text: message.text, files: message.images.map { File(uri: $0.dataURL) },
             metadata: message.deliveryID.map(Metadata.init))
         try await connection.client.call("POST", "/api/session/\(sessionID)/prompt", body: prompt)
     }

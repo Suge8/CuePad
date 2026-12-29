@@ -53,7 +53,7 @@ extension CueTools {
       let query = try args.required("query")
       let found = try await store.recallCue(query)
       let words = CueStore.recallWords(query)
-      var lines = found.messages.map { "对话 \(iso($0.createdAt)) \($0.author.rawValue)：\(Self.excerpt(CueFormat.plainText($0.text), around: words))" }
+      var lines = found.messages.map { "对话 \(iso($0.createdAt)) \(CueView.speaker($0))：\(Self.excerpt(CueFormat.plainText($0.text), around: words))" }
       for card in found.cards { lines.append("\(card.isTask ? "任务" : "灵感")\(try await quoted(card))（\(card.id.shortID)）") }
       lines += found.replies.map { replyLine($0, around: words) }
       let more = found.unlisted

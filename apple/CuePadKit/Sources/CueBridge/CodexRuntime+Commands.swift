@@ -4,9 +4,12 @@ import CueText
 import Foundation
 
 extension CodexRuntime {
-    public func send(_ message: SessionMessage, in id: Session.ID) async throws {
+    public func send(_ message: SessionMessage, in id: Session.ID) async throws -> SendOutcome {
         guard let session = tracked[id] else { throw BridgeError.unknownSession(id) }
-        try await deliver(Self.input(message.text, images: message.images, skills: session.skills), clientID: CodexHistory.clientID(for: message.deliveryID), opener: message.opener, to: session)
+        let input = Self.input(message.text, images: message.images, skills: session.skills), client = CodexHistory.clientID(for: message.deliveryID)
+        if try await session.turns.join(message, hand: { try await session.driver.steer(input, client: client) }) { return .joined }
+        try await deliver(input, clientID: client, opener: session.turns.opener(of: message), to: session)
+        return .opened
     }
 
     public func remind(_ note: String, in id: Session.ID) async throws {
@@ -85,6 +88,15 @@ extension CodexRuntime {
             try await session.driver.interrupt()
         } catch CodexRPCError.server(_, let message) {
             throw BridgeError.rejected("failed: \(message)")
+        }
+        // 它停下就把没读到的插话丢掉：Cue 说的写进会话，他下次开口就读到。先取走再写：停下后紧接着说一句，两边都等到同一次停下、都走到这里
+        while let said = session.turns.unread.first {
+            session.turns.forget(said)
+            do {
+                try await session.driver.mention(said.text, images: said.images, id: CodexHistory.itemID(for: said.deliveryID))
+            } catch {
+                Self.log.error("停下时没读到的一句没写进会话，丢了：\(String(describing: error), privacy: .public)")
+            }
         }
     }
 

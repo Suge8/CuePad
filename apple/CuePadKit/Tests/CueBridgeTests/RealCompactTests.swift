@@ -83,7 +83,7 @@ struct RealCompactTests {
 
     /// 审查（12-27）：他在 Cue 带着的会话里手动压缩，长的要一两分钟，压着时 Cue 的话把它打断了：开轮者还是上一轮的 Cue。
     /// 桥只等 10 秒，他以为没成又按一次，Pi 把前一次取消、这一次也出错，会话一直显示在压
-    @Test func 他手动压缩期间Cue的话和再按一次都不打断_压完照旧() async throws {
+    @Test func 他手动压缩期间Cue的话和再按一次都不打断_压完才办Cue的() async throws {
         try await withRig { pi, bridge, s in
             let gate = holdCompaction(pi), cue = SessionMessage(text: "第二轮", deliveryID: UUID().uuidString, policy: .cue)
             try await reply(pi, bridge, "第一轮 \(filler)")
@@ -95,13 +95,35 @@ struct RealCompactTests {
             try await gate.reached()
             try await eventually("在压缩") { bridge.sessions.first?.state == .compacting }
             await #expect(throws: BridgeError.rejected(.compacting)) { try await bridge.command("/compact", opener: TurnOpener(delivery: UUID(), cue: false), in: s.id) }
-            await #expect(throws: BridgeError.rejected(.userTurn)) { try await bridge.send(SessionMessage(text: "接着做", policy: .cue), to: s.id) }
+            let next = SessionMessage(text: "接着做", deliveryID: UUID().uuidString, policy: .cue)
+            #expect(try await bridge.send(next, to: s.id) == .joined, "收下就回，不占着这条会话的发送")
+            await quietPeriod(.milliseconds(300))
+            #expect(bridge.sessions.first.map { $0.state == .compacting && $0.turnOpener == cue.opener && $0.stateSince >= rested.stateSince } == true)
             gate.openForever()
             try await compact.value
-            try await eventually("压完歇下") { bridge.sessions.first?.state == .settled }
+            try await eventually("压完由它开新一轮") { bridge.sessions.first.map { $0.state == .settled && $0.turnOpener == next.opener } == true }
             #expect(try compactions(in: s) == 1)
-            #expect(bridge.sessions.first?.turnOpener == cue.opener && bridge.sessions.first?.stateSince == rested.stateSince)
-            try await bridge.send(SessionMessage(text: "压完再说", policy: .cue), to: s.id)
+        }
+    }
+
+    /// 压着时收下的 Cue 的话，他把压缩停了也不丢：不因它开一轮，他下一句开的那一轮读到。
+    @Test func 他停下压缩_压着时Cue说的留到他下一句() async throws {
+        try await withRig { pi, bridge, s in
+            let gate = holdCompaction(pi)
+            try await reply(pi, bridge, "第一轮 \(filler)")
+            try await reply(pi, bridge, "第二轮")
+            let compact = Task { try await bridge.command("/compact", in: s.id) }
+            try await gate.reached()
+            try await eventually("在压缩") { bridge.sessions.first?.state == .compacting }
+            #expect(try await bridge.send(SessionMessage(text: "CUE-WAITS", deliveryID: UUID().uuidString, policy: .cue), to: s.id) == .joined)
+            try await bridge.abort(s.id)
+            await #expect(throws: BridgeError.rejected("failed: Compaction cancelled")) { try await compact.value }
+            await quietPeriod(.milliseconds(300))
+            #expect(bridge.sessions.first?.state == .settled && !pi.model.requests.contains { $0.prompt.contains("CUE-WAITS") })
+            let his = SessionMessage(text: "第三轮", deliveryID: UUID().uuidString)
+            try await bridge.send(his, to: s.id)
+            try await eventually("那一轮读到了 Cue 的话") { bridge.sessions.first?.state == .settled && pi.model.requests.contains { String(decoding: $0.body, as: UTF8.self).contains("CUE-WAITS") } }
+            #expect(bridge.sessions.first?.turnOpener == his.opener)
         }
     }
 

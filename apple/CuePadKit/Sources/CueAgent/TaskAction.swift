@@ -1,7 +1,7 @@
 import CueStore
 
 enum TaskAction: String, CaseIterable {
-  case add, edit, start, bind, unbind, say, peek, stop, leave, take, done, tier
+  case add, edit, start, bind, unbind, say, peek, stop, wait, leave, take, done, tier
 
   var kind: ChatMessage.Tools.Kind? {
     switch self {
@@ -13,7 +13,7 @@ enum TaskAction: String, CaseIterable {
     case .stop: .stop
     case .leave: .leave
     case .done: .done
-    case .bind, .unbind, .take, .tier: nil
+    case .bind, .unbind, .wait, .take, .tier: nil
     }
   }
 
@@ -28,6 +28,7 @@ enum TaskAction: String, CaseIterable {
     case .say: "对\(named)说"
     case .peek: board ? "看板" : "看\(named)的近况"
     case .stop: "停下\(named)"
+    case .wait: "让\(named)等别的会话"
     case .leave: "\(named)留给你回"
     case .take: "收回\(named)（不用他回）"
     case .done: "做完\(named)"
