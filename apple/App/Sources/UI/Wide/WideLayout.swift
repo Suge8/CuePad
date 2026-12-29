@@ -172,9 +172,3 @@ extension View {
         onChange(of: sizes.fits, initial: true) { _, fits in workspace.fit(fits) }
     }
 }
-
-extension View {
-    /// iPad 主区的块一直伸到窗口下缘，横条、键盘盖住的那一截由块里的页自己让（托管视图连键盘也认，同 `CueDock`）：回复框停在它们上方，
-    /// 对话在横条后面透出来，同手机。不在外面让键盘：块变高是另一个托管视图里的事，带不过键盘的动画，收键盘、发出时回复框连同对话一帧落到底。
-    func reachesWindowBottom() -> some View { ignoresSafeArea([.container, .keyboard], edges: .bottom) }
-}

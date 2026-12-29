@@ -74,7 +74,9 @@ struct PaneRow: View {
                 .padding(.leading, origin).padding(.vertical, sizes.margin)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 #if os(iOS)
-                .reachesWindowBottom()
+                // 一直伸到窗口下缘，横条、键盘盖住的那一截由块里的页自己让（同 `CueDock`）：回复框停在它们上方，对话在横条后面透出来，同手机。
+                // 不在外面让键盘：块变高是另一个托管视图里的事，带不过键盘的动画，收键盘、发出时回复框连同对话一帧落到底
+                .ignoresSafeArea([.container, .keyboard], edges: .bottom)
                 #endif
             }
         }
