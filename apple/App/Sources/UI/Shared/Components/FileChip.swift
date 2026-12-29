@@ -104,6 +104,8 @@ struct ImageTile: View {
     @Environment(\.openPreview) private var openPreview
     @Environment(\.displayScale) private var scale
 
+    private var kind: PreviewKind? { PreviewKind(fileName: key) }
+
     var body: some View {
         Button {
             workspace.openAttachment(DraftFile(key: key, name: ""), among: among, group: group, with: openPreview)
@@ -112,9 +114,10 @@ struct ImageTile: View {
                 .previewSource(PreviewZoomKey(group: group, preview: PreviewItem.id(of: key)), cornerRadius: ComposerMetrics.tileRadius) { [services, key, side, scale] in
                     await AttachmentLooks.picture(key, pixels: Thumbnail.pixels(height: side, scale: scale), services)
                 }
+                .overlay(alignment: .bottomLeading) { if kind == .video { MediaMark(key: key, kind: kind, worded: true).padding(Spacing.tight) } }
                 .pressFace(.rect(cornerRadius: ComposerMetrics.tileRadius))
         }
         .buttonStyle(PressStyle())
-        .accessibilityLabel("图片")
+        .accessibilityLabel(kind?.label ?? "")
     }
 }

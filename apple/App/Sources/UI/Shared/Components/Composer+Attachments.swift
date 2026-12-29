@@ -60,7 +60,7 @@ extension Composer {
             HStack(spacing: Spacing.item) {
                 ForEach(draft.files) { file in
                     ZStack(alignment: .topTrailing) {
-                        if file.isImage {
+                        if file.isPictured {
                             ImageTile(key: file.key, among: draft.files, group: "draft")
                         } else {
                             FileChip(key: file.key, name: file.name, height: Self.stripSide, cornerRadius: ComposerMetrics.tileRadius,
@@ -74,9 +74,16 @@ extension Composer {
                                 .frame(width: 44, height: 44, alignment: .topTrailing)
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel(file.isImage ? "移除这张图片" : "移除这个文件")
+                        .accessibilityLabel(file.kind == .image ? "移除这张图片" : "移除这个文件")
                     }
                     .modifier(AttachmentPop())
+                }
+                ForEach(draft.importing, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: ComposerMetrics.tileRadius).fill(palette.fill)
+                        .overlay { Spinner(.small) }
+                        .frame(width: Self.stripSide, height: Self.stripSide)
+                        .accessibilityLabel("正在添加")
+                        .modifier(AttachmentPop())
                 }
             }
         }

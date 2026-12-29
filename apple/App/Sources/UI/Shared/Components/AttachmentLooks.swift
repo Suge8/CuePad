@@ -142,29 +142,59 @@ struct MediaMark: View {
     let key: String
     let kind: PreviewKind?
     var size = Size.corner
+    /// 旁边没有字说明的视频格子：图形后面写时长，上传时写几成
+    var worded = false
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
+    /// 还没登记、没有小图的（输入框里的），从文件里读
+    @State private var duration: String?
 
     var body: some View {
         let transfer = services.syncing.fileTransfers[key]
         ZStack {
             if let icon = icon(transfer) {
-                Image(icon).font(size == .corner ? Glyph.small : Glyph.large).foregroundStyle(palette.onMedia)
-                    .contentTransition(.opacity)
-                    .padding(size == .corner ? Spacing.item : Spacing.block)
-                    .overlay {
-                        if case .downloading(let fraction) = transfer {
-                            Circle().inset(by: 2.5).trim(from: 0, to: max(fraction, Self.started))
-                                .stroke(palette.onMedia, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                                .rotationEffect(.degrees(-90))
-                                .transition(.opacity)
+                HStack(spacing: 0) {
+                    Image(icon).font(glyph)
+                        .contentTransition(.opacity)
+                        .padding(padding)
+                        .overlay {
+                            if let fraction = fraction(transfer) {
+                                Circle().inset(by: 2.5).trim(from: 0, to: max(fraction, Self.started))
+                                    .stroke(palette.onMedia, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                                    .rotationEffect(.degrees(-90))
+                                    .transition(.opacity)
+                            }
                         }
+                    if worded, let words = words(transfer) {
+                        Text(verbatim: words).font(Typography.caption).padding(.trailing, Spacing.item)
                     }
-                    .background(palette.mediaScrim, in: .circle)
-                    .transition(.opacity)
+                }
+                .foregroundStyle(palette.onMedia)
+                .background(palette.mediaScrim, in: .capsule)
+                .transition(.opacity)
             }
         }
         .animation(Motion.fade, value: transfer)
+        .task(id: key) {
+            guard worded, services.thumbs[key] == nil, let file = services.store.files.fileURL(for: key) else { return }
+            duration = await DeliverableLooks.duration(file)
+        }
+    }
+
+    private var glyph: Font { worded ? Glyph.mark : size == .corner ? Glyph.small : Glyph.large }
+    private var padding: CGFloat { worded ? Spacing.glyph : size == .corner ? Spacing.item : Spacing.block }
+
+    private func fraction(_ transfer: FileTransfer?) -> Double? {
+        switch transfer {
+        case .downloading(let fraction): fraction
+        case .uploading(let fraction): worded ? fraction : nil
+        default: nil
+        }
+    }
+
+    private func words(_ transfer: FileTransfer?) -> String? {
+        if case .uploading(let fraction) = transfer { return fraction.formatted(.percent.precision(.fractionLength(0))) }
+        return services.thumbs[key]?.milliseconds.flatMap { DeliverableLooks.clock(Double($0) / 1000) } ?? duration
     }
 
     private static let started = 0.04

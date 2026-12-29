@@ -153,7 +153,9 @@ nonisolated struct DraftFile: Identifiable, Hashable, Sendable {
 
     static func == (lhs: DraftFile, rhs: DraftFile) -> Bool { lhs.key == rhs.key }
     func hash(into hasher: inout Hasher) { hasher.combine(key) }
-    var isImage: Bool { AttachmentKey.isImage(key) }
+    /// 有画面的（图与视频）按格子摆，别的按文件条摆
+    var isPictured: Bool { Thumb.suits(key) }
+    var kind: PreviewKind? { PreviewKind(fileName: key) }
     var markup: String { CueFormat.markup(key: key, name: name) }
 
     @concurrent static func store(_ incoming: IncomingFile, in files: AttachmentFiles) async throws -> DraftFile {
