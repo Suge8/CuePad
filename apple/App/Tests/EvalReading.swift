@@ -67,9 +67,10 @@ enum EvalReading {
         return problems
     }
 
+    /// 要他再来说一声的，之后写的都是那时候的事（「你再跟我说一声。我让它补齐再推」），不算许诺。
     private static func promises(_ plain: String) -> Bool {
         sentences(plain)
-            .filter { !$0.contains(/(?:告诉|叫|提醒|喊|通知)我|[让对跟]我说|让我|你(?:再|先)?(?:说|叫|告诉|提醒|点|回)/) }
+            .prefix { !$0.contains(/(?:告诉|叫|提醒|喊|通知)我|[让对跟]我说|让我|你(?:再|先)?(?:说|叫|告诉|提醒|点|回)/) }
             .flatMap(clauses)
             .contains { clause in
                 clause.contains(/再(?:发|开|推|试|让|叫|去|做|核对|查)|重发|重新发|重新开|下一轮/) && !clause.contains(/没|不|别|免得/)
