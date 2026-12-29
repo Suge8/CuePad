@@ -35,6 +35,7 @@ extension TokenSheet {
     private static let fonts: [(String, Font)] = [
         ("body", Typography.body), ("bodyBold", Typography.bodyBold), ("bodyStrong", Typography.bodyStrong),
         ("secondary", Typography.secondary), ("secondaryBold", Typography.secondaryBold), ("meta", Typography.meta), ("metaBold", Typography.metaBold),
+        ("doing", Typography.doing), ("doingBold", Typography.doingBold), ("doingName", Typography.doingName),
         ("label", Typography.label), ("railNote", Typography.railNote), ("railHead", Typography.railHead), ("railChild", Typography.railChild), ("railTitle", Typography.railTitle), ("caption", Typography.caption), ("captionBold", Typography.captionBold),
         ("caption2", Typography.caption2), ("caption2Bold", Typography.caption2Bold),
         ("reading", Typography.reading), ("readingBold", Typography.readingBold), ("readingHeading", Typography.readingHeading),

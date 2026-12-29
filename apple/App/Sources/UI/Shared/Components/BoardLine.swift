@@ -25,14 +25,14 @@ struct BoardLine: View {
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                     name.lineLimit(typeSize.isAccessibilitySize ? 2 : 1).layoutPriority(1)
-                    if !told { BoardWord(pulse: pulse, beside: true).font(Typography.secondary).lineLimit(1) }
+                    if !told { BoardWord(pulse: pulse, beside: true).font(Typography.doingName).lineLimit(1) }
                     Spacer(minLength: Spacing.tight)
-                    if let clock = pulse.shown?.clock { TimeSpent(clock: clock).font(Typography.secondary).fixedSize() }
+                    if let clock = pulse.shown?.clock { TimeSpent(clock: clock).font(Typography.doingName).fixedSize() }
                 }
                 if told || pulse.fullContext != nil {
                     HStack(alignment: .firstTextBaseline, spacing: 0) {
                         if told { BoardNow(pulse: pulse, said: said, lines: 1, leads: true) } else { Spacer(minLength: 0) }
-                        BoardMeter(meter: pulse.fullContext, gap: .leading).font(Typography.secondary)
+                        BoardMeter(meter: pulse.fullContext, gap: .leading).font(Typography.doingName)
                     }
                 }
             }
@@ -49,7 +49,7 @@ struct BoardLine: View {
     private var name: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
             if pinned { BoardPin() }
-            Text(verbatim: title.textGlyphs).font(Typography.secondary).foregroundStyle(palette.ink2)
+            Text(verbatim: title.textGlyphs).font(Typography.doingName).foregroundStyle(palette.ink2)
         }
     }
 }

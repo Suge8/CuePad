@@ -58,7 +58,7 @@ struct BoardTaskCard: View {
                     if task.isPinned { BoardPin() }
                     title(ink: ink)
                 }
-                .font(advancing ? Typography.secondary : TaskMetrics.lineFont)
+                .font(advancing ? Typography.doingName : TaskMetrics.lineFont)
                 if let step = name.step, !advancing || note == nil { BoardStep(step, ink: ink) }
                 if !advancing, let note {
                     Text(verbatim: note).font(TaskMetrics.caption).foregroundStyle(palette.ink3).lineLimit(1).readerHidden(true)

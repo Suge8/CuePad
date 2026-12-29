@@ -10,6 +10,8 @@ struct LoopLayer {
         case voice(VoiceRibbon)
         case flight
         case sheen
+        /// 一整句字上慢慢流过的一道光：柔、匀速，不催人
+        case glide
         case pulse
         case aura(radius: CGFloat)
     }
@@ -77,6 +79,12 @@ struct LoopLayer {
                 loop.position = CGPoint(x: -band / 2, y: bounds.midY)
                 (loop as? CAGradientLayer)?.colors = [color?.copy(alpha: 0), color, color?.copy(alpha: 0)].compactMap { $0 }
                 Self.loop("position.x", every: 1.8, additive: true, on: loop) { UnitCurve.easeInOut.value(at: $0) * (bounds.width + band) }
+            case .glide:
+                let band = bounds.width * 0.7
+                loop.bounds = CGRect(x: 0, y: 0, width: band, height: bounds.height)
+                loop.position = CGPoint(x: -band / 2, y: bounds.midY)
+                (loop as? CAGradientLayer)?.colors = (0...8).compactMap { color?.copy(alpha: Self.breath(Double($0) / 8)) }
+                Self.loop("position.x", every: 4.8, additive: true, on: loop) { $0 * (bounds.width + band) }
             }
             CATransaction.commit()
         }
@@ -109,7 +117,7 @@ struct LoopLayer {
                 return layer
             case .aura:
                 return makeAura()
-            case .sheen:
+            case .sheen, .glide:
                 let layer = CAGradientLayer()
                 layer.startPoint = CGPoint(x: 0, y: 0.5)
                 layer.endPoint = CGPoint(x: 1, y: 0.5)

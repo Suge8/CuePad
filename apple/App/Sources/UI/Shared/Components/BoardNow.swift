@@ -16,9 +16,14 @@ struct BoardNow: View {
                     BoardWord(pulse: pulse).layoutPriority(1)
                     HandoffLine(handoff: handoff).foregroundStyle(palette.ink2)
                 } else {
-                    let line = Text(sentence)
-                    line.foregroundStyle(pulse.tier == .resting ? palette.ink3 : leads ? palette.ink : palette.ink2)
-                        .overlay { if Motion.loops, pulse.isRunning { LoopLayer(kind: .sheen, color: palette.signature).mask { line }.allowsHitTesting(false) } }
+                    let line = Text(sentence).frame(maxWidth: .infinity, alignment: .leading)
+                    let ink = pulse.tier == .resting ? palette.ink3 : leads ? palette.ink : palette.ink2
+                    if Motion.loops, pulse.isRunning, said != nil {
+                        // 墨与光一起从字形里透出来：光盖在画好的字上时，字边叠两遍，流到哪哪就粗一圈，看着像抖
+                        line.hidden().overlay { ZStack { ink; LoopLayer(kind: .glide, color: palette.glide) }.mask { line }.allowsHitTesting(false) }
+                    } else {
+                        line.foregroundStyle(ink)
+                    }
                 }
             }
         }
@@ -28,8 +33,8 @@ struct BoardNow: View {
         .readerHidden(true)
     }
 
-    private var font: Font { leads ? Typography.body : TaskMetrics.caption }
-    private var bold: Font { leads ? Typography.bodyBold : TaskMetrics.captionBold }
+    private var font: Font { leads ? Typography.doing : TaskMetrics.caption }
+    private var bold: Font { leads ? Typography.doingBold : TaskMetrics.captionBold }
 
     private enum Shows: Hashable { case handoff, sentence(AttributedString) }
 
