@@ -12786,22 +12786,6 @@
         }
       }
     },
-    "已工作 %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Busy %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已工作 %@"
-          }
-        }
-      }
-    },
     "已归档" : {
       "localizations" : {
         "en" : {
@@ -13006,6 +12990,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已改过，无法撤销"
+          }
+        }
+      }
+    },
+    "已放到稍后" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moved to Later"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已放到稍后"
           }
         }
       }
@@ -13254,6 +13254,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已移到「%@」"
+          }
+        }
+      }
+    },
+    "已移回待办" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moved back to To do"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已移回待办"
+          }
+        }
+      }
+    },
+    "已移回等你" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moved back to Needs you"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已移回等你"
           }
         }
       }
@@ -14525,22 +14557,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开 CuePad"
-          }
-        }
-      }
-    },
-    "打开任务" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open task"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开任务"
           }
         }
       }
@@ -21994,6 +22010,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移动"
+          }
+        }
+      }
+    },
+    "移回待办" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move back to To do"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移回待办"
+          }
+        }
+      }
+    },
+    "移回等你" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move back to Needs you"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移回等你"
           }
         }
       }

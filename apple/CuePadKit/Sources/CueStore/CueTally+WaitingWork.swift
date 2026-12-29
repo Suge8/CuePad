@@ -14,6 +14,8 @@ extension CueTally {
     public fileprivate(set) var asking: [SessionState] = []
     /// 停下来留给你的
     public fileprivate(set) var replies: [SessionState] = []
+    /// 他先放着：排在最后，不催他（不算进件数，不上灵动岛、小组件与角标）
+    public fileprivate(set) var later = false
 
     public var sessions: [SessionState] { asking + replies }
   }
@@ -29,6 +31,9 @@ extension CueTally {
     }
     for wait in waiting { add(wait.session, wait.name, task: wait.task, asks: true) }
     for reply in replies { add(reply.session, reply.name, task: reply.task, asks: false) }
-    return works
+    for index in works.indices {
+      works[index].later = laters[works[index].id].map { until in works[index].sessions.allSatisfy { $0.waitsSince <= until } } ?? false
+    }
+    return works.filter { !$0.later } + works.filter(\.later)
   }
 }

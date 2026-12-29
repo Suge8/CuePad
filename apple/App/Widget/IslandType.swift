@@ -1,35 +1,23 @@
 import SwiftUI
 
-/// 紧凑态不随动态字体放大：读数 0…99 与 99+、钟到 "1:02:45" 都排得进系统给一侧的 52pt 上下，不挤状态栏；完整数在展开态。
+/// 收起时与锁屏那张卡都不随动态字体放大：系统给收起的一侧 52pt 上下，锁屏那张封顶 160pt 高，放大了排不下，被裁掉的是最后几行。
 nonisolated enum IslandType {
-    static let count = Font.system(size: 15, weight: .semibold, design: .rounded)
-    /// 紧凑态右位的钟定宽（放得下 "59:59"）：岛的右缘不随秒数伸缩，过一小时收字号。系统给一侧 52pt 上下，再宽就挤掉状态栏的图标。
-    static let clockWidth: CGFloat = 44
-    static let rowClockWidth: CGFloat = 36
-    static let marker: CGFloat = 12
-    static let narrowSide: CGFloat = 28
-    static let narrowMarker: CGFloat = 10
-    static let narrowNumberHeight: CGFloat = 17
-    static let reading = Font.system(size: 28, weight: .bold, design: .rounded)
-    static let readingMark: CGFloat = 20
-    static let clock = Font.system(size: 28, weight: .bold, design: .rounded)
-    /// 大钟前那个词（"已等""已忙"）
-    static let clockWord = Font.system(size: 13, weight: .bold)
-    static let chipClock = Font.system(size: 14, weight: .bold, design: .rounded)
-    static let chipClockWidth: CGFloat = 38
-    static let question = Font.system(size: 16, weight: .bold)
-    static let row = Font.system(size: 15, weight: .medium)
-    /// 展开态与锁屏那张卡里一行前后的记号
-    static let rowMark: CGFloat = 14
-    static let rowTail = Font.system(size: 14, weight: .semibold, design: .rounded)
+    /// 系统把收起时的内容裁在 28pt 高以内，再大一点脚就被切掉
+    static let face: CGFloat = 28
+    static let disc: CGFloat = 22
+    static let narrow: CGFloat = 26
 
-    // 锁屏那张卡：系统封顶 160pt 高，字号钉死，不随动态字体放大（放大了排不下，被裁掉的是最后几行）。
-    static let posterTitle = Font.system(size: 20, weight: .bold)
-    static let posterQuestion = Font.system(size: 17, weight: .bold)
-    static let posterBig = Font.system(size: 44, weight: .bold, design: .rounded)
-    static let posterWord = Font.system(size: 14, weight: .bold)
-    static let posterHeadWord = Font.system(size: 17, weight: .bold)
-    static let posterRow = Font.system(size: 14.5, weight: .semibold)
-    static let posterTime = Font.system(size: 14.5, weight: .semibold, design: .rounded)
-    static let posterTimeWidth: CGFloat = 42
+    static let word = Font.system(size: 16, weight: .medium)
+    static let question = Font.system(size: 20, weight: .medium)
+    static let row = Font.system(size: 15)
+    static let button = Font.system(size: 14.5, weight: .medium)
+    static let buttonHeight: CGFloat = 30
+    static let time = Font.system(size: 14.5, weight: .medium, design: .rounded)
+    /// 放得下 "59:59" 与 "23小时"
+    static let timeWidth: CGFloat = 50
+
+    static let posterCount = Font.system(size: 40, weight: .semibold, design: .rounded)
+    static let posterWord = Font.system(size: 17, weight: .medium)
+    static let posterQuestion = Font.system(size: 21, weight: .semibold)
+    static let posterRow = Font.system(size: 15, weight: .medium)
 }

@@ -116,6 +116,7 @@ public enum CardChange: Sendable, Equatable {
   case merge(idea: UUID, task: UUID, body: String, modifiedAt: Date)
   case spawn(idea: UUID, task: UUID, modifiedAt: Date)
   case folder(UUID)
+  case shelve(id: UUID, started: [UUID: Date])
 }
 
 extension Card {

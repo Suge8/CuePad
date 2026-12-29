@@ -30,18 +30,21 @@ extension CueStore {
     guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw CueStoreError.blankProjectName }
   }
 
-  public func trashProject(_ id: UUID) throws {
+  /// 交回一起停掉的定时，撤销时接着排（`restoreProject`）。
+  @discardableResult
+  public func trashProject(_ id: UUID) throws -> [UUID] {
     guard id != Project.defaultID else { throw CueStoreError.defaultProjectUndeletable }
-    try write {
+    return try write {
       let now = stamp
       try db.run("UPDATE projects SET deletedAt = ?1, modifiedAt = ?1 WHERE id = ?2 AND deletedAt IS NULL", [now, id])
-      try endCueSchedules(onTasksIn: "SELECT id FROM cards WHERE projectID = ?2", id, at: now)
+      return try endCueSchedules(onTasksIn: "SELECT id FROM cards WHERE projectID = ?2", id, at: now)
     }
   }
 
-  public func restoreProject(_ id: UUID) throws {
+  public func restoreProject(_ id: UUID, reviving schedules: [UUID] = []) throws {
     try write {
       try db.run("UPDATE projects SET deletedAt = NULL, modifiedAt = ? WHERE id = ?", [stamp, id])
+      try revive(schedules)
     }
   }
 

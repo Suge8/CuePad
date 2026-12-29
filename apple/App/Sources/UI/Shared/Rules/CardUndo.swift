@@ -43,6 +43,10 @@ extension CueStore {
         return { try await self.uncompleteTask(id, completedAt: time) }
     }
 
+    func returning(_ id: UUID) async throws -> Undo {
+        undoing(try returnToTodo(id))
+    }
+
     func trashing(_ ids: [UUID]) async throws -> Undo {
         undoing(try trashCards(ids, stoppingBusy: true))
     }

@@ -13,18 +13,19 @@ struct BoardWaitCard: View {
     var body: some View {
         link {
             if great {
-                BoardWaitGreat(ask: held.asks[0], since: held.session.waitsSince, project: project)
+                BoardWaitGreat(ask: held.asks[0], since: held.session.waitsSince, project: project, ebbs: workspace.parking?.task == held.item.id)
             } else {
                 BoardWaitFace(held: held, project: project)
                 // 列量完高又照那个高提一次，竖排把它平分给几块：要两行的那句只分到一行、截掉开头，卡底下空出一截
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, BoardCardMetrics.pad).padding(.bottom, BoardCardMetrics.shore)
                 .padding(.horizontal, TaskMetrics.cardPadding)
-                .waves(workspace.shown(held.asks[0].agent), of: held.session.id, radius: Radius.card, depth: BoardCardMetrics.waves)
+                .waves(workspace.shown(held.asks[0].agent), of: held.session.id, radius: Radius.card, depth: BoardCardMetrics.waves, ebbs: workspace.parking?.task == held.item.id)
                 .paper(cornerRadius: Radius.card).contentShape(.rect(cornerRadius: Radius.card))
                 .rowContainer(RoundedRectangle(cornerRadius: Radius.card), padding: TaskMetrics.cardPadding)
             }
         }
+        .sinks(workspace.parking == Parking(task: held.item.id, sinks: true))
         .contextMenu { menu }
         .boardDim(project: held.project)
     }
@@ -62,7 +63,7 @@ struct BoardWaitCard: View {
     }
 
     @ViewBuilder private var menu: some View {
-        CardActions(card: held.item.task, opens: true, session: held.session)
+        CardActions(card: held.item.task, session: held.session)
     }
 
     #if os(macOS)

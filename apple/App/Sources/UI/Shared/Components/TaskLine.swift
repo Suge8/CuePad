@@ -150,7 +150,7 @@ struct TaskLine: View {
             .onTapGesture(perform: open)
             .contextMenu {
                 let session = agents.items[task.id]?.state
-                CardActions(card: task, opens: session != nil, session: session)
+                CardActions(card: task, session: session)
             }
             .padding(.vertical, TaskMetrics.rowGap)
     }

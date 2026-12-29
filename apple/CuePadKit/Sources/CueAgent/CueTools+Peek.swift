@@ -90,7 +90,7 @@ extension CueTools {
         continue
       }
       if let session = leaf.session {
-        head += " · " + Self.sessionHead(session.session, now: now, duty: duty)
+        head += " · " + Self.sessionHead(session.session, of: detail.task.id, now: now, duty: duty)
       } else if let request = leaf.handoffs.last, case .preparing(let reason) = Speech.trip(request, at: .always(at: now)) {
         head += " · \(reason)（原请求仍保留，不要重复开工）"
       } else {
@@ -137,9 +137,9 @@ extension CueTools {
     date.formatted(.verbatim("\(month: .twoDigits)-\(day: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)):\(minute: .twoDigits)", timeZone: .current, calendar: .current))
   }
 
-  static func sessionHead(_ session: SessionState, now: Date, duty: CueDuty) -> String {
+  static func sessionHead(_ session: SessionState, of task: UUID? = nil, now: Date, duty: CueDuty) -> String {
     var head = "\(agentName(session))会话「\(session.title)」\(CueEnvelope.state(session.state)) \(CueEnvelope.duration(now.timeIntervalSince(session.stateSince)))"
-    if let note = CueEnvelope.leftNote(session, now: now, duty: duty) { head += " · " + note }
+    if let note = CueEnvelope.leftNote(session, of: task, now: now, duty: duty) { head += " · " + note }
     if let question = session.question {
       head += " · 提问：\(CueEnvelope.asked(question, 120))" + CueEnvelope.options(question)
     }

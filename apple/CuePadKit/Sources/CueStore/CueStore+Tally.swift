@@ -41,10 +41,14 @@ public struct CueTally: Equatable, Sendable {
     Set(waiting.compactMap(\.task) + replies.compactMap(\.task))
   }
 
-  public init(works: [CueBoardItem], waiting: [Wait], replies: [Reply]) {
+  /// 他先放着的几件，各放到哪一停（`CueStore.laters`）
+  var laters: [UUID: Date]
+
+  public init(works: [CueBoardItem], waiting: [Wait], replies: [Reply], laters: [UUID: Date] = [:]) {
     self.works = works
     self.waiting = waiting
     self.replies = replies
+    self.laters = laters
   }
 
   public static let empty = CueTally(works: [], waiting: [], replies: [])
@@ -57,7 +61,7 @@ extension CueStore {
     let owners = try sessionOwners(replying.map(\.sessionID))
     let board = try cueBoard()
     return CueTally(
-      works: board.inProgress, waiting: waiting, replies: replying.map { CueTally.Reply(session: $0, owner: owners[$0.sessionID]) })
+      works: board.inProgress, waiting: waiting, replies: replying.map { CueTally.Reply(session: $0, owner: owners[$0.sessionID]) }, laters: try laters())
   }
 
   public func cueWaiting() throws -> [CueTally.Wait] {

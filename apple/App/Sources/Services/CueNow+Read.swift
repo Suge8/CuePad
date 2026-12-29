@@ -21,7 +21,7 @@ nonisolated extension CueNow {
         }
         let host = digest.hostName ?? MacAgents.unnamed
         let agentCount = runtime.agentCount
-        let finished = digest.tally.replies.map(\.session.stateSince) + digest.done.compactMap(\.task.completedAt)
+        let finished = runtime.waiting.flatMap(\.replies).map(\.stateSince) + digest.done.compactMap(\.task.completedAt)
         self.init(
             name: digest.name, cue: Self.brain(presence, digest: digest, local: local, at: moment.now),
             tally: runtime.tally, advancing: runtime.advancing, subagents: runtime.subagents, items: items,
@@ -33,12 +33,15 @@ nonisolated extension CueNow {
 
     /// 按会话认，不按件：一件里第二步后来才问的，行上不多一行，也是刚开始等你的事。
     static func newest(_ digest: CueDigest, at moment: Speech.Moment) -> Item? {
-        let started = RuntimeTimeline(digest, at: moment).works.filter { !$0.held && $0.kind == .running }.map { work in
+        let runtime = RuntimeTimeline(digest, at: moment)
+        let started = runtime.works.filter { !$0.held && $0.kind == .running }.map { work in
             var item = work.item
             item.since = work.began ?? item.since
             return item
         }
-        let asked = digest.tally.waiting.map { Item(id: $0.id, kind: .asks, name: title($0.name), since: $0.session.stateSince, subagents: 0) }
+        let asked = runtime.waiting.flatMap { work in
+            work.asking.map { Item(id: "session/\($0.sessionID)", kind: .asks, name: title(work.name), since: $0.stateSince, subagents: 0) }
+        }
         return (asked + started).max { $0.since < $1.since }
     }
 
@@ -67,7 +70,7 @@ nonisolated extension CueNow {
     static func row(_ work: CueTally.WaitingWork) -> Item {
         let session = work.sessions[0]
         return Item(
-            id: "wait/\(work.id.uuidString)", kind: work.asking.isEmpty ? .reply : .asks, name: title(work.name), since: session.waitsSince, subagents: 0,
+            id: Item.id(waiting: work.id), kind: work.asking.isEmpty ? .reply : .asks, name: title(work.name), since: session.waitsSince, subagents: 0,
             stop: stop(of: session))
     }
 

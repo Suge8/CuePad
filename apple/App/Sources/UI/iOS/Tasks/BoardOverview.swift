@@ -33,7 +33,8 @@ struct BoardOverview: View {
                                 if let off = board.unreachable(at: workspace.services.speech) {
                                     DottedLines(off).font(Typography.secondary).foregroundStyle(palette.ink3).padding(.horizontal, Self.margin + Spacing.tight).transition(.opacity)
                                 }
-                                WaitShelf(held: board.held)
+                                if !board.ready.isEmpty { WaitShelf(held: board.ready).transition(.opacity) }
+                                if !board.later.isEmpty { LaterStack(held: board.later).padding(.horizontal, Self.margin + Spacing.tight).zIndex(1).transition(Motion.surface(from: .top)) }
                             }
                         }
                         if !lines.isEmpty { running(lines, shown: shown) }

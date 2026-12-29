@@ -3,13 +3,10 @@ import CueStore
 import SwiftUI
 import WidgetKit
 
-/// 紧凑态左位是 Cue 与一个读数（`CueNow.reading`，等你与工作中的件数同锁屏那张卡、小组件与名牌），右位是一只系统自己走的钟（`CueNow.clock`）。
-/// 岛上持续在动的只有这只钟：循环动画系统不保证播，为了动而重发同一份内容会吃掉推送预算。其余的动是内容更新时系统做的短过渡。
-/// 最小态与窄紧凑位（横屏）只有 28pt 圆：图形加至多 9+ 的读数，不缩字号；完整数在展开态与读屏名称里。
-/// 展开态最高 160pt：头像、读数与钟排在摄像头两侧，下面是 `Details.room` 行；全放在摄像头下面那一块时，头一排就占掉三成高。
-/// 岛的底系统钉死是黑的，状态的实色（`Palette.signal`，同锁屏那张卡）只铺在小块上：紧凑态与最小态等你时
-/// 右位的钟、最小态那颗圆，展开态那颗对勾钮——常驻在状态栏里的平时只上字色，轮到你了才亮成一块。
-/// 锁屏是另一张（`CueLockScreen`）：那块的底归我们，整块按状态上色、一个主角。
+/// 收起时左边是 Cue，右边一颗写着件数的圆（`CountDisc`），颜色就是状态；长按展开与锁屏那张卡是同一份、同一个排法（`Poster`、`PosterBody`）。
+/// 岛上持续在动的只有展开后那几只系统自己走的钟：循环动画系统不保证播，为了动而重发同一份内容会吃掉推送预算。其余的动是内容更新时系统做的短过渡。
+/// 展开态最高 160pt：标题与「稍后」排在摄像头两边，要紧的几行在下面；全放在摄像头下面那一块时，头一排就占掉三成高。
+/// 岛的底系统钉死是黑的，状态的颜色只在那颗圆与 Cue 的环上。锁屏那块的底归我们，整块按状态上色（`CueLockScreen`）。
 /// 调试画面复用这些视图，但不能代替系统画的：宽度、状态栏、展开态 160pt 的上限、锁屏给底染的色只有那里看得出，改了在那里拍（`xc.sh shot ios` 带 `-CuePadLiveActivity YES`）。
 struct CueActivityViews {
     private let now: CueNow
@@ -23,16 +20,27 @@ struct CueActivityViews {
     var lockScreen: some View { CueLockScreen(now: now, stale: stale).withPalette() }
     var compactLeading: some View { CompactLeading(now: now).island() }
     var compactTrailing: some View { CompactTrailing(now: now).island() }
-    var minimal: some View { NarrowCount(now: now).island() }
-    var expandedLeading: some View { Reading(now: now).frame(height: Self.head).padding(.leading, Self.inset).island() }
-    var expandedTrailing: some View { ClockReading(now: now).frame(height: Self.head).padding(.trailing, Self.inset).island() }
+    var minimal: some View { Narrow(now: now).island() }
+    var expandedLeading: some View { Heading(now: now).frame(height: Self.head).padding(.leading, Self.inset).island() }
+    var expandedTrailing: some View { Aside(now: now).frame(height: Self.head).padding(.trailing, Self.inset).island() }
     var expandedBottom: some View { Details(now: now).island() }
-    var expanded: some View { ActivityBody(now: now).island() }
+    var expanded: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Heading(now: now)
+                Spacer(minLength: 0)
+                Aside(now: now)
+            }
+            .frame(height: Self.head)
+            Details(now: now)
+        }
+        .island()
+    }
     var keyline: Color { now.keyTone.color(Palette(dark: true)) }
 
     static let staleOpacity = 0.55
     static let maxType = DynamicTypeSize.xLarge
-    fileprivate static let head: CGFloat = 36
+    private static let head: CGFloat = 36
     fileprivate static let inset: CGFloat = 6
 }
 
@@ -40,60 +48,12 @@ private extension View {
     func island() -> some View { withPalette().environment(\.colorScheme, .dark).dynamicTypeSize(...CueActivityViews.maxType) }
 }
 
-extension CueNow {
-    var clock: Date? {
-        func earliest(_ kinds: Set<Item.Kind>) -> Date? { items.filter { kinds.contains($0.kind) }.map(\.since).min() }
-        if let waiting = earliest([.asks, .reply]) { return waiting }
-        if case .working(_, _, let since) = cue { return since }
-        return earliest([.running, .delegating])
-    }
-}
-
-private struct ActivityCount {
-    let entry: CueNow.Entry
-    init(_ now: CueNow) { entry = now.reading }
-    var waiting: Bool { entry.kind == .waiting }
-    var value: Int { entry.count }
-    func digits(upTo limit: Int? = nil) -> String {
-        if let limit, value > limit { return "\(limit)+" }
-        return value.formatted(.number.grouping(.never))
-    }
-    var line: String { entry.words }
-    var tone: CueNow.Tone { entry.tone }
-    /// 说它数的是什么：同岛上那几行的记号
-    func mark(_ side: CGFloat) -> KindMark {
-        let status: SessionShown.Status = switch (entry.kind, entry.tone) {
-        case (.waiting, .asks): .asking
-        case (.waiting, .failed): .failed(.other)
-        case (.waiting, .quiet): .interrupted
-        case (.waiting, _): .awaitsReply
-        case (.working, _): .working(.thinking)
-        case (.unconfirmed, _): .unknown
-        }
-        return KindMark(status: status, side: side)
-    }
-}
-
-private struct Digits: View {
-    let now: CueNow
-    var limit: Int?
-    @Environment(\.isLuminanceReduced) private var dimmed
-
-    var body: some View {
-        let count = ActivityCount(now)
-        Text(count.digits(upTo: limit)).monospacedDigit()
-            .contentTransition(dimmed ? .identity : Motion.reduced ? .opacity : .numericText())
-            .animation(dimmed ? nil : Motion.nudge ?? Motion.fade, value: count.value)
-    }
-}
-
 /// 系统的时间文字：不靠更新自己逐秒走，过一小时写成时:分:秒；常亮屏变暗时系统自己降到不带秒。
 /// 岛上能一直动的只有它：给图形加循环动画（`symbolEffect` 的 pulse、无限重复）在 iOS 27 模拟器的系统岛上录过，收起与展开都不播。
 struct ActivityElapsed: View {
     let since: Date
-    var alignment = TextAlignment.trailing
 
-    var body: some View { Self.text(since: since).lineLimit(1).multilineTextAlignment(alignment) }
+    var body: some View { Self.text(since: since).lineLimit(1).multilineTextAlignment(.trailing) }
 
     /// 过了一小时只写小时数（"21小时"），是画的那一刻算好的字，不走：放它的位置都按分:秒定宽，系统的计时字不跟着缩，
     /// 时:分:秒被截成"21:5…"，只留小时的计时格式（`maxFieldCount: 1`）同样被截。活动每次更新重画一遍，小时数最多晚到下一次更新。
@@ -104,44 +64,6 @@ struct ActivityElapsed: View {
     }
 }
 
-private struct Clock: View {
-    let now: CueNow
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        if let since = now.clock { ActivityElapsed(since: since).foregroundStyle(ActivityCount(now).tone.color(palette)) }
-    }
-}
-
-/// 大钟前写一个词说这是什么时间（读数直接写字，`apple/App/AGENTS.md`）：等你的那件是"已等"，在干活的是"已忙"。
-/// 词与数在同一段字里（`Text` 插值），语序跟着语言走、两个字号同一条基线。紧凑态的小钟放不下词，不写
-struct ElapsedReading: View {
-    let since: Date
-    let waiting: Bool
-    let word: Font
-    let number: Font
-    let tint: Color
-
-    var body: some View {
-        let time = ActivityElapsed.text(since: since).font(number).foregroundStyle(tint)
-        (waiting ? Text("已等 \(time)") : Text("已工作 \(time)")).font(word).lineLimit(1)
-    }
-}
-
-/// 展开态右上那只大钟：前面带"已等""已忙"
-private struct ClockReading: View {
-    let now: CueNow
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        if let since = now.clock {
-            let count = ActivityCount(now), tint = count.tone.color(palette)
-            ElapsedReading(since: since, waiting: count.waiting, word: IslandType.clockWord, number: IslandType.clock, tint: tint)
-                .foregroundStyle(palette.ink2).minimumScaleFactor(0.7)
-        }
-    }
-}
-
 private extension EnvironmentValues {
     /// iOS 26 没有窄的紧凑位（系统给限宽的岛是 iOS 27 起：横屏、两个以上的实时活动），紧凑位总是整宽。
     var islandLimitedInWidth: Bool {
@@ -149,180 +71,87 @@ private extension EnvironmentValues {
     }
 }
 
-/// 系统的窄紧凑位与最小态最多容纳 28pt 圆：主读数放在左位，右位让系统收掉。
 private struct CompactLeading: View {
     let now: CueNow
-    @Environment(\.palette) private var palette
     @Environment(\.islandLimitedInWidth) private var narrow
 
     var body: some View {
+        let poster = Poster(now)
         if narrow {
-            NarrowCount(now: now)
+            Narrow(now: now)
         } else {
-            let count = ActivityCount(now)
-            HStack(spacing: 4) {
-                CueNowFace(now: now, size: 28, rim: .black, disc: false)
-                HStack(spacing: 3) {
-                    // 一位数时前面带说它数的是什么的图形；两位数起系统给的这一侧排不下，只写数
-                    if count.value < 10 { count.mark(IslandType.marker) }
-                    Digits(now: now, limit: 99).font(IslandType.count)
-                }
-                .foregroundStyle(count.tone.color(palette))
-            }
-            .accessibilityElement(children: .ignore).accessibilityLabel(count.line)
+            CueNowFace(now: now, size: IslandType.face, rim: .black, disc: false)
+                .accessibilityElement(children: .ignore).accessibilityLabel(poster.spoken)
         }
     }
 }
 
 private struct CompactTrailing: View {
     let now: CueNow
-    @Environment(\.palette) private var palette
     @Environment(\.islandLimitedInWidth) private var narrow
 
     var body: some View {
-        if narrow {
-            EmptyView()
-        } else if let since = now.clock, ActivityCount(now).waiting {
-            let signal = palette.signal(ActivityCount(now).tone)
-            ActivityElapsed(since: since, alignment: .center).font(IslandType.chipClock).minimumScaleFactor(0.7)
-                .foregroundStyle(signal.ink).frame(width: IslandType.chipClockWidth)
-                .padding(.horizontal, 6).frame(height: 24).background(signal.fill, in: .capsule)
-        } else if now.clock != nil {
-            Clock(now: now).font(IslandType.count).minimumScaleFactor(0.7).frame(width: IslandType.clockWidth, alignment: .trailing)
-        } else {
-            let count = ActivityCount(now)
-            count.mark(IslandType.marker).foregroundStyle(count.tone.color(palette))
-        }
+        let poster = Poster(now)
+        if !narrow, poster.isMarked { CountDisc(poster: poster, side: IslandType.disc) }
     }
 }
 
-private struct NarrowCount: View {
+/// 系统的窄紧凑位（横屏）与最小态（同时有两个实时活动）最多容纳 28pt 圆：只剩那一颗，没有数可写时是 Cue。
+private struct Narrow: View {
+    let now: CueNow
+
+    var body: some View {
+        let poster = Poster(now)
+        Group {
+            if poster.isMarked { CountDisc(poster: poster, side: IslandType.narrow) } else { CueNowFace(now: now, size: IslandType.face, rim: .black, disc: false) }
+        }
+        .accessibilityElement(children: .ignore).accessibilityLabel(poster.spoken)
+    }
+}
+
+private struct Heading: View {
     let now: CueNow
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let count = ActivityCount(now)
-        let signal = palette.signal(count.tone)
-        VStack(spacing: 0) {
-            count.mark(IslandType.narrowMarker)
-            Digits(now: now, limit: 9).font(IslandType.count).frame(height: IslandType.narrowNumberHeight)
+        let poster = Poster(now)
+        HStack(spacing: 8) {
+            if poster.isMarked { CountDisc(poster: poster, side: IslandType.disc) }
+            Text(verbatim: poster.word).font(IslandType.word).foregroundStyle(palette.ink).lineLimit(1)
         }
-        .frame(width: IslandType.narrowSide, height: IslandType.narrowSide)
-        .foregroundStyle(count.waiting ? signal.ink : count.tone.color(palette))
-        .background(count.waiting ? signal.fill : .clear, in: .circle)
-        .accessibilityElement(children: .ignore).accessibilityLabel(count.line)
+        .fixedSize()
+        .accessibilityElement(children: .ignore).accessibilityLabel(poster.spoken)
     }
 }
 
-private struct Reading: View {
+/// 摄像头右边：不想回正写着的那一件，当场放下
+private struct Aside: View {
     let now: CueNow
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let count = ActivityCount(now)
-        HStack(spacing: 6) {
-            count.mark(IslandType.readingMark)
-            Digits(now: now).font(IslandType.reading)
-        }
-        .foregroundStyle(count.tone.color(palette))
-        .accessibilityElement(children: .ignore).accessibilityLabel(count.line)
+        if let task = Poster(now).lead?.task { LaterButton(task: task, ink: palette.ink, wash: palette.track) }
     }
 }
 
-/// 头一排下面：左边按行算，一件等你占两行（问题与缘由）或占满（问题与对勾钮），其余一行一件；右边站着全身的 Cue。
+/// 标题下面：左边是要紧的几行（`PosterBody`），右边站着全身的 Cue，比这一块高一截。
 /// 它整只站在里面，不像锁屏那张卡探出边去：系统把内容裁在离岛边十几点以内（`contentMargins` 设 0 也一样），探出去是齐刷刷一刀。
-/// 岛的底是黑的，状态只上在字、图形与那颗钮上。
-/// 有等你的只排等你的与在跑的，不写 Cue 此刻那一步：要你管的时候它在读哪个文件是噪音。歇着的不排。额度不属于岛的任务。
 /// 否决过：下面整块铺状态的实色——黑岛里再套一块圆角色块，像盒子装盒子，真机上三行就被岛的下缘截断。
 private struct Details: View {
     let now: CueNow
     @Environment(\.palette) private var palette
 
-    static let room = 3
-    /// 这一块的高，也是 Cue 的身高：头一排与系统上下的留白之外，160pt 里只剩这么多，再高下缘被系统裁掉。
+    /// 头一排与系统上下的留白之外，160pt 里只剩这么多，再高下缘被系统裁掉。
     private static let height: CGFloat = 84
-    private static let beside: CGFloat = 104
-
-    private var step: String? {
-        guard now.first == nil else { return nil }
-        return switch now.cue {
-        case .working(let woke, let doing, _): doing ?? woke ?? CueNow.thinking
-        case .hearing: String(localized: "消息发送中")
-        case .away(let reason, _): reason
-        case .idle: nil
-        }
-    }
-
-    private var rows: ArraySlice<CueNow.Item> {
-        var items = now.items.filter { $0.kind != .resting }
-        if now.first != nil, let shown = items.firstIndex(where: { $0.kind == .asks }) { items.remove(at: shown) }
-        return items.prefix(Self.room - (now.first == nil ? 0 : 2) - (step == nil ? 0 : 1))
-    }
+    private static let figure: CGFloat = 108
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            if let first = now.first { FirstWait(wait: first).id(first).transition(.blurReplace) }
-            if let step {
-                Text(step).font(IslandType.row).foregroundStyle(palette.ink2).lineLimit(1)
-                    .contentTransition(.opacity)
+        PosterBody(poster: Poster(now), style: PosterBody.Style(row: IslandType.row, line: IslandType.question, rowHeight: 25, ink: palette.ink, soft: palette.ink2))
+            .frame(height: Self.height, alignment: .topLeading)
+            .padding(.leading, CueActivityViews.inset).padding(.trailing, Self.figure + 8)
+            .overlay(alignment: .bottomTrailing) {
+                CueLineFace(now.beat).frame(width: Self.figure, height: Self.figure).padding(.trailing, CueActivityViews.inset - 2).offset(y: 4)
             }
-            ForEach(rows) { item in
-                HStack(spacing: 8) {
-                    Text(item.name).font(IslandType.row).foregroundStyle(palette.ink).lineLimit(1)
-                    Spacer(minLength: 0)
-                    HStack(spacing: 4) {
-                        KindMark(status: item.status, side: IslandType.rowMark)
-                        if item.tone == .moving {
-                            ActivityElapsed(since: item.since).minimumScaleFactor(0.8).frame(width: IslandType.rowClockWidth, alignment: .trailing)
-                        } else if let label = item.label {
-                            Text(label)
-                        }
-                    }
-                    .font(IslandType.rowTail).foregroundStyle(item.tone.color(palette)).fixedSize()
-                }
-                .accessibilityElement(children: .ignore).accessibilityLabel(Dotted(item.name, item.label).spoken)
-                .transition(.blurReplace)
-            }
-        }
-        .padding(.leading, CueActivityViews.inset).padding(.trailing, Self.beside)
-        .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .topLeading)
-        .overlay(alignment: .bottomTrailing) {
-            CueLineFace(now.beat).frame(width: Self.height, height: Self.height)
-                .padding(.trailing, CueActivityViews.inset)
-        }
-    }
-}
-
-private struct ActivityBody: View {
-    let now: CueNow
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                Reading(now: now)
-                Spacer(minLength: 0)
-                ClockReading(now: now)
-            }
-            Details(now: now)
-        }
-    }
-}
-
-private struct FirstWait: View {
-    let wait: CueNow.Wait
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Link(destination: wait.open) {
-                VStack(alignment: .leading, spacing: 2) {
-                    // 系统的岛按一行的高来量这一块：不钉住竖向的高，两行的问题被截成一行
-                    Text(wait.title).font(IslandType.question).foregroundStyle(palette.ink).lineLimit(wait.detail == nil ? 2 : 1)
-                        .fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
-                    if let detail = wait.detail { Text(detail).font(IslandType.row).foregroundStyle(palette.ink2).lineLimit(1) }
-                }
-            }
-        }
     }
 }
 #endif

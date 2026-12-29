@@ -132,10 +132,9 @@ private struct CueView: View {
             WidgetBubble(poster: poster, lines: 2, about: true)
             ForEach(poster.rows.prefix(2)) { item in
                 HStack(spacing: 6) {
-                    KindMark(status: item.status, side: 12).foregroundStyle(item.tone.color(palette))
                     Text(item.name).font(.footnote).lineLimit(1)
                     Spacer(minLength: 4)
-                    if let label = item.label { Text(label).font(.caption2).foregroundStyle(palette.ink2).fixedSize() }
+                    if let label = item.label { Text(label).font(.caption2.weight(.semibold)).foregroundStyle(item.tone.color(palette)).fixedSize() }
                 }
                 .padding(.horizontal, 10).frame(height: 26)
                 .background(palette.paper, in: .capsule)
@@ -157,17 +156,11 @@ private struct WidgetBubble: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if let eyebrow = poster.eyebrow {
-                HStack(spacing: 4) {
-                    KindMark(status: eyebrow.status, side: 12)
-                    Text(eyebrow.label)
-                }
-                .font(.caption2.weight(.semibold)).foregroundStyle(poster.tone.color(palette))
-            }
-            let said = poster.said
-            Text(unwidowed: said.line).font(.subheadline.weight(.semibold)).foregroundStyle(palette.ink)
+            let title = Text(verbatim: [poster.count?.formatted(), poster.word].compactMap(\.self).joined(separator: " "))
+            if poster.lead != nil { title.font(.caption2.weight(.semibold)).foregroundStyle(poster.tone.color(palette)) }
+            (poster.lead.map { Text(unwidowed: $0.line) } ?? title).font(.subheadline.weight(.semibold)).foregroundStyle(palette.ink)
                 .lineLimit(lines).fixedSize(horizontal: false, vertical: true)
-            if about, let about = said.about { Text(verbatim: about).font(.caption2).foregroundStyle(palette.ink2).lineLimit(1) }
+            if about, let about = poster.lead?.about ?? poster.step { Text(verbatim: about).font(.caption2).foregroundStyle(palette.ink2).lineLimit(1) }
         }
         .padding(.horizontal, 11).padding(.vertical, 8)
         .background(palette.paper, in: UnevenRoundedRectangle(topLeadingRadius: Radius.card, bottomLeadingRadius: Radius.chip, bottomTrailingRadius: Radius.card, topTrailingRadius: Radius.card))

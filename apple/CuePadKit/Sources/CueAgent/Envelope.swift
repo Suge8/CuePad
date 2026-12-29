@@ -184,11 +184,11 @@ public enum CueEnvelope {
     if let progress = item.progress { parts.append("子任务 \(progress.done)/\(progress.total)") }
     guard item.leaves.count > 1 else {
       let leaf = item.leaves[0]
-      return (parts + leafParts(leaf, named: name.step, now: now, duty: duty)).joined(separator: " · ")
+      return (parts + leafParts(leaf, of: item.task.id, named: name.step, now: now, duty: duty)).joined(separator: " · ")
     }
     parts.append("同时在做 \(item.leaves.count) 步：")
     return ([parts.joined(separator: " · ")] + item.leaves.map { leaf in
-      "  - " + leafParts(leaf, named: "\(TaskName(task: item.task, step: leaf.leaf, session: leaf.session?.title).label)（\(leaf.leaf.id.shortID)）", now: now, duty: duty).joined(separator: " · ")
+      "  - " + leafParts(leaf, of: item.task.id, named: "\(TaskName(task: item.task, step: leaf.leaf, session: leaf.session?.title).label)（\(leaf.leaf.id.shortID)）", now: now, duty: duty).joined(separator: " · ")
     }).joined(separator: "\n")
   }
 
@@ -201,11 +201,12 @@ public enum CueEnvelope {
   }
 
   /// 停在他手里、还没轮到 Cue 的写明白，它才不去推；在等 Cue 回话的、等别的会话的每次都写，它才不会忘。
-  static func leftNote(_ session: SessionState, now: Date, duty: CueDuty) -> String? {
+  static func leftNote(_ session: SessionState, of task: UUID? = nil, now: Date, duty: CueDuty) -> String? {
     if duty.stoppedByYou(session) { return "他叫停的，等他回" }
     if duty.wait(of: session) == .cue { return "问了你，在等你回话" }
     var notes: [String] = []
     if session.waitsForYou(duty), !duty.owes(session, at: now) { notes.append(session.state == .known(.waitingForUser) ? "在问他" : "新回复") }
+    if let until = task.flatMap({ duty.laters[$0] }), session.waitsSince <= until { notes.append("他看过，先放着，不用提醒") }
     if let wait = duty.waiting(session) { notes.append("你让它等会话（\(wait.on.prefix(8))）") }
     return notes.isEmpty ? nil : notes.joined(separator: " · ")
   }
@@ -220,11 +221,11 @@ public enum CueEnvelope {
 
   static func sessionName(_ session: SessionState) -> String { "会话「\(session.title)」（\(session.shortID)）" }
 
-  private static func leafParts(_ leaf: CueBoardLeaf, named name: String?, now: Date, duty: CueDuty) -> [String] {
+  private static func leafParts(_ leaf: CueBoardLeaf, of task: UUID, named name: String?, now: Date, duty: CueDuty) -> [String] {
     let state = leaf.session.map { state($0.state) } ?? (leaf.launching ? "正在开会话" : leaf.sending ? "发送中" : "没开工")
     var parts = ["\(name.map { "\($0) › " } ?? "")\(state) \(duration(now.timeIntervalSince(leaf.since)))"]
     if let session = leaf.session { parts.append(tierNote(duty.tier(of: session))) }
-    if let session = leaf.session, let note = leftNote(session, now: now, duty: duty) { parts.append(note) }
+    if let session = leaf.session, let note = leftNote(session, of: task, now: now, duty: duty) { parts.append(note) }
     if let session = leaf.session, let recent = recent(session) { parts.append("近况：\(clip(recent, 80))") }
     return parts
   }

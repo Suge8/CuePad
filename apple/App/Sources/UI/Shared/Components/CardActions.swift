@@ -3,17 +3,17 @@ import SwiftUI
 
 struct CardActions: View {
     let card: Card
-    var more = false
-    var selectable = false
-    var opens = false
+    var adding: CardMenu.Item?
     var session: SessionState?
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
-        let sections = CardMenu.sections(for: card, more: more, selectable: selectable, opens: opens)
-        ForEach(sections.indices, id: \.self) { index in
-            if index > 0 { Divider() }
-            ForEach(sections[index], id: \.self, content: item)
+        let sections = CardMenu.sections(for: card, at: workspace.place(of: card), adding: adding)
+        Group {
+            if let session { Section { OpenSessionBeside(session: session); HandoffButton(session: session) } }
+            ForEach(sections.indices, id: \.self) { index in
+                Section { ForEach(sections[index], id: \.self, content: item) }
+            }
         }
         .menuIcons()
     }
@@ -21,9 +21,6 @@ struct CardActions: View {
     @ViewBuilder private func item(_ item: CardMenu.Item) -> some View {
         switch item {
         case .move: moveMenu
-        case .open:
-            Button(item.menuTitle, icon: item.icon) { workspace.openTask(card) }
-            if let session { OpenSessionBeside(session: session); HandoffButton(session: session) }
         default:
             if let run = item.run(on: card, in: workspace) {
                 Button(item.menuTitle, icon: item.icon, role: item.tone == .destructive ? .destructive : nil, action: run)
@@ -106,7 +103,9 @@ extension CardMenu.Item {
         case .indent: "缩进"
         case .outdent: "反缩进"
         case .more: "更多"
-        case .open: "打开任务"
+        case .later: "稍后"
+        case .ready: "移回等你"
+        case .toTodo: "移回待办"
         }
     }
 
@@ -126,7 +125,9 @@ extension CardMenu.Item {
         case .indent: LocalizedStringResource("缩进", table: "Menu")
         case .outdent: LocalizedStringResource("反缩进", table: "Menu")
         case .more: LocalizedStringResource("更多", table: "Menu")
-        case .open: LocalizedStringResource("打开任务", table: "Menu")
+        case .later: LocalizedStringResource("稍后", table: "Menu")
+        case .ready: LocalizedStringResource("移回等你", table: "Menu")
+        case .toTodo: LocalizedStringResource("移回待办", table: "Menu")
         }
     }
 
@@ -146,7 +147,9 @@ extension CardMenu.Item {
         case .indent: .indent
         case .outdent: .outdent
         case .more: .more
-        case .open: .task
+        case .later: .recent
+        case .ready: .waiting
+        case .toTodo: .task
         }
     }
 
@@ -172,7 +175,9 @@ extension CardMenu.Item {
             let pinned = self == .pin
             return { workspace.setPinned(id, pinned) }
         case .copy: return { workspace.copy(card.handout) }
-        case .open: return { workspace.openTask(card) }
+        case .later: return { workspace.setLater(id, true) }
+        case .ready: return { workspace.setLater(id, false) }
+        case .toTodo: return { workspace.attempt { try await workspace.returnToTodo(id) } }
         case .trash: return { workspace.attempt { try await workspace.trash(id) } }
         case .select:
             #if os(macOS)
@@ -185,8 +190,7 @@ extension CardMenu.Item {
         case .more:
             #if os(iOS)
             return {
-                let opens = workspace.agentLinks.items[card.id] != nil
-                workspace.moreCard = CardMoreRequest(card: card, opens: opens, source: workspace.press.source)
+                workspace.moreCard = CardMoreRequest(card: card, source: workspace.press.source)
             }
             #else
             return nil
