@@ -74,13 +74,15 @@ private struct PanelHostModifier: ViewModifier {
     @State private var modals = ModalHost()
 
     func body(content: Content) -> some View {
-        let covered = modals.modal != nil
         content
+            .overlay { ModalScrim(host: modals) }
+            // 气泡从开着的面板里点出来、常伸到面板外面：盖在「点外面就收」的上面，伸出去的那截也是它自己的。
             // 没有气泡时也藏：空着的一层报「不藏」，旁白会把它当成铺满整页的一个元素，底下的全聚焦不到
-            .overlay { BubbleLayer(shown: host.shown).readerHidden(covered || host.shown == nil) }
+            .overlay { BubbleLayer(shown: host.shown).readerHidden(host.shown == nil) }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in Task { await host.resized() } }
-            .modifier(ModalLayers(host: modals))
+            .environment(modals)
             .environment(host)
+            .debugExposesModals(modals)
     }
 }
 
