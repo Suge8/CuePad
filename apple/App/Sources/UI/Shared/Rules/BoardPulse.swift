@@ -20,7 +20,7 @@ nonisolated struct BoardPulse: Equatable {
 
     /// 上下文快满、又没有更要紧的状态要写
     @MainActor var fullContext: ContextMeter? {
-        speaks ? nil : session?.context.flatMap(ContextMeter.init).flatMap { $0.level == .critical ? $0 : nil }
+        speaks ? nil : session?.notableContext.flatMap { $0.level == .critical ? $0 : nil }
     }
 
     @MainActor var word: SessionShown? { shown.flatMap { $0.speaksOnTask ? $0 : nil } }

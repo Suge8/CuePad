@@ -106,3 +106,11 @@ nonisolated struct ContextMeter: Equatable {
 
     var summary: Dotted { Dotted(String(localized: "已用 \(used)%"), String(localized: "剩 \(100 - used)%")) }
 }
+
+nonisolated extension SessionState {
+    /// 值得在列表与看板上提一句的读数：宽裕的不提；休眠的不提，库里留着的是它睡前的数，醒来才用得上。
+    var notableContext: ContextMeter? {
+        guard state != .known(.ended), let meter = context.flatMap(ContextMeter.init), meter.level != .roomy else { return nil }
+        return meter
+    }
+}

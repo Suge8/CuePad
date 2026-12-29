@@ -36,7 +36,7 @@ nonisolated struct RowFacts: Equatable {
             else { nil }
         guard session.state != .known(.ended) else { return }
         subagents = SubagentSummary(session.runtimeSubagents)
-        context = session.context.flatMap(ContextMeter.init).flatMap { $0.level == .roomy ? nil : $0 }
+        context = session.notableContext
     }
 }
 

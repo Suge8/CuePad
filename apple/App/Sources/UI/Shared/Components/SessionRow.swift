@@ -232,7 +232,7 @@ struct ContextFact: View {
     var body: some View {
         HStack(spacing: Spacing.hair) {
             ContextArc(meter: meter, side: (font ?? .body).resolve(in: fonts).pointSize)
-            Text(verbatim: meter.percent).foregroundStyle(meter.level == .critical ? palette.failure : palette.ink).emphasis(.bold).counting(meter.used)
+            Text(verbatim: meter.percent).foregroundStyle(meter.level.ink(palette)).emphasis(.bold).counting(meter.used)
         }
         .help(meter.help.visible)
         .accessibilityElement(children: .ignore)
