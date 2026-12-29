@@ -164,10 +164,10 @@ struct Loopback {
       _ = await from.coordinator.sent(await cloud.uploadFile(record) { _ in })
       await from.coordinator.fileDone(name)
       try await to.coordinator.pulled([record.withoutFile], [])
-      let fetcher = FileFetcher(cloud: cloud, coordinator: to.coordinator, board: TransferBoard())
-      await fetcher.start()
+      let fetcher = FileFetcher(coordinator: to.coordinator, board: TransferBoard())
+      await fetcher.start(cloud)
       _ = try await fetcher.fetch(key)
-      await fetcher.stop()
+      await fetcher.stop(final: true)
     }
   }
 }

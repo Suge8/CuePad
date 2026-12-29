@@ -20,7 +20,7 @@ struct InspirationImage: View {
                 Sharpening(thumb: thumb?.image, sharp: sharp, aspect: aspect, mode: .fit)
                     .overlay(alignment: .bottomLeading) { MediaMark(key: key, kind: .image).padding(Spacing.item) }
             } else {
-                Label(FileStatus.line(name: key, file: nil, transfer: services.syncing.fileTransfers[key]).detail, icon: .attachment)
+                Label(FileStatus.line(name: key, file: nil, key: key, services.syncing).detail, icon: .attachment)
             }
         }
         .buttonStyle(PressStyle(.card))
@@ -37,11 +37,10 @@ struct InspirationFile: View {
     @State private var original: URL?
 
     var body: some View {
-        let transfer = services.syncing.fileTransfers[file.key]
         Button { workspace.openAttachment(file, group: file.key, with: openPreview) } label: {
             VStack(alignment: .leading, spacing: Spacing.tight) {
                 Label(file.name, icon: .attachment)
-                if transfer != nil { Text(FileStatus.line(name: "", file: nil, transfer: transfer).detail).font(Typography.caption) }
+                if services.syncing.fileTransfers[file.key] != nil { Text(FileStatus.line(name: "", file: nil, key: file.key, services.syncing).detail).font(Typography.caption) }
             }
         }
         .buttonStyle(PressStyle())

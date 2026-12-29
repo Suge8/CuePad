@@ -101,7 +101,7 @@ private struct PreviewWaiting: View {
                 } else {
                     mark
                 }
-                if let line = Self.line(transfer) {
+                if let line = line(transfer) {
                     Text(verbatim: line).font(Typography.secondary).multilineTextAlignment(.center)
                         .foregroundStyle(thumb == nil ? palette.ink2 : palette.onMedia)
                         .padding(.horizontal, Spacing.group).padding(.vertical, Spacing.item)
@@ -118,11 +118,12 @@ private struct PreviewWaiting: View {
 
     private var mark: some View { MediaMark(key: preview.key, kind: preview.kind, size: .page) }
 
-    private static func line(_ transfer: FileTransfer?) -> String? {
-        switch transfer {
-        case .offline: String(localized: "离线，联网后自动下载")
-        case .failed(let failure): failure.localizedDescription
-        case .uploading, .downloading, nil: nil
+    private func line(_ transfer: FileTransfer?) -> String? {
+        switch (transfer, services.syncing.fileWait) {
+        case (.waiting, .offline): String(localized: "离线，联网后自动下载")
+        case (.waiting, .notSyncing): NotSyncing().localizedDescription
+        case (.failed(let failure), _): failure.localizedDescription
+        case (.waiting, .turn), (.uploading, _), (.downloading, _), (nil, _): nil
         }
     }
 }

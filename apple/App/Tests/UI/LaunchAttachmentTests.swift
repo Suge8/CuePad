@@ -66,7 +66,7 @@ struct LaunchAttachmentTests {
             $0 = { _ in
                 fetches.withLock { $0 += 1 }
                 try await Task.sleep(for: .seconds(3600))
-                throw FileFetchFailure.notSyncing
+                throw NotSyncing()
             }
         }
         try await mac.services.executor.start()

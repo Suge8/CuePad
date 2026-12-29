@@ -43,7 +43,6 @@ extension CloudSync {
     let puller: ZonePuller
     let sender: RecordSender
     let fileSender: FileSender
-    let fileFetcher: FileFetcher
   }
 
   enum Account: Sendable {

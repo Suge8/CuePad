@@ -265,7 +265,7 @@ private struct LookLoader: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        let covered = services.thumbs[preview.key].map { Thumb.covers(box.longestSide(of: $0.size)) } == true
+        let covered = services.thumbs[preview.key] != nil && CGFloat(box.height) / scale <= Thumb.enough
         content
             .original(of: preview.key, covered ? nil : .visible, into: $file)
             .task(id: Request(file: file, box: box)) {

@@ -50,7 +50,7 @@ extension SyncBench {
             switch transfer {
             case .uploading(let fraction): ("up", fraction)
             case .downloading(let fraction): ("down", fraction)
-            case .offline, .failed: nil
+            case .waiting, .failed: nil
             }
         }
 

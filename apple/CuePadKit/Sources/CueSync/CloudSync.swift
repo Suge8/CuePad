@@ -27,7 +27,8 @@ public actor CloudSync {
     case stopped
   }
   var phase = Phase.idle
-  let transfers = TransferBoard()
+  private let transfers = TransferBoard()
+  let fileFetcher: FileFetcher
   private var stopping: Task<Void, Never>?
   private var startWaiters: [Promise<Bool>] = []
   let accountChecks = Broadcast<Void>(bufferingPolicy: .bufferingNewest(1))
@@ -50,6 +51,7 @@ public actor CloudSync {
     connect: @escaping @Sendable () -> any SyncCloud
   ) {
     coordinator = SyncCoordinator(store: store, zoneID: Self.zoneID)
+    fileFetcher = FileFetcher(coordinator: coordinator, board: transfers)
     self.accountChanges = accountChanges
     self.foreground = foreground
     self.connect = connect
@@ -61,22 +63,10 @@ public actor CloudSync {
 
   public nonisolated var fileTransfers: AsyncStream<[String: FileTransfer]> { transfers.stream }
 
-  /// 等得起的（`waits`）连上之前也等着，等着时说得出在等什么（`fileTransfers`）；没在同步（没登录、停着）就抛 `notSyncing` 并记着，
-  /// 再连上时划掉（`TransferBoard.resumed`），要的人看到了再要一次。
+  /// 等不起的（`waits` 为 false）先等连上这一次，连不上当场抛；等得起的都在 `FileFetcher` 里等。
   public func fetchFile(_ key: String, _ urgency: FileUrgency, waits: Bool) async throws -> URL {
-    let checks = accountChecks.stream()
-    while await started() {
-      if await connectNow(), let fileFetcher = parts?.fileFetcher {
-        do { return try await fileFetcher.fetch(key, urgency, waits: waits) } catch FileFetchFailure.notSyncing { break }
-      }
-      guard waits, await !coordinator.halted else { break }
-      transfers.set(key, await coordinator.unreachable ? .offline : .downloading(0))
-      for await _ in checks { break }
-      if Task.isCancelled { transfers.clear(key) }
-    }
-    try Task.checkCancellation()
-    transfers.set(key, .failed(.notSyncing))
-    throw FileFetchFailure.notSyncing
+    if !waits, await started() { await connectNow() }
+    return try await fileFetcher.fetch(key, urgency, waits: waits)
   }
 
   public nonisolated func retryFile(_ key: String) { if transfers.failure(key) != nil { transfers.clear(key) } }
@@ -121,8 +111,7 @@ public actor CloudSync {
     return Parts(
       puller: ZonePuller(source: cloud, coordinator: coordinator, generation: generation),
       sender: sender,
-      fileSender: FileSender(cloud: cloud, coordinator: coordinator, board: transfers, generation: generation) { await sender.ready() },
-      fileFetcher: FileFetcher(cloud: cloud, coordinator: coordinator, board: transfers, generation: generation)
+      fileSender: FileSender(cloud: cloud, coordinator: coordinator, board: transfers, generation: generation) { await sender.ready() }
     )
   }
 
@@ -206,19 +195,21 @@ public actor CloudSync {
     answerStartWaiters(false)
     accountChecks.yield(())
     let previous = stopping
-    let teardown = Task {
+    let final = if case .stopped = next { true } else { false }
+    let teardown = Task { [fileFetcher] in
       await previous?.value
-      guard let run else { return }
-      let checking = run.checking
-      checking?.cancel()
-      run.tasks.forEach { $0.cancel() }
-      for task in run.tasks { await task.value }
-      _ = await checking?.value
-      guard case .connected(let parts) = run.link else { return }
+      if let run {
+        let checking = run.checking
+        checking?.cancel()
+        run.tasks.forEach { $0.cancel() }
+        for task in run.tasks { await task.value }
+        _ = await checking?.value
+      }
+      await fileFetcher.stop(final: final)
+      guard case .connected(let parts)? = run?.link else { return }
       await parts.puller.stop()
       await parts.sender.stop()
       await parts.fileSender.stop()
-      await parts.fileFetcher.stop()
     }
     stopping = teardown
     await teardown.value

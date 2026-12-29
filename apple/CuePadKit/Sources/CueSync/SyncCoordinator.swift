@@ -118,9 +118,6 @@ actor SyncCoordinator {
 
   var stopped: Bool { needsDecision != nil || status == .outdated }
 
-  /// 等着也不会自己好：没登录，或停下等他决定、等更新。
-  var halted: Bool { stopped || signedOut }
-
   var alertSubscription: AlertSubscriptionStatus { facts.alerts }
   func setAlerts(_ alerts: AlertSubscriptionStatus) { facts.alerts = alerts }
 

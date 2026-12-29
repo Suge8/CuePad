@@ -23,7 +23,7 @@ typealias FileFetching = @Sendable (String) async throws -> URL
 
 nonisolated extension Optional where Wrapped == any SyncControlling {
     func fetchFile(_ key: String, _ urgency: FileUrgency = .needed, waits: Bool = true) async throws -> URL {
-        guard let self else { throw FileFetchFailure.notSyncing }
+        guard let self else { throw NotSyncing() }
         return try await self.fetchFile(key, urgency, waits: waits)
     }
 }

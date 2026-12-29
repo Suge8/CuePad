@@ -21,8 +21,8 @@ public struct Thumb: Equatable, Sendable {
 
   public var size: CGSize { CGSize(width: width, height: height) }
 
-  /// 放大不到一半看不出糊。
-  public static func covers(_ longestSide: Int) -> Bool { longestSide <= side * 3 / 2 }
+  /// 这么高（点）以内的格子里，图上的字本来就小得读不了，画小图就够，不取原件；再大的格子上，小图的字看得出糊。
+  public static let enough: CGFloat = 64
 
   public static func suits(_ key: String) -> Bool { [.image, .video].contains(PreviewKind(fileName: key)) }
 
@@ -85,31 +85,22 @@ extension CueStore {
 
   public func latestThumb() throws -> String? { try newest(.thumbs) }
 
-  func registerThumb(of key: String) throws {
-    if let hash = AttachmentKey.parts(key)?.hash, let thumb = files.run.thumb(hash) { try insertThumb(thumb) }
-  }
-
-  /// 这台登记的图与视频都有小图：之前登记的、存的时候没做成的补上，新的在前，一批一个事务。文件不在本机的由有它的那台补。
+  /// 这台登记的图与视频都有小图：没有的补上，新的在前。每写一批就照最新的再看一遍，补旧的时候新来的不用等。文件不在本机的由有它的那台补。
   public nonisolated func fillThumbs() async throws {
-    var tried: Set<String> = []
+    var hopeless: Set<String> = []
     for try await missing in observe({ try $0.withoutThumb() }) {
-      let keys = missing.filter { tried.insert($0).inserted }
-      for start in stride(from: 0, to: keys.count, by: Self.thumbBatch) {
-        var made: [Thumb] = []
-        for key in keys[start..<min(start + Self.thumbBatch, keys.count)] {
-          try Task.checkCancellation()
-          if let thumb = await files.makeThumb(of: key) { made.append(thumb) }
-        }
-        if !made.isEmpty { try await insertThumbs(made) }
+      var made: [Thumb] = []
+      for key in missing where made.count < 20 && !hopeless.contains(key) {
+        try Task.checkCancellation()
+        if let thumb = await files.makeThumb(of: key) { made.append(thumb) } else { hopeless.insert(key) }
       }
+      if !made.isEmpty { try await insertThumbs(made) }
     }
   }
 
-  private static var thumbBatch: Int { 50 }
-
   private func insertThumbs(_ thumbs: [Thumb]) throws { try write { try thumbs.forEach(insertThumb) } }
 
-  private func insertThumb(_ thumb: Thumb) throws {
+  func insertThumb(_ thumb: Thumb) throws {
     var thumb = thumb
     thumb.modifiedAt = stamp
     try insert(thumb, ignoringExisting: true)
