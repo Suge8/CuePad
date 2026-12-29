@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 import type { ExtensionUIContext, ExtensionUIDialogOptions } from "@earendil-works/pi-coding-agent";
 import { heardReply } from "./account.ts";
+import { briefAtStart, briefMidRun } from "./brief.ts";
 import { clip, messageText, modelInfo, preview, type Question } from "./info.ts";
 import { supportsFast } from "./fast.ts";
 import { omitFromContext, landed, settleRetry, stripFromRequest } from "./retry.ts";
@@ -22,13 +23,14 @@ export function follow(session: Session): (() => void)[] {
 			refreshContext();
 		}),
 		pi.on("thinking_level_select", () => session.updateInfo({ thinking: ctx.model ? pi.getThinkingLevel() : null })),
-		pi.on("before_agent_start", (event) => {
-			event.systemPromptOptions.sections.cuepad = session.brief;
+		pi.on("before_agent_start", () => {
+			briefAtStart(session);
 			return session.refreshCommands();
 		}),
 		pi.on("turn_end", refreshContext),
 		pi.on("context", stripFromRequest),
 		pi.on("turn_end", omitFromContext),
+		pi.on("turn_end", (event) => briefMidRun(session, event)),
 		pi.on("agent_settled", refreshContext),
 		pi.on("session_compact", refreshContext),
 		pi.on("session_tree", () => { session.followBranch(); refreshContext(); }),

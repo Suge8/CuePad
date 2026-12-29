@@ -36,6 +36,11 @@ public struct FakeRequest: Sendable {
   }
   public var results: [String] { after.filter { $0.role == .tool }.map(\.text) }
   public var said: [String] { messages.filter { $0.role == .user }.map(\.text) }
+  /// 发给模型的只在 `earlier` 后面接着加，前面一个字没动：提供方缓存着的那一段照用（只比 Chat 与 Responses；Anthropic 的缓存标记每次挪位置）
+  public func extends(_ earlier: FakeRequest) -> Bool {
+    func log(_ request: FakeRequest) -> [NSObject] { (request.json["messages"] ?? request.json["input"]) as? [NSObject] ?? [] }
+    return ["instructions", "tools"].allSatisfy { json[$0] as? NSObject == earlier.json[$0] as? NSObject } && log(self).starts(with: log(earlier))
+  }
   var estimatedTokens: Int { messages.reduce(0) { $0 + $1.text.count } / 4 + 1 }
   public var json: [String: Any] { (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:] }
 
@@ -146,6 +151,8 @@ public struct FakeRequest: Sendable {
       let calls = (message["tool_calls"] as? [[String: Any]] ?? []).compactMap { ($0["function"] as? [String: Any])?["name"] as? String }
       switch message["role"] as? String {
       case "system", "developer": system.append(text)
+      // 宿主补的说明，不算你的话：CuePad 给 Pi 会话的，OpenCode 改了指令条目时的
+      case "user" where text.hasPrefix("<cuepad>") || text.hasPrefix("<system-update>"): system.append(text)
       case "user": messages.append(Message(role: .user, text: text, images: images, calls: []))
       case "assistant": messages.append(Message(role: .assistant, text: text, images: [], calls: calls))
       case "tool": messages.append(Message(role: .tool, text: text, images: images, calls: []))
