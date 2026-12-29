@@ -22,13 +22,14 @@ extension CueStore {
   /// 不等回话的当场叫醒。交回 Cue 此刻接不接得了活：接不了的，它一起来就看得到这句。
   public func tellCue(_ text: String, from sessionID: String, asking: Bool) throws -> CueDuty.Shift {
     try write {
-      guard let duty = try cueDuty() else { throw TellRefusal.off }
+      let shift = try cueDuty().shift
+      guard shift != .off else { throw TellRefusal.off }
       guard let session = try sessionState(sessionID) else { throw TellRefusal.unknownSession }
       guard session.calledBy == nil else { throw TellRefusal.helping }
       guard text.count <= Self.heardLimit else { throw TellRefusal.tooLong(limit: Self.heardLimit) }
       let stir = CueStir(kind: asking ? .asked : .told, session: sessionID, work: asking ? session.turnOpener?.delivery : nil)
       _ = try insertCueMessage(.session, text: text, wake: .sessionActivity([stir]))
-      return duty.shift
+      return shift
     }
   }
 

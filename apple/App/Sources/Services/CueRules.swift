@@ -76,7 +76,7 @@ nonisolated struct CueDigest: Equatable, Sendable {
     var state: CueState?
     var woke: Woke?
     var done: [CueBoardItem]
-    var duty: CueDuty?
+    var duty = CueDuty.off
 
     static let empty = CueDigest(
         name: CueProfile.defaultName, enabled: false, hostID: nil, hostName: nil, tally: .empty, unread: 0, hostUntil: nil,

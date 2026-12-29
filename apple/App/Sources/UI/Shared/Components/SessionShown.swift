@@ -57,14 +57,15 @@ extension Workspace {
         shown(session, talk: talk ?? .none, marks: services.sessionFeed.marks[session.sessionID])
     }
 
-    /// 会话在它自己那一页上的状态：人正看着，没有"没读过"这回事，没送到的话也算看过了，只看最近一句。
+    /// 会话在它自己那一页上的状态：人正看着，没有"没读过"这回事，没送到的话写在那句的气泡上，这里不说。
     func shownOnPage(_ session: SessionState, delivery: DeliveryRequest?) -> SessionShown {
-        shown(session, talk: SessionTalk(latest: delivery, among: []), marks: SessionMarks(seen: .distantFuture))
+        let underway = delivery.flatMap { Speech.trip($0, at: services.speech).failure == nil ? $0 : nil }
+        return shown(session, talk: SessionTalk(latest: underway, among: []), marks: SessionMarks(seen: .distantFuture))
     }
 
     func shown(_ item: SessionListItem) -> SessionShown { shown(item.state, talk: item.talk) }
 
-    var cueDuty: CueDuty? { services.sessionFeed.cue }
+    var cueDuty: CueDuty { services.sessionFeed.cue }
 
     private func shown(_ session: SessionState, talk: SessionTalk, marks: SessionMarks?) -> SessionShown {
         #if os(macOS)

@@ -91,7 +91,7 @@ extension CueStore {
   }
 
   private func listItems(_ states: [SessionState]) throws -> [SessionListItem] {
-    let states = try markLeaving(states), ids = states.map(\.sessionID)
+    let states = try markStops(states), ids = states.map(\.sessionID)
     let projects = Dictionary(uniqueKeysWithValues: try self.projects().map { ($0.id, $0) })
     let deliveries = try latestDeliveries(to: ids)
     let renames = try latestRenames(to: ids)
@@ -120,21 +120,44 @@ extension CueStore {
     let asking = try narrow(.piSessionStates, column: "state", candidates: "state = '\(waiting)'", to: { $0 == waiting }) { rows in
       try sessions(rows).filter { $0.asksYou(cue) }
     }
-    return try markLeaving(asking).filter { $0.asksYou(cue) }.sorted { ($0.stateSince, $0.sessionID) < ($1.stateSince, $1.sessionID) }
+    return try markStops(asking).filter { $0.asksYou(cue) }.sorted { ($0.stateSince, $0.sessionID) < ($1.stateSince, $1.sessionID) }
   }
 
-  /// 停着的几条里，正在结束的、手上的事都收尾了要随任务休眠的（`need`）盖上 `leaving`：它的 Mac 睡着、还没来得及请它休眠时，
-  /// 他点完成的那件也当场走开。几件等你、每一行写什么都读盖过的，两边对得上。
-  private func markLeaving(_ sessions: [SessionState]) throws -> [SessionState] {
-    let stopped = sessions.filter { $0.state.known?.isStopped == true }
-    guard !stopped.isEmpty else { return sessions }
-    let staying = Set(try notEnding(stopped).map(\.sessionID)), kept = try openWork(of: stopped.map(\.sessionID)).keeping
-    let leaving = Set(try stopped.filter { try !staying.contains($0.sessionID) || (!kept.contains($0.sessionID) && need(of: $0) == .sleep) }.map(\.sessionID))
-    return leaving.isEmpty ? sessions : sessions.map { session in
+  /// 停着的几条里，正在结束的、手上的事都收尾了要随任务休眠的（`need`）、手上的事被他收回待办的盖上 `leaving`：它的 Mac 睡着、还没来得及请它休眠时，
+  /// 他点完成的那件也当场走开。手上还有事、他的话却没送到的盖上 `stranded`。几件等你、每一行写什么都读盖过的，两边对得上。
+  private func markStops(_ sessions: [SessionState]) throws -> [SessionState] {
+    let stopped = sessions.filter { $0.state.known?.isStopped == true }, lost = try undelivered(), silent = sessions.filter { lost[$0.sessionID] != nil }
+    guard !stopped.isEmpty || !silent.isEmpty else { return sessions }
+    let staying = Set(try notEnding(stopped).map(\.sessionID)), work = try openWork(of: (stopped + silent).map(\.sessionID))
+    let leaving = Set(try stopped.filter { session in
+      let id = session.sessionID
+      return try !staying.contains(id) || (work.keeping.contains(id) ? !work.inHand.contains(id) : need(of: session) == .sleep)
+    }.map(\.sessionID))
+    return try sessions.map { session in
       var session = session
       session.leaving = leaving.contains(session.sessionID)
+      if !session.leaving, work.inHand.contains(session.sessionID), session.state.known.map(SessionState.strandedStops.contains) == true,
+        lost[session.sessionID] != nil, try !hearing(session) {
+        session.stranded = try lost[session.sessionID].flatMap { said in
+          try (said.isLast && session.stateSince <= said.at) || said.at > sessionMarks(session.sessionID).seen ?? .distantPast ? said.at : nil
+        }
+      }
       return session
     }
+  }
+
+  /// 他对各条会话说的话里最近没送到的一句：哪一刻有的结果，之后又说过别的没有。说不准送到没有的只算最后一句。
+  /// Cue 说的由 Cue 管（`cueChanges`），叫来帮忙的由叫它的那条管。
+  private func undelivered() throws -> [String: (at: Date, isLast: Bool)] {
+    let said = { (row: String) in "\(row).targetKind = '\(SendTargetKind.piSession.rawValue)' AND \(row).mode IN (\(sqlList(DeliveryMode.toSession)))" }
+    return Dictionary(try db.query(
+      """
+      SELECT targetRef, at, isLast FROM (
+        SELECT r.targetRef, COALESCE(r.completedAt, r.modifiedAt) AS at, r.status, r.createdAt, r.rowid AS row, NOT EXISTS (
+          SELECT 1 FROM deliveryRequests AS n WHERE n.targetRef = r.targetRef AND \(said("n")) AND (n.createdAt, n.rowid) > (r.createdAt, r.rowid)) AS isLast
+        FROM deliveryRequests AS r WHERE r.status IN (\(sqlList([DeliveryStatus.failed, .unconfirmed]))) AND \(said("r")) AND r.origin IS NULL)
+      WHERE isLast OR status = '\(DeliveryStatus.failed.rawValue)' ORDER BY createdAt, row
+      """) { ($0.text(0), (at: $0.date(1), isLast: $0.int(2) == 1)) }) { $1 }
   }
 
   func notEnding(_ sessions: [SessionState]) throws -> [SessionState] {
@@ -145,17 +168,23 @@ extension CueStore {
     return sessions.filter { !ending.contains($0.sessionID) }
   }
 
+  /// 停下来等他、又不是在问他的：留给他回的，与他的话没送到的（`SessionState.stranded`，歇着、休眠的都算）。
   public func sessionsAwaitingReply() throws -> [SessionState] {
-    guard let cue = try cueDuty() else { return [] }
-    let resting = SessionState.leftStops
+    let cue = try cueDuty(), resting = SessionState.leftStops
     let left = try narrow(
       .piSessionStates, column: "state", candidates: "state IN (\(sqlList(resting))) AND (turnByCue = 0 OR sessionID NOT IN (SELECT value FROM json_each(?)))",
       arguments: [JSONColumn.encode(cue.neverYours)], to: { WorkState(rawValue: $0).map(resting.contains) == true }
     ) { rows in try sessions(rows).filter { $0.awaitsReply(cue) } }
-    return try markLeaving(left).filter { session in
-      try session.awaitsReply(cue) && !pending(for: session).contains { $0.mode.known.map(DeliveryMode.toSession.contains) == true }
+    let stranded = try sessionStates(Array(undelivered().keys)).values.filter { session in !left.contains { $0.id == session.id } }
+    return try markStops(left + stranded).filter { session in
+      try session.stranded != nil || (session.awaitsReply(cue) && !hearing(session))
     }
-    .sorted { ($0.stateSince, $0.sessionID) < ($1.stateSince, $1.sessionID) }
+    .sorted { ($0.waitsSince, $0.sessionID) < ($1.waitsSince, $1.sessionID) }
+  }
+
+  /// 有话正送给它，或刚送到、它还没开工。
+  private func hearing(_ session: SessionState) throws -> Bool {
+    try pending(for: session).contains { $0.mode.known.map(DeliveryMode.toSession.contains) == true }
   }
 
   func sessions(_ rows: Set<Int64>) throws -> [SessionState] {

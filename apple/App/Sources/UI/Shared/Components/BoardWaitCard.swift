@@ -13,7 +13,7 @@ struct BoardWaitCard: View {
     var body: some View {
         link {
             if great {
-                BoardWaitGreat(ask: held.asks[0], since: held.session.stateSince, project: project)
+                BoardWaitGreat(ask: held.asks[0], since: held.session.waitsSince, project: project)
             } else {
                 BoardWaitFace(held: held, project: project)
                 // 列量完高又照那个高提一次，竖排把它平分给几块：要两行的那句只分到一行、截掉开头，卡底下空出一截
@@ -44,7 +44,7 @@ struct BoardWaitCard: View {
         let label = label()
         return BoardLink(to: held.session, role: !great && (held.asks.count > 1 || !held.running.isEmpty) ? .holder : .card) {
             #if os(macOS)
-            Moments(next: SessionClock.Waited(since: held.session.stateSince).discreteInput(after:)) { now in label.help(tip(at: now)) }
+            Moments(next: SessionClock.Waited(since: held.session.waitsSince).discreteInput(after:)) { now in label.help(tip(at: now)) }
             #else
             label
             #endif
@@ -70,7 +70,7 @@ struct BoardWaitCard: View {
         let first = held.asks[0]
         return Dotted(
             held.item.project?.shownName, first.session.awaited?.line ?? workspace.shown(first.agent).label,
-            SessionClock.Waited(since: held.session.stateSince).format(now)
+            SessionClock.Waited(since: held.session.waitsSince).format(now)
         ).visible
     }
     #endif
@@ -134,7 +134,7 @@ private struct BoardWaitFace: View {
     private var waited: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.glyph) {
             MacOffMark(session: held.session)
-            TimeSpent(clock: .waiting(since: held.session.stateSince)).font(TaskMetrics.caption).lineLimit(1)
+            TimeSpent(clock: .waiting(since: held.session.waitsSince)).font(TaskMetrics.caption).lineLimit(1)
         }
     }
 }
@@ -161,7 +161,7 @@ private struct BoardWaitAsk: View {
     private var line: AttributedString {
         if let asked = ask.session.awaited?.line { return AttributedString(asked) }
         let shown = workspace.shown(ask.agent)
-        return shown.sentence(nil, tint: shown.labelTint(palette))
+        return shown.sentence(shown.undelivered?.text, tint: shown.labelTint(palette))
     }
 
     private static let lines = 3

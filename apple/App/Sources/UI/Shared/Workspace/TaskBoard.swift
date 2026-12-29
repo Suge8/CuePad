@@ -168,8 +168,8 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         return board
     }
 
-    /// 进行中里任务自己的卡。
-    private var started: [Item] { advancing.map(\.item) }
+    /// 交给了 Agent、还没做完的：进行中的与等你的，拖回待办就是收回。
+    private var started: [Item] { advancing.map(\.item) + held.map(\.item).filter { $0.task.completedAt == nil } }
 
     private func placeable(_ id: UUID) -> Card? {
         let card = todo.first { $0.id == id }?.task ?? started.first { $0.id == id }?.task

@@ -57,7 +57,7 @@ struct BoardWaitGreat: View {
                 .fixedSize()
             }
             .lineLimit(1)
-            line(ask.session.awaited?.line ?? shown.label, signed: stacks ? nil : named)
+            line(ask.session.awaited?.line ?? Dotted(shown.label, shown.undelivered?.text).visible, signed: stacks ? nil : named)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             if stacks, let named { BoardProjectTag(project: named, font: Typography.secondary, edge: .trailing).fixedSize().frame(maxWidth: .infinity, alignment: .trailing) }
         }

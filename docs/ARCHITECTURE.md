@@ -94,7 +94,7 @@ flowchart LR
 | 问 Cue / 告诉 Cue | ask / tell Cue | sessions don't talk to each other: one that needs another asks Cue and ends its turn, and Cue talks to that one and brings the answer back (`cuepad cue`, `CueStore+CueHeard`). A session that asked is waiting for Cue, not for you. Cue can have it wait for another session (`CueStore.wait`) and is woken when that one next stops, whether or not anyone thinks to say so (`CueLeft.Wait`, `CueStore.owed`). What Cue says joins a running turn and never interrupts it (`SendPolicy.cue`) |
 | 托管 | hosted | a session CuePad started and keeps alive in the background |
 | 派活 / 投送 | dispatch / delivery | sending a prompt or card to a session (`DeliveryRequest`) |
-| 等你 | needs you | Needs you; a session waiting on your answer |
+| 等你 | needs you | Needs you; a task whose session has stopped and will not move until you act (it asked, replied, failed, was interrupted, or your message did not reach it) and that Cue is not handling |
 | Cue | Cue | the assistant that watches sessions |
 | 大脑 | brain | the agent and model Cue runs on |
 | 放权（三档） | hand-over tier | how much a session lets Cue decide (`CueTier`) |
