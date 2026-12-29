@@ -73,9 +73,9 @@ nonisolated struct Dealing: Equatable {
 extension View {
     func dealt(_ dealing: Dealing?) -> some View {
         visualEffect { effect, proxy in
-            guard let dealing else { return effect.offset(.zero).opacity(1) }
+            guard let dealing else { return effect.offset(.zero) }
             let frame = proxy.frame(in: .global), away = 1 - dealing.spread
-            return effect.offset(CGSize(width: (dealing.from.x - frame.midX) * away, height: (dealing.from.y - frame.midY) * away)).opacity(min(1, dealing.spread * 4))
+            return effect.offset(CGSize(width: (dealing.from.x - frame.midX) * away, height: (dealing.from.y - frame.midY) * away))
         }
     }
 }
