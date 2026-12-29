@@ -13,11 +13,21 @@ public enum AgentNote {
   }
 
   /// 他引着、批注着的作品各是存下的哪一份：同名的会有好几版，写着的那个路径上的也可能早改过。
-  /// 在他说这句话的设备上加，只有会话所在的 Mac 知道它在哪，附件引用交出时才换成路径（`DeliveryMessage`）。
+  /// 在他说这句话的设备上加，写的是文件标识，会话所在的 Mac 交出时换成路径（`located`）。不用附件引用的写法：他并没有带附件，
+  /// 算成附件的话原件不在那台 Mac 上时整句发不出去；还没更新的 Mac 也会把它拆成几行、去不掉。
   public static func showing(_ works: [PreviewItem]) -> [String] {
     guard !works.isEmpty else { return [] }
-    let files = works.map { CueFormat.fileMarkup(key: $0.key, name: $0.title) }.formatted(.list(type: .and, width: .narrow))
+    let files = works.map { "[\(CueFormat.fileName($0.title))](\($0.key))" }.formatted(.list(type: .and, width: .narrow))
     return [mark + String(localized: "上面说到的作品，用户看的那一版在这里（只读，几份的按说到的先后）：\(files)。你手上同名的文件之后可能改过：先打开它看，他说的以那一版为准，要改就从它改起，写进你自己的文件。")]
+  }
+
+  /// 文件标识换成这台 Mac 上的路径；原件不在的照实说。
+  public static func located(_ notes: Substring, in files: AttachmentFiles) -> String {
+    String(notes).replacing(/\]\(([^()]+)\)/) { link in
+      let key = String(link.1)
+      guard AttachmentKey.isValid(key) else { return String(link.0) }
+      return "](\(files.fileURL(for: key)?.path(percentEncoded: false) ?? String(localized: "原件已不在这台 Mac 上")))"
+    }
   }
 
   public static func removed(from text: String) -> String {

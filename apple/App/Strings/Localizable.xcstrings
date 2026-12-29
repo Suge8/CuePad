@@ -8864,6 +8864,22 @@
         }
       }
     },
+    "原件已不在这台 Mac 上" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "the original is no longer on this Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原件已不在这台 Mac 上"
+          }
+        }
+      }
+    },
     "原因" : {
       "localizations" : {
         "en" : {

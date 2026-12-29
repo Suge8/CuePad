@@ -1,7 +1,6 @@
 #if os(macOS)
 import CueStore
 import CueBridge
-import CueText
 import Foundation
 
 enum DeliveryMessage {
@@ -16,10 +15,7 @@ enum DeliveryMessage {
     static func make(_ stored: String, request: DeliveryRequest, session: Session, files: AttachmentFiles, from sender: Sender, changed: [UUID], brief: SessionBrief) throws -> SessionMessage {
         let said = AgentNote.removed(from: stored), content = SendContent(stored: said), seesImages = session.capabilities.contains(.images)
         var text = try content.agentText(from: files, imagesAsFiles: !seesImages).trimmingCharacters(in: .whitespacesAndNewlines)
-        text += try CueFormat.linked(String(stored.dropFirst(said.count))) { key, _ in
-            guard let file = files.fileURL(for: key) else { throw SendError.attachmentUnavailable(key) }
-            return file.path(percentEncoded: false)
-        }
+        text += AgentNote.located(stored.dropFirst(said.count), in: files)
         var policy: SendPolicy = request.isFromCue ? .cue : .user
         switch sender {
         case .caller(let name): (text, policy) = (text + "\n" + AgentNote.called(by: name), .caller)

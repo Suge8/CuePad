@@ -35,7 +35,8 @@ struct PreviewReplyTests {
 
             作品「改动：错误提示」和作品「评审结论」：按这个改
             """)
-        #expect(request.attachmentKeys == previews.map(\.key), "跟着带上他看的各是存下的哪一份")
+        #expect(request.content.contains("[改动：错误提示](\(previews[0].key))") && request.content.contains("[评审结论](\(previews[1].key))"), "跟着带上他看的各是存下的哪一份")
+        #expect(request.attachmentKeys.isEmpty, "不算他带的附件：原件不在那台 Mac 上也照样发得出去")
 
         try await store.pruneMessages(olderThan: 0, now: .now.addingTimeInterval(60))
         let expired = try await SessionDigest.read(session.id, sessionID: session.sessionID, from: store)
