@@ -113,7 +113,7 @@ struct PosterBody: View {
         ViewThatFits(in: .vertical) {
             ForEach((0...min(poster.rows.count, 4)).reversed(), id: \.self) { rows in
                 VStack(alignment: .leading, spacing: 0) {
-                    if let lead = poster.lead { leading(lead).padding(.bottom, 5).id(lead).transition(.blurReplace) }
+                    if let lead = poster.lead { leading(lead).invalidatableContent().padding(.bottom, 5).id(lead).transition(.blurReplace) }
                     if let step = poster.step { Text(step).font(style.row).foregroundStyle(style.soft).lineLimit(1).frame(height: style.rowHeight).contentTransition(.opacity) }
                     ForEach(poster.rows.prefix(rows)) { row($0).frame(height: style.rowHeight).transition(.blurReplace) }
                 }
