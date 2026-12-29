@@ -93,12 +93,14 @@ struct BoardCardTitle: View {
     let title: String
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(_ title: String) { self.title = title }
+    var lines: Int?
+
+    init(_ title: String, lines: Int? = nil) { (self.title, self.lines) = (title, lines) }
 
     var body: some View {
         let text = title.textGlyphs
         Text(unwidowed: Self.joined(text))
-            .lineLimit(Self.oneWord(text) ? 1 : BoardCardMetrics.lines(typeSize))
+            .lineLimit(Self.oneWord(text) ? 1 : lines ?? BoardCardMetrics.lines(typeSize))
             .allowsTightening(true)
     }
 

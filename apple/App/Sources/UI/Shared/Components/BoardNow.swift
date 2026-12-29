@@ -5,6 +5,8 @@ struct BoardNow: View {
     let pulse: BoardPulse
     let said: String?
     var lines = 2
+    /// 进行中的卡与行上它是最要紧的一句，比名字大、比名字深
+    var leads = false
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -22,16 +24,19 @@ struct BoardNow: View {
                     .lineLimit(1)
                 } else {
                     let line = Text(sentence)
-                    line.foregroundStyle(pulse.tier == .resting ? palette.ink3 : palette.ink2)
+                    line.foregroundStyle(pulse.tier == .resting ? palette.ink3 : leads ? palette.ink : palette.ink2)
                         .overlay { if Motion.loops, pulse.isRunning { LoopLayer(kind: .sheen, color: palette.signature).mask { line }.allowsHitTesting(false) } }
                 }
             }
         }
-        .font(TaskMetrics.caption)
+        .font(font)
         .lineLimit(lines)
         .frame(maxWidth: .infinity, alignment: .leading)
         .readerHidden(true)
     }
+
+    private var font: Font { leads ? Typography.body : TaskMetrics.caption }
+    private var bold: Font { leads ? Typography.bodyBold : TaskMetrics.captionBold }
 
     private enum Shows: Hashable { case handoff, meter(String?), sentence(AttributedString) }
 
@@ -45,7 +50,7 @@ struct BoardNow: View {
     /// 在跑时图标与卡沿的流光已经说了在跑，只写做到哪了。
     private var sentence: AttributedString {
         guard let shown = pulse.shown, !shown.isOffline, pulse.speaks || !pulse.isRunning || said == nil else { return AttributedString(said ?? "") }
-        return shown.sentence(said, tint: pulse.tint(palette))
+        return shown.sentence(said, tint: pulse.tint(palette), bold: bold)
     }
 }
 

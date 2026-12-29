@@ -5,9 +5,9 @@ extension TaskBoard.Column {
 
     func titleInk(_ palette: Palette) -> Color {
         switch self {
-        case .todo: palette.ink2
+        case .todo, .advancing: palette.ink2
         case .done: palette.ink3
-        case .advancing, .waiting: palette.ink
+        case .waiting: palette.ink
         }
     }
 

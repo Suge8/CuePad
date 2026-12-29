@@ -29,7 +29,7 @@ struct BoardLine: View {
                     Spacer(minLength: Spacing.tight)
                     if let clock = pulse.shown?.clock { TimeSpent(clock: clock).font(Typography.secondary).fixedSize() }
                 }
-                if told { BoardNow(pulse: pulse, said: said, lines: 1) }
+                if told { BoardNow(pulse: pulse, said: said, lines: 1, leads: true) }
             }
             .padding(.vertical, Spacing.tight)
         }
@@ -44,7 +44,7 @@ struct BoardLine: View {
     private var name: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
             if pinned { BoardPin() }
-            Text(verbatim: title.textGlyphs).font(Typography.body).foregroundStyle(pulse.tier == .resting ? palette.ink2 : palette.ink)
+            Text(verbatim: title.textGlyphs).font(Typography.secondary).foregroundStyle(palette.ink2)
         }
     }
 }

@@ -51,9 +51,9 @@ enum BoardWidths {
     /// 是最窄时的几倍：最窄、常用、最宽
     private static func looks(_ column: TaskBoard.Column) -> [CGFloat] {
         switch column {
-        case .todo, .done: [1, 1.08, 1.6]
-        case .advancing: [1, 1.46, 1.9]
-        case .waiting: [1, 1.53, 2.35]
+        case .todo, .done: [1, 1.12, 1.5]
+        case .advancing: [1, 1.28, 1.7]
+        case .waiting: [1, 1.62, 2.4]
         }
     }
 
