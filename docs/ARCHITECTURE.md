@@ -108,6 +108,7 @@ flowchart LR
 | 同步下界 | peer floor | oldest data shape a device must understand to keep syncing (`PeerFloor`) |
 | 实时活动 / 灵动岛 | Live Activity / Dynamic Island | `CueLiveActivity` |
 | 预览 | preview | the web page, Mac app or simulator screen a session's agent is building, live next to its conversation; the agent works in the same page (`LivePreview`, `cuepad live`). `CueScreen` turns apps and simulators into a page, `LiveTunnel` carries it to iPhone and iPad |
+| 作品 | work | Work; a file an agent shows by writing `![name](/absolute/path)` in what it says, right where it talks about it. The Mac keeps a copy the moment it reads the line, so what you see is what the agent showed then (`WorkReference`, `AttachmentFiles.works`; a row in `previews`, `PreviewItem`) |
 | 通话 | voice call | talking to Cue by voice |
 | 合并前的门 | the gate | the checks run once on main plus every queued PR before they land (`xc.sh gate`, run by `xc.sh land`) |
 | 冒烟 | smoke test | the per-agent subset of real-agent tests run by default |

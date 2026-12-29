@@ -62,7 +62,7 @@ private struct PreviewPager: View {
             .toolbar { BarGlass(placement: .cancellationAction) { Button("关闭", icon: .close, role: .cancel) { leave() } } }
             .safeAreaBar(edge: .bottom) {
                 if let reply {
-                    PreviewReplyBar(reply: reply, preview: preview, about: title, entry: opening.entry) { leave() }
+                    PreviewReplyBar(reply: reply, preview: preview, about: title, entry: opening.entry(of: preview)) { leave() }
                         .padding(.horizontal, Spacing.group).padding(.bottom, Spacing.item)
                         .frame(maxWidth: 640)
                         .frame(maxWidth: .infinity)

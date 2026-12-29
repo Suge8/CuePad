@@ -82,6 +82,21 @@ extension CueStore {
     }
   }
 
+  /// 会话答了一段，里面写到这几份文件；交回随它存下的作品。`seq`：排在第几条，不给就是最后。
+  @discardableResult
+  public func seedAnswer(_ session: String, _ text: String = "", showing shown: [(url: URL, name: String)], at: Date? = nil, seq: Int64? = nil) async throws -> [PreviewItem] {
+    let last = try db.first("SELECT MAX(seq) FROM piMessages WHERE sessionID = ?", [session]) { $0.int(0) } ?? 0
+    let reply = ChatMessage(
+      sessionID: session, entryID: UUID().uuidString, seq: seq ?? last + 1, role: .pi,
+      text: ([text] + shown.map { "![\($0.name)](\($0.url.path))" }).filter { !$0.isEmpty }.joined(separator: "\n"), at: at ?? stamp)
+    let works = reply.spoken.flatMap { files.works(in: $0, of: session, from: nil) }
+    try await write(showing: works) {
+      _ = try insertMessage(reply)
+      try insertWorks(works)
+    }
+    return works
+  }
+
   /// 演示：这几件其实是那时做完的。
   public func seedDone(_ times: [UUID: Date]) throws {
     try write { for (id, time) in times { try db.run("UPDATE cards SET completedAt = ? WHERE id = ?", [time, id]) } }

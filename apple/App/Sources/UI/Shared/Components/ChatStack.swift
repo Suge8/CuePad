@@ -13,7 +13,7 @@ struct ChatStack<Content: View>: View {
                 runs.append(ChatAnchor.Span(id: tag.id, top: top, height: height))
                 if tag.real { real.insert(tag.id) }
             }
-            anchor?.laid(runs: runs, real: real, to: placed.last.map { $0.top + $0.height } ?? 0, width: width)
+            anchor?.laid(runs: runs, real: real, live: placed.last?.top ?? 0, to: placed.last.map { $0.top + $0.height } ?? 0, width: width)
         }) {
             content
         }
@@ -51,7 +51,8 @@ struct ChatRows<Item, Row: View>: View {
     }
 }
 
-private struct RecordingStack: Layout {
+/// 竖着排，摆好后报出每一样从哪起、多高
+struct RecordingStack: Layout {
     let spacing: CGFloat
     let laid: @Sendable (_ placed: [(subview: LayoutSubview, top: CGFloat, height: CGFloat)], _ width: CGFloat) -> Void
 
@@ -92,6 +93,11 @@ nonisolated struct ChatRun: LayoutValueKey, Equatable {
     let real: Bool
 
     static let defaultValue: ChatRun? = nil
+}
+
+/// 从头看时要停的那段话：回答的正文（`ChatAnchor.leads`）；在跑的那一轮里最新说的那段（`speaks`）
+nonisolated struct ChatSpoken: LayoutValueKey {
+    static let defaultValue: UUID? = nil
 }
 
 extension EnvironmentValues {

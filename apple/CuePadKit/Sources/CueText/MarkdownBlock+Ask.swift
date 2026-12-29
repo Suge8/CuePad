@@ -33,7 +33,7 @@ extension MarkdownBlock {
                     (asked, found) = (sentence, !leads)
                 }
             case .rule: (found, leads) = (false, false)
-            case .heading, .quote, .code, .table: break
+            case .heading, .quote, .code, .table, .works: break
             }
         }
         return asked

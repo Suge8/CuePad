@@ -33,7 +33,7 @@ struct Conversation: View, Equatable {
             if all.allSatisfy(\.role.isOutgoing), let prompt = session.pendingPrompt ?? session.lastPrompt { RecapPreview(session: session, prompt: prompt) }
             ChatSegments(items: all, window: window, size: Self.segment, arrivesLate: \.arrivesLate) { items in
                 ChatSegment(
-                    items: Array(items), session: session, newest: newest, notes: notes, swapsInPlace: swapsInPlace, opened: $opened
+                    items: Array(items), session: session, newest: newest, notes: notes, swapsInPlace: swapsInPlace
                 ) { rounds.bar(under: $0, resting: resting, last: last) }
                     .equatable()
             }
@@ -45,7 +45,7 @@ struct Conversation: View, Equatable {
         .environment(\.inlineTextSelection, false)
         #endif
         .previewPresenter($opened, reply: .session(session))
-        .debugOpensPreview(in: items, session: session, $opened) { [workspace] in workspace.quote($0, in: $1, of: session) }
+        .debugOpensPreview(in: items, $opened) { [workspace] in workspace.quote($0, in: $1, of: session.id) }
     }
 
     nonisolated static func == (a: Self, b: Self) -> Bool {
@@ -132,12 +132,11 @@ private struct ChatSegment: View, Equatable {
     let notes: [ReplyNote]
     let bars: [UUID: BarReveal]
     let swapsInPlace: Bool
-    @Binding var opened: PreviewOpening?
     @Environment(AppServices.self) private var services
     @Environment(Workspace.self) private var workspace
 
     init(
-        items: [ChatEntry], session: SessionState, newest: UUID?, notes: [ReplyNote], swapsInPlace: Bool, opened: Binding<PreviewOpening?>,
+        items: [ChatEntry], session: SessionState, newest: UUID?, notes: [ReplyNote], swapsInPlace: Bool,
         bar: (UUID) -> BarReveal?
     ) {
         self.items = items
@@ -146,7 +145,6 @@ private struct ChatSegment: View, Equatable {
         self.newest = newest.flatMap { id in items.contains { $0.id == id } ? id : nil }
         self.notes = notes.filter { note in items.contains { $0.holds(note.entry) } }
         bars = Dictionary(uniqueKeysWithValues: items.compactMap { item in bar(item.id).map { (item.id, $0) } })
-        _opened = opened
     }
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
@@ -182,8 +180,7 @@ private struct ChatSegment: View, Equatable {
         case .pi:
             ReplyBlock(
                 entry: entry, tools: entry.tools?.value, session: session, notes: notes.filter { entry.holds($0.entry) }, newest: entry.id == newest, bar: bars[entry.id],
-                fadesIn: !swapsInPlace
-            ) { if !entry.previews.isEmpty { sent(entry).padding(.bottom, Spacing.item) } }
+                fadesIn: !swapsInPlace)
         case .call(let call): HelperCard(call: call)
         case .notice(let notice) where notice.changesContext:
             ContextBoundary(id: entry.id, title: notice.label)
@@ -191,13 +188,6 @@ private struct ChatSegment: View, Equatable {
             RoundEndNote(notice: notice)
         case .machine:
             MachineCards(text: entry.text)
-        case .preview: sent(entry)
-        }
-    }
-
-    private func sent(_ entry: ChatEntry) -> some View {
-        PreviewBatch(previews: entry.previews, group: entry.id.uuidString, reply: { workspace.quote($0, in: entry.id, of: session) }) {
-            opened = PreviewOpening(preview: $0, batch: entry.previews, group: entry.id.uuidString)
         }
     }
 }

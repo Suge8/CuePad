@@ -34,7 +34,7 @@ The level is set per session. A session you start yourself begins at Mine. A ses
 
 **Cue decides.** "Decides like you would, until done." Cue makes the calls: technical approach, trade-offs, which project, whether it is done, routine questions the session asks. It follows your rules and what it remembers about you. With no rule it follows industry practice and prefers the choice that is easy to undo. It writes its reason in what it says to the session, so you can read it later.
 
-**Left to you at every level.** Pushing to a remote, merging into a shared branch, releasing or deploying, deleting files, branches or data, touching anything outside the project, going over budget, and anything your rules say to ask about first. Also your passwords, verification codes and payments. Matters of taste (looks, colours, tone of copy) too: Cue asks the session to send pictures of the options to your phone and leaves the choice to you. All of these wait in "Needs you", one tap to answer.
+**Left to you at every level.** Pushing to a remote, merging into a shared branch, releasing or deploying, deleting files, branches or data, touching anything outside the project, going over budget, and anything your rules say to ask about first. Also your passwords, verification codes and payments. Matters of taste (looks, colours, tone of copy) too: Cue asks the session for pictures of the options and leaves the choice to you. All of these wait in "Needs you", one tap to answer.
 
 **Where to switch.**
 
@@ -68,17 +68,17 @@ cuepad task add Write release notes
 # Find ideas and tasks (every word must match)
 cuepad search deploy script
 
-# Send a file to the phone: run by an agent, one --title per file
-cuepad show report.md --title "Weekly report"
-
 # Show a local dev server next to the session: run by an agent
 cuepad live 5173
 ```
 
-`show` and `live` are meant to be run by an agent. They read the session id the agent puts into each command it runs. In a plain shell they stop with "not in an agent session". Sessions CuePad starts already know both; in your own session, ask the agent to run `cuepad show --help` first.
+`live` is meant to be run by an agent. It opens your local dev server in CuePad on the Mac, next to the session, and the agent can view and click the page. Your iPhone and iPad see it when they are on the same network as the Mac. `cuepad live sim` shows an iOS Simulator and `cuepad live app` a Mac app you are building. It reads the session id the agent puts into each command it runs. In a plain shell it stops with "not in an agent session". Sessions CuePad starts already know it; in your own session, ask the agent to run `cuepad live --help` first.
 
-- `show` puts a card in the session's conversation, on the phone and on the Mac. It takes web pages, Markdown, images, video, audio, PDF, documents, spreadsheets, presentations, 3D models, diffs and text, up to 20 MB each. Delivery goes through iCloud, and CuePad must be running.
-- `live` opens your local dev server in CuePad on the Mac, next to the session, and the agent can view and click the page. Your iPhone and iPad see it when they are on the same network as the Mac. `cuepad live sim` shows an iOS Simulator and `cuepad live app` a Mac app you are building.
+## Work
+
+An image, recording, web page or document an agent makes shows up in its reply, right where the reply talks about it. You can view and open it on the phone and on the Mac. "Work" at the top right of a session lists everything that session has made.
+
+The agent writes `![name](file path)`. Sessions CuePad starts already know this; in your own session, just tell the agent. It takes web pages, Markdown, images, video, audio, PDF, documents, spreadsheets, presentations, 3D models, diffs and text. The Mac keeps a copy when the reply is finished and sends it to the phone through iCloud, so CuePad must be open on the Mac.
 
 ## When something goes wrong
 

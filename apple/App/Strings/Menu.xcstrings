@@ -1441,18 +1441,18 @@
         }
       }
     },
-    "看成果" : {
+    "看作品" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "View Result"
+            "value" : "View Work"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "看成果"
+            "value" : "看作品"
           }
         }
       }

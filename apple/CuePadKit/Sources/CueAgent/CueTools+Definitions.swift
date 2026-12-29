@@ -17,13 +17,13 @@ extension CueTools {
         bind{task,session}：把已有叶子任务关联到已有会话；unbind{task}：解除关联，会话还在用就另起一件没起名的事接着它，闲着就随之休眠（不重开它早先做完的事）。都不发送正文；task 写叶子任务，session 写会话 id 或会话名。会话正在做别的有名字的任务时绑不上；在做的是没起名的任务就并进这件；
         say{task|session,text,question?,model?,effort?}：对会话说话（给 task 是它在做的叶子的会话；结束了的先恢复）。会话在等回答时 text 就是答案（选项原文、从 1 起的序号或 是/否，能选几项的用「、」隔开；允许自己写的题才收别的话），question 照抄你看到的那一问前面 [问题 …] 里的标识：没带、或会话问的已经换了就不答，结果里给你现在的这一问；会话在跑时不打断它：它做完手上这一步就读到，读了接着做；歇着的由这句开新一轮。带 model、effort 先给会话换上；
         say 与接着用上一步会话的 start 至多等 \(Int(Speech.cueWait)) 秒，结果写明送没送到；
-        peek{task?|session?}：只读。都不带：所有没做完的事和最近完成的几件（各带会话）。带 task：叶子、正文、近况、最近几轮问答（"他"是用户，"你"是你）与最新回答（正文与回答超 \(latestReplyLimit) 字截掉中间、写明截了多少）、这一轮没答完时最后说的、发到手机的最近 \(filesListed) 份文件（带本机路径）。带 session：那个会话；
+        peek{task?|session?}：只读。都不带：所有没做完的事和最近完成的几件（各带会话）。带 task：叶子、正文、近况、最近几轮问答（"他"是用户，"你"是你）与最新回答（正文与回答超 \(latestReplyLimit) 字截掉中间、写明截了多少）、这一轮没答完时最后说的、最近 \(filesListed) 份作品（会话在回答里摆给他看的文件，带本机路径）。带 session：那个会话；
         stop{task|session}：停下会话这一轮，至多等 \(Int(Speech.cueWait)) 秒，结果写明停没停；
         wait{task|session,on}：歇下的会话要等 on 那条（会话或任务）做出东西才能往下做，就让它等着：不算等他，on 那条再停下时带着结果叫醒你；不用另对它说（一说它又开一轮，也就不等了）；交回里还有要他定的再 leave，照样等着；
         leave{task|session}：把停着的那一轮（歇下、等回答、出错或被打断）留给他回：进等你，空闲、出错、被打断的显示"新回复"；他或你再对它说话就作废；
         take{task|session}：收回留给他回的，出了等你；要推进直接 say，不用先收回；
         tier{task|session,tier}：换会话的档位：yours 他自己来，push 你推进，full 你全权；
-        done{task|session,evidence?,show?}：做完。顶层任务要 evidence：1–\(evidenceCount) 条结论，每条宽不过 \(evidenceLimit)（约 20 个汉字，如"\(evidenceExample)"），CuePad 把标题与证据拼成结果告诉他。show 是结果上挂的成果，至多 \(CueShot.limit) 份，按要他看的先后，能打开的（网页、文稿、视频）挂它本身、不拿截图代替：file 写 peek 里"发到手机的"那一份的 id，look 写这份看什么（一行、≤\(CueShot.lookLimit) 字）；不带就不挂。下一步还用它的会话就留着，否则结束会话（结束的照样能 say）；已完成的再 done 只结束没人再用的会话，不要 evidence、show。给 session 是收掉那个会话：没做完的事在用、或有话正送进去的不收。
+        done{task|session,evidence?,show?}：做完。顶层任务要 evidence：1–\(evidenceCount) 条结论，每条宽不过 \(evidenceLimit)（约 20 个汉字，如"\(evidenceExample)"），CuePad 把标题与证据拼成结果告诉他。show 是结果上挂的作品，至多 \(CueShot.limit) 份，按要他看的先后，能打开的（网页、文稿、视频）挂它本身、不拿截图代替：file 写 peek 里那份作品的 id，look 写这份看什么（一行、≤\(CueShot.lookLimit) 字）；不带就不挂。下一步还用它的会话就留着，否则结束会话（结束的照样能 say）；已完成的再 done 只结束没人再用的会话，不要 evidence、show。给 session 是收掉那个会话：没做完的事在用、或有话正送进去的不收。
         """,
       "inputSchema": schema(
         [

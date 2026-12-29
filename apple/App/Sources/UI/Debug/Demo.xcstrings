@@ -887,18 +887,18 @@
         }
       }
     },
-    "三档价格对比表" : {
+    "三档在窄屏改成横滑，不再挤成两行；宽屏还是并排：" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Three-tier price comparison table"
+            "value" : "On narrow screens the three tiers now swipe sideways instead of squeezing into two rows; wide screens still show them side by side:"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "三档价格对比表"
+            "value" : "三档在窄屏改成横滑，不再挤成两行；宽屏还是并排："
           }
         }
       }
@@ -1015,18 +1015,18 @@
         }
       }
     },
-    "中途一版：只改了滚动" : {
+    "中途一版" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Midway: only fixed scrolling"
+            "value" : "Midway"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "中途一版：只改了滚动"
+            "value" : "中途一版"
           }
         }
       }
@@ -1335,6 +1335,22 @@
         }
       }
     },
+    "价格对比表" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Price comparison"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "价格对比表"
+          }
+        }
+      }
+    },
     "优化回收站性能\n\n回收站在 {{数据量}} 条时明显卡顿，先测量再优化。" : {
       "localizations" : {
         "en" : {
@@ -1431,6 +1447,22 @@
         }
       }
     },
+    "修复前" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Before"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修复前"
+          }
+        }
+      }
+    },
     "修复前：登录钮被键盘挡住" : {
       "localizations" : {
         "en" : {
@@ -1447,34 +1479,18 @@
         }
       }
     },
-    "修复前：键盘挡住登录钮" : {
+    "修复后" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Before: keyboard hides login"
+            "value" : "After"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "修复前：键盘挡住登录钮"
-          }
-        }
-      }
-    },
-    "修复后：登录钮在键盘上方" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "After: login above the keyboard"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "修复后：登录钮在键盘上方"
+            "value" : "修复后"
           }
         }
       }
@@ -1559,6 +1575,22 @@
         }
       }
     },
+    "做好了：完整页面可以直接点按钮试交互，截图是 iPhone 宽度下的样子，评审结论里有两处要你定。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done. The full page is tappable so you can try the interactions, the screenshot is at iPhone width, and the review has two items for you to decide."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "做好了：完整页面可以直接点按钮试交互，截图是 iPhone 宽度下的样子，评审结论里有两处要你定。"
+          }
+        }
+      }
+    },
     "做完「README 截图」" : {
       "localizations" : {
         "en" : {
@@ -1619,6 +1651,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "停下「billing」"
+          }
+        }
+      }
+    },
+    "先出一张方案稿，首屏三档并排：" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A draft first, with three tiers above the fold:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先出一张方案稿，首屏三档并排："
           }
         }
       }
@@ -2243,22 +2291,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "发版用干净的检出跑，往外发先问我一声"
-          }
-        }
-      }
-    },
-    "发给你了：完整页面可以直接点按钮试交互，截图是 iPhone 宽度下的样子，评审结论里有两处要你定。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sent. The full page is tappable so you can try the interactions, the screenshot is at iPhone width, and the review has two items for you to decide."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "发给你了：完整页面可以直接点按钮试交互，截图是 iPhone 宽度下的样子，评审结论里有两处要你定。"
           }
         }
       }
@@ -3111,18 +3143,18 @@
         }
       }
     },
-    "定价区的会话发来了一批，我核对过：三档价格在窄屏下不再挤成两行，年付的折扣标在卡片右上角。还差深色模式，让它接着做。" : {
+    "定价区做好了一版，我核对过：三档价格在窄屏下不再挤成两行，年付的折扣标在卡片右上角。还差深色模式，让它接着做。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The pricing session sent a batch and I checked it: on narrow screens the three tiers no longer squeeze into two rows, and the annual discount badge sits at the card’s top right. Dark mode is still missing; I’ll have it continue."
+            "value" : "The pricing section has a first version and I checked it: on narrow screens the three tiers no longer squeeze into two rows, and the annual discount badge sits at the card’s top right. Dark mode is still missing; I’ll have it continue."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "定价区的会话发来了一批，我核对过：三档价格在窄屏下不再挤成两行，年付的折扣标在卡片右上角。还差深色模式，让它接着做。"
+            "value" : "定价区做好了一版，我核对过：三档价格在窄屏下不再挤成两行，年付的折扣标在卡片右上角。还差深色模式，让它接着做。"
           }
         }
       }
@@ -3175,6 +3207,22 @@
         }
       }
     },
+    "定价页" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pricing page"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "定价页"
+          }
+        }
+      }
+    },
     "定价页.html" : {
       "localizations" : {
         "en" : {
@@ -3191,18 +3239,18 @@
         }
       }
     },
-    "定价页：三档在窄屏横滑" : {
+    "定价页首屏做好了，浅色深色各一版：" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pricing: tiers swipe on narrow screens"
+            "value" : "The top of the pricing page is ready, in light and dark:"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "定价页：三档在窄屏横滑"
+            "value" : "定价页首屏做好了，浅色深色各一版："
           }
         }
       }
@@ -3255,6 +3303,22 @@
         }
       }
     },
+    "宽屏" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wide"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "宽屏"
+          }
+        }
+      }
+    },
     "宽屏.png" : {
       "localizations" : {
         "en" : {
@@ -3267,22 +3331,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "宽屏.png"
-          }
-        }
-      }
-    },
-    "宽屏：三档并排" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wide: three tiers side by side"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "宽屏：三档并排"
           }
         }
       }
@@ -4247,18 +4295,18 @@
         }
       }
     },
-    "手机截图：登录钮在键盘上方" : {
+    "手机上" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Phone: login button above keyboard"
+            "value" : "On the phone"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "手机截图：登录钮在键盘上方"
+            "value" : "手机上"
           }
         }
       }
@@ -5319,18 +5367,18 @@
         }
       }
     },
-    "改了什么、还差什么" : {
+    "改动" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "What changed and what’s left"
+            "value" : "Diff"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "改了什么、还差什么"
+            "value" : "改动"
           }
         }
       }
@@ -5351,6 +5399,22 @@
         }
       }
     },
+    "改动说明" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What changed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改动说明"
+          }
+        }
+      }
+    },
     "改动说明.md" : {
       "localizations" : {
         "en" : {
@@ -5367,22 +5431,6 @@
         }
       }
     },
-    "改动：错误提示改成一行字" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diff: error shown as one line"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "改动：错误提示改成一行字"
-          }
-        }
-      }
-    },
     "改好了，深色下玻璃边缘偏亮，我调低了 8%。要再看一版截图吗？" : {
       "localizations" : {
         "en" : {
@@ -5395,22 +5443,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "改好了，深色下玻璃边缘偏亮，我调低了 8%。要再看一版截图吗？"
-          }
-        }
-      }
-    },
-    "改好了，网页、对比表、宽屏截图和改动说明都发给你了。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Done. The page, comparison table, wide screenshot, and change notes are all sent to you."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "改好了，网页、对比表、宽屏截图和改动说明都发给你了。"
           }
         }
       }
@@ -5687,18 +5719,18 @@
         }
       }
     },
-    "方案稿：首屏三档并排" : {
+    "方案稿" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Draft: three tiers above the fold"
+            "value" : "Draft"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "方案稿：首屏三档并排"
+            "value" : "方案稿"
           }
         }
       }
@@ -5859,38 +5891,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新 README"
-          }
-        }
-      }
-    },
-    "最终版浅色：定价页首屏" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Final, light: pricing page top"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最终版浅色：定价页首屏"
-          }
-        }
-      }
-    },
-    "最终版深色：定价页首屏" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Final, dark: pricing page top"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最终版深色：定价页首屏"
           }
         }
       }
@@ -6247,6 +6247,22 @@
         }
       }
     },
+    "浅色" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "浅色"
+          }
+        }
+      }
+    },
     "浅色深色各一张，都按你给的参考图" : {
       "localizations" : {
         "en" : {
@@ -6419,6 +6435,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "海报换成横版"
+          }
+        }
+      }
+    },
+    "深色" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dark"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "深色"
           }
         }
       }
@@ -6743,18 +6775,34 @@
         }
       }
     },
-    "登录页 v2：可点的完整页面" : {
+    "登录钮现在露在键盘上方，不再被挡住：" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Login page v2: full tappable page"
+            "value" : "The login button now shows above the keyboard instead of behind it:"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登录页 v2：可点的完整页面"
+            "value" : "登录钮现在露在键盘上方，不再被挡住："
+          }
+        }
+      }
+    },
+    "登录页" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Login page"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录页"
           }
         }
       }
@@ -8087,6 +8135,22 @@
         }
       }
     },
+    "评审结论" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Review"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "评审结论"
+          }
+        }
+      }
+    },
     "评审结论.md" : {
       "localizations" : {
         "en" : {
@@ -8115,22 +8179,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "评审结论里有两处要你定"
-          }
-        }
-      }
-    },
-    "评审结论：还有三处要改" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Review: three things still to fix"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "评审结论：还有三处要改"
           }
         }
       }
@@ -9127,6 +9175,22 @@
         }
       }
     },
+    "错误提示从弹窗改成了输入框下的一行字：" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The error is now a line under the field instead of an alert:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "错误提示从弹窗改成了输入框下的一行字："
+          }
+        }
+      }
+    },
     "闲鱼" : {
       "localizations" : {
         "en" : {
@@ -9283,6 +9347,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "预发一直是 staging-2 那台，正式的等 CI 过了再上"
+          }
+        }
+      }
+    },
+    "预发上 6 个人都按加入时间排，重连用例也都过了：" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On staging all 6 people are in the order they joined, and the reconnect tests pass:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "预发上 6 个人都按加入时间排，重连用例也都过了："
           }
         }
       }

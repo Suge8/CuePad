@@ -61,7 +61,7 @@ struct RealHostedResumeTests {
             guard hosting == .codex || hosting == .dsh else { return }
             _ = try await rig.converse("PING-AGAIN", in: resumed)
             let again = try #require(rig.model.requests.last { !$0.tools.isEmpty && $0.prompt.contains("PING-AGAIN") })
-            #expect(again.system.components(separatedBy: "/new/cuepad show <file").count == 2, "更新后的说明该有一份、只有一份")
+            #expect(again.system.components(separatedBy: "/new/cuepad live --help").count == 2, "更新后的说明该有一份、只有一份")
             guard hosting == .codex else { return }
             let before = try #require(rig.model.requests.last { !$0.tools.isEmpty && $0.prompt.contains("PAPAYA") })
             #expect(request.extends(before) && again.extends(request), "前面的变了，缓存全丢")

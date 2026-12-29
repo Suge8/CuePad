@@ -29,7 +29,7 @@ extension CueStoreError {
     case .questionChanged(_, nil): "用 \(TaskAction.peek.rawValue) 看它现在在做什么"
     case .questionIsHis: "不用管，他看得到；他明说要你答，先 \(TaskAction.tier.rawValue) 换成 full 再答"
     case .cueNotEnabled: "不能派活：等用户在 CuePad 里重新启用"
-    case .shots: "show 只挑回答问题必须看的、证明结论的最终成果"
+    case .shots: "show 只挑回答问题必须看的、证明结论的最终作品"
     case .shotMissing: "照 task \(TaskAction.peek.rawValue) 里列的 id 写"
     default: nil
     }

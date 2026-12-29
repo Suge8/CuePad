@@ -10,6 +10,6 @@ extension CueStore {
   }
 
   public func previews(idPrefix prefix: String) throws -> [PreviewItem] {
-    try select(PreviewItem.self, where: "id >= ?1 AND id < ?1 || '~'", [prefix.lowercased()], orderBy: "id")
+    try select(PreviewItem.self, where: "hash != '' AND id >= ?1 AND id < ?1 || '~'", [prefix.lowercased()], orderBy: "id")
   }
 }

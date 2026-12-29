@@ -102,10 +102,10 @@ extension DebugScene {
     }
 
     @discardableResult
-    static func seedEvidence(_ store: CueStore, session: String, title: String, png: Data) async throws -> PreviewItem {
+    static func seedEvidence(_ store: CueStore, session: String, title: String, png: Data, first: Bool = false) async throws -> PreviewItem {
         let file = FileManager.default.temporaryDirectory.appending(path: "cuepad-demo-\(session).png")
         try png.write(to: file)
-        return try await store.addPreviews([(file, title)], sessionID: session)[0].preview
+        return try await store.seedAnswer(session, showing: [(file, title)], at: first ? .now.addingTimeInterval(-2 * 86_400) : nil, seq: first ? -1 : nil)[0]
     }
 }
 #endif

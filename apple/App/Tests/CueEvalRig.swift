@@ -54,15 +54,18 @@ extension CueHostTests.Rig {
         }
     }
 
-    @MainActor @discardableResult
-    func shots(_ files: [(name: String, title: String)], from work: Working, drawing: @MainActor (String) throws -> Data = mockShot) async throws -> [PreviewAdded] {
-        var sent: [(url: URL, title: String)] = []
-        for (name, title) in files {
-            let url = app.directory.appending(path: name)
-            try drawing(name).write(to: url)
-            sent.append((url, title))
+    /// 会话把这几份摆给他看：写在它说的一段话里
+    @MainActor func shots(_ files: [(name: String, title: String)], from work: Working, drawing: @MainActor (String) throws -> Data = mockShot) async throws {
+        try await show(files.map { ($0.title, $0.name, try drawing($0.name)) }, in: work.id)
+    }
+
+    func show(_ files: [(title: String, name: String, data: Data)], in sessionID: String) async throws {
+        let shown = try files.map { title, name, data in
+            let file = app.directory.appending(path: name)
+            try data.write(to: file)
+            return "![\(title)](\(file.path))"
         }
-        return try await store.addPreviews(sent, sessionID: work.id)
+        try await spoke(shown.joined(separator: "\n"), in: sessionID)
     }
 
     func settle(_ work: Working, reply text: String) async throws {

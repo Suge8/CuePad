@@ -38,7 +38,7 @@ extension DebugScene {
                 if let shot = work.shot {
                     let file = folder.appending(path: "\(index).png")
                     try (shot() + Data("\(index)".utf8)).write(to: file)
-                    shots = try await store.addPreviews([(file, work.title)], sessionID: session).map { CueShot(preview: $0.preview.id, look: work.title) }
+                    shots = try await store.seedAnswer(session, showing: [(file, work.title)]).map { CueShot(preview: $0.id, look: work.title) }
                 }
                 _ = try await store.finishTask(task.id, evidence: work.evidence, shots: shots)
                 let end = back == 0 ? now : calendar.date(byAdding: .day, value: 1 - back, to: today)!

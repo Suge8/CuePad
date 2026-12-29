@@ -121,12 +121,13 @@ extension CueTools {
     return .ok(lines.joined(separator: "\n"))
   }
 
-  /// 发到手机的文件，最近的每份一行：id（提问与做完的 show 照它点名）、标题、类型、发来的时刻与本机路径（读文件工具按扩展名认类型，本机那份的扩展名由附件的键定）。
+  /// 会话在回答里摆给他看的，最近的每份一行：id（提问与做完的 show 照它点名）、名字、类型、摆出来的时刻与本机路径（读文件工具按扩展名认类型，本机那份的扩展名由附件的键定）。
   private func deliveredLines(_ previews: [PreviewItem]) -> [String] {
+    let previews = previews.filter { !$0.isMissing }
     guard !previews.isEmpty else { return [] }
     let recent = previews.suffix(Self.filesListed)
     let count = recent.count < previews.count ? " \(previews.count) 份，这里是最近 \(recent.count) 份" : ""
-    return ["发到手机的\(count)（id，图片、PDF 用 read 打开）："] + recent.map { preview in
+    return ["作品\(count)（id，图片、PDF 用 read 打开）："] + recent.map { preview in
       "  - \(preview.id.shortID) 「\(preview.title)」\(preview.kind?.label ?? preview.name) · \(Self.clock(preview.createdAt)) · "
         + (store.files.fileURL(for: preview.key)?.path ?? "还没同步到这台 Mac")
     }

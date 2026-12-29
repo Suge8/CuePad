@@ -50,13 +50,9 @@ public enum PreviewKind: String, Codable, Sendable, CaseIterable {
 
   /// 系统认得、这里却显示不了的：.svgz 是 gzip 压缩的 SVG，网页预览按原字节载入、不解压。
   private static let unreadable: Set<String> = ["svgz"]
-
-  public static let supportedList = allCases.map { kind in
-    let extensions = kind.types.flatMap { $0.tags[.filenameExtension] ?? [] }.filter { !unreadable.contains($0) }
-    return extensions.isEmpty || extensions == [kind.rawValue] ? kind.rawValue : "\(kind.rawValue) (\(extensions.joined(separator: ", ")))"
-  }.joined(separator: ", ")
 }
 
+/// 会话做出来给用户的一份（界面上叫作品）：Agent 说的话里写到的那份文件（`WorkReference`），存下的是说出那一刻的内容。
 public struct PreviewItem: Identifiable, Equatable, Sendable {
   public let id: UUID
   public var sessionID: String
@@ -67,9 +63,8 @@ public struct PreviewItem: Identifiable, Equatable, Sendable {
   public var createdAt: Date
   public var modifiedAt: Date
 
-  public static let maxBytes = 20_000_000
-  public static let titleLimit = 40
-  public static let titleRule = "say what it is and what to look at, in the language of your conversation with the user; one line, at most \(titleLimit) wide (CJK characters count 2), each different within one send"
+  /// 没取到：不在那个路径、读不了，或太大。正文里那一处写明，别处都不列它。
+  public var isMissing: Bool { hash.isEmpty }
 
   public var kind: PreviewKind? { PreviewKind(fileName: name) }
 
@@ -87,7 +82,6 @@ public struct PreviewItem: Identifiable, Equatable, Sendable {
   }
 }
 
-/// Agent 发到手机的预览。
 extension PreviewItem: Record {
   static let table = Table.previews
   static let columns = RecordColumns<PreviewItem>(
@@ -106,76 +100,51 @@ extension PreviewItem: Record {
   }
 }
 
-/// 发预览时被拒的原因；只有命令行（`cuepad preview`）会遇到，话由它说。
-public enum PreviewRejection: Error, Equatable, Sendable {
-  case unreadable(path: String)
-  case tooLarge(path: String, bytes: Int)
-  case unsupported(extension: String)
-  case title(file: String, TitleProblem)
+extension PreviewItem {
+  /// `spoken` 那段话里写到的 `path` 那一份。只由这两样算出，哪台设备算都一样：话里哪一处对着哪一份，不另记。
+  public static func id(of path: String, in spoken: ChatMessage.Spoken.ID) -> UUID { DeterministicID.uuid("work/\(spoken.uuidString.lowercased())/\(path)") }
 
-  public enum TitleProblem: Equatable, Sendable {
-    case blank, multiline, tooWide(Int), repeated
-  }
+  /// 更新前的会话用命令发来的：编号是随机的，没有哪段话写着它。
+  public var isUnwritten: Bool { !DeterministicID.made(id) }
 }
 
-public struct PreviewAdded: Equatable, Sendable {
-  public var preview: PreviewItem
-  public var outsideReferences: [String]
-
-  static let referenceLimit = 5
+extension AttachmentFiles {
+  /// 话里写到的文件当场各存一份：原件之后会改、会删。相对路径从 `directory`（会话的工作目录）算起。没取到的也记一条，话里那一处才写得出为什么。
+  public func works(in spoken: ChatMessage.Spoken, of sessionID: String, from directory: String?) -> [PreviewItem] {
+    WorkReference.all(in: spoken.text).enumerated().map { index, work in
+      let file = URL(filePath: UserHome.expanding(work.path), relativeTo: directory.map { URL(filePath: $0, directoryHint: .isDirectory) }).standardizedFileURL
+      let attributes = try? FileManager.default.attributesOfItem(atPath: file.path)
+      let key = attributes?[.type] as? FileAttributeType == .typeRegular ? try? store(fileAt: file) : nil
+      return PreviewItem(
+        id: PreviewItem.id(of: work.path, in: spoken.id), sessionID: sessionID, hash: key.flatMap(AttachmentKey.parts)?.hash ?? "",
+        name: file.lastPathComponent, title: work.name, byteCount: attributes?[.size] as? Int ?? 0, createdAt: spoken.at.addingTimeInterval(Double(index) / 1000))
+    }
+  }
 }
 
 extension CueStore {
-  public func addPreviews(_ sent: [(url: URL, title: String)], sessionID: String) async throws -> [PreviewAdded] {
-    var titles: [String] = []
-    for file in sent {
-      let title = file.title.trimmingCharacters(in: .whitespacesAndNewlines)
-      let width = CueName.width(title)
-      let problem: PreviewRejection.TitleProblem? =
-        if title.isEmpty { .blank } else if title.contains(where: \.isNewline) { .multiline }
-        else if width > PreviewItem.titleLimit { .tooWide(width) } else if titles.contains(title) { .repeated } else { nil }
-      if let problem { throw PreviewRejection.title(file: file.url.lastPathComponent, problem) }
-      titles.append(title)
+  /// 连同这几份作品一起写。小图先做好（事务里等不了），跟说到它的那段话同一批到手机。
+  func write<T>(showing works: [PreviewItem], _ body: () throws -> T) async throws -> T {
+    var thumbs: [Thumb] = []
+    for work in works where !work.isMissing && Thumb.suits(work.key) {
+      if try thumb(work.hash) == nil, let made = await files.makeThumb(of: work.key) { thumbs.append(made) }
     }
-    let urls = sent.map(\.url)
-    let checked = try urls.map { url in
-      let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
-      guard attributes?[.type] as? FileAttributeType == .typeRegular, let size = attributes?[.size] as? Int else {
-        throw PreviewRejection.unreadable(path: url.path)
-      }
-      guard let kind = PreviewKind(fileName: url.lastPathComponent) else { throw PreviewRejection.unsupported(extension: url.pathExtension.lowercased()) }
-      guard size <= PreviewItem.maxBytes else { throw PreviewRejection.tooLarge(path: url.path, bytes: size) }
-      return (url: url, kind: kind, size: size)
-    }
-    var hashes: [String] = [], thumbs: [Thumb] = []
-    for file in checked {
-      guard let key = try? files.store(fileAt: file.url), let hash = AttachmentKey.parts(key)?.hash else {
-        throw PreviewRejection.unreadable(path: file.url.path)
-      }
-      if Thumb.suits(key), try thumb(hash) == nil, let made = await files.makeThumb(of: key) { thumbs.append(made) }
-      hashes.append(hash)
-    }
-    let ids = urls.map { _ in UUID() }.sorted { $0.uuidString < $1.uuidString }
-    let previews = try write {
-      let latest = try db.query("SELECT max(createdAt) FROM previews WHERE sessionID = ?", [sessionID]) { $0.dateOrNil(0) }.first ?? nil
-      let createdAt = latest.map { max(stamp, $0.addingTimeInterval(0.001)) } ?? stamp
-      let previews = checked.indices.map { index in
-        PreviewItem(
-          id: ids[index], sessionID: sessionID, hash: hashes[index], name: checked[index].url.lastPathComponent, title: titles[index],
-          byteCount: checked[index].size, createdAt: createdAt)
-      }
-      for preview in previews {
-        try registerAttachment(preview.key)
-        try insert(preview)
-      }
+    return try write {
+      let result = try body()
       try thumbs.forEach(insertThumb)
-      return previews
-    }
-    return zip(previews, checked).map { preview, file in
-      PreviewAdded(preview: preview, outsideReferences: file.kind == .web ? PreviewAdded.outsideReferences(inHTMLAt: file.url) : [])
+      return result
     }
   }
 
+  /// 随那段话一起落库，已有的不动：再读一遍会话记录时，原件可能早改了、删了。
+  func insertWorks(_ works: [PreviewItem]) throws {
+    for work in works where try find(PreviewItem.self, work.id) == nil {
+      if !work.isMissing { try registerAttachment(work.key) }
+      try insert(work)
+    }
+  }
+
+  /// 最早的在前；连没取到的一起。
   public func previews(of sessionID: String) throws -> [PreviewItem] {
     try select(PreviewItem.self, where: "sessionID = ?", [sessionID], orderBy: "createdAt, id")
   }
@@ -185,25 +154,4 @@ extension CueStore {
     let found = try select(PreviewItem.self, where: "id IN (SELECT value FROM json_each(?))", [Self.idList(ids)])
     return Dictionary(uniqueKeysWithValues: found.map { ($0.id, $0) })
   }
-}
-
-extension PreviewAdded {
-  static func outsideReferences(inHTMLAt url: URL) -> [String] {
-    guard let source = try? String(contentsOf: url, encoding: .utf8) else { return [] }
-    let html = source.replacing(scriptBody) { String($0.output.1) + "</script>" }
-    var seen: [String] = []
-    for match in reference.matches(in: html, range: NSRange(html.startIndex..., in: html)) {
-      guard let range = Range(match.range(at: 2), in: html) else { continue }
-      let address = String(html[range]).trimmingCharacters(in: .whitespaces)
-      let local = ["data:", "blob:", "#", "about:", "javascript:"].contains { address.lowercased().hasPrefix($0) }
-      if !address.isEmpty, !local, !seen.contains(address) { seen.append(address) }
-      if seen.count == referenceLimit { break }
-    }
-    return seen
-  }
-
-  private static var scriptBody: Regex<(Substring, Substring)> { /(?is)(<script\b[^>]*>).*?<\/script\s*>/ }
-
-  private static let reference = try! NSRegularExpression(
-    pattern: #"<(?:link\b[^>]*?\bhref|(?:script|img|source|video|audio|iframe)\b[^>]*?\bsrc)\s*=\s*(["'])(.*?)\1"#, options: [.caseInsensitive])
 }

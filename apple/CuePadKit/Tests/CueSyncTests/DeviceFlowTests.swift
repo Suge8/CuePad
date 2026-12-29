@@ -64,7 +64,7 @@ import Testing
   @Test func aPreviewAndItsFileTravelToThePhoneAndGoWhenTheMacDropsIt() async throws {
     let source = mac.fixture.directory.appending(path: "demo.html")
     try Data("<h1>登录页</h1>".utf8).write(to: source)
-    let preview = try await mac.store.addPreviews([(source, "登录页")], sessionID: "s1")[0].preview
+    let preview = try await mac.store.seedAnswer("s1", showing: [(source, "登录页")])[0]
     try await cloud.exchange()
 
     let seen = try #require(try await phone.store.previews(of: "s1").first)
@@ -79,7 +79,7 @@ import Testing
   @Test func aPictureIsSeenOnThePhoneBeforeItsFileArrivesAndGoesWithIt() async throws {
     let source = mac.fixture.directory.appending(path: "shot.png")
     try pngData(width: 1200, height: 600).write(to: source)
-    let preview = try await mac.store.addPreviews([(source, "首屏")], sessionID: "s1")[0].preview
+    let preview = try await mac.store.seedAnswer("s1", showing: [(source, "首屏")])[0]
     let made = try #require(try await mac.store.thumb(preview.hash))
     #expect(made.width == 1200 && made.height == 600 && made.image.count < 20_000)
     try await cloud.deliver(from: mac, to: phone, lane: .bulk)

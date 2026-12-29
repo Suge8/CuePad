@@ -2,24 +2,6 @@ import CueStore
 import SwiftUI
 import WebKit
 
-struct LivePreviewTool: View {
-    let session: SessionRoute
-    @Environment(Workspace.self) private var workspace
-
-    var body: some View {
-        if let button = workspace.liveButton(session.id) {
-            HeadTool(label: Self.label(button), icon: .livePreview, on: button.isShowing) { workspace.toggleLivePreview(of: session) }
-        }
-    }
-
-    static func label(_ button: Workspace.LiveButton) -> LocalizedStringResource {
-        switch button {
-        case .closed(let url): "打开预览：\(LiveAddress.shown(url))"
-        case .open(let url): "收起预览：\(LiveAddress.shown(url))"
-        }
-    }
-}
-
 struct LivePreviewPane: View {
     let preview: LivePreview
     @Environment(\.palette) private var palette
@@ -192,6 +174,13 @@ extension Workspace {
         case open(URL)
 
         var isShowing: Bool { if case .open = self { true } else { false } }
+
+        var label: LocalizedStringResource {
+            switch self {
+            case .closed(let url): "打开预览：\(LiveAddress.shown(url))"
+            case .open(let url): "收起预览：\(LiveAddress.shown(url))"
+            }
+        }
     }
 }
 

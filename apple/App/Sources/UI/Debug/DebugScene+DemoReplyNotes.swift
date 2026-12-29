@@ -4,7 +4,7 @@ import Foundation
 
 extension DebugScene {
     static var notesPreviewReply: String {
-        String(localized: "发给你了：完整页面可以直接点按钮试交互，截图是 iPhone 宽度下的样子，评审结论里有两处要你定。", table: "Demo")
+        String(localized: "做好了：完整页面可以直接点按钮试交互，截图是 iPhone 宽度下的样子，评审结论里有两处要你定。", table: "Demo")
     }
 
     static func demoReplyNote(entry: UUID, quote: String, note: String) -> ReplyNote {

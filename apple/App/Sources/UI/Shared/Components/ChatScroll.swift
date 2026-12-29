@@ -25,11 +25,14 @@ struct ChatScroll<Content: View>: View {
     let holding: Bool
     let below: Beyond?
     let reading: ChatReading
+    /// 从哪条看起：它的头一行最多走到顶上（`ChatFollow`）
+    let start: UUID?
     @ViewBuilder let content: Content
     @Environment(\.chatBottomInset) var bottomInset
     @Environment(\.replyHeight) private var replyHeight
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.legibilityWeight) private var typeWeight
+    @Environment(\.chatLooked) var looked
     @State var anchor = ChatAnchor()
     @State var onScreen: Set<UUID> = []
     @State var offset = ChatOffset()
@@ -40,29 +43,27 @@ struct ChatScroll<Content: View>: View {
     var body: some View {
         GeometryReader { proxy in
             ScrollViewReader { reader in
-                let padding = bottomPadding
-                let keeping = !pinned
+                let padding = bottomPadding, keeping = !pinned, start = follow.wrappedValue.start(start)
                 ScrollView {
                     // 满一屏多高按外面量到的：键盘收放时它和回复框在同一次带动画的更新里变。
                     // 问滚动区自己（`containerRelativeFrame`）晚一步、不带动画，键盘一收整段当场掉到底，回复框还在半路。
                     // 里面显式竖排正文与末尾锚点：宿主的隐式布局可能把零高锚点放在正文中部。
                     ChatFill(screen: max(0, proxy.size.height - 2 * ChatLayout.edge)) { VStack(spacing: 0) {
-                        content.padding(.bottom, padding).background { ContentLift.Anchor(lift: lift, sticks: follow.wrappedValue.following && !follow.wrappedValue.deferred).transaction { [anchor] in anchor.eases($0.animation != nil) } }
+                        content.padding(.bottom, padding).background { ContentLift.Anchor(lift: lift, sticks: follow.wrappedValue.following && !follow.wrappedValue.deferred && start == nil).transaction { [anchor] in anchor.eases($0.animation != nil) } }
                             .background { if let below { PullPast(edge: .bottom, pulled: below.pulled) } }
                             .coordinateSpace(.named(chatContentSpace))
                             .environment(\.chatAnchor, anchor)
                             .environment(\.chatLift, lift)
                             .environment(\.chatOnScreen, onScreen)
-                            .environment(\.chatSeeksAsk, follow.wrappedValue.target?.landing == .ask)
                             .onGeometryChange(for: ChatOffset.Reading.self) { [offset, anchor, typeSize, typeWeight] proxy in
                                 let seen = proxy.bounds(of: .scrollView) ?? .zero, wrap = ChatOffset.Wrap(width: seen.width.rounded(), size: typeSize, weight: typeWeight)
-                                return offset.reading(seen, of: proxy.size.height, floating: padding, wrap: wrap, anchor: anchor, keeping: keeping)
+                                return offset.reading(seen, of: proxy.size.height, floating: padding, wrap: wrap, anchor: anchor, keeping: keeping, start: start)
                             } action: { take($0, reader) }
                         Color.clear.frame(height: 0).id(Self.end)
                     } }
                 }
                     .defaultScrollAnchor(.bottom, for: .initialOffset)
-                    .defaultScrollAnchor(pinned ? .bottom : nil, for: .sizeChanges)
+                    .defaultScrollAnchor(pinned && start == nil ? .bottom : nil, for: .sizeChanges)
                     .environment(\.readingColumnBleeds, proxy.size.width <= readingWidth)
                     .safeAreaPadding(.horizontal, margin(proxy.size.width))
                     .safeAreaPadding(.vertical, ChatLayout.edge)
@@ -76,13 +77,13 @@ struct ChatScroll<Content: View>: View {
                     .onScrollPhaseChange { _, phase in
                         // 带动画的滚动只有系统的（点状态栏回顶、旁白翻页），也是他要滚的。惯性不算他又动了手：走着时上面补排一段，系统会"停、惯性"来回报好几遍
                         if phase == .interacting || phase == .animating {
-                            follow.wrappedValue.steer()
+                            follow.wrappedValue.steer(past: self.start)
                             lift.halt()
                         } else if follow.wrappedValue.scrolling != (phase == .decelerating) {
                             follow.wrappedValue.scrolling.toggle()
                         }
                     }
-                    .onAppear { lift.grabbed = { [follow] holds in if holds { follow.wrappedValue.steer() } else { follow.wrappedValue.scrolling = false } } }
+                    .onAppear { lift.grabbed = { [follow, start = self.start] holds in if holds { follow.wrappedValue.steer(past: start) } else { follow.wrappedValue.scrolling = false } } }
                     // 还在滚就撤掉了（甩着翻时离开，会话页趁不在眼前整段重摆）：停下的那一下不再报来
                     .onDisappear { if follow.wrappedValue.scrolling { follow.wrappedValue.scrolling = false } }
                     .onChange(of: follow.wrappedValue.scrolling) { catchUp() }
@@ -98,7 +99,16 @@ struct ChatScroll<Content: View>: View {
                         }
                         if slides { slide() } else { catchUp() }
                     }
-                    .onChange(of: follow.wrappedValue.toNewest) { _, request in if let request { toNewest(request.cause, reader) } }
+                    .onChange(of: follow.wrappedValue.toNewest) { _, request in if let request { toNewest(request, reader) } }
+                    .onChange(of: looked) { if !looked { follow.wrappedValue.leave() } }
+                    .onChange(of: [looked, holding, follow.wrappedValue.arrival == .owed], initial: true) {
+                        guard looked else { return }
+                        // 藏着时系统不排这一页：等走开期间来的排完这一帧，再认停没停好
+                        Task {
+                            await NextFrame.wait()
+                            land()
+                        }
+                    }
                     // 等的时候上面多排开的几段由正在读的那一条补着，画面不动
                     .onChange(of: follow.wrappedValue.target) { _, target in
                         guard let target else { return }

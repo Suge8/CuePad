@@ -15,8 +15,10 @@ struct MarkdownText: View, Equatable {
     nonisolated enum Style: Equatable { case reply, document }
 
     let source: String
+    /// 会话里的哪段话（`ChatMessage.Spoken`）：写到的文件摆在写着的那一处；不给的只留名字
+    var spoken: UUID?
     var notes: [ReplyNote] = []
-    /// 等他定的那一句（`MarkdownBlock.ask`）：画上底色，跳过去停在它那里（`AskMark`）。
+    /// 等他定的那一句（`MarkdownBlock.ask`）：画上底色。
     var ask: String?
     var style = Style.reply
     /// 看着时新来的字一个个显出来（`Reveal`）。
@@ -26,26 +28,28 @@ struct MarkdownText: View, Equatable {
     @Environment(\.revealEntry) private var revealEntry
 
     nonisolated static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.source == rhs.source && lhs.notes == rhs.notes && lhs.ask == rhs.ask && lhs.style == rhs.style && lhs.reveal == rhs.reveal
+        lhs.source == rhs.source && lhs.spoken == rhs.spoken && lhs.notes == rhs.notes && lhs.ask == rhs.ask && lhs.style == rhs.style && lhs.reveal == rhs.reveal
     }
 
+    /// 会话里的一段话显示时分成的几段正文，表格与写到的文件把它们隔开：批注按第几段认
     static func proseTexts(_ source: String) -> [String] {
-        Run.of(source, Palette(dark: false), notes: [], style: .reply).compactMap { run in
+        Run.of(source, Palette(dark: false), spoken: UUID(), notes: [], style: .reply).compactMap { run in
             if case .prose(let text) = run { String(text.characters) } else { nil }
         }
     }
 
     var body: some View {
-        let (runs, asked) = Run.of(source, palette, notes: notes, style: style).marking(ask, palette)
+        let source = reveal == .speaking ? WorkReference.withoutUnfinished(source) : source
+        let runs = Run.of(source, palette, spoken: spoken, notes: notes, style: style).marking(ask, palette)
         if let revealed = revealed(runs) {
             #if os(macOS)
-            UnveiledRuns(runs: runs, asked: asked, reveal: revealed, speaking: reveal == .speaking)
+            UnveiledRuns(runs: runs, reveal: revealed, speaking: reveal == .speaking)
             #else
             RevealedRuns(runs: runs, clock: revealed.clock, speaking: reveal == .speaking)
             #endif
         } else {
             VStack(alignment: .leading, spacing: Spacing.item) {
-                ForEach(Array(runs.enumerated()), id: \.offset) { index, run in RunView(run: run).passage(runs, at: index).askSpot(asked, in: runs, at: index) }
+                ForEach(Array(runs.enumerated()), id: \.offset) { index, run in RunView(run: run).passage(runs, at: index) }
             }
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -66,6 +70,7 @@ struct MarkdownText: View, Equatable {
         case table(MarkdownBlock)
         case code(MarkdownBlock)
         case list([MarkdownBlock])
+        case works([WorkReference], among: [WorkReference], in: UUID)
 
         /// 出字时占几个字（UTF-16）：表格、单独成块的代码与列表整块淡入，按它们的字数占时间。
         var length: Int {
@@ -73,10 +78,11 @@ struct MarkdownText: View, Equatable {
             case .prose(let text): text.utf16.count
             case .table(let block), .code(let block): block.revealLength
             case .list(let items): items.reduce(0) { $0 + $1.revealLength }
+            case .works(let works, _, _): works.count * 8
             }
         }
 
-        static func of(_ source: String, _ palette: Palette, notes: [ReplyNote], style: Style) -> [Run] {
+        static func of(_ source: String, _ palette: Palette, spoken: UUID? = nil, notes: [ReplyNote], style: Style) -> [Run] {
             var runs: [Run] = []
             var pending: [MarkdownBlock] = []
             var prose = 0
@@ -98,10 +104,14 @@ struct MarkdownText: View, Equatable {
                 flushList()
                 flushProse()
             }
-            for block in MarkdownBlock.parse(source) {
+            let blocks = MarkdownBlock.parse(source)
+            for block in blocks {
                 if case .table = block.content {
                     flush()
                     runs.append(.table(block))
+                } else if let spoken, case .works(let works) = block.content {
+                    flush()
+                    runs.append(.works(works, among: WorkReference.all(in: blocks), in: spoken))
                 } else if style == .document, case .code = block.content {
                     flush()
                     runs.append(.code(block))
@@ -171,6 +181,7 @@ struct MarkdownText: View, Equatable {
                 rule.font = Typography.reading
                 rule.foregroundColor = palette.hair
                 result += rule
+            case .works(let works): result += styled(works.map(\.name).joined(separator: "\n"), font: Typography.reading, color: palette.ink)
             case .table: break
             }
         }
@@ -217,6 +228,7 @@ private extension MarkdownBlock {
         switch content {
         case .paragraph(let text), .heading(_, let text), .quote(let text), .code(let text): text.utf16.count
         case .table(let table): (table.header + table.rows.joined()).reduce(0) { $0 + $1.utf16.count }
+        case .works(let works): works.reduce(0) { $0 + $1.name.utf16.count }
         case .rule: 1
         }
     }
@@ -232,51 +244,18 @@ extension View {
     }
 }
 
-/// 等他定的那一句从哪起：第几块正文、其中哪个字。
-struct AskedSpot {
-    let run: Int
-    let start: AttributedString.Index
-}
-
 extension [MarkdownText.Run] {
-    /// 给等他定的那一句画上底色，交回它从哪起。同一句话出现几次时是最后那次。
-    func marking(_ ask: String?, _ palette: Palette) -> (runs: Self, asked: AskedSpot?) {
-        guard let ask else { return (self, nil) }
+    /// 给等他定的那一句画上底色。同一句话出现几次时是最后那次。
+    func marking(_ ask: String?, _ palette: Palette) -> Self {
+        guard let ask else { return self }
         for index in indices.reversed() {
             guard case .prose(var text) = self[index], let range = text.range(of: ask, options: .backwards) else { continue }
             text[range].backgroundColor = palette.repliedWash
             var runs = self
             runs[index] = .prose(text)
-            return (runs, AskedSpot(run: index, start: range.lowerBound))
+            return runs
         }
-        return (self, nil)
-    }
-}
-
-extension View {
-    @ViewBuilder func askSpot(_ asked: AskedSpot?, in runs: [MarkdownText.Run], at index: Int) -> some View {
-        if let asked, asked.run == index, case .prose(let text) = runs[index] { modifier(AskMark(text: text, start: asked.start)) } else { self }
-    }
-}
-
-/// 等他定的那一句在对话里的哪：正文是整段的 `Text`，里面的一句没有自己的视图，照同样的排法排到它的头一个字、不画，末行就是它。
-/// 只在往它那里跳的时候排（`ChatFollow.Landing.ask`），一栏里只有最新那条回答有。
-/// 否决：照 `Text.LayoutKey` 报的位置摆。读它的那一层在，它就每帧报（滚动时位置每帧都变），那条回答在屏上就一直贵。
-private struct AskMark: ViewModifier {
-    let text: AttributedString
-    let start: AttributedString.Index
-    @Environment(\.chatSeeksAsk) private var seeking
-    @Environment(\.chatAnchor) private var anchor
-
-    func body(content: Content) -> some View {
-        LaidAlike {
-            content
-            if seeking {
-                Paragraphs(AttributedString(text[...start]), lineSpacing: Typography.readingLineSpacing).hidden()
-                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(chatContentSpace)).maxY } action: { anchor?.asks(at: $0) }
-                    .onDisappear { anchor?.asks(at: nil) }
-            }
-        }
+        return self
     }
 }
 
@@ -299,6 +278,8 @@ struct RunView: View {
             }
         case .list(let items):
             ListRows(items: items)
+        case .works(let works, let among, let spoken):
+            WrittenWorks(works: works, among: among, spoken: spoken)
         case .code(let block):
             if case .code(let code) = block.content {
                 MarkdownBlockFrame(block: block) {

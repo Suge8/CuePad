@@ -35,13 +35,9 @@ private struct SessionPageBody: View {
     @State private var secondary = Self.dockAtOnce
     /// 人看到过这一页（`seeing` 为真过）
     @State private var watched = false
-    /// 他在这一页上看见过它在跑
-    @State private var sawRunning = false
-    /// 已经带他停到过等他定的那一句的回复：切走再回来不再挪他
-    @State private var led: UUID?
-    /// 他离开这一页了，离开时对话停在最新处：摆着的可以收进经过（`ChatDerived`）。往上翻着看到一半离开的不收，回来还在原处
+    /// 他离开这一页了，离开时没翻开别处（`ChatFollow.rests`）：摆着的可以收进经过（`ChatDerived`）。往上翻着看到一半离开的不收，回来还在原处
     @State private var away = false
-    /// 他点了回复框上的批注要回去的那条回复（`ChatDerived`）
+    /// 他要回去的那条回复：点了回复框上的批注、作品页上的一句（`ChatDerived`）
     @State private var sought: UUID?
 
     init(_ route: SessionRoute, column: Workspace.Column) {
@@ -71,7 +67,7 @@ private struct SessionPageBody: View {
                                     handle: pane, close: workspace.isSplit ? { workspace.closeColumn(column) } : nil,
                                     menu: { if secondary { menu(session, digest) } },
                                     marks: { SessionPaneMarks(session: session, ended: session.staysEnded(by: digest?.delivery, at: services.speech), done: finished(session, digest), tier: digest?.tier.map { CueTierButton(sessionID: session.sessionID, tier: $0) }) },
-                                    tools: { if let route = workspace.session(in: column) { LivePreviewTool(session: route) } })
+                                    tools: { if let route = workspace.session(in: column) { SideTool(session: route, previews: digest?.previews ?? [], follow: $follow) } })
                             }
                             .contextMenu { if secondary { menu(session, digest) } }
                         } else if stored != nil, workspace.isSplit {
@@ -85,7 +81,8 @@ private struct SessionPageBody: View {
                         follow: $follow, title: name.title,
                         menu: session.map { menu($0, digest, tier: digest?.tier) },
                         detail: session.map { SessionSubtitle(session: $0, step: name.step, delivery: digest?.delivery, tier: digest?.tier, ending: ending(digest), done: finished($0, digest)) },
-                        trailing: LivePhoneTool(session: id, zoom: zoom)))
+                        trailing: SideTool(session: SessionRoute(id: id, sessionID: sessionID), previews: digest?.previews ?? [], follow: $follow).matchedTransitionSource(id: id, in: zoom)))
+                    .worksCover(id, zoom: zoom)
                     .livePhoneCover(id, zoom: zoom)
                 #endif
             }
@@ -114,6 +111,7 @@ private struct SessionPageBody: View {
             }
         }
         .requestsTranscript(stored)
+        .onChange(of: workspace.chatSought) { _, sought in if let sought, sought.session == id { reveal(sought.entry, work: sought.work, in: chat) } }
         #if os(iOS)
         .debugDrivesHeader($follow)
         .task(id: liveWatch(session)) { if let watch = liveWatch(session) { await services.liveRemote.watch(watch.sessionID, on: watch.host) } }
@@ -124,19 +122,11 @@ private struct SessionPageBody: View {
             markSeen(session)
         }
         .task(id: Seeing(key: session?.stateSince, seeing: seeing)) { if seeing, let session, !session.runtimeState.isWorking { markSeen(session) } }
-        // 停在等他定的那一句。会话的状态、归不归 Cue、这段回答的正文分几路到，等齐了才停；这一轮是他看着跑完的不挪他，往上翻着的也不挪
-        .onChange(of: seeing && session?.runtimeState.isWorking == true, initial: true) { _, running in if running { sawRunning = true } }
-        .task(id: Seeing(key: ask(session, digest).flatMap { _ in chat.items.last { $0.role == .pi }?.id }, seeing: seeing)) {
-            guard seeing else { return sawRunning = false }
-            guard ask(session, digest) != nil, !sawRunning, follow.atNewest, let reply = chat.items.last(where: { $0.role == .pi }), reply.id != led else { return }
-            led = reply.id
-            follow.seek(reply.id, landing: .ask)
-        }
         // 等推入别的页、窗口盖上来的那一段动画过去：这一页在那之前还露着
         .task(id: seeing) {
             guard !seeing else { return away = false }
             guard (try? await Task.sleep(for: .milliseconds(600))) != nil else { return }
-            away = follow.atNewest
+            away = follow.rests
         }
         // 不再看着时记一次：页还在（换格、盖住、进后台）走 onChange，拆掉时走 onDisappear（拆掉那一下 `seeing` 可能已先变假）
         .onChange(of: seeing) { was, _ in if was, let session { markSeen(session) } }
@@ -147,7 +137,7 @@ private struct SessionPageBody: View {
     /// 已读只按它记，不按这一页建没建出来（预热时它建在看不见的地方）。
     private var seeing: Bool { services.viewer.viewing.sessions.contains { $0.id == id } }
 
-    /// 停下来留给他的，那段回答里等他定的那一句：同外层那句出自同一处（`AwaitedLine`）；没有问他的就不停。
+    /// 停下来留给他的，那段回答里等他定的那一句：同外层那句出自同一处（`AwaitedLine`）。
     private func ask(_ session: SessionState?, _ digest: SessionDigest?) -> String? {
         guard let session, workspace.shownOnPage(session, delivery: digest?.delivery).status == .awaitsReply, case .reply(_, let asked) = session.awaited else { return nil }
         return asked
@@ -239,10 +229,14 @@ private struct SessionPageBody: View {
     }
 
     private func dock(_ session: SessionState, _ digest: SessionDigest?, _ chat: ChatDerived.Facts) -> SessionDock {
-        SessionDock(session: session, digest: digest, chat: chat, finished: finished(session, digest) != nil, revealNote: { note in
-            sought = note.entry
-            follow.seek(note.entry)
-        }, go: { workspace.openSession($0.id, sessionID: $0.sessionID, in: column) }) { follow.sent() }
+        SessionDock(session: session, digest: digest, chat: chat, finished: finished(session, digest) != nil, revealNote: { reveal($0.entry, work: $0.preview, in: chat) }, go: { workspace.openSession($0.id, sessionID: $0.sessionID, in: column) }) { follow.sent() }
+    }
+
+    /// 到对话里那一处。还没答完的那一轮就在最末
+    private func reveal(_ entry: UUID, work: UUID?, in chat: ChatDerived.Facts) {
+        guard chat.items.contains(where: { $0.holds(entry) }) else { return follow.jumpToNewest() }
+        sought = entry
+        follow.seek(entry, work: work)
     }
 
     /// 读到库再整段出现：对话从空变满不算"新内容"，不逐条淡入。读到前也排一个真的视图：这一页的 `.task` 与读库的 `.observing` 要等视图出现才启动。
@@ -270,6 +264,7 @@ private struct SessionPageBody: View {
             }
         }
         .environment(\.chatAsk, ask(session, digest))
+        .environment(\.chatLooked, seeing)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

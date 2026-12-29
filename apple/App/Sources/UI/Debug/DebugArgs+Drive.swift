@@ -77,7 +77,7 @@ nonisolated struct DriveArgs: Decodable, DebugArgGroup {
     let speech: String?
     /// `-CuePadStateTour <会话名>`：这条会话每 2.5 秒换一次状态，工作中与等你回答、空闲、出错轮着来，一直循环
     let stateTour: String?
-    /// `-CuePadStream YES`（配 session 画面，或 progress 画面加 `-CuePadSession`）：打开会话后像真的 Agent 那样一轮一轮追加：看新内容到达时跟随最新
+    /// `-CuePadStream YES`（配 session 画面，或 progress 画面加 `-CuePadSession`）：打开会话后像真的 Agent 那样一轮一轮追加：看新内容到达时停在哪
     let stream: Bool
     /// `-CuePadTraceWait YES`（perf.py 带着 CUEPAD_TRACE 时）：写 `AWAIT trace <PID>` 停着，等脚本按 PID 开录了发来 SIGUSR1
     let traceWait: Bool

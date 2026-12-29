@@ -14,38 +14,46 @@ extension DebugScene {
 
         let landing = try await store.createTask(String(localized: "落地页深浅两版", table: "Demo"))
         try await store.linkCard(landing.id, toSession: "landing")
-        _ = try await store.addPreviews([(try file("draft-hero.png", widePNG()), String(localized: "方案稿：首屏三档并排", table: "Demo"))], sessionID: "landing")
-        let pages = try await store.addPreviews([
-            (try file("final-light.html", Data(pricingPage.utf8)), String(localized: "最终版浅色：定价页首屏", table: "Demo")),
-            (try file("final-dark.html", Data(pricingPage.replacing("</style>", with: darkPricing + "</style>").utf8)), String(localized: "最终版深色：定价页首屏", table: "Demo")),
-        ], sessionID: "landing").map(\.preview)
+        try await store.seedAnswer("landing", String(localized: "先出一张方案稿，首屏三档并排：", table: "Demo"), showing: [(try file("draft-hero.png", widePNG()), String(localized: "方案稿", table: "Demo"))])
+        let pages = try await store.seedAnswer("landing", String(localized: "定价页首屏做好了，浅色深色各一版：", table: "Demo"), showing: [
+            (try file("final-light.html", Data(pricingPage.utf8)), String(localized: "浅色", table: "Demo")),
+            (try file("final-dark.html", Data(pricingPage.replacing("</style>", with: darkPricing + "</style>").utf8)), String(localized: "深色", table: "Demo")),
+        ])
         _ = try await store.finishTask(
             landing.id, evidence: [String(localized: "浅色深色各一版，按钮对比度都过了 4.5:1", table: "Demo")],
             shots: [CueShot(preview: pages[0].id, look: String(localized: "浅色：专业档描边是推荐", table: "Demo")), CueShot(preview: pages[1].id, look: String(localized: "深色：按钮对比度够", table: "Demo"))])
 
         let keyboard = try await store.createTask(String(localized: "修好登录页的键盘遮挡", table: "Demo"))
         try await store.linkCard(keyboard.id, toSession: "keyboard")
-        let fixes = try await store.addPreviews([
-            (try file("before.png", phonePNG(covered: true)), String(localized: "修复前：键盘挡住登录钮", table: "Demo")),
-            (try file("wip.png", phonePNG(covered: true) + Data("wip".utf8)), String(localized: "中途一版：只改了滚动", table: "Demo")),
-            (try file("after.png", phonePNG(covered: false)), String(localized: "修复后：登录钮在键盘上方", table: "Demo")),
-        ], sessionID: "keyboard").map(\.preview)
+        let fixes = try await store.seedAnswer("keyboard", String(localized: "登录钮现在露在键盘上方，不再被挡住：", table: "Demo"), showing: [
+            (try file("before.png", phonePNG(covered: true)), String(localized: "修复前", table: "Demo")),
+            (try file("wip.png", phonePNG(covered: true) + Data("wip".utf8)), String(localized: "中途一版", table: "Demo")),
+            (try file("after.png", phonePNG(covered: false)), String(localized: "修复后", table: "Demo")),
+        ])
         _ = try await store.finishTask(
             keyboard.id, evidence: [String(localized: "小屏上键盘弹出后登录钮仍可见", table: "Demo"), String(localized: "横竖屏切换不跳动", table: "Demo")],
             shots: [CueShot(preview: fixes[0].id, look: String(localized: "修复前：登录钮被键盘挡住", table: "Demo")), CueShot(preview: fixes[2].id, look: String(localized: "修复后：登录钮露在键盘上方", table: "Demo"))])
 
         let pricing = try await store.createTask(String(localized: "重做定价区", table: "Demo"))
         try await store.linkCard(pricing.id, toSession: "pricing")
-        _ = try await store.addPreviews([
-            (try file("pricing.html", Data(pricingPage.utf8)), String(localized: "定价页：三档在窄屏横滑", table: "Demo")), (try file(String(localized: "定价对比.pdf", table: "Demo"), pricingPDF()), String(localized: "三档价格对比表", table: "Demo")),
-            (try file(String(localized: "宽屏.png", table: "Demo"), widePNG()), String(localized: "宽屏：三档并排", table: "Demo")), (try file(String(localized: "改动说明.md", table: "Demo"), Data(pricingNotes.utf8)), String(localized: "改了什么、还差什么", table: "Demo")),
-        ], sessionID: "pricing")
+        try await store.seedAnswer("pricing", String(localized: "三档在窄屏改成横滑，不再挤成两行；宽屏还是并排：", table: "Demo"), showing: [
+            (try file("pricing.html", Data(pricingPage.utf8)), String(localized: "定价页", table: "Demo")), (try file(String(localized: "定价对比.pdf", table: "Demo"), pricingPDF()), String(localized: "价格对比表", table: "Demo")),
+            (try file(String(localized: "宽屏.png", table: "Demo"), widePNG()), String(localized: "宽屏", table: "Demo")), (try file(String(localized: "改动说明.md", table: "Demo"), Data(pricingNotes.utf8)), String(localized: "改动说明", table: "Demo")),
+        ])
         _ = try await store.addCueMessage(
-            .cue, text: String(localized: "定价区的会话发来了一批，我核对过：三档价格在窄屏下不再挤成两行，年付的折扣标在卡片右上角。还差深色模式，让它接着做。", table: "Demo"),
+            .cue, text: String(localized: "定价区做好了一版，我核对过：三档价格在窄屏下不再挤成两行，年付的折扣标在卡片右上角。还差深色模式，让它接着做。", table: "Demo"),
             task: pricing.id)
 
-        _ = try await store.addPreviews([(try file(String(localized: "预发.png", table: "Demo"), stagingOrderPNG()), String(localized: "预发上的发言顺序", table: "Demo"))], sessionID: "deploy")
-        _ = try await store.addPreviews([(try file(String(localized: "测试报告.pdf", table: "Demo"), reconnectReportPDF()), String(localized: "重连测试报告", table: "Demo"))], sessionID: "deploy")
+        let staging = try file(String(localized: "预发.png", table: "Demo"), stagingOrderPNG()), report = try file(String(localized: "测试报告.pdf", table: "Demo"), reconnectReportPDF())
+        let now = Date.now
+        var proof = ChatMessage.Tools.Item(kind: .said, target: """
+            \(String(localized: "预发上 6 个人都按加入时间排，重连用例也都过了：", table: "Demo"))
+            ![\(String(localized: "预发上的发言顺序", table: "Demo"))](\(staging.path))
+            ![\(String(localized: "重连测试报告", table: "Demo"))](\(report.path))
+            """)
+        (proof.record, proof.at) = (UUID(), now)
+        let checks = ChatMessage.Tools(steps: 1, items: [.init(kind: .command, target: "pnpm vitest run scheduler"), proof])
+        try await writeChat("deploy", [ChatTurn(you: String(localized: "测试都过了就部署", table: "Demo"), tools: checks, asked: now.addingTimeInterval(-180), answered: now)], store: store)
     }
 
     static func seedScratchFiles(_ store: CueStore) async throws {
@@ -53,7 +61,7 @@ extension DebugScene {
         if let media = args.previewMedia { try await seedPreviewMedia(store, from: media) }
     }
 
-    /// 给数字只发前 n 批：会话页停在最新处，一屏看到的是最后两三批，换着 n 拍几张就每种都拍到了。
+    /// 每批写在一条回答里，声音那批多写一份不在的。给数字只写前 n 批：会话页停在最新处，一屏看到的是最后两三批，换着 n 拍几张就每种都拍到了。
     /// 视频、音频、Office 与 3D 只要扩展名对，内容是占位的字节：系统给不出缩略图、时长时显示的正是类型图标。
     private static func seedAllKinds(_ store: CueStore, upTo count: Int?) async throws {
         let directory = FileManager.default.temporaryDirectory.appending(path: "cuepad-demo-kinds", directoryHint: .isDirectory)
@@ -75,9 +83,10 @@ extension DebugScene {
             [file(String(localized: "登录改动.diff", table: "Demo"), Data(loginDiff.utf8)), file(String(localized: "评审结论.md", table: "Demo"), Data(review.utf8))],
         ]
         for files in batches.prefix(count ?? batches.count) {
-            let added = try await store.addPreviews(files.map { (url: $0, title: $0.deletingPathExtension().lastPathComponent) }, sessionID: "scratch")
-            for entry in added where entry.preview.name == String(localized: "还在路上.png", table: "Demo") {
-                if let stored = store.files.fileURL(for: entry.preview.key) { try FileManager.default.removeItem(at: stored) }
+            let shown = files + (files[0].pathExtension == "m4a" ? [directory.appending(path: "gone.png")] : [])
+            let works = try await store.seedAnswer("scratch", showing: shown.map { (url: $0, name: $0.deletingPathExtension().lastPathComponent) })
+            for work in works where work.name == String(localized: "还在路上.png", table: "Demo") {
+                if let stored = store.files.fileURL(for: work.key) { try FileManager.default.removeItem(at: stored) }
             }
         }
     }
@@ -85,8 +94,8 @@ extension DebugScene {
     private static func seedPreviewMedia(_ store: CueStore, from directory: String) async throws {
         let files = try FileManager.default.contentsOfDirectory(at: URL(filePath: directory), includingPropertiesForKeys: nil)
         let named = files.filter { !$0.lastPathComponent.hasPrefix(".") }.sorted { $0.lastPathComponent < $1.lastPathComponent }
-            .map { (url: $0, title: $0.deletingPathExtension().lastPathComponent) }
-        _ = try await store.addPreviews(named, sessionID: "scratch")
+            .map { (url: $0, name: $0.deletingPathExtension().lastPathComponent) }
+        try await store.seedAnswer("scratch", showing: named)
     }
 
     private static var pricingPage: String { """

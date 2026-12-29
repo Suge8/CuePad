@@ -23,7 +23,7 @@ CuePad 的构建、测试、截图、测量、发布只走这里（Agent 绕开�
                                                   xc.sh shot ios -- -CuePadScene shelf , dark-cue.png -- -CuePadScene cue -theme dark
   xc.sh shot ab <旧检出> <mac|ios|ipad> [-- 启动参数…] [, …]
                                                   界面改动的改前改后：同一批画面在旧检出（一般是主检出）与本检出各拍一遍，每个画面拼成一张对照图，
-                                                  发到 CuePad 的当前会话（shot-ab.py 头注释）。改了界面要给人看时用它，不各拍各发。
+                                                  路径印出来（shot-ab.py 头注释）。改了界面要给人看改前改后时用它，不各拍各拼。
                                                   没看过过程的另一个模型比着改前改后挑这次改动的刺，最多 5 条，印在最后（critic.py 头注释）
   xc.sh rec  <mac|ios|ipad> [片.mov] [-- 启动参数…] [, …]  同上，每张录 CUEPAD_REC_SECONDS 秒（默认 12）；CUEPAD_REC_LAUNCH=1 从启动前开录（Mac 等窗口出现就录）
     Mac 首帧入片后写 <片.mov>.ready；交互先清旧回执、等新回执再操作，应用就绪不等于已开录。

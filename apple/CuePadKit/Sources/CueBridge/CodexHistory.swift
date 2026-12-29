@@ -111,7 +111,7 @@ enum CodexHistory {
             cp.said(said, entry, deliveryID: delivery, into: &transcript)
         case "AgentMessage":
             let text = (item.content ?? []).compactMap(\.text).joined(separator: "\n")
-            if item.phase == "final_answer" { cp.answered(text, entry, into: &transcript) } else { cp.spoke(text, entry) }
+            if item.phase == "final_answer" { cp.answered(text, entry, into: &transcript) } else { cp.spoke(text, entry, into: &transcript) }
         case "ContextCompaction":
             cp.compacted(entry, into: &transcript)
         default:

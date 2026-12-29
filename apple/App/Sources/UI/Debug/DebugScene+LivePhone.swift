@@ -60,6 +60,7 @@ extension DebugScene {
         }
         holdingReady("预览载入") {
             while workspace.liveButton(page.id) == nil { await Task.wait(for: .milliseconds(50)) }
+            guard !args.works else { return }
             workspace.toggleLivePreview()
             if args.layoutOpts.liveViewport == "window" { workspace.toggleLiveFill() }
             while workspace.livePreviews[page.id].map({ args.layoutOpts.liveApart ? $0.link?.trouble != .apart : !($0.phase == .live && $0.revealed) }) ?? true {
