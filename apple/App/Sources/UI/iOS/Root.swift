@@ -75,7 +75,7 @@ struct RouteView: View {
     @Environment(\.headerHost) private var host
     @Environment(\.narrowBar) private var bar
     @Environment(Workspace.self) private var workspace
-    @State private var floorCovered = false
+    @State private var picture = PagePicture()
 
     var body: some View {
         // 页顶由系统滚动边缘效果隔开正文；底部仍透过回复框，状态栏模糊由窗口负责。
@@ -84,11 +84,17 @@ struct RouteView: View {
             .safeAreaPadding(.top, host == .navigationBar ? Bars.contentGap : 0)
             // 手机底栏浮在每一页上，回复框、列表的末尾都停在它上方；滚到这里的内容淡进页底（`NarrowFloor`；对话的页自己淡，`FloatingReply`）
             .background { if bar != nil { NarrowBarRoom() } }
+            .scrollEdgeEffectHidden(picture.contains(.top), for: .top)
             .overlay(alignment: .bottom) {
-                Group { if bar == true, !hasReply, !floorCovered { NarrowFloor(color: background).transition(.opacity) } }
-                    .animation(Motion.fade, value: floorCovered)
+                Group { if bar == true, !hasReply, !picture.contains(.floor) { NarrowFloor(color: background).transition(.opacity) } }
+                    .animation(Motion.fade, value: picture)
             }
-            .onPreferenceChange(NarrowFloorCovered.self) { floorCovered = $0 }
+            .onPreferenceChange(PagePictured.self) {
+                picture = $0
+                workspace.pictures[route] = $0
+            }
+            .onDisappear { workspace.pictures[route] = nil }
+            .onAppear { workspace.pictures[route] = picture }
             .containerBackground(background, for: .navigation)
             .navigationBarTitleDisplayMode(.inline)
             .scrollEdgeEffectHidden(true, for: .bottom)

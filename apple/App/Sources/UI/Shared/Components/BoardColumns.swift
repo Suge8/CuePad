@@ -9,7 +9,6 @@ struct BoardColumns: View {
     /// 项目范围那颗钮（`ProjectScopeSlot`）排在最左一列上面，与它的列头合用这一列的宽：单独给钮留一条的话，钮底下整条是空的，
     /// iPad 横屏还把等你那一列挤到只露半列。
     var scoped = false
-    @State private var showsEarlier = DebugHooks.showsDone
 
     var body: some View {
         GeometryReader { proxy in
@@ -25,7 +24,7 @@ struct BoardColumns: View {
     private func columns(_ room: CGFloat) -> some View {
         HStack(alignment: .top, spacing: BoardWidths.gap) {
             ForEach(TaskBoard.Column.allCases, id: \.self) { item in
-                BoardColumn(column: item, board: board, earlier: $showsEarlier, headLead: scoped && item == .todo ? max(0, Chrome.control + Spacing.item - BoardWidths.margin(room: room)) : 0)
+                BoardColumn(column: item, board: board, headLead: scoped && item == .todo ? max(0, Chrome.control + Spacing.item - BoardWidths.margin(room: room)) : 0)
                     .frame(width: BoardWidths.column(item, room: room))
             }
         }

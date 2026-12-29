@@ -69,7 +69,11 @@ struct DeliverableTile: View {
         case column
         case strip(height: CGFloat)
         case shot(side: CGFloat)
+        /// 成果墙的一格：填满这一格的宽，高矮都一样（`DoneFace`）
+        case wall
     }
+
+    static let wall: CGFloat = 4 / 3
 
     static let captionGap = Spacing.tight
 
@@ -127,6 +131,7 @@ struct DeliverableTile: View {
         case .hero: min(max(raw, 4 / 3), 16 / 9)
         case .column: min(max(raw, 1 / 2), 2)
         case .strip, .shot: raw
+        case .wall: Self.wall
         }
     }
 
@@ -153,7 +158,7 @@ struct DeliverableTile: View {
 
     @ViewBuilder private var framed: some View {
         switch shape {
-        case .hero, .column:
+        case .hero, .column, .wall:
             picture.aspectRatio(aspect, contentMode: .fit)
         case .strip(let height):
             picture.frame(width: (height * aspect).rounded(), height: height)
@@ -195,6 +200,8 @@ struct DeliverableTile: View {
             }
     }
 
+    private static let widest: CGFloat = 200
+
     private var whole: (() async -> CGImage?)? {
         guard case .shot(let side) = shape else { return nil }
         return { [services, key = preview.key, scale] in
@@ -215,6 +222,7 @@ struct DeliverableTile: View {
         case .hero: LookBox(width: pixels(row * 16 / 9), height: pixels(row), fills: true, dark: palette.dark)
         case .column: LookBox(width: pixels(row * 2), height: pixels(row), fills: false, dark: palette.dark)
         case .strip(let height): LookBox(width: 0, height: pixels(height), fills: true, dark: palette.dark)
+        case .wall: LookBox(width: pixels(Self.widest), height: pixels(Self.widest / Self.wall), fills: true, dark: palette.dark)
         case .shot(let side): LookBox(width: pixels(side), height: pixels(side), fills: true, framed: true)
         }
     }

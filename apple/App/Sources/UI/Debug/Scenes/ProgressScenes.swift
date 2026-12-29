@@ -17,6 +17,7 @@ extension DebugSceneEntry {
         workspace.projectScope = project
         #endif
         await DebugScene.seedCanvasSteps(services.store)
+        await DebugScene.seedDoneDays(services.store)
         if DebugScene.args.launchFailed { await DebugScene.failNewSession(services, in: project) }
         workspace.show(.progress)
         if DebugScene.scene == "newtask" { workspace.openNewTask() }

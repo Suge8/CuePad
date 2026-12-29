@@ -4,9 +4,8 @@ import SwiftUI
 struct BoardColumn: View {
     let column: TaskBoard.Column
     let board: TaskBoard
-    let earlier: Binding<Bool>
-    /// 列头画不画：单独开成一页时（`LanePage`）页头就是它的头。
-    var headed = true
+    /// 单独开成一页时（`LanePage`）排在多大一块里：页头就是它的头，不画列头，天与浪铺到屏幕顶。四列并排时没有。
+    var room: LaneRoom?
     /// 列头前面让出多少（`BoardColumns.scoped`）
     var headLead: CGFloat = 0
     @Environment(Workspace.self) private var workspace
@@ -14,8 +13,12 @@ struct BoardColumn: View {
     @Environment(\.boardMoves) private var moves
     @Environment(\.boardBlank) private var blank
     @State private var opened: PreviewOpening?
-    /// "更早做完的"展开着时它的列表（`EarlierReading`）；收着时看板只有个数
-    @State private var earlierItems: [TaskBoard.Item]?
+    /// 今天以前做完的（`EarlierReading`），翻到哪读到哪；没读时看板只有每天几件
+    @State private var earlier: [TaskBoard.Item]?
+    @State private var reach = EarlierReading.Reach.none
+    /// 在浪上点了哪一天：那天的读到了就翻过去
+    @State private var sought: Date?
+    @State private var atEnd = false
 
     var body: some View {
         lane
@@ -23,17 +26,20 @@ struct BoardColumn: View {
             .boardArea(column, on: board, face: face)
             .boardLift(board.draggables(column), on: board, face: face)
             .modifier(ShotPresenter(column: column, opened: $opened))
-            .background { if column == .done && earlier.wrappedValue { EarlierReading(items: $earlierItems) } }
+            .background { if column == .done, reach != .none, board.earlierCount > 0 { EarlierReading(items: $earlier, reach: reach, fortnight: board.doneDays.past) } }
             .zIndex(moves?.lands(in: board.flights(column)) == true ? 1 : 0)
     }
 
     @ViewBuilder private var lane: some View {
-        let scroll = ScrollView { cards }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollClipDisabled()
-            .modifier(LaneAnchor(column))
-            .boardLane(column)
-        if headed {
+        let scroll = ScrollViewReader { reader in
+            ScrollView { cards }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollClipDisabled()
+                .modifier(LaneAnchor(column))
+                .onChange(of: Sought(day: sought, read: earlier != nil)) { seek(in: reader) }
+        }
+        .boardLane(column)
+        if room == nil {
             #if os(macOS)
             scroll
                 .safeAreaPadding(.top, Chrome.band + Bars.contentGap)
@@ -69,6 +75,13 @@ struct BoardColumn: View {
             case .well: Self.well
             }
         }
+
+        var project: UUID? {
+            switch self {
+            case .card(let item): item.task.projectID
+            case .well: nil
+            }
+        }
     }
 
     private var todoCells: [TodoCell] {
@@ -80,22 +93,84 @@ struct BoardColumn: View {
         return cells
     }
 
-    private var cards: some View {
-        LazyVStack(alignment: .leading, spacing: BoardCardMetrics.gap) { content }
-            .scrollTargetLayout()
-            .padding(.horizontal, BoardCardMetrics.inset).padding(.vertical, BoardCardMetrics.inset).padding(.bottom, Spacing.section)
+    @ViewBuilder private var cards: some View {
+        let side = room == nil ? BoardCardMetrics.inset : Spacing.page
+        VStack(spacing: 0) {
+            if !blank { crown.padding(.horizontal, room == nil ? side : 0).id(Self.top) }
+            Group {
+                if column == .done {
+                    DoneWall(rows: DoneRow.rows(today: board.done, earlier: earlier ?? [], across: across), across: across) { card($0, look: $1) }
+                    Color.clear.frame(height: 1).onScrollVisibilityChange(threshold: 0.01) { atEnd = $0 }
+                } else {
+                    LazyVStack(alignment: .leading, spacing: column == .todo ? 0 : BoardCardMetrics.gap) { content }.scrollTargetLayout()
+                }
+            }
+            .frame(maxWidth: Spacing.reading)
+            .padding(.horizontal, side)
+        }
+        .padding(.vertical, room == nil || !column.light ? BoardCardMetrics.inset : 0).padding(.bottom, Spacing.section)
+        .onChange(of: Reading(atEnd: atEnd, read: earlier?.count), initial: true) { if column == .done, atEnd { reach = earlier == nil ? .fortnight : .all } }
+    }
+
+    private var across: Int { room == nil ? 1 : 3 }
+
+    private struct Sought: Equatable {
+        let day: Date?
+        let read: Bool
+    }
+
+    private struct Reading: Equatable {
+        let atEnd: Bool
+        let read: Int?
+    }
+
+    private static let top = "top"
+
+    /// 列顶那一片：待办是天，做完的是浪
+    @ViewBuilder private var crown: some View {
+        switch column {
+        case .todo: TodoSky(board: board, room: room).padding(.bottom, Spacing.item)
+        case .done:
+            if room != nil || !board.doneDays.isEmpty {
+                DoneTide(days: board.doneDays, paged: room != nil) { day in
+                    sought = day
+                    if reach == .none { reach = .fortnight }
+                }
+                .padding(.bottom, Spacing.group)
+            }
+        case .advancing, .waiting: EmptyView()
+        }
+    }
+
+    /// 那天没有的，翻到它前面最近有的一天
+    private func seek(in reader: ScrollViewProxy) {
+        guard let day = sought else { return }
+        guard day < board.today else {
+            sought = nil
+            return withAnimation(Motion.glide) { reader.scrollTo(Self.top, anchor: .top) }
+        }
+        guard let earlier else { return }
+        sought = nil
+        let calendar = Calendar.current
+        guard let near = earlier.lazy.compactMap(\.task.completedAt).map({ calendar.startOfDay(for: $0) }).first(where: { $0 <= day }) else { return }
+        withAnimation(Motion.glide) { reader.scrollTo(DoneRow.ID.day(near), anchor: .top) }
     }
 
     @ViewBuilder private var content: some View {
         switch column {
         case .todo:
-            ForEach(todoCells) { cell in
+            let cells = todoCells
+            ForEach(Array(cells.enumerated()), id: \.element.id) { index, cell in
                 switch cell {
-                case .card(let item): card(item).boardDraggable(.task(item.id), flight: item.flight, session: item.agent?.state.sessionID)
+                case .card(let item):
+                    let leads = index == 0 || cells[index - 1].project != item.task.projectID
+                    card(item, look: .row(leads: leads, beside: room != nil))
+                        .padding(.horizontal, Spacing.tight).padding(.top, leads && index > 0 ? Spacing.group : 0)
+                        .boardDraggable(.task(item.id), flight: item.flight, session: item.agent?.state.sessionID)
                 case .well(let height): BoardWell().frame(height: height).boardFlight(.well)
                 }
             }
-            if board.todo.isEmpty { empty("没有待办") }
+            if board.todo.isEmpty, room == nil { empty("没有待办") }
         case .advancing:
             // 一个 ForEach 排完各档：卡换档是同一串里换位（让位），不是这一档删一张、那一档添一张（同一个飞行身份一删一添会从栈顶飞过来）
             ForEach(AdvancingSlot.slots(workspace.byAttention(board.advancing))) { slot in
@@ -103,7 +178,7 @@ struct BoardColumn: View {
                 case .gap:
                     Color.clear.frame(height: 0)
                 case .work(let work):
-                    card(work.item, flight: work.id).boardDraggable(.task(work.item.id), flight: work.id, session: work.item.agent?.state.sessionID)
+                    card(work.item, look: .card, flight: work.id).boardDraggable(.task(work.item.id), flight: work.id, session: work.item.agent?.state.sessionID)
                         .zIndex(workspace.lineup.movers.contains(work.id) ? 1 : 0)
                 }
             }
@@ -119,22 +194,16 @@ struct BoardColumn: View {
                     .boardDraggable(.task(held.item.id), flight: held.id, session: session)
             }
             if board.count(.waiting) == 0 { empty("没有等你的事") }
-        case .done:
-            ForEach(board.done) { card($0) }
-            if board.done.isEmpty && board.earlierCount == 0 { empty("今日暂无") }
-            if board.earlierCount > 0 {
-                if earlier.wrappedValue { earlierToggle } else { BoardPile(count: board.earlierCount, action: toggleEarlier) }
-            }
-            if earlier.wrappedValue { ForEach(earlierItems ?? []) { card($0) } }
+        case .done: EmptyView()
         }
     }
 
-    private func card(_ item: TaskBoard.Item, flight: TaskBoard.Flight? = nil) -> some View {
-        taskFace(item, in: column).boardFlight(flight ?? item.flight).benchSpot(item.id)
+    private func card(_ item: TaskBoard.Item, look: BoardTaskCard.Look, flight: TaskBoard.Flight? = nil) -> some View {
+        taskFace(item, look: look).boardFlight(flight ?? item.flight).benchSpot(item.id)
     }
 
-    private func taskFace(_ item: TaskBoard.Item, in column: TaskBoard.Column) -> some View {
-        BoardTaskCard(item: item, column: column, project: glyph(item.project), opened: $opened).boardDim(project: item.task.projectID)
+    private func taskFace(_ item: TaskBoard.Item, look: BoardTaskCard.Look) -> some View {
+        BoardTaskCard(item: item, look: look, project: glyph(item.project), opened: $opened).boardDim(project: item.task.projectID)
     }
 
     private func waitFace(_ held: TaskBoard.Held) -> some View {
@@ -142,9 +211,9 @@ struct BoardColumn: View {
     }
 
     private func face(_ flight: TaskBoard.Flight) -> AnyView? {
-        if let item = board.todo.first(where: { $0.flight == flight }) { return AnyView(taskFace(item, in: .todo)) }
+        if let item = board.todo.first(where: { $0.flight == flight }) { return AnyView(taskFace(item, look: .row(leads: true, beside: room != nil)).padding(.horizontal, Spacing.item).paper()) }
         if let work = board.advancing.first(where: { $0.id == flight }) {
-            return AnyView(taskFace(work.item, in: .advancing))
+            return AnyView(taskFace(work.item, look: .card))
         }
         return board.held.first { $0.id == flight }.map { AnyView(waitFace($0)) }
     }
@@ -160,41 +229,33 @@ struct BoardColumn: View {
                 .background { BoardWell() }
         }
     }
-
-    private func toggleEarlier() {
-        withAnimation(Motion.nudge) { earlier.wrappedValue.toggle() }
-    }
-
-    private var earlierToggle: some View {
-        HStack(spacing: Spacing.group) {
-            Button(action: toggleEarlier) {
-                HStack(spacing: Spacing.tight) {
-                    Text("更早做完的 \(board.earlierCount)")
-                    Chevron(.forward).rotationEffect(.degrees(earlier.wrappedValue ? 90 : 0))
-                }
-                .frame(minHeight: TaskMetrics.chipTarget).contentShape(.rect)
-            }
-            .buttonStyle(PressStyle())
-            .accessibilityValue(earlier.wrappedValue ? "已展开" : "已折叠")
-            Spacer(minLength: 0)
-        }
-        .font(Typography.meta).foregroundStyle(palette.ink3)
-        .padding(.horizontal, Spacing.tight)
-    }
 }
 
-/// "更早做完的"展开着时才读它的列表，收起就放掉。第一份在后台读、到了淡入：
-/// 真实库里几百件要几十毫秒，不压在点开那一下的主线程上。
+/// 今天以前做完的，翻到才读，第一份在后台读、到了淡入：真实库里几百件要几十毫秒，不压在滚动的主线程上。
+/// 先读浪上画着的那两周（点得到的每一天都在），翻到底再读全部。
 private struct EarlierReading: View {
+    enum Reach { case none, fortnight, all }
+
     @Binding var items: [TaskBoard.Item]?
+    let reach: Reach
+    /// 这两周里今天以前的一共几件
+    let fortnight: Int
     @Environment(AppServices.self) private var services
     @Environment(Workspace.self) private var workspace
 
+    private struct Range: Equatable {
+        let project: UUID?
+        let limit: Int
+    }
+
+    /// 两周里没几件时也读够一屏
+    private static let least = 24
+
     var body: some View {
-        let scope = workspace.scopedProject
+        let range = Range(project: workspace.scopedProject, limit: reach == .all ? -1 : max(Self.least, fortnight))
         Color.clear
-            .observing(services.store, id: scope, into: $items, animation: Motion.fade, waits: true, onError: workspace.fail) {
-                try TaskBoard.earlierItems(from: $0, in: scope)
+            .observing(services.store, id: range, into: $items, animation: Motion.fade, waits: true, onError: workspace.fail) {
+                try TaskBoard.earlierItems(from: $0, in: range.project, limit: range.limit)
             }
             .onDisappear { items = nil }
     }
@@ -230,36 +291,5 @@ private enum AdvancingSlot: Identifiable {
             let gap = offset > 0 && !(group.pinned && groups[offset - 1].pinned)
             return (gap ? [.gap(pinned: group.pinned, group.tier)] : []) + group.work.map(AdvancingSlot.work)
         }
-    }
-}
-
-private struct BoardPile: View {
-    let count: Int
-    let action: () -> Void
-    @Environment(\.palette) private var palette
-
-    private static let step = Spacing.glyph
-    private static let inset = Spacing.group
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: Spacing.item) {
-                Text("更早做完的 \(count)").lineLimit(1)
-                Spacer(minLength: 0)
-                Chevron(.forward)
-            }
-            .font(TaskMetrics.lineFont).emphasis(.regular).foregroundStyle(TaskBoard.Column.done.titleInk(palette))
-            .padding(.vertical, BoardCardMetrics.compactPad)
-            .boardCard()
-            .background {
-                ForEach([2, 1], id: \.self) { depth in
-                    RoundedRectangle(cornerRadius: Radius.card).fill(palette.paperFill).opacity(depth == 1 ? 0.7 : 0.4)
-                        .padding(.horizontal, CGFloat(depth) * Self.inset).offset(y: CGFloat(depth) * Self.step)
-                }
-            }
-            .padding(.bottom, 2 * Self.step)
-        }
-        .buttonStyle(PressStyle(.card))
-        .accessibilityValue("已折叠")
     }
 }

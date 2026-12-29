@@ -43,16 +43,13 @@ enum BoardCardMetrics {
     #if os(macOS)
     static let pad = Spacing.group
     static let footGap = Spacing.glyph
-    static let foot: CGFloat = 18
     static let vitals: CGFloat = 16
     #else
     static let pad = Spacing.group
     static let footGap = Spacing.glyph
-    static let foot: CGFloat = 24
     static let vitals: CGFloat = 18
     #endif
     static var footGlyph: CGFloat { TaskMetrics.cardGlyph + ProjectGlyph.margin }
-    static let compactPad: CGFloat = 10
     /// 等你的卡里至少多宽，时间与项目才放右边
     #if os(macOS)
     static let roomy: CGFloat = 168

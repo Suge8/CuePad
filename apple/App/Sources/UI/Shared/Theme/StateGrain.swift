@@ -33,7 +33,7 @@ struct StateGrain: View {
 
     var body: some View {
         WaveView(
-            wave: Wave(ramp: GrainGPU.ramp(palette.grain(shown.tone)), words: words, grain: scale / max(1, (scale / 2).rounded()), radius: radius, depth: depth, start: Double(card.uuid.0), surges: surges),
+            wave: Wave(ramp: GrainGPU.ramp(palette.grain(shown.tone)), words: words, grain: scale / GrainGPU.pixels(scale), radius: radius, depth: depth, start: Double(card.uuid.0), surges: surges),
             ready: GrainGPU.shared.wave != nil, plays: active && inView && Motion.loops)
             .debugSettling(GrainGPU.shared.wave == nil)
             .task { await GrainGPU.shared.warm() }

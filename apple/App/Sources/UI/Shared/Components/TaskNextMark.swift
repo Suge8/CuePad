@@ -5,6 +5,8 @@ struct TaskNextMark: View {
     let next: TaskNext
     var primary = false
     var retry = false
+    /// 大一号、靠着行尾：看板上待办那几行，一行只有这一颗钮
+    var large = false
     @Environment(\.rowHovered) private var lit
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
@@ -24,13 +26,13 @@ struct TaskNextMark: View {
                 AgentGrain(agent: session.agent, shown: shown, side: Self.mark).relaySpot(session: session.sessionID)
                 if shown.speaksOnTask { Text(shown.label).foregroundStyle(shown.labelTint(palette)) }
             case .start where primary:
-                Image(retry ? .retry : .start).font(Self.glyph).foregroundStyle(palette.onAction)
-                    .frame(width: Self.disc, height: Self.disc)
+                Image(retry ? .retry : .start).font(retry ? Self.glyph : plane).foregroundStyle(palette.onAction)
+                    .frame(width: disc, height: disc)
                     .background(palette.action, in: .circle)
                     .pressFace(.circle)
             case .start:
-                Image(.start).font(Self.glyph).foregroundStyle(palette.ink)
-                    .frame(width: Self.disc, height: Self.disc)
+                Image(.start).font(plane).foregroundStyle(palette.ink)
+                    .frame(width: disc, height: disc)
                     .background(lit ? palette.track : palette.fill, in: .circle)
                     .pressFace(.circle)
             }
@@ -43,6 +45,11 @@ struct TaskNextMark: View {
         .animation(Motion.fade, value: lit)
     }
 
+    private var disc: CGFloat { large ? Self.largeDisc : Self.disc }
+    /// 纸飞机四周留白多，比圆里别的图形大一档
+    private var plane: Font { Glyph.at((disc * 0.58).rounded()) }
+    private static let largeDisc: CGFloat = 34
+
     #if os(macOS)
     private var edge: Alignment { .leading }
     private static let mark: CGFloat = 13
@@ -52,7 +59,7 @@ struct TaskNextMark: View {
     #else
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
-    private var edge: Alignment { !primary && (sizeClass == .regular || typeSize.isAccessibilitySize) ? .leading : .trailing }
+    private var edge: Alignment { !primary && !large && (sizeClass == .regular || typeSize.isAccessibilitySize) ? .leading : .trailing }
     private static let mark: CGFloat = 15
     static let glyph = Typography.caption2Bold
     static let target: CGFloat = TaskMetrics.chipTarget

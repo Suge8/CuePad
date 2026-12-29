@@ -7,16 +7,21 @@ struct LanePage: View {
     let column: TaskBoard.Column
     @Environment(Workspace.self) private var workspace
     @State private var shown: TaskBoard?
-    @State private var showsEarlier = DebugHooks.showsDone
 
     var body: some View {
-        BoardColumn(column: column, board: (shown ?? workspace.lineup.board).only(workspace.scopedProject), earlier: $showsEarlier, headed: false)
-            .padding(.horizontal, Spacing.page - BoardCardMetrics.inset)
-            .frame(maxWidth: Spacing.reading)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .boardStage()
-            .showingBoard($shown)
-            .floatingHeader(.verbatim(column.title)) { LaneTools(column: column) }
+        GeometryReader { page in
+            let inset = page.safeAreaInsets
+            BoardColumn(
+                column: column, board: (shown ?? workspace.lineup.board).only(workspace.scopedProject),
+                room: LaneRoom(above: inset.top, whole: page.size.height + inset.top + inset.bottom))
+        }
+        .transaction(value: workspace.scopedProject) { $0.disablesAnimations = true }
+        .boardStage()
+        .showingBoard($shown)
+        .floatingHeader(.verbatim(column.title)) {
+            if column.light { ProjectScopeSlot() }
+            LaneTools(column: column)
+        }
     }
 }
 
