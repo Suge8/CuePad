@@ -160,7 +160,7 @@ extension CueStore {
     ) { Card(row: $0) }
   }
 
-  /// 看板做完那一列按天分：今天零点起做完的与置顶的整张读出（次序同 `tasksDone`），更早做完的只读身份与项目（收着时只要个数，不解正文）。
+  /// 看板做完那一列按天分：今天零点起做完的与置顶的整张读出（次序同 `tasksDone`），更早做完的只读身份、项目与时刻（数每天几件用，不解正文）。
   /// 今天有做完的（没置顶）时，读它的订阅在下一个零点被叫醒重读：今天做完的挪进更早做完的由读取自己定，不靠界面盯着日子；今天没有就没有要挪的。
   public func tasksDoneByDay() throws -> DoneByDay {
     let today = Calendar.current.startOfDay(for: timing.now())
@@ -173,22 +173,22 @@ extension CueStore {
     ) { Card(row: $0) }
     if recent.contains(where: { !$0.isPinned }) { expire(after: today) }
     let earlier = try db.query(
-      "SELECT t.id, t.projectID \(Self.taskWithParent) WHERE \(Self.topDone) AND \(Self.doneEarlier)", [today]
-    ) { (id: $0.uuid(0), project: $0.uuid(1)) }
+      "SELECT t.id, t.projectID, t.completedAt \(Self.taskWithParent) WHERE \(Self.topDone) AND \(Self.doneEarlier)", [today]
+    ) { (id: $0.uuid(0), project: $0.uuid(1), at: $0.date(2)) }
     return DoneByDay(today: today, recent: recent, earlier: earlier)
   }
 
-  /// "更早做完的"整张读出（`project` 为 nil 是全部项目），次序同 `tasksDone`：展开它时才读，过了零点重读。
-  public func tasksDoneEarlier(in project: UUID?) throws -> [Card] {
+  /// 今天以前做完的整张读出（`project` 为 nil 是全部项目），最近的 `limit` 件，次序同 `tasksDone`：往下翻到时才读，过了零点重读。
+  public func tasksDoneEarlier(in project: UUID?, limit: Int = -1) throws -> [Card] {
     let today = Calendar.current.startOfDay(for: timing.now())
     expire(after: today)
-    var arguments: [any SQLBindable] = [today]
+    var arguments: [any SQLBindable] = [today, limit]
     if let project { arguments.append(project) }
     return try db.query(
       """
       SELECT \(Card.selection(as: "t")) \(Self.taskWithParent)
-      WHERE \(Self.topDone) AND \(Self.doneEarlier) \(project == nil ? "" : "AND t.projectID = ?2")
-      ORDER BY \(Self.recentlyDone)
+      WHERE \(Self.topDone) AND \(Self.doneEarlier) \(project == nil ? "" : "AND t.projectID = ?3")
+      ORDER BY \(Self.recentlyDone) LIMIT ?2
       """, arguments
     ) { Card(row: $0) }
   }
@@ -227,5 +227,5 @@ public struct DoneByDay: Sendable {
   /// 今天做完的与置顶的
   public let recent: [Card]
   /// 更早做完、没置顶的
-  public let earlier: [(id: UUID, project: UUID)]
+  public let earlier: [(id: UUID, project: UUID, at: Date)]
 }

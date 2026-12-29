@@ -6,6 +6,8 @@ struct HorizontalPan: UIGestureRecognizerRepresentable {
     let allows: (CGFloat) -> Bool
     let changed: (CGFloat) -> Void
     let ended: (_ commits: Bool, _ velocity: CGFloat) -> Void
+    /// 手指在这一块里的哪（横着）
+    var located: (CGFloat) -> Void = { _ in }
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
 
@@ -19,7 +21,9 @@ struct HorizontalPan: UIGestureRecognizerRepresentable {
 
     func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
         switch pan.state {
-        case .began, .changed: changed(pan.translation(in: pan.view).x)
+        case .began, .changed:
+            changed(pan.translation(in: pan.view).x)
+            located(context.converter.localLocation.x)
         case .ended:
             // 松手那一下也可能带着一段位移（快滑时最后一次移动与松手同一帧）
             changed(pan.translation(in: pan.view).x)

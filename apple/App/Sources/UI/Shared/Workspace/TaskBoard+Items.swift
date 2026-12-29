@@ -2,16 +2,17 @@ import CueStore
 import Foundation
 
 extension TaskBoard {
-    /// 排成卡要的那些事实，一次读齐：看板活着的部分与"更早做完的"列表各读各的卡，卡长什么样同一份规则。
+    /// 排成卡要的那些事实，一次读齐：看板活着的部分与今天以前做完的各读各的卡，卡长什么样同一份规则。
     nonisolated struct ItemParts {
         private let projects: [UUID: Project]
         private let steps: [UUID: TaskProgress]
         private let leaves: [UUID: Card]
         private let boards: [UUID: CueBoardItem]
         private let agents: [String: SessionListItem]
-        private let shots: [UUID: CueShown]
+        private let results: [UUID: CueResult]
+        private let previews: [UUID: PreviewItem]
 
-        /// `finished` 是要配成果图的那几件。
+        /// `finished` 是要配结果（结论与成果图）的那几件。
         init(_ store: isolated CueStore, tally: CueTally, cards: [Card], finished: [Card]) throws {
             projects = Dictionary(uniqueKeysWithValues: try store.projects().map { ($0.id, $0) })
             let steps = try store.subtaskProgress()
@@ -24,9 +25,8 @@ extension TaskBoard {
             let boards = Dictionary((tally.advancing + (try store.boardItems(cards))).map { ($0.id, $0) }) { first, _ in first }
             self.boards = boards
             agents = try store.sessionItems(sessionIDs: boards.values.compactMap(\.session?.sessionID))
-            let results = try store.cueResultShots(of: finished)
-            let previews = try store.previews(Set(results.values.joined().map(\.preview)))
-            shots = results.compactMapValues { shots in shots.lazy.compactMap { shot in previews[shot.preview].map { CueShown(preview: $0, look: shot.look) } }.first }
+            results = try store.cueResults(of: finished)
+            previews = try store.previews(Set(results.values.flatMap(\.shots).map(\.preview)))
         }
 
         func item(_ task: Card) -> Item {
@@ -39,7 +39,9 @@ extension TaskBoard {
 
         func finished(_ task: Card) -> Item {
             var done = item(task)
-            done.shot = shots[task.id]
+            guard let result = results[task.id] else { return done }
+            done.evidence = result.evidence
+            done.shot = result.shots.lazy.compactMap { shot in previews[shot.preview].map { CueShown(preview: $0, look: shot.look) } }.first
             return done
         }
     }

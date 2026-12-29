@@ -108,7 +108,7 @@ struct ReviewBoardReadTests {
 
     // MARK: 更早做完的
 
-    /// "更早做完的"收着时只有个数、展开时另读：置顶的、又打开的、等你的都不算，两边数的是同一批。
+    /// 更早做完的，看板只数个数、列表另读：置顶的、又打开的、等你的都不算，两边数的是同一批。
     @Test func 审读_更早做完的个数与展开的行是同一批() async throws {
         let project = try await store.createProject(name: "圆桌", color: "#000000").id
         clock.set(Date().addingTimeInterval(-2 * 86_400))

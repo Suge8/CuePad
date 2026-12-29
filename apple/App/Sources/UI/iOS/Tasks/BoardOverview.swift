@@ -73,7 +73,7 @@ struct BoardOverview: View {
             }
             VStack(spacing: 0) {
                 ForEach(lines.prefix(shown)) { work in
-                    BoardTaskCard(item: work.item, column: .advancing, line: true, opened: .constant(nil))
+                    BoardTaskCard(item: work.item, look: .line, opened: .constant(nil))
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if work.id == lines.first?.id { row = $0 } }
                         .boardFlight(work.id, flies: false).benchSpot(work.item.id)
                         .boardDraggable(.task(work.item.id), flight: work.id, session: work.agent?.state.sessionID)
@@ -89,7 +89,7 @@ struct BoardOverview: View {
 
     private func face(_ flight: TaskBoard.Flight) -> AnyView? {
         if let work = board.advancing.first(where: { $0.id == flight }) {
-            return AnyView(BoardTaskCard(item: work.item, column: .advancing, line: true, opened: .constant(nil)).paper())
+            return AnyView(BoardTaskCard(item: work.item, look: .line, opened: .constant(nil)).paper())
         }
         return board.held.first { $0.id == flight }.map { AnyView(BoardWaitCard(held: $0, great: true)) }
     }

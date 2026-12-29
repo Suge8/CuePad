@@ -44,6 +44,10 @@ nonisolated struct LayoutArgs: Decodable, DebugArgGroup {
     let onTop: Bool
     /// `-CuePadNarrowCycle YES`（配录屏）：就绪后走一圈换到进展格、换到项目格、换回进展、再换到项目（中途反向：上一下换段的滑动还没停就点回去）、回 Cue
     let narrowCycle: Bool
+    /// `-CuePadDoneDays <今天几件>`（配 progress 画面）：两周里做完的事，带图与结论
+    let doneDays: String?
+    /// `-CuePadLane todo|done`（iOS 窄屏）：从进展页点进这一列
+    let lane: String?
     /// `-CuePadNarrowPane projects|progress`（iOS 窄屏）：起在底栏的哪一格
     let narrowPane: String?
     /// `-CuePadPanelCycle YES`（配 cue 画面录屏）：画面就绪后每 1.5 秒点一下 Cue 页头，开合面板几遍，看动效
@@ -62,8 +66,6 @@ nonisolated struct LayoutArgs: Decodable, DebugArgGroup {
     let scheduleOpen: Bool
     /// `-CuePadSheetEnd YES`：预览页一打开停在底，一屏放不下时与停在顶的那张拼成整份
     let sheetEnd: Bool
-    /// `-CuePadShowsDone YES`：已完成列的"更早做完的"一开始就展开
-    let showsDone: Bool
     /// `-CuePadRailOpen <项目名,项目名>`：会话条上这几个项目一开始就展开、列出底下的会话
     let railOpen: String?
     /// `-CuePadSidebar hidden`：宽屏会话条藏起（不给是正式版的默认：开着），`drawer`：窗口放不下会话条时拉出它的左缘抽屉、手机拉出侧栏（`-CuePadCue drawer` 同理拉出 Cue 的右缘抽屉）

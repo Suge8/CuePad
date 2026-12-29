@@ -15,7 +15,7 @@ extension View {
     func boardBlank(_ blank: Bool) -> some View {
         let page = environment(\.boardBlank, blank).background { BoardBlank(blank: blank) }
         #if os(iOS)
-        return page.preference(key: NarrowFloorCovered.self, value: blank)
+        return page.preference(key: PagePictured.self, value: blank ? .floor : [])
         #else
         return page
         #endif

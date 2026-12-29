@@ -175,6 +175,8 @@ final class Workspace {
     @ObservationIgnored var apps = ExternalApps.system
     #if os(iOS)
     var moreCard: CardMoreRequest?
+    /// 见 `PagePicture`
+    var pictures: [Route: PagePicture] = [:]
     #endif
     var voiceDetails: BubbleSource?
     var confirmsEmptyTrash = false

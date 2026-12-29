@@ -40,6 +40,8 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         var reaching = false
         /// 这件事还没了结的开新会话请求（`pendingLaunches`），只给名字用（`TaskName`）。
         var launch: DeliveryRequest?
+        /// 做完时 Cue 交的结论与第一张图
+        var evidence: [String] = []
         var shot: CueShown?
         var id: UUID { task.id }
         var flight: Flight { .task(id) }
@@ -75,12 +77,14 @@ nonisolated struct TaskBoard: Sendable, Equatable {
     private(set) var advancing: [Work]
     private(set) var held: [Held]
     private(set) var done: [Item]
-    /// 更早做完的，按项目数个数：收着时只写一个数，展开时列表另读（`earlierItems`）
-    private(set) var earlier: [UUID: Int]
+    /// 今天以前做完的，按项目、按做完那天（零点）数个数；`DoneDays.span` 天以前的都算在 `.distantPast` 上。列表另读（`earlierItems`）
+    private(set) var earlier: [UUID: [Date: Int]]
+    /// 读这一份时的今天零点
+    private(set) var today: Date
 
-    var earlierCount: Int { earlier.values.reduce(0, +) }
+    var earlierCount: Int { earlier.values.joined().reduce(0) { $0 + $1.value } }
 
-    static let empty = TaskBoard(todo: [], advancing: [], held: [], done: [], earlier: [:])
+    static let empty = TaskBoard(todo: [], advancing: [], held: [], done: [], earlier: [:], today: .distantPast)
 
     /// 一件一张卡（`CueTally.waitingWorks`）：在问你的那几步在前，停下来留给你的在后；这件任务别的步骤还在跑的会话在卡里写一行。
     private static func heldCards(
@@ -217,7 +221,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
             ?? done.first { $0.id == id }
     }
 
-    /// 共用的那次读取（`SessionFeed.Page`）里看板活着的部分：待办、进行中、等你、今天做完的与置顶的；更早做完的只数个数，展开时列表另读（`earlierItems`）。
+    /// 共用的那次读取（`SessionFeed.Page`）里看板活着的部分：待办、进行中、等你、今天做完的与置顶的；更早做完的只数每天几件，列表翻到时另读（`earlierItems`）。
     /// 列的归属与个数出自传进来的那份 `CueTally`，同会话条、Cue 的页头；日终把今天做完的挪进更早的由 `tasksDoneByDay` 在零点叫醒重读。
     static func read(from store: isolated CueStore, tally: CueTally, done: DoneByDay) throws -> TaskBoard {
         let open = TaskTree(try store.tasks(.inProgress, .todo).flatMap(\.tasks))
@@ -225,13 +229,17 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         let finished = done.recent.filter { Column.of($0, in: tally) == .done }
         let held = try tally.held.compactMap { try store.card($0) }
         let parts = try ItemParts(store, tally: tally, cards: todo + finished + held, finished: finished)
-        let away = Self.away(tally)
+        let away = Self.away(tally), first = DoneDays.first(before: done.today), calendar = Calendar.current
         return TaskBoard(
             todo: todo.map(parts.item),
             advancing: tally.advancing.map { Work(item: parts.item($0.task)) },
             held: try heldCards(tally, from: store, item: parts.item),
             done: (finished.filter(\.isPinned) + finished.filter { !$0.isPinned }).map(parts.finished),
-            earlier: Dictionary(grouping: done.earlier.filter { !away.contains($0.id) }, by: \.project).mapValues(\.count))
+            earlier: done.earlier.reduce(into: [:]) { days, past in
+                guard !away.contains(past.id) else { return }
+                days[past.project, default: [:]][past.at < first ? .distantPast : calendar.startOfDay(for: past.at), default: 0] += 1
+            },
+            today: done.today)
     }
 
     /// 单独读一份（测试、调试场景）。
@@ -239,10 +247,10 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         try read(from: store, tally: try store.cueTally(), done: try store.tasksDoneByDay())
     }
 
-    /// "更早做完的"展开着时的列表，`project` 为 nil 是全部项目。
-    static func earlierItems(from store: isolated CueStore, in project: UUID?) throws -> [Item] {
+    /// 今天以前做完的，最近的 `limit` 件，`project` 为 nil 是全部项目。
+    static func earlierItems(from store: isolated CueStore, in project: UUID?, limit: Int = -1) throws -> [Item] {
         let tally = try store.cueTally(), away = Self.away(tally)
-        let cards = try store.tasksDoneEarlier(in: project).filter { !away.contains($0.id) }
+        let cards = try store.tasksDoneEarlier(in: project, limit: limit < 0 ? limit : limit + away.count).filter { !away.contains($0.id) }
         let parts = try ItemParts(store, tally: tally, cards: cards, finished: cards)
         return cards.map(parts.finished)
     }
