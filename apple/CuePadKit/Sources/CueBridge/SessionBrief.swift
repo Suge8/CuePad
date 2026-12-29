@@ -4,6 +4,7 @@ import CueStore
 import Foundation
 
 /// CuePad 托管的会话里交给 Agent 的那段说明（`text`），与它教 Agent 用的 CuePad 命令行（`command`，CuePad 包里那份的绝对路径）。
+/// 接上会话时都重给一遍，不只在开它的时候：CuePad 更新后，更新前开着的会话下一轮读到的就是新的。Grok 与 Antigravity 只在开会话时收，换不了。
 /// 只运行这个命令行里不用批准的命令（`CLI.preapproved`）时各家都替你放行（`preapproves`，Claude Code 是 `claudeRules`）。
 public struct SessionBrief: Sendable {
     public let cuepad: URL

@@ -135,13 +135,11 @@ public final class CodexRuntime: AgentRuntime, SessionLink {
     /// 托管会话的沙箱：用户、项目或管理配置定过（`sandbox_mode`，或权限档 `default_permissions`，含比工作区更宽的）就照它，不传；
     /// 都没定时 Codex 对没被信任过的目录用只读——终端里第一次进目录会问信不信任，托管的会话没人回答，写工作区的每一步都要申请。
     /// CuePad 开的会话就是叫它在这个目录里干活：这时给工作区写权限（同信任过的目录的缺省）。`thread/resume` 不留开线程时的沙箱，接着时也要给。
-    /// 开发者指令（`developerInstructions`）顶替配置里的 `developer_instructions`：用户配了的接在前面，后面是 `brief`。
     private func threadSettings(in directory: String, on rpc: CodexRPC) async throws -> (params: [String: JSONValue], compactLimit: Int?) {
         let read = try await rpc.call("config/read", ["cwd": .string(directory)])
         let origins = read["origins"]?.object ?? [:]
-        let instructions = [read["config"]?["developer_instructions"]?.string, brief.text].compactMap(\.self).joined(separator: "\n\n")
         let sandbox: [String: JSONValue] = origins.keys.contains("sandbox_mode") || origins.keys.contains("default_permissions") ? [:] : ["sandbox": "workspace-write"]
-        return (sandbox.merging(["developerInstructions": .string(instructions)]) { $1 }, read["config"]?["model_auto_compact_token_limit"]?.int)
+        return (sandbox, read["config"]?["model_auto_compact_token_limit"]?.int)
     }
 
     func executable() async throws -> (url: URL, environment: [String: String]) {

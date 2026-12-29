@@ -59,8 +59,8 @@ final class OpenCodeSandbox: Sendable {
         ]
     }
 
-    @MainActor func runtime(_ bridge: Bridge, _ store: CueStore) -> OpenCodeRuntime {
-        OpenCodeRuntime(bridge: bridge, paths: paths, store: store, hostID: "mac", brief: SessionBrief(cuepad: PiProcess.cuepad), opencode: { Self.pinned.executable }, locate: { Self.pinned.locator })
+    @MainActor func runtime(_ bridge: Bridge, _ store: CueStore, cuepad: URL = PiProcess.cuepad) -> OpenCodeRuntime {
+        OpenCodeRuntime(bridge: bridge, paths: paths, store: store, hostID: "mac", brief: SessionBrief(cuepad: cuepad), opencode: { Self.pinned.executable }, locate: { Self.pinned.locator })
     }
 
     @discardableResult

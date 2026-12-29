@@ -212,7 +212,7 @@ extension OpenCodeRuntime {
     }
 
     /// 会话自己的指令条目（实验接口，2.2.7 实测）：存在会话里，下一步起交给模型；同一个键再放是替换，接着别处开的会话时也挂上。
-    private func attachBrief(to sessionID: String, _ connection: Connection) async throws {
+    func attachBrief(to sessionID: String, _ connection: Connection) async throws {
         struct Entry: Encodable { var value: String }
         try await connection.client.call("PUT", "/api/experimental/session/\(sessionID)/instructions/entries/cuepad", body: Entry(value: brief.text))
     }

@@ -28,14 +28,19 @@ extension RealOpenCodeTests {
 
             await runtime.stop()()
             #expect(sandbox.service?.pid == userService.pid && kill(userService.pid, 0) == 0, "用户的服务不动")
-            for _ in 0..<2 {
-                let reconnected = sandbox.runtime(bridge, store)
+            for version in ["/new/cuepad", "/newer/cuepad"] {
+                let reconnected = sandbox.runtime(bridge, store, cuepad: URL(filePath: version))
                 try reconnected.start()
                 try await eventually("重新接上托管的会话") { session(bridge) != nil }
                 await quietPeriod(.seconds(2))
                 #expect(bridge.sessions.map(\.sessionID) == [hosted])
                 #expect(session(bridge)?.firstMessage?.contains("HOSTED") == true, "首条消息：\(String(describing: session(bridge)?.firstMessage))")
                 #expect(try await store.indexedSession(terminal) == nil)
+                try await bridge.send(SessionMessage(text: "Reply with exactly the word \(version)."), to: try #require(session(bridge)?.id))
+                try await eventually("答完") { try await replies(store, hosted).last?.contains(version) == true && session(bridge)?.state == .settled }
+                // 改了的说明它作为一条 `<system-update>` 放在这句话前面
+                let request = try #require(sandbox.model.requests.last { $0.prompt.contains(version) })
+                #expect(request.said.contains { $0.contains("\(version) show") }, "更新后读到的还是旧说明")
                 await reconnected.stop()()
             }
 
