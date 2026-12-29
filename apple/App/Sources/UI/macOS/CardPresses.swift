@@ -8,6 +8,8 @@ final class CardPresses {
     private(set) var isSelecting = false
     private(set) var selected: Set<UUID> = []
     @ObservationIgnored var selectable: [UUID] = []
+    /// 选中的，按墙上的先后。
+    var picked: [UUID] { selectable.filter(selected.contains) }
 
     @ObservationIgnored private var presences: [UUID: CardPresence] = [:]
     @ObservationIgnored private var hovered: UUID?

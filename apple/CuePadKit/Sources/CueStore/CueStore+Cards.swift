@@ -140,7 +140,12 @@ extension CueStore {
 
   @discardableResult
   public func moveCards(_ ids: [UUID], to slot: CardSlot) throws -> [CardChange] {
-    try write { try ids.map { try relocate($0, to: slot, after: nil) } }
+    try write { try stack(ids, on: slot) }
+  }
+
+  /// 摆到最上面，彼此照 `ids` 的先后：从末一条起逐条往上放。
+  private func stack(_ ids: [UUID], on slot: CardSlot) throws -> [CardChange] {
+    try ids.reversed().map { try relocate($0, to: slot, after: nil) }
   }
 
   /// 新建一个文件夹，把这几条放进去。
@@ -149,7 +154,7 @@ extension CueStore {
     return try write {
       let project = try requireLiveProject(project)
       let folder = try insertCard(name, project: project, parent: nil, todo: false, sortKey: SortKey.before(firstTopKey(in: project)), isFolder: true)
-      return (folder, [.folder(folder.id)] + (try ideas.map { try relocate($0, to: .folder(folder.id), after: nil) }))
+      return (folder, [.folder(folder.id)] + (try stack(ideas, on: .folder(folder.id))))
     }
   }
 

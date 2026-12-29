@@ -55,6 +55,6 @@ nonisolated struct WallArrangement: Equatable, Sendable {
     }
 
     private static func isNewer(_ a: WallTile, _ b: WallTile) -> Bool {
-        a.movedAt != b.movedAt ? a.movedAt > b.movedAt : a.id.uuidString < b.id.uuidString
+        a.movedAt != b.movedAt ? a.movedAt > b.movedAt : (a.card.sortKey, a.id.uuidString) < (b.card.sortKey, b.id.uuidString)
     }
 }

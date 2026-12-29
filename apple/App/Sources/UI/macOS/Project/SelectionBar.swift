@@ -19,7 +19,7 @@ struct SelectionBar: View {
                 .keyboardShortcut(.cancelAction)
             Menu("移到", icon: .folder) {
                 if let project = workspace.currentProject {
-                    MoveItems(ideas: Array(presses.selected), project: project, folder: workspace.currentFolder) { presses.clearSelection() }
+                    MoveItems(ideas: presses.picked, project: project, folder: workspace.currentFolder) { presses.clearSelection() }
                 }
             }
             .menuStyle(ButtonMenu()).fixedSize()
@@ -44,7 +44,7 @@ struct SelectionBar: View {
     }
 
     private func delete() {
-        let ids = Array(workspace.presses.selected)
+        let ids = workspace.presses.picked
         workspace.presses.clearSelection()
         workspace.attempt { try await workspace.trash(ids) }
     }
