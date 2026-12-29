@@ -146,19 +146,20 @@ private struct Veil {
         let done = min(lines.prefix { Double($0.base + $0.high) <= developed }.count, laid.whole ? lines.count : lines.count - 1)
         let shown = max(1, lines.prefix { Double($0.base + $0.low) < reach }.count)
         height = shown < lines.count ? lines[shown - 1].rect.maxY : laid.whole ? .infinity : last.rect.maxY
-        settledTo = done == lines.count ? .infinity : done == 0 ? 0 : (lines[done - 1].rect.maxY + lines[done].rect.minY) / 2
+        settledTo = done == lines.count ? last.rect.maxY + RevealPainter.bleed : done == 0 ? 0 : (lines[done - 1].rect.maxY + lines[done].rect.minY) / 2
         inked = done == 0 ? span.lowerBound : lines[done - 1].end
         growing = Array(lines[max(0, done - 1)...].prefix { Double($0.base + $0.low) < head })
     }
 }
 
-/// 第 `y` 点以上，左右和顶上多留一圈：伸出框外的笔画不裁
+/// 第 `y` 点以上，左右和顶上多留一圈：伸出框外的笔画不裁。`.infinity`：不裁，给无限大的范围系统就不挂裁剪那一层（macOS 27 实测）。
+/// 给刚好盖住的范围的话，看着出来的每条话出完了还各留一层，流得越久越多，画面一动系统就逐层过一遍。
 nonisolated private struct Above: Shape {
     let y: CGFloat
 
     func path(in rect: CGRect) -> Path {
         let bleed = RevealPainter.bleed
-        return Path(CGRect(x: rect.minX - bleed, y: rect.minY - bleed, width: rect.width + 2 * bleed, height: min(y, rect.height + bleed) + bleed))
+        return y == .infinity ? Path(.infinite) : Path(CGRect(x: rect.minX - bleed, y: rect.minY - bleed, width: rect.width + 2 * bleed, height: y + bleed))
     }
 }
 
