@@ -12601,34 +12601,6 @@
         }
       }
     },
-    "已归档 %lld 项任务" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Archived %lld task"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Archived %lld tasks"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已归档 %lld 项任务"
-          }
-        }
-      }
-    },
     "已忘记" : {
       "localizations" : {
         "en" : {
@@ -13598,38 +13570,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "归档"
-          }
-        }
-      }
-    },
-    "归档「%@」已完成的（保留置顶）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Archive completed in “%@” (keep pinned)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "归档「%@」已完成的（保留置顶）"
-          }
-        }
-      }
-    },
-    "归档全部已完成（保留置顶）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Archive completed (keep pinned)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "归档全部已完成（保留置顶）"
           }
         }
       }

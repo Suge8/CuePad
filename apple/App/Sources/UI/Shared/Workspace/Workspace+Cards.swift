@@ -165,11 +165,6 @@ extension Workspace {
         say(ids.count > 1 ? "已删除 \(ids.count) 条" : "已删除", tone: .plain(.trash), next: .undo("删除", undo))
     }
 
-    func archiveCompletedTasks() async throws {
-        let (count, undo) = try await services.store.archivingCompleted(in: scopedProject)
-        if count > 0 { say("已归档 \(count) 项任务", tone: .plain(.archive), next: .undo("归档", undo)) }
-    }
-
     /// `says`：按下的那颗钮自己就地说了复制好了的，不再另出提示
     @discardableResult func copy(_ stored: String, says: Bool = true) -> Bool {
         do {

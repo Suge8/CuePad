@@ -15,7 +15,6 @@ struct BoardLane: View {
 /// 三端看板列头上的记任务与新会话都只在这里（手机的总览没有列头，收在页头那一颗菜单里，`BoardAdd`；新会话另外还有会话列表空着时那一颗，`SessionList`）。动作直接调工作区，不经环境交下来：环境里的闭包没法比较，页每更新一次就让读它的列头全部重算。
 struct LaneAdd {
     let title: LocalizedStringResource
-    var icon = Icon.add
     let action: () -> Void
 
     static func of(_ column: TaskBoard.Column, in workspace: Workspace) -> LaneAdd? {
@@ -25,25 +24,16 @@ struct LaneAdd {
         case .waiting, .done: nil
         }
     }
-
-    static func archive(in workspace: Workspace) -> LaneAdd {
-        let scope = workspace.catalog?.project(workspace.scopedProject)?.shownName
-        return LaneAdd(title: scope.map { "归档「\($0)」已完成的（保留置顶）" } ?? "归档全部已完成（保留置顶）", icon: .archive) {
-            workspace.attempt { try await workspace.archiveCompletedTasks() }
-        }
-    }
 }
 
-/// 一列单独开成一页时（`LanePage`）页头上的钮，同列头上那一颗：待办记一件、进行中开新会话、做完的归档。
+/// 一列单独开成一页时（`LanePage`）页头上的钮，同列头上那一颗：待办记一件、进行中开新会话。
 struct LaneTools: View {
     let column: TaskBoard.Column
     @Environment(Workspace.self) private var workspace
-    @Environment(AppServices.self) private var services
 
     var body: some View {
-        let board = workspace.lineup.board.only(workspace.scopedProject)
-        if let add = board.archives(column) ? .archive(in: workspace) : LaneAdd.of(column, in: workspace) {
-            Button(add.title, icon: add.icon, action: add.action).help(Text(add.title))
+        if let add = LaneAdd.of(column, in: workspace) {
+            Button(add.title, icon: .add, action: add.action).help(Text(add.title))
         }
     }
 }
@@ -69,7 +59,7 @@ struct LaneAddButton: View {
 
     private var button: some View {
         Button(action: add.action) {
-            Label(add.title, icon: add.icon).labelStyle(.iconOnly)
+            Label(add.title, icon: .add).labelStyle(.iconOnly)
                 .frame(width: cell.width, height: cell.width)
                 .background(palette.fill, in: .circle)
                 .pressFace(.circle)
@@ -78,7 +68,7 @@ struct LaneAddButton: View {
                 #endif
                 .contentShape(.interaction, .rect)
         }
-        .foregroundStyle(add.icon == .add ? palette.ink : palette.ink3)
+        .foregroundStyle(palette.ink)
         .buttonStyle(PressStyle(.button))
         .help(Text(add.title))
     }
@@ -110,7 +100,7 @@ struct BoardColumnHeader: View {
     }
 
     var body: some View {
-        let add = board.archives(column) ? .archive(in: workspace) : LaneAdd.of(column, in: workspace)
+        let add = LaneAdd.of(column, in: workspace)
         let side = TaskMetrics.cardPadding, button = add == nil ? side : Self.edge + Self.add + Spacing.glyph
         return ViewThatFits(in: .horizontal) {
             row.padding(.horizontal, button)

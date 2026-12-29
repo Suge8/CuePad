@@ -183,11 +183,6 @@ struct BoardColumn: View {
     }
 }
 
-extension TaskBoard {
-    /// 这一列有没有能归档的：列头、单独那一页的页头上那颗归档钮随它出没。
-    func archives(_ column: Column) -> Bool { column == .done && !(done.isEmpty && earlierCount == 0) }
-}
-
 /// "更早做完的"展开着时才读它的列表，收起就放掉。第一份在后台读、到了淡入：
 /// 真实库里几百件要几十毫秒，不压在点开那一下的主线程上。
 private struct EarlierReading: View {

@@ -37,11 +37,6 @@ extension CueStore {
         undoing(try trashCards(ids, stoppingBusy: true))
     }
 
-    func archivingCompleted(in project: UUID?) async throws -> (count: Int, undo: Undo) {
-        let changes = try archiveCompletedTasks(in: project)
-        return (changes.count, undoing(changes))
-    }
-
     private nonisolated func undoing(_ change: CardChange?) -> Undo { undoing(change.map { [$0] } ?? []) }
 
     private nonisolated func undoing(_ changes: [CardChange]) -> Undo {

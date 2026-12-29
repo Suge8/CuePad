@@ -23,22 +23,6 @@ extension CueStore {
   }
 
   @discardableResult
-  public func archiveCompletedTasks(in project: UUID? = nil) throws -> [CardChange] {
-    try write {
-      let done = try db.query(
-        """
-        SELECT t.id FROM cards t
-        WHERE \(Self.taskOnBoard("t")) AND t.completedAt IS NOT NULL AND t.isPinned = 0
-          AND (t.parentID IS NULL OR t.parentID NOT IN (SELECT id FROM cards WHERE \(Self.taskOnBoard())))
-          \(project == nil ? "" : "AND t.projectID = ?")
-        """, project.map { [$0] } ?? []
-      ) { $0.uuid(0) }
-      let now = stamp
-      return try done.map { .archive(id: $0, at: now, schedules: try setArchived([$0], at: now)) }
-    }
-  }
-
-  @discardableResult
   func setArchived(_ roots: [UUID], at time: Date?) throws -> [UUID] {
     let now = stamp
     let ended = time == nil ? [] : try endCueSchedules(onTasksIn: Self.subtree(from: "SELECT value FROM json_each(?2)"), Self.idList(roots), at: now)
