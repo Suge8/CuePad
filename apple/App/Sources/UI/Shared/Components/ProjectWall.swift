@@ -89,7 +89,7 @@ struct IdeaGrid: View {
                 }
                 .geometryGroup().transition(workspace.stacking.transition(of: tile.id))
                 // 收成一叠时新的在上，和文件夹露头的那张是同一张
-                .zIndex(folder == nil ? workspace.stacking.forming?.folder == tile.id ? 1 : 0 : tile.movedAt.timeIntervalSinceReferenceDate)
+                .zIndex(folder == nil ? workspace.stacking.forming?.folder == tile.id ? 1 : 0 : tile.edited.timeIntervalSinceReferenceDate)
             }
         }
         .animation(Motion.travel, value: shown)
