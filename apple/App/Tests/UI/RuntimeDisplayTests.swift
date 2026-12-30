@@ -53,7 +53,7 @@ struct RuntimeDisplayTests {
         try await store.writeTranscript(SessionTranscript(sessionID: "compacting", messages: [], recap: Recap(lastReply: "晚到的历史")))
         let after = try #require(try await store.sessionItems(sessionIDs: ["compacting"])["compacting"]?.state)
         #expect(after.state == .known(.compacting) && after.bootID == "test-boot")
-        #expect(try await !store.runtimeIsConfirmed(after, at: clock.now))
+        #expect(try await !store.runtimeIsConfirmed(after))
         #expect(try await now().tally.moving == 0)
         for id in tasks { #expect(try await store.card(id)?.status == .inProgress) }
         let reports = try await store.sessionItems(sessionIDs: ["working", "compacting", "delegating"])

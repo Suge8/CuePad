@@ -17,6 +17,7 @@ extension AppServices {
         startForeground()
         follow(stopping: { String(localized: "这台设备打开的页面已停止同步到 Mac") }) { [viewer] in try await viewer.keep() }
         followFront(viewer)
+        followMacLapses()
         startDiagnostics()
         follow { for await ready in Observations({ self.knowsActivityState }) where ready { await self.cueActivity?.syncReady() } }
     }
@@ -43,9 +44,21 @@ extension AppServices {
         NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: nil) { _ in front.yield() }
         follow {
             for await _ in fronts {
+                await self.store.returnToMacs()
                 self.speechClock.returned()
                 self.relay?.resume()
                 await viewer.arrive()
+            }
+        }
+    }
+
+    /// 一台 Mac 的租期到了还没收到续期：门铃没响、没开着会话页时没有谁再拉，这里补一次，拉完才说得准它还在不在（`Hearing`）。
+    private func followMacLapses() {
+        follow(stopping: { String(localized: "Mac 的在线状态已停止更新，可能不准") }) {
+            for try await lapse in self.store.observe({ try $0.nextMacLapse() }) {
+                guard let lapse else { continue }
+                try await self.timing.sleepUntil(lapse)
+                if try await self.store.nextMacLapse() == lapse { await self.syncing.syncNow() }
             }
         }
     }
