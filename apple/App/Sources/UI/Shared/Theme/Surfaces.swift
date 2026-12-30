@@ -12,7 +12,10 @@ extension View {
     /// 数字滚动走这里，直接套在 `Text` 上（drawingGroup 画不了平台视图，`ThinkingWord` 带光泽层的那处因此没用）。光用
     /// `contentTransition(.numericText)` 时，系统在 CPU 上按每帧不同的缩放画这几个字，每画一次往 CoreGraphics 的字形位图缓存里添一份、
     /// 不回收（macOS 27.3 实测：三个会话流式输出时每秒约 0.5 MB）；跟一个 drawingGroup 改走 Metal 合成就不添。
-    func rolling(_ transition: ContentTransition = .numericText()) -> some View { contentTransition(transition).drawingGroup() }
+    /// iOS 26 上不跟：长按抬起的卡里只要有 drawingGroup，菜单出来前整张卡会空几帧、像闪一下（26.5 实测，27.0 没有）；那里的字形缓存也不涨。
+    @ViewBuilder func rolling(_ transition: ContentTransition = .numericText()) -> some View {
+        if #available(iOS 27, *) { contentTransition(transition).drawingGroup() } else { contentTransition(transition) }
+    }
 
     func counting(_ value: Int) -> some View { rolling(.numericText(value: Double(value))).animation(Motion.nudge, value: value) }
 
