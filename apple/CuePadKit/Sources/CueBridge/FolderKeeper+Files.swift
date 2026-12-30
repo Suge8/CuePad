@@ -194,7 +194,7 @@ extension FolderKeeper {
     }
 
     /// 私钥只列名字，不论 git 忽不忽略它：绑成项目的可能就是 `~/.ssh`。
-    private static func isPrivateKey(_ head: Data) -> Bool {
+    static func isPrivateKey(_ head: Data) -> Bool {
         let head = String(decoding: head.prefix(80), as: UTF8.self)
         return head.hasPrefix("-----BEGIN ") && head.contains("PRIVATE KEY-----") || head.hasPrefix("PuTTY-User-Key-File")
     }

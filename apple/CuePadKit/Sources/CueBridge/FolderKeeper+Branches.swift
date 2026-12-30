@@ -116,11 +116,17 @@ extension FolderKeeper {
                 "--src-prefix=a/", "--dst-prefix=b/", "--irreversible-delete", "--no-renames", "--no-color", "--no-ext-diff", "--no-textconv", fork,
             ], in: root)
         let parts = answer.split(separator: "\0", omittingEmptySubsequences: false), list = parts.prefix { !$0.isEmpty }
-        let patch = UnifiedDiff(String(parts.dropFirst(list.count + 1).first ?? "")).changes
-        return Dictionary(uniqueKeysWithValues: stride(from: 0, to: list.count - 1, by: 2).map { at in
+        let patch = UnifiedDiff(parts.dropFirst(list.count + 1).joined(separator: "\0")).changes
+        return Dictionary(stride(from: 0, to: list.count - 1, by: 2).map { at in
             let path = String(list[at + 1])
-            return (path, list[at].last == "D" ? nil : patch[path] ?? [])
-        })
+            return (path, list[at].last == "D" ? nil : sealed(patch[path] ?? []))
+        }) { $1 }
+    }
+
+    /// 原来就是私钥的，换掉的那几行也不送，只说是第几行。
+    private static func sealed(_ changes: [TextChange]) -> [TextChange] {
+        guard let first = changes.first?.before.first, isPrivateKey(Data(first.utf8)) else { return changes }
+        return changes.map { TextChange(line: $0.line, count: $0.count) }
     }
 
     /// 还没入库的，整份都是新的
