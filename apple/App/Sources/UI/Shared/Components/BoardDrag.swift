@@ -1,14 +1,13 @@
 import CueStore
 import SwiftUI
 
-/// 看板上拖一张卡。两种来路进同一份状态（`BoardMoves`）：
-/// - 系统拖放（Mac 的鼠标；触屏上按住半秒、菜单出来之后再挪）：卡由系统画着跟手，能拖出看板（并排的会话格、别的窗口）。
-/// - 触屏按住即拖（`BoardLift`）：按住 0.2 秒卡就浮在手里（`BoardFloat`），不等菜单；只在看板里放。
+/// 看板上拖一张卡：两端都是系统的拖放，卡由系统画着跟手，能拖出看板（并排的会话格、别的窗口）。触屏上它与长按菜单是系统的同一次长按：
+/// 卡只抬起一次，按着不动出菜单，一挪就拖走。
 /// 拖着时原处留一个空位；在待办上空位跟着指针走、别的卡当场让开，松手就落在空位里，写库在后面跟。
 /// 放到别的列上的卡先停在松手的地方，等看板读到它换了列，从那里飞进去（`BoardMoves.read`）；要先问一句的（`asking`）问着时一直停在那儿；
 /// 飞的那一路手里这张陪着、裁成那边的大小、一路淡掉：两列里卡的样子不一样，看起来是一张卡边走边变样，不是这张没了、那张冒出来。
-/// 总览里那一列收成了一块（`BoardOverview`）：没有哪张卡的位置可飞，飞进那一块（`home`）。
-/// 等不到（不接、问了没答应）就滑回原处。系统拖放松手时系统画的那张就没了，换一张自己画的停着（`drop`）：不然卡先闪回原处、答应了再从原处飞。
+/// 等不到（不接、问了没答应）就回到原处。Mac 上松手时系统画的那张当场没了，换一张自己画的停着（`BoardFloat`）；触屏上它自己在松手的地方收小淡掉，不另画。
+/// 总览里那一列收成了一块（`BoardOverview`）：没有哪张卡的位置可飞，系统那张就在那一块上收掉。
 /// 否决过：一条插入线——线只说"这里"，卡落下前后别的卡各跳一次。
 extension BoardMoves {
     struct Held: Equatable {
@@ -20,11 +19,6 @@ extension BoardMoves {
         var phase = Phase.dragging
         var lane: TaskBoard.Column?
         var home: CGRect?
-    }
-
-    struct Float {
-        let face: AnyView
-        let grab: CGSize
     }
 
     struct Placed: Equatable {
@@ -57,21 +51,20 @@ extension BoardMoves {
         return card.frame.offsetBy(dx: lane.minX, dy: lane.minY)
     }
 
-    private func retire() {
-        if let held, held.phase != .dragging { clear() }
+    // MARK: 拖着
+
+    /// 起止都由拖的那一头报（`CardDrags`）：拖到看板外放下或取消了，落点收不到。
+    func began(_ card: DraggedCard, flight: TaskBoard.Flight) {
+        clear()
+        held = Held(card: card, id: flight, size: laid(of: flight)?.frame.size ?? .zero)
     }
 
-    func card(at point: CGPoint, among cards: [(flight: TaskBoard.Flight, card: DraggedCard)]) -> (flight: TaskBoard.Flight, card: DraggedCard)? {
-        cards.first { frame(of: $0.flight)?.contains(point) == true }
+    func ended() {
+        if held?.phase == .dragging { clear() }
     }
 
-    // MARK: 系统拖放
-
-    func hover(_ card: DraggedCard, flight: TaskBoard.Flight, at local: CGPoint, in column: TaskBoard.Column, on board: TaskBoard) {
-        retire()
-        guard float == nil, let area = areas[column] else { return }
-        if held == nil { held = Held(card: card, id: flight, size: laid(of: flight)?.frame.size ?? .zero) }
-        guard held?.card == card, held?.phase == .dragging else { return }
+    func hover(_ card: DraggedCard, at local: CGPoint, in column: TaskBoard.Column, on board: TaskBoard) {
+        guard held?.card == card, held?.phase == .dragging, let area = areas[column] else { return }
         let point = CGPoint(x: area.minX + local.x, y: area.minY + local.y)
         aim(card, at: point, in: column, on: board)
         // 触屏上系统拖放到了滚动区的边自己会滚；Mac 不会
@@ -82,7 +75,7 @@ extension BoardMoves {
     }
 
     func leave(_ column: TaskBoard.Column) {
-        guard float == nil, over == column else { return }
+        guard over == column else { return }
         over = nil
         slot = nil
         pull = nil
@@ -90,44 +83,19 @@ extension BoardMoves {
     }
 
     func drop(
-        _ card: DraggedCard, flight: TaskBoard.Flight, at local: CGPoint, in column: TaskBoard.Column, on board: TaskBoard,
-        face: (TaskBoard.Flight) -> AnyView?
+        _ card: DraggedCard, at local: CGPoint, in column: TaskBoard.Column, on board: TaskBoard, face: (TaskBoard.Flight) -> AnyView?
     ) -> TaskBoard.Drop? {
-        hover(card, flight: flight, at: local, in: column, on: board)
+        hover(card, at: local, in: column, on: board)
         guard let held, held.card == card, held.phase == .dragging, let area = areas[column] else { return nil }
         let drop = board.drop(card, into: column, at: slot)
         let spot = CGPoint(x: area.minX + local.x, y: area.minY + local.y)
         hand = CGRect(x: spot.x - held.size.width / 2, y: spot.y - held.size.height / 2, width: held.size.width, height: held.size.height)
         if Self.waits(drop), let face = face(held.id) {
             point = spot
-            float = Float(face: face, grab: .zero)
+            float = face
         }
         land(drop)
         return drop
-    }
-
-    /// 拖到看板外放下或取消了：落点收不到这一下，由拖的那一头报（`CardDrags`）。
-    func systemEnded() {
-        if float == nil, held?.phase == .dragging { clear() }
-    }
-
-    // MARK: 按住即拖
-
-    func lift(_ card: DraggedCard, id: TaskBoard.Flight, at finger: CGPoint, face: AnyView) -> Bool {
-        retire()
-        guard held == nil, let frame = frame(of: id) else { return false }
-        point = CGPoint(x: frame.midX, y: frame.midY)
-        float = Float(face: face, grab: CGSize(width: finger.x - frame.midX, height: finger.y - frame.midY))
-        held = Held(card: card, id: id, size: frame.size)
-        return true
-    }
-
-    func drag(to finger: CGPoint, on board: TaskBoard) {
-        guard let held, held.phase == .dragging, let float else { return }
-        point = CGPoint(x: finger.x - float.grab.width, y: finger.y - float.grab.height)
-        aimed = (finger, board)
-        aim(held.card, at: finger, in: areas.column(at: finger), on: board)
-        pull(held.card, at: finger, on: board)
     }
 
     private func pull(_ card: DraggedCard, at point: CGPoint, on board: TaskBoard) {
@@ -147,18 +115,6 @@ extension BoardMoves {
         shifted = nil
         aim(held.card, at: aimed.finger, in: areas.column(at: aimed.finger), on: aimed.board)
         pull(held.card, at: aimed.finger, on: aimed.board)
-    }
-
-    func release(on board: TaskBoard) -> TaskBoard.Drop? {
-        guard let held, held.phase == .dragging, float != nil else { return nil }
-        let drop = over.flatMap { board.drop(held.card, into: $0, at: slot) }
-        land(drop)
-        return drop
-    }
-
-    func cancel() {
-        guard float != nil, held?.phase == .dragging else { return }
-        land(nil)
     }
 
     // MARK: 落下
@@ -239,11 +195,13 @@ extension BoardMoves {
     }
 
     func leave() {
-        guard let id = held?.id, held?.phase == .pending else { return }
+        guard held?.phase == .pending else { return }
+        withAnimation(Motion.fade) { held?.phase = .leaving }
         waiting?.cancel()
-        guard float != nil else { return clear() }
-        withAnimation(Motion.fade) { held?.phase = .leaving } completion: {
-            if self.held?.id == id, self.held?.phase == .leaving { self.clear() }
+        waiting = Task {
+            // 撤掉的那张还在原处淡：这会儿就放开的话它又露一下
+            try? await Task.sleep(for: .seconds(Motion.Spring.travel.settlingDuration))
+            if !Task.isCancelled { clear() }
         }
     }
 
@@ -283,11 +241,9 @@ extension BoardMoves {
         }
     }
 
-    private func home(of held: Held) -> CGRect? {
-        if let lane = held.lane, lanes[lane] == nil { return areas[lane] }
-        return laid(of: held.id)?.lane == held.lane ? frame(of: held.id) : nil
-    }
+    private func home(of held: Held) -> CGRect? { laid(of: held.id)?.lane == held.lane ? frame(of: held.id) : nil }
 
+    /// 不带动画：带着动画露出、看板又正好换上新的一份时，SwiftUI 漏画这一张，原处一直空着（iOS 27 实测）。
     private func clear() {
         waiting?.cancel()
         held = nil

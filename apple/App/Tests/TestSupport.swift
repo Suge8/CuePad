@@ -302,7 +302,7 @@ extension Workspace {
     func said(_ draft: ComposerDraft, to session: SessionState, mode: DeliveryMode, card: UUID? = nil) async throws -> DeliveryRequest {
         var box = draft
         let binding = Binding(get: { box }, set: { box = $0 })
-        await speak(to: .session(session, mode: mode, card: card), from: binding) { $0.stored }.value
+        await reply(to: SessionAddress(session), commands: [], from: binding, accepting: .reply, mode: mode, card: card).value
         return try #require(try await services.store.deliveryRequests().first)
     }
 }

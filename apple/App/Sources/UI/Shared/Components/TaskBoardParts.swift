@@ -23,8 +23,11 @@ struct BoardColumn: View {
     var body: some View {
         lane
             .animation(Motion.nudge, value: column == .todo ? moves?.making : nil)
+            #if os(macOS)
             .boardArea(column, on: board, face: face)
-            .boardLift(board.draggables(column), on: board, face: face)
+            #else
+            .boardArea(column, on: board)
+            #endif
             .modifier(ShotPresenter(column: column, opened: $opened))
             .background { if column == .done, reach != .none { EarlierReading(items: $earlier, reach: reach, fortnight: board.doneDays.past) } }
             .zIndex(moves?.lands(in: board.flights(column)) == true ? 1 : 0)
@@ -33,12 +36,12 @@ struct BoardColumn: View {
     @ViewBuilder private var lane: some View {
         let scroll = ScrollViewReader { reader in
             ScrollView { cards }
+                .boardLane(column)
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollClipDisabled()
                 .modifier(LaneAnchor(column))
                 .onChange(of: Sought(day: sought, read: earlier != nil)) { seek(in: reader) }
         }
-        .boardLane(column)
         if room == nil {
             #if os(macOS)
             scroll
@@ -166,7 +169,7 @@ struct BoardColumn: View {
                     let leads = index == 0 || cells[index - 1].project != item.task.projectID
                     card(item, look: .row(leads: leads, beside: room != nil))
                         .padding(.horizontal, Spacing.tight).padding(.top, leads && index > 0 ? Spacing.group : 0)
-                        .boardDraggable(.task(item.id), flight: item.flight, session: item.agent?.state.sessionID)
+                        .boardDraggable(.task(item.id), flight: item.flight, session: item.agent?.state.sessionID, chip: { workspace.shownTitle(of: item.task) })
                 case .well(let height): BoardWell().frame(height: height).boardFlight(.well)
                 }
             }
@@ -211,13 +214,15 @@ struct BoardColumn: View {
         BoardWaitCard(held: held)
     }
 
+    #if os(macOS)
     private func face(_ flight: TaskBoard.Flight) -> AnyView? {
-        if let item = board.todo.first(where: { $0.flight == flight }) { return AnyView(taskFace(item, look: .row(leads: true, beside: room != nil)).padding(.horizontal, Spacing.item).paper()) }
+        if let item = board.todo.first(where: { $0.flight == flight }) { return AnyView(taskFace(item, look: .row(leads: true, beside: false)).padding(.horizontal, Spacing.item).paper()) }
         if let work = board.advancing.first(where: { $0.id == flight }) {
             return AnyView(taskFace(work.item, look: .card))
         }
         return board.held.first { $0.id == flight }.map { AnyView(waitFace($0)) }
     }
+    #endif
 
     /// 空列只写一句现状：加一件的入口是列头那颗加号（`LaneAdd`），这里不再放第二个。
     @ViewBuilder private func empty(_ text: LocalizedStringResource) -> some View {

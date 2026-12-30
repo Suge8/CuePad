@@ -133,14 +133,19 @@ async function handleSend(session: Session, command: Command, ack: Ack, reject: 
 	if (typeof text !== "string" || !isImages(images)) return reject("bad_request");
 	if (text.length === 0 && images.length === 0) return reject("empty");
 
-	const content = images.length === 0
-		? text
-		: [{ type: "text" as const, text }, ...images.map((i) => ({ type: "image" as const, data: i.data, mimeType: i.mimeType }))];
 	const id = typeof command.deliveryId === "string" ? command.deliveryId : undefined;
 	if (command.cue !== undefined && typeof command.cue !== "boolean") return reject("bad_request");
 	const found = slashCommand(session, text);
-	const expand = found !== undefined && "source" in found && (found.source === "prompt" || found.source === "skill");
-	await session.startRound({ content, expand, text, id, ack, cue: command.cue === true });
+	const source = found !== undefined && "source" in found ? found.source : undefined;
+	// 模板把参数按空白拆开再填进正文，末尾只给 Agent 看的几行（`AgentNote`）会混进他说的话、或整个丢掉：拆出来另交
+	const notes = source === "prompt" ? text.indexOf("\n［CuePad］") : -1;
+	const said = notes < 0 ? text : text.slice(0, notes);
+	const content = images.length === 0
+		? said
+		: [{ type: "text" as const, text: said }, ...images.map((i) => ({ type: "image" as const, data: i.data, mimeType: i.mimeType }))];
+	await session.startRound({
+		content, expand: source === "prompt" || source === "skill", text: said, note: notes < 0 ? undefined : text.slice(notes + 1), id, ack, cue: command.cue === true,
+	});
 }
 
 /** 在跑时 Pi 做完手上这一步、下次请求模型前交给它；歇着时只记进会话，不开一轮。 */

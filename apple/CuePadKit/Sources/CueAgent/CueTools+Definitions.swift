@@ -23,7 +23,7 @@ extension CueTools {
         leave{task|session}：把停着的那一轮（歇下、等回答、出错或被打断）留给他回：进等你，空闲、出错、被打断的显示"新回复"；他或你再对它说话就作废；
         take{task|session}：收回留给他回的，出了等你；要推进直接 say，不用先收回；
         tier{task|session,tier}：换会话的档位：yours 他自己来，push 你推进，full 你全权；
-        done{task|session,evidence?,show?}：做完。顶层任务要 evidence：1–\(evidenceCount) 条结论，每条宽不过 \(evidenceLimit)（约 20 个汉字，如"\(evidenceExample)"），CuePad 把标题与证据拼成结果告诉他。show 是结果上挂的作品，至多 \(CueShot.limit) 份，按要他看的先后，能打开的（网页、文稿、视频）挂它本身、不拿截图代替：file 写 peek 里那份作品的 id，look 写这份看什么（一行、≤\(CueShot.lookLimit) 字）；不带就不挂。下一步还用它的会话就留着，否则结束会话（结束的照样能 say）；已完成的再 done 只结束没人再用的会话，不要 evidence、show。给 session 是收掉那个会话：没做完的事在用、或有话正送进去的不收。
+        done{task|session,evidence?,show?}：做完。顶层任务要 evidence：1–\(evidenceCount) 条结论，每条宽不过 \(evidenceLimit)（约 20 个汉字，如"\(evidenceExample)"），CuePad 把标题与证据拼成结果告诉他。show 是结果上挂的作品，\(showPicks)，至多 \(CueShot.limit) 份，按要他看的先后，能打开的（网页、文稿、视频）挂它本身、不拿截图代替：file 写 peek 里那份作品的 id，look 写这份看什么（一行、≤\(CueShot.lookLimit) 字）；不带就不挂。下一步还用它的会话就留着，否则结束会话（结束的照样能 say）；已完成的再 done 只结束没人再用的会话，不要 evidence、show。给 session 是收掉那个会话：没做完的事在用、或有话正送进去的不收。
         """,
       "inputSchema": schema(
         [
@@ -54,6 +54,7 @@ extension CueTools {
   }
   static var name: [String: Any] { ["type": "string", "description": "宽不过 \(CueName.limit)（汉字算 2）"] }
 
+  static let showPicks = "只挑证明结论的最终版与关键的改前改后"
   static let evidenceCount = 3
   static let evidenceLimit = 40
   static let evidenceExample = "登录后进到首页"

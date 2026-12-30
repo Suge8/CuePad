@@ -24,12 +24,11 @@ extension EnvironmentValues {
     @ObservationIgnored private var landing: Set<TaskBoard.Flight> = []
     @ObservationIgnored var frames: [TaskBoard.Flight: (lane: TaskBoard.Column, frame: CGRect)] = [:] { didSet { land() } }
     /// 此刻排出来的卡（值是那一份视图自己的记号）。懒加载撤掉的卡留着撤掉前的框：一下跳过几屏（拖滚动条）时那个框还在可视区里，
-    /// 按住会拎起早已不在那儿的卡、排序会把它算进去，所以取框只认排出来的（`laid`）。
+    /// 排序会把它算进去，所以取框只认排出来的（`laid`）。
     @ObservationIgnored var shown: [TaskBoard.Flight: UUID] = [:]
     /// 各列的滚动区（`boardLane`）、接卡的那一处（`boardArea`）
     @ObservationIgnored var lanes = BoardSpots()
     @ObservationIgnored var areas = BoardSpots()
-    @ObservationIgnored var origin = CGPoint.zero
     @ObservationIgnored var hand: CGRect?
     @ObservationIgnored var shifted: ContinuousClock.Instant?
     @ObservationIgnored var aimed: (finger: CGPoint, board: TaskBoard)?
@@ -38,7 +37,8 @@ extension EnvironmentValues {
     }
     @ObservationIgnored var waiting: Task<Void, Never>?
     var held: Held?
-    var float: Float?
+    /// 放下后停在松手的地方、等看板跟上的那张
+    var float: AnyView?
     var point = CGPoint.zero
     var over: TaskBoard.Column?
     var slot: Int?
@@ -48,7 +48,8 @@ extension EnvironmentValues {
     fileprivate func read(_ board: TaskBoard, from before: TaskBoard) {
         let moved = board.moved(from: before)
         let now = ContinuousClock.now
-        if let hung = self.held, before.column(of: hung.id) != nil, board.column(of: hung.id) == nil { leave() }
+        // 离开看板的，或者进了这里没排出来的一列（总览里收成一块）：没有地方可飞，空位跟着它淡掉
+        if let hung = self.held, before.column(of: hung.id) != nil, board.column(of: hung.id).flatMap({ lanes[$0] }) == nil { leave() }
         var from: [TaskBoard.Flight: Departure] = moved.reduce(into: [:]) { departures, move in
             guard let frame = frame(of: move.key) else { return }
             departures[move.key] = Departure(frame: frame, at: now)
@@ -95,7 +96,10 @@ extension View {
     /// 飞行要越过所在列的边，所以列的滚动区不裁内容（`scrollClipDisabled`；超出窗口的照样被窗口裁掉）。
     /// `flies` 为假时只记位置（拖得起来、落得回去），换列不飞：总览里在跑的是一行字、等你的是一块大卡，一行字的地方冒出一张大卡再飞上去，比原地淡入更乱。
     func boardFlight(_ id: TaskBoard.Flight, flies: Bool = true) -> some View { modifier(BoardFlight(id: id, flies: flies)) }
+}
 
+extension ScrollView {
+    /// 卡的框从滚动区的内边距里面算起（`.scrollView`），列的框也得量在 `safeAreaPadding` 里面，差多少卡就偏多少：只有 `ScrollView` 自己挂得上，挂不到外面去。
     func boardLane(_ column: TaskBoard.Column) -> some View { environment(\.boardLane, column).boardSpot(\.lanes, column) }
 }
 

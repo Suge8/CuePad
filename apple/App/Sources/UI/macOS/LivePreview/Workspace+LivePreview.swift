@@ -9,7 +9,7 @@ extension Workspace {
 
     static func liveHosts(_ services: AppServices) -> [String] { [services.hostID] + DebugHooks.liveHosts }
 
-    /// Agent 交来的地址（`cuepad live`、`live app`、`live sim`；不给地址时用这里认出的这个会话的服务）：后台照开着的载入，照此刻的排布滑开或只亮钮，
+    /// Agent 交来的地址（`cuepad live`、`live app`、`live sim`；不给地址时用这里认出的这个会话的服务）：后台照开着的载入，照此刻的排布滑开或等他点那颗钮，
     /// 回执说的是实际是哪一种、开的是哪个地址。交来的只开本机与局域网的：命令行查过，这里照同一个规则再查（连上通道的不一定是命令行）。
     func openLive(_ sessionID: String, url given: URL?) async throws -> LiveChannel.Reply {
         let id = SessionState.recordID(sessionID: sessionID)
@@ -44,7 +44,7 @@ extension Workspace {
         if wasShowing { return "Switched to \(shown) in CuePad on this Mac: it’s the preview the user has open. \(phones)" }
         if showsLivePreview(id) { return "Opened \(shown) in CuePad on this Mac: the session is in the main area and the preview slid open. \(phones)" }
         guard here else { return "Handed to CuePad on this Mac: \(shown). This session isn’t in CuePad on this Mac, so the user can’t see the page; it’s loading in the background and you can still operate it." }
-        return "Handed to CuePad on this Mac: \(shown). The session isn’t in the main area (or the right half shows something else), so the preview button in the session header lights up for the user to open; the page is loading in the background. \(phones)"
+        return "Handed to CuePad on this Mac: \(shown). The session isn’t in the main area (or the right half shows something else), so the user opens it from the button in the session header (it’s first in Work when this session has shown files); the page is loading in the background. \(phones)"
     }
 
     func watchLiveServers() async {

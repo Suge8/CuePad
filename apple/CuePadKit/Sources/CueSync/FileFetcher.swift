@@ -161,13 +161,21 @@ actor FileFetcher {
         answer(key, .success(url))
         continue
       }
-      let attachment: Attachment?
-      do { attachment = try await coordinator.store.attachment(key) } catch {
+      let attachment: Attachment?, cleaned: Bool
+      do {
+        attachment = try await coordinator.store.attachment(key)
+        cleaned = attachment == nil ? try await isCleaned(key) : false
+      } catch {
         await coordinator.failed(error)
         refuse(key, error)
         continue
       }
       guard wants[key] != nil, running[key] == nil else { continue }
+      if cleaned {
+        board.set(key, .failed(.cleaned))
+        answer(key, .failure(FileFetchFailure.cleaned))
+        continue
+      }
       if let attachment, !Self.allows(attachment, urgency) {
         board.clear(key)
         continue
@@ -193,6 +201,12 @@ actor FileFetcher {
       }
       if running[key] == nil { begin(attachment, cloud) }
     }
+  }
+
+  /// 还没跟云端对过一遍的，记录可能只是没到。
+  private func isCleaned(_ key: String) async throws -> Bool {
+    if await !coordinator.facts.reconciled, try await coordinator.store.hasSynced() { return false }
+    return try await coordinator.store.isCleanedAttachment(key)
   }
 
   private func hold(_ key: String, _ reason: any Error) {

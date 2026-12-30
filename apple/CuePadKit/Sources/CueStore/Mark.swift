@@ -28,6 +28,8 @@ public enum Mark: Hashable, Sendable {
   /// 等你的一件（顶层任务）他先放着、又拿回来：两种各一条，后写的算（`CueStore.setLater`）。时刻不是按下的那一刻，是放着的那几停里最晚的一停：
   /// 它之后又停一次（新的一问、新的回答）就比这一刻晚，自己回到前面，不用谁来清。
   case later(UUID, on: Bool)
+  /// 发过的附件留多久（`AttachmentRetention`）：每一档一条，后写的算。
+  case attachmentRetention(AttachmentRetention)
 
   static let tierPrefix = "tier."
   static let remoteOn = "remote.on"
@@ -41,6 +43,7 @@ public enum Mark: Hashable, Sendable {
   static let takenBackKind = "sessionTakenBack"
   static let collectedKind = "cardCollected"
   static func later(on: Bool) -> String { on ? "taskLater.on" : "taskLater.off" }
+  static let attachmentRetentionPrefix = "attachments.keep."
 
   var kind: String {
     switch self {
@@ -56,6 +59,7 @@ public enum Mark: Hashable, Sendable {
     case .takenBack: Self.takenBackKind
     case .collected: Self.collectedKind
     case .later(_, let on): Self.later(on: on)
+    case .attachmentRetention(let retention): Self.attachmentRetentionPrefix + String(retention.rawValue)
     }
   }
 
@@ -65,7 +69,7 @@ public enum Mark: Hashable, Sendable {
     case .sessionSeen(let session), .sessionUnread(let session), .tier(let session, _), .sessionLeft(let session, _), .spokenTo(let session), .takenBack(let session): session
     case .stopped(let session, let work): "\(work?.uuidString.lowercased() ?? ""):\(session)"
     case .remote(let host, _): host
-    case .pushAlerts: ""
+    case .pushAlerts, .attachmentRetention: ""
     case .collected(let card), .later(let card, _): card.uuidString.lowercased()
     }
   }

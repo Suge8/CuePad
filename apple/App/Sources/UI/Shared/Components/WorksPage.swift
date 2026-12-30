@@ -60,7 +60,7 @@ struct WorksPage: View {
         let time = ChatTime.time(group.at)
         return Button { workspace.showInChat(group, of: session) } label: {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-                Text(verbatim: group.said?.nonEmpty ?? time).font(Typography.secondary).foregroundStyle(palette.ink2).lineLimit(2).multilineTextAlignment(.leading)
+                Text(unwidowed: group.said?.nonEmpty ?? time).font(Typography.secondary).foregroundStyle(palette.ink2).lineLimit(2).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 if group.said?.nonEmpty != nil { Text(verbatim: time).font(Typography.caption).foregroundStyle(palette.ink3).fixedSize() }
                 Chevron(.forward).foregroundStyle(palette.ink3)
@@ -123,9 +123,11 @@ private struct WorksCover: ViewModifier {
         content.fullScreenCover(isPresented: Binding { workspace.showsWorks(session) } set: { if !$0 { workspace.worksCover = nil } }) {
             NavigationStack {
                 WorksPage(session: session, zoom: inside)
+                    .underGlass()
                     .floatingHeader("作品")
                     .toolbar { BarGlass(placement: .cancellationAction) { Button("关闭", icon: .close, role: .cancel) { workspace.worksCover = nil } } }
             }
+            .overlay { StatusBarBlur() }
             .livePhoneCover(session, overWorks: true, zoom: inside)
             .navigationTransition(.zoom(sourceID: session, in: zoom))
         }
@@ -178,10 +180,10 @@ private struct WorkPile: View {
                 face(sheet, side: side)
                     .frame(width: side, height: side)
                     .clipShape(.rect(cornerRadius: Radius.chip))
-                    .overlay(RoundedRectangle(cornerRadius: Radius.chip).strokeBorder(palette.paperLit, lineWidth: side / 16))
+                    .overlay(RoundedRectangle(cornerRadius: Radius.chip).strokeBorder(palette.folderSheet, lineWidth: side / 16))
                     .elevation(.hover)
                     .rotationEffect(.degrees(top ? -6 : 12))
-                    .offset(x: side * (top ? -0.08 : 0.2), y: side * (top ? 0.05 : -0.12))
+                    .offset(x: side * (top ? -0.14 : 0.14), y: side * (top ? 0.085 : -0.085))
                     .zIndex(top ? 1 : 0)
                     .transition(Motion.pop)
             }

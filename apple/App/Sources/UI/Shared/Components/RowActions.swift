@@ -95,7 +95,7 @@ private struct ListSwipes: ViewModifier {
     }
 }
 
-/// 滑开之后，手指落在这一行外面、或它被滚动带着走，就收回（同系统的列表）；一次也就只开得了一行。
+/// 滑开之后，手指落在这一行外面、或它被滚动带着走，就收回，落在外面的那一下不再算点按（同系统的列表）；一次也就只开得了一行。
 private struct SwipeRow: ViewModifier {
     let swipes: RowSwipes
     let clipped: Bool
@@ -124,7 +124,7 @@ private struct SwipeRow: ViewModifier {
             .background(alignment: offset > 0 ? .leading : .trailing) { if !side.isEmpty { buttons } }
         return Group { if clipped { moved.clipped() } else { moved } }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-            .background { if open { TouchWatch { _, inside in if !inside { settle(0) } } } }
+            .background { if open { TouchWatch(takesOutside: true) { _, inside in if !inside { settle(0) } } } }
             // 从这一行自己身上起手也能滚，光看手指落在哪不够；没滑开的行不读位置，滚动时不为它多算
             .onGeometryChange(for: CGFloat?.self) { [open] in open ? $0.frame(in: .global).minY : nil } action: { if $0 != nil, $1 != nil { settle(0) } }
             .gesture(HorizontalPan(allows: claims, changed: drag, ended: end))

@@ -17,7 +17,7 @@ struct BoardFloat: View {
         ZStack {
             Color.clear
             if let moves, let float = moves.float, let held = moves.held {
-                float.face
+                float
                     .frame(width: held.size.width, height: held.size.height)
                     .mask {
                         RoundedRectangle(cornerRadius: Radius.card)
@@ -27,11 +27,10 @@ struct BoardFloat: View {
             }
         }
         .allowsHitTesting(false)
-        .sensoryFeedback(.impact(weight: .medium), trigger: moves?.float != nil && moves?.held?.phase == .dragging) { _, lifted in lifted }
         .sensoryFeedback(.selection, trigger: moves?.making)
         .sensoryFeedback(.selection, trigger: moves?.over) { _, over in over != nil }
         .sensoryFeedback(.impact(weight: .light), trigger: moves?.held?.phase) { $0 == .dragging && $1 != .dragging }
-        .onChange(of: drags?.current) { if drags?.current == nil { moves?.systemEnded() } }
+        .onChange(of: drags?.flight) { if let card = drags?.current, let flight = drags?.flight { moves?.began(card, flight: flight) } else { moves?.ended() } }
         .onChange(of: workspace.asksAboutDrop, initial: true) { moves?.asking = workspace.asksAboutDrop }
         .onChange(of: workspace.dropDeclines) { moves?.decline() }
     }

@@ -165,7 +165,7 @@ struct MediaMark: View {
                                     .transition(.opacity)
                             }
                         }
-                    if worded, let words = words(transfer) {
+                    if speaks, let words = words(transfer) {
                         Text(verbatim: words).font(Typography.caption).padding(.trailing, Spacing.item)
                     }
                 }
@@ -181,8 +181,11 @@ struct MediaMark: View {
         }
     }
 
-    private var glyph: Font { worded ? Glyph.mark : size == .corner ? Glyph.small : Glyph.large }
-    private var padding: CGFloat { worded ? Spacing.glyph : size == .corner ? Spacing.item : Spacing.block }
+    private var cleaned: Bool { services.syncing.fileTransfers[key] == .failed(.cleaned) }
+    /// 清理掉的，图的格子也写出来：里面再没有别的能说明它
+    private var speaks: Bool { worded || cleaned && size == .corner }
+    private var glyph: Font { speaks ? Glyph.mark : size == .corner ? Glyph.small : Glyph.large }
+    private var padding: CGFloat { speaks ? Spacing.glyph : size == .corner ? Spacing.item : Spacing.block }
 
     private func fraction(_ transfer: FileTransfer?) -> Double? {
         switch transfer {
@@ -193,6 +196,7 @@ struct MediaMark: View {
     }
 
     private func words(_ transfer: FileTransfer?) -> String? {
+        if cleaned { return FileStatus.trouble(key, services.syncing) }
         if case .uploading(let fraction) = transfer { return fraction.formatted(.percent.precision(.fractionLength(0))) }
         return services.thumbs[key]?.milliseconds.flatMap { DeliverableLooks.clock(Double($0) / 1000) } ?? duration
     }
@@ -203,6 +207,7 @@ struct MediaMark: View {
         switch transfer {
         case .waiting where services.syncing.fileWait != .turn: .syncOff
         case .waiting, .downloading: kind == .video ? .play : .toLatest
+        case .failed(.cleaned): .gone
         case .failed: .retry
         case .uploading, nil: kind == .video && size == .corner ? .play : nil
         }

@@ -18,9 +18,8 @@ extension AppServices {
             reportIssue(StartupIssue(String(localized: "Agent 无法连接 CuePad，会话已停止更新。请重新打开 CuePad"), error, stopsWork: true))
         }
         follow { [timing] in await self.historyStore.keepPruned(timing: timing) }
-        startStrayFileCleanup()
         startThumbs()
-        startDeliveryCleanup()
+        startDailyCleanup()
         startRuntimes()
         follow(stopping: { String(localized: "Agent 状态已停止保存，手机与 iPad 上可能过时。请重新打开 CuePad") }, stopsWork: true) {
             try await self.consumeSessionChanges(sessionChanges)

@@ -4,7 +4,7 @@ import Foundation
 extension CueStore {
   /// 打不开的库挪到原目录里的 `cuepad-old-<日期时刻>/`（同名就加 -2、-3）：库文件连同 WAL、SHM，附件文件（缓存目录与库里的持久副本）一并挪进
   /// 它的 `Attachments/`，布局同一个库目录。下次打开在原处建新库，附件按需从 iCloud 重新取。
-  /// 附件不能留在原处：新库刚建、还没追赶完时，启动时的回收（`removeStrayFiles`）把新库没引用的文件都删掉，旧库独有、没同步出去的附件就没了。
+  /// 附件不能留在原处：清理（`removeStrayFiles`）把新库没引用的文件都删掉，旧库独有、没同步出去的附件就没了。
   /// 中途失败就把已挪的挪回去：WAL 留在原名下，新库会把旧库的日志当成自己的。交回挪去的目录。
   public static func setAside(_ location: LibraryLocation, at date: Date) throws -> URL {
     let format = DateFormatter()

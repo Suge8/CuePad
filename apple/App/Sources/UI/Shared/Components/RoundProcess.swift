@@ -117,7 +117,10 @@ struct SaidText: View, Equatable {
         MarkdownText(source: text, spoken: spoken, notes: notes, reveal: reveal).equatable()
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
+            // 上下带一截空白一起抬：长按抬起的这块系统裁成圆角，照字的框裁的话，首尾两行靠边的字各缺一角
+            .padding(.vertical, Spacing.item)
             .contextMenu { MessageActions(text: text, kind: .reply, session: session) }
+            .padding(.vertical, -Spacing.item)
     }
 }
 

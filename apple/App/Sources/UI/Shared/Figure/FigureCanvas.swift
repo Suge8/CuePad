@@ -186,7 +186,7 @@ private struct FigureSurface {
         let t = CACurrentMediaTime()
         renderer.dark = dark
         renderer.motion.set(pose, at: t)
-        if leaving { renderer.motion.leave(at: t) }
+        renderer.motion.leave(leaving, at: t)
         view.isPaused = play != .going
         view.enableSetNeedsDisplay = play != .going
         guard play != .going else { return }

@@ -83,7 +83,7 @@ private struct ExportRow: View {
 
     var body: some View {
         let (tone, status) = describe
-        SettingRow(title: "导出灵感、任务与附件", tone: tone, busy: working, status: status) {
+        SettingRow(title: "导出数据", tone: tone, busy: working, status: status) {
             #if os(macOS)
             if case .done(let folder?, _) = exporting.phase {
                 Button("在访达中显示") { NSWorkspace.shared.activateFileViewerSelecting([folder]) }.settingAction()
