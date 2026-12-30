@@ -304,11 +304,14 @@ enum PiWire {
         var id: String
         var instructions: String
         var text: String
+        var model: ModelKey?
+        var thinking: String
         var timeoutMs: Int
     }
 
-    static func lineCommand(id: String, _ line: OneLiner, text: String) throws -> Data {
-        try encodeLine(LineCommand(id: id, instructions: line.instructions, text: text, timeoutMs: Int(line.budget.seconds * 1000)))
+    static func lineCommand(id: String, _ line: OneLiner, text: String, by writer: LineWriter) throws -> Data {
+        try encodeLine(LineCommand(
+            id: id, instructions: line.instructions, text: text, model: writer.model, thinking: writer.thinking.rawValue, timeoutMs: Int(line.budget.seconds * 1000)))
     }
 
     private struct AnswerCommand<Value: Encodable>: Encodable {

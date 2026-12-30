@@ -2,7 +2,7 @@
 import CueStore
 import Foundation
 
-/// 请会话自己的进程找同一家便宜的模型写一行字：不另起进程，内容不出这一家。只回不写，写到哪由请的那一处定。
+/// 请会话自己的进程写一行字（用哪个模型见 `LineWriter`）：不另起进程。只回不写，写到哪由请的那一处定。
 public struct OneLiner: Sendable {
     let instructions: String
     let limit: Int
@@ -37,6 +37,17 @@ public struct OneLiner: Sendable {
     }
 }
 
+/// 谁来写那一行、想多深。`model` 空着，或点的那个此刻用不了：由会话自己的进程在它那一家里挑便宜的。
+public struct LineWriter: Sendable, Equatable {
+    public let model: ModelKey?
+    public let thinking: ThinkingLevel
+
+    public init(model: ModelKey?, thinking: ThinkingLevel) {
+        self.model = model
+        self.thinking = thinking
+    }
+}
+
 extension OneLiner {
     /// 写「做到哪了」的材料：这件事叫什么、他说了什么、AI 最近说的几句与最近几步。这一轮还什么都没做时没有。
     /// 用什么语言写在最后说：步骤多半是英文，只写在说明里时模型会跟着写英文
@@ -63,16 +74,16 @@ extension OneLiner {
 }
 
 extension Bridge {
-    public func writesLines(_ id: Session.ID) -> Bool { controls[id]?.writesLines(id) ?? false }
+    public func writesLines(_ id: Session.ID) -> Bool { session(id: id)?.capabilities.contains(.lines) == true && controls[id]?.writesLines(id) == true }
 
-    public func write(_ line: OneLiner, from text: String, in id: Session.ID) async throws -> String {
+    public func write(_ line: OneLiner, from text: String, by writer: LineWriter, in id: Session.ID) async throws -> String {
         guard let link = controls[id] else { throw BridgeError.unknownSession(id) }
-        return try line.cleaned(try await link.write(line, from: text, in: id))
+        return try line.cleaned(try await link.write(line, from: text, by: writer, in: id))
     }
 
-    public func suggestName(for id: Session.ID) async throws -> String {
+    public func suggestName(for id: Session.ID, by writer: LineWriter) async throws -> String {
         guard let first = session(id: id)?.firstMessage else { throw BridgeError.unknownSession(id) }
-        return try await write(.name, from: SessionName.display(name: nil, firstMessage: first), in: id)
+        return try await write(.name, from: SessionName.display(name: nil, firstMessage: first), by: writer, in: id)
     }
 }
 #endif

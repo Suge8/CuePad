@@ -9,23 +9,26 @@ final class SessionNamer {
     static let log = Logger(subsystem: AppIdentity.id, category: "session-name")
     private let bridge: Bridge
     private let store: CueStore
+    private let settings: AppSettings
     private var tried: Set<String> = []
 
-    init(bridge: Bridge, store: CueStore) {
+    init(bridge: Bridge, store: CueStore, settings: AppSettings) {
         self.bridge = bridge
         self.store = store
+        self.settings = settings
     }
 
     func consider(_ session: CueBridge.Session) {
         guard session.name == nil, session.firstMessage != nil, !session.upgrading, bridge.writesLines(session.id),
               tried.insert(session.sessionID).inserted else { return }
-        Task { await name(session.id, sessionID: session.sessionID) }
+        Task { await name(session) }
     }
 
-    private func name(_ id: CueBridge.Session.ID, sessionID: String) async {
+    private func name(_ session: CueBridge.Session) async {
+        let id = session.id, sessionID = session.sessionID
         do {
             guard try await store.titling(of: sessionID) == .suggested else { return }
-            let name = try await bridge.suggestName(for: id)
+            let name = try await bridge.suggestName(for: id, by: settings.progress.writer(for: session.agent))
             guard bridge.session(id: id)?.name == nil, try await store.titling(of: sessionID) == .suggested else { return }
             try await bridge.configure(SessionConfig(name: name), in: id)
         } catch {

@@ -20,7 +20,7 @@ extension AppServices {
 
     func consumeSessionChanges(_ changes: AsyncStream<SessionChange>) async throws {
         var mirror = SessionMirror(recorder: stateRecorder)
-        let namer = SessionNamer(bridge: bridge, store: store), progress = ProgressWriter(bridge: bridge, store: store)
+        let namer = SessionNamer(bridge: bridge, store: store, settings: settings), progress = ProgressWriter(bridge: bridge, store: store, settings: settings)
         for await change in bridge.aligningTitlesAtStop(changes, store: store, timing: timing) {
             if case .quota(let report) = change, !isConnected(report.reporter) { continue }
             try await mirror.apply(change)

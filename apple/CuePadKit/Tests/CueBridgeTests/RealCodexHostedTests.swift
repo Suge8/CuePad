@@ -218,7 +218,7 @@ struct RealCodexHostedTests {
             try await eventually("这一轮做完、第一句话上报") {
                 rig.bridge.session(id: id).map { $0.state == .settled && $0.firstMessage != nil && rig.replies($0).last != nil } == true
             }
-            let name = try await rig.bridge.suggestName(for: id)
+            let name = try await rig.bridge.suggestName(for: id, by: LineWriter(model: nil, thinking: .low))
             #expect(name == "Fix blank login page")
             #expect(rig.bridge.session(id: id)?.name == nil, "只起名，不写回")
             #expect(rig.bridge.sessions.map(\.id) == [id], "临时线程不是会话")
