@@ -1,6 +1,6 @@
 import QuartzCore
 
-/// 换拍、对事反应那几秒：从此刻起到动完（`CueLineCourse.end`），按 60 帧/秒逐帧取样子（形状按那一刻的参数画），每笔一层放路径关键帧
+/// 换拍、对事反应那几秒：从此刻起到动完（`CueLineCourse.end`），逐帧取样子（形状按那一刻的参数画），每笔一层放路径关键帧
 /// （框的变换烘进路径里，线宽不跟着缩放），放着时常驻那组藏起来、放完再露出来。
 /// 两拍之间笔画有出有没（眉、小记号、立着与折着的耳朵）：都排进一个顺序里，这一帧没有的那笔透明。
 /// 环的新颜色从前中点往两边跑开：环每一段叠一层新色，露出的那截按 `CueLine.sweep` 逐帧算。
@@ -23,7 +23,6 @@ nonisolated struct CueLineOverlay: @unchecked Sendable {
         let changes: [CAKeyframeAnimation]
     }
 
-    private static let rate = 60.0
     /// 颜色流动的环在这组里的渐变铺满整张画布，渐变中心跟着环心走
     private static let canvas = CGRect(x: -20, y: -20, width: 140, height: 140)
 
@@ -35,12 +34,13 @@ nonisolated struct CueLineOverlay: @unchecked Sendable {
 
     var duration: Double { course.end - start }
 
-    @concurrent static func of(_ course: CueLineCourse, from start: Double, tier: CueLine.Tier) async -> CueLineOverlay {
-        CueLineOverlay(course, from: start, tier: tier)
+    /// `rate`：每秒取几帧，两帧之间由渲染服务补。换拍时环的断口开合、笔画有出有没，逐帧跳的多，取满 60；自己演的一段笔画从头到尾是那几笔，30 就够
+    @concurrent static func of(_ course: CueLineCourse, from start: Double, tier: CueLine.Tier, rate: Double = 60) async -> CueLineOverlay {
+        CueLineOverlay(course, from: start, tier: tier, rate: rate)
     }
 
-    private init(_ course: CueLineCourse, from start: Double, tier: CueLine.Tier) {
-        let duration = course.end - start, count = max(2, Int((duration * Self.rate).rounded(.up)))
+    private init(_ course: CueLineCourse, from start: Double, tier: CueLine.Tier, rate: Double) {
+        let duration = course.end - start, count = max(2, Int((duration * rate).rounded(.up)))
         let times = (0...count).map { start + duration * Double($0) / Double(count) }
         let frames = times.map { t in
             let params = course.params(t, tier: tier)
@@ -63,7 +63,7 @@ nonisolated struct CueLineOverlay: @unchecked Sendable {
                 return last
             }
             // 两帧的路径点数不同（环在断口开合时一段的点数跟着变）渲染服务插不出中间那条，会画出一道穿过画面的线：这笔逐帧跳
-            let shape = Self.keyframes("path", paths, over: duration, discrete: Set(paths.map(Self.elements)).count > 1)
+            let shape = paths.allSatisfy { $0 == paths[0] } ? nil : Self.keyframes("path", paths, over: duration, discrete: Set(paths.map(Self.elements)).count > 1)
             let opacities = zip(pieces, frames).map { piece, frame in piece.map { frame.opacity($0.chain) } ?? 0 }
             let trims = pieces.map { $0?.trim ?? template.trim }
             let shapes = CueLineBake.strokes(template).enumerated().flatMap { s, stroke -> [Shape] in
@@ -82,11 +82,11 @@ nonisolated struct CueLineOverlay: @unchecked Sendable {
         }
     }
 
-    /// 换掉上一段，从 `start` 那一刻放起
-    @MainActor func play(_ paints: CueLineRigView.Paints, in host: CueLineRigView.Host) {
+    /// 换掉上一段，从 `begin` 那一刻放起
+    @MainActor func play(_ paints: CueLineRigView.Paints, in host: CueLineRigView.Host, from begin: Double) {
         let overlay = host.overlay
         func add(_ animation: CAKeyframeAnimation, _ key: String, to layer: CALayer) {
-            animation.beginTime = start
+            animation.beginTime = begin
             layer.add(animation, forKey: key)
         }
         overlay.sublayers = nil
@@ -105,7 +105,7 @@ nonisolated struct CueLineOverlay: @unchecked Sendable {
                 let ends = centers.map { CueLineRigView.Paints.center(gradient, at: $0) }
                 add(Self.keyframes("startPoint", ends.map(\.start), over: duration), "start", to: gradient)
                 add(Self.keyframes("endPoint", ends.map(\.end), over: duration), "end", to: gradient)
-                paints.flow(gradient, shape.beat, since: course.leg.since(of: shape.beat) ?? start)
+                paints.flow(gradient, shape.beat, since: (course.leg.since(of: shape.beat) ?? start) + begin - start)
             }
         }
         overlay.opacity = 0
@@ -118,7 +118,7 @@ nonisolated struct CueLineOverlay: @unchecked Sendable {
         let animation = CAKeyframeAnimation(keyPath: key)
         animation.values = values
         animation.duration = duration
-        animation.preferredFrameRateRange = CAFrameRateRange(minimum: min(30, Float(rate)), maximum: Float(rate), preferred: Float(rate))
+        animation.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
         if discrete {
             animation.calculationMode = .discrete
             animation.keyTimes = (0...values.count).map { NSNumber(value: Double($0) / Double(values.count)) }

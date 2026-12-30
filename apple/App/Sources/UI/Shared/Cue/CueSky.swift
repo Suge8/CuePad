@@ -26,52 +26,48 @@ extension EnvironmentValues {
 
 /// Cue 页一直铺着的底：按时段的天空，Cue 本人（会动的那只头像放大，`CueAvatar.Size.stage`）歇在回复框上方那朵云上。它是背景，对话从它上面滑过，不接点击、读屏不读。
 /// 有对话时它沉进云里、停住（不在看不见的地方接着动），拉着换面时跟着手沉下去、升上来：对话贴着回复框往上排（`ChatScroll` 的底部对齐），一条就压在它身上；对话空了再冒出来。
-/// 云与小人按页的大小定位，不跟回复框的高：回复框长高或卡升起时盖住它，不挪云——天空换一次位置就要整张重新抖动一遍（`DitherImage`）。
+/// 云与小人按页的大小定位，不跟回复框的高：回复框长高或卡升起时盖住它，不挪云——天空换一次位置就要整张重画一遍（`SkyImage`）。
 struct CueSky: View {
     let cue: CueWatch
-    /// 还没有对话
-    let empty: Bool
-    /// 没有等你的事时 Cue 待在哪（`CueRest` 排出来的那一格）；没有就站在云上
+    /// 举着等你的那一面里它站哪（`CueOnCard`、`CueRest` 排出来的那一格）；没有就站在云上
     let stand: CueStand?
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @Environment(\.skyGround) private var ground
 
-    /// 举着东西时也在：站在云上举
-    private var perched: Bool { empty || cue.face != .talk }
     #if os(iOS)
     @Environment(\.narrowBar) private var bar
     /// 举着记忆、手机的键盘上来了：纸占满键盘以上，它沉进云里（不沉的话头顶从纸和键盘的缝里露出一截），键盘下去再钻出来把纸顶住
     private var ducks: Bool { cue.face == .memory && bar?.up == false }
-    /// 举着记忆时手机上的天不跟键盘走，一直照键盘不在时的底边：挪了看不见，收键盘时却要整张重画、换一次景。
-    /// 问窗口要，不从排版里量：排版里的那一截连键盘也算了进去。
-    private var rest: CGFloat? {
-        guard cue.face == .memory, bar != nil else { return nil }
-        return UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first.map { $0.safeAreaInsets.bottom + NarrowTabBar.clearance }
-    }
+    /// 手机上键盘不在时底边那一截安全区
+    private var keyless: CGFloat? { bar?.floor }
     #else
-    private let ducks = false, rest: CGFloat? = nil
+    private let ducks = false, keyless: CGFloat? = nil
     #endif
 
     var body: some View {
         GeometryReader { room in
             let inset = room.safeAreaInsets
             let size = CGSize(width: room.size.width + inset.leading + inset.trailing, height: room.size.height + inset.top + inset.bottom)
-            let sky = Sky(size, floor: ground.floor(rest ?? inset.bottom), period: CueSky.period(dark: palette.dark))
+            let period = CueSky.period(dark: palette.dark), still = Sky(size, floor: ground.floor(keyless ?? inset.bottom), period: period)
+            // 举着记忆时纸占满键盘以上，它站着的那朵云不跟键盘走
+            let sky = cue.face == .memory ? still : Sky(size, floor: ground.floor(inset.bottom), period: period)
             ZStack(alignment: .topLeading) {
                 switch ground {
                 case .page:
-                    DitherImage(asset: sky.asset, placement: sky.placement, size: size, clouds: sky.perch) { image in
-                        CueCloud.Cut.shared.take(from: image, surface: CGPoint(x: size.width / 2, y: sky.perch))
+                    // 只照键盘不在时画一张，底下多画出键盘那么高一截；键盘来去整张跟着走，不重画、不换景
+                    SkyImage(asset: still.asset, placement: still.placement, size: CGSize(width: size.width, height: size.height * (keyless == nil ? 1 : 1.42)), horizon: still.perch) { image, grain in
+                        CueCloud.Cut.shared.take(from: image, grain: grain, surface: CGPoint(x: size.width / 2, y: still.perch))
                         CueOpening.shared.drewSky()
                     }
+                    .offset(y: sky.perch - still.perch)
                 case .drawer:
                     // 与窗口那张对着同一个右下角：抽屉自己四边各让了一截（`CuePanel.float`）
                     WindowSky(window: CGSize(width: size.width + 2 * CuePanel.float, height: size.height + 2 * CuePanel.float)).offset(x: -CuePanel.float, y: -CuePanel.float)
                 case .window: EmptyView()
                 }
                 if cue.asleep, ground != .window { palette.backdrop }
-                figure(sky, at: stand.map { room[$0.place].offsetBy(dx: inset.leading, dy: inset.top) })
+                figure(sky, at: stand.map { stand in Footing(stand, in: room) }, inset)
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .offset(x: -inset.leading, y: -inset.top)
@@ -86,13 +82,16 @@ struct CueSky: View {
         }
     }
 
-    private func figure(_ sky: Sky, at place: CGRect?) -> some View {
+    private func figure(_ sky: Sky, at footing: Footing?, _ inset: EdgeInsets) -> some View {
         // 取景底在云面以下多少
         let side = Self.side * sky.scale, below = Self.sink + side * (1 - Self.feet), bottom = sky.perch + below
-        let rest = place.map { Rest(size: $0.width / side, lift: $0.maxY - bottom, room: stand?.room) } ?? Rest(size: 1, lift: 0, room: nil)
+        let rest = footing.map { footing in
+            let place = footing.place.offsetBy(dx: inset.leading, dy: inset.top)
+            return Rest(size: place.width / side, shift: CGSize(width: place.midX - sky.size.width / 2, height: place.maxY - bottom), footing: footing)
+        } ?? Rest(size: 1, shift: .zero, footing: nil)
         return ZStack {
             // 沉下去也留着：每次翻回来都新建一只，那一下的主线程有六分之一花在它身上
-            if perched || workspace.prewarmed {
+            if cue.perched || workspace.prewarmed {
                 CueAvatar(cue.beat, size: .stage, plate: false, cue: cue)
                     .scaleEffect(sky.scale)
                     .frame(width: side, height: side)
@@ -101,40 +100,56 @@ struct CueSky: View {
                         if stand != nil { CueCloud().offset(y: CueCloud.size.height - CueCloud.surface - below).transition(.opacity) }
                     }
                     .overlay { ring(front: true) }
-                    .relaySpot(cue: perched ? .perch : nil)
-                    .pageActive(perched)
-                    .modifier(Sinking(cue: cue, stands: empty, ducks: ducks, depth: side, rest: rest))
+                    .relaySpot(cue: cue.perched ? .perch : nil)
+                    .pageActive(cue.perched)
+                    .modifier(Sinking(cue: cue, ducks: ducks, depth: side, rest: rest))
             }
         }
         .frame(width: side, height: side)
         .position(x: sky.size.width / 2, y: bottom - side / 2)
         .mask(alignment: .top) { Rectangle().frame(height: bottom) }
-        .animation(Motion.travel ?? Motion.fade, value: empty)
+        .animation(Motion.travel ?? Motion.fade, value: cue.untalked)
     }
 }
 
-/// 没有等你的事时离开云面多远（往上是负）、缩到几成。只在举着等你的那一面：去对话时沉进云里，举记忆时站回云上
+/// 它站的那一格，与在那一块里的位置
+private struct Footing {
+    let place: CGRect
+    /// 那一块多大
+    let stage: CGSize
+    /// 在那一块里的位置
+    let within: CGRect
+
+    init(_ stand: CueStand, in room: GeometryProxy) {
+        place = room[stand.place]
+        let stage = stand.stage.map { room[$0] } ?? place
+        (self.stage, within) = (stage.size, place.offsetBy(dx: -stage.minX, dy: -stage.minY))
+    }
+}
+
+/// 离开云面多远、缩到几成。只在举着等你的那一面：去对话时沉进云里，举记忆时站回云上
 private struct Rest {
-    let size, lift: CGFloat
-    /// 换了地方才走过去；跟着手挪的不算（`CueStand.room`）
-    let room: CGSize?
+    let size: CGFloat
+    let shift: CGSize
+    let footing: Footing?
 }
 
 /// 沉进云里几成，跟着两面走到哪；还没有对话时一直站着。
 private struct Sinking: ViewModifier {
     let cue: CueWatch
-    let stands: Bool
     let ducks: Bool
     let depth: CGFloat
     let rest: Rest
 
     func body(content: Content) -> some View {
-        let up = ducks ? 0 : stands ? 1 : 1 - cue.shown(.talk)
-        let away = cue.shown(.hold), lift = rest.lift * away
+        let up = ducks ? 0 : cue.untalked ? 1 : 1 - cue.shown(.talk)
+        let away = cue.shown(.hold), lift = rest.shift.height * away, walks = away > 0
         content.scaleEffect(1 + (rest.size - 1) * away, anchor: .bottom)
-            .offset(y: Motion.reduced ? lift : depth * (1 - up) + lift).opacity(Motion.reduced ? up : 1).turning(with: cue)
+            .offset(x: rest.shift.width * away, y: Motion.reduced ? lift : depth * (1 - up) + lift).opacity(Motion.reduced ? up : 1).turning(with: cue)
             // 沉在云里时那块地方变了（键盘收起）不走过去：盖着它的云边是一下到位的，它慢慢走就从云后面露出来
-            .animation(away > 0 ? Motion.travel : nil, value: rest.room)
+            .animation(walks ? Motion.travel : nil, value: rest.footing?.stage)
+            // 卡翻了一张、长高变矮：同卡一个弹簧（`CueDeck`）
+            .animation(walks ? Motion.nudge : nil, value: rest.footing?.within)
             .animation(Motion.travel ?? Motion.fade, value: ducks)
     }
 }
@@ -151,7 +166,7 @@ extension CueSky {
     /// 脚踩的线在取景里的高度（占边长）：脚落在云面上
     private static let feet = tier.ground
     private static let tier = CueLine.Tier(side: side)
-    /// 脚陷进云面多少：站在云里，不是浮在云顶那排松散的网点上
+    /// 脚陷进云面多少：站在云里，不是浮在云顶那排松散的颗粒上
     private static let sink: CGFloat = 6
 
     struct Sky {

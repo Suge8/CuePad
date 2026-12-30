@@ -146,6 +146,7 @@
 		C1000000000000000000E0A1 /* Exceptions for "AppGroup" folder in "CuePadShare" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				"CueLine+Acts.swift",
 				"CueLine+Body.swift",
 				"CueLine+Frames.swift",
 				"CueLine+Live.swift",

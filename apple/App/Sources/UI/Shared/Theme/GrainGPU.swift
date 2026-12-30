@@ -1,7 +1,7 @@
 import MetalKit
 import SwiftUI
 
-/// 细颗粒的画法，全 App 一份：等你的卡底下的浪（`WaveSea`）、图标里那一道（`AgentGrain`、`StateSign`）、停着的一道浪（`GrainHills`）。着色器第一次用时在运行时编（同 `DitherGPU`）。
+/// 细颗粒的画法，全 App 一份：等你的卡底下的浪（`WaveSea`）、图标里那一道（`AgentGrain`、`StateSign`）、停着的一道浪（`GrainHills`）。着色器第一次用时在运行时编（同 `SkyGPU`）。
 @Observable final class GrainGPU {
     static let shared = GrainGPU()
     nonisolated static let mostWords = 8

@@ -131,4 +131,16 @@ nonisolated extension CueLine {
             return (CGPoint(x: c.x + v1.x / l1 * r, y: c.y + v1.y / l1 * r), c, CGPoint(x: c.x + v2.x / l2 * r, y: c.y + v2.y / l2 * r))
         }
     }
+
+    /// 环上一长一短两道高光，压在环上走：转到身后的那截画在身子后面。点数一定，逐帧的路径能插值
+    static func shine(_ b: Params, rx: Double, ry: Double, width: Double) -> (back: [Piece], front: [Piece]) {
+        func dash(_ id: String, _ from: Double, _ to: Double, front: Bool) -> Piece {
+            let ts = (0...10).map { b[.ringShineAt] + from + (to - from) * Double($0) / 10 }
+            let shown = ts.filter { (sin($0) >= 0) == front }, held = shown.first.map { first in ts.map { (sin($0) >= 0) == front ? $0 : abs($0 - first) < abs($0 - shown.last!) ? first : shown.last! } } ?? ts
+            return Piece(id: id, chain: [.ring, .ringScale], path: line(held.map { CGPoint(x: rx * cos($0), y: ry * sin($0) - width * 0.16) }), fill: nil,
+                         strokes: [Stroke(paint: .shine, width: shown.count > 1 ? width * 0.3 : 0)])
+        }
+        return ([dash("shine0b", 0, 0.16 * .pi, front: false), dash("shine1b", 0.21 * .pi, 0.24 * .pi, front: false)],
+                [dash("shine0f", 0, 0.16 * .pi, front: true), dash("shine1f", 0.21 * .pi, 0.24 * .pi, front: true)])
+    }
 }

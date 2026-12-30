@@ -54,16 +54,16 @@ struct SidebarVeil: View {
     }
 
     /// 天画得很小：反正要糊开，铺满时再拉大。明暗收匀同宽屏的会话条（`SkyHaze`）。不在主线程做，不进启动的第一帧。
-    private static func draw(_ job: DitherGPU.Job) async -> Drawn? {
-        guard let edge = await Task.detached(operation: { edge }).value, let haze = try? await DitherGPU.shared.render(job) else { return nil }
+    private static func draw(_ job: SkyGPU.Job) async -> Drawn? {
+        guard let edge = await Task.detached(operation: { edge }).value, let haze = try? await SkyGPU.shared.render(job) else { return nil }
         return Drawn(haze: haze, edge: edge)
     }
 
     /// 出图一格合原图 16 个像素
-    private var job: DitherGPU.Job {
+    private var job: SkyGPU.Job {
         let cells = SIMD2<Float>(64, 96)
-        return DitherGPU.Job(
-            asset: period.asset(wide: false), width: UInt32(cells.x), height: UInt32(cells.y), origin: .zero, extent: cells, cell: 1, fade: 0,
+        return SkyGPU.Job(
+            asset: period.asset(wide: false), width: UInt32(cells.x), height: UInt32(cells.y), origin: .zero, extent: cells, cell: 1,
             haze: .init(tone: palette.haze, step: Self.step))
     }
 

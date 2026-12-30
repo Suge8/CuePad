@@ -73,7 +73,7 @@ private struct GrainMark: View {
     private func grain(_ sheet: GrainGPU.Mark) -> some View {
         GrainLayer(image: GrainGPU.shared.marks[sheet], reel: shown.status.sweep.map { .grid(rows: sheet.rows, columns: sheet.columns, period: $0) } ?? .still, plays: Motion.loops)
             .debugSettling(GrainGPU.shared.marks[sheet] == nil)
-            // 换一份就换一个视图去要，不用 onChange，理由同 `DitherImage`
+            // 换一份就换一个视图去要，不用 onChange，理由同 `SkyImage`
             .background {
                 Color.clear.onAppear { GrainGPU.shared.want(sheet) }.id(sheet)
             }

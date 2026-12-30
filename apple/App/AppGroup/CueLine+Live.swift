@@ -12,25 +12,8 @@ nonisolated extension CueLine {
 
     static func motions(_ beat: CueBeat) -> [Motion] {
         switch beat {
-        case .resting: [
-            // 呼啦圈进动，身体反着晃，呼吸
-            Motion(period: 4) { p, t in
-                let a = t / 4 * tau
-                p[.ringTilt] *= cos(a)
-                p[.ringRadiusY] += 3.5 * sin(a)
-                p[.ringY] += 1.5 * sin(a)
-                p[.rot] += 3 * cos(a)
-                p[.sy] *= 1 + 0.03 * sin(2 * a)
-                p[.sx] *= 1 - 0.015 * sin(2 * a)
-            },
-            Motion(period: 4) { p, t in
-                let f = flick(t, 4, 2.2, 0.4, 2)
-                p[.earLift] += 0.9 * abs(f)
-                p[.earTwist] += 20 * f
-            },
-            Motion(period: 8) { p, t in p[.gazeX] += 3.5 * (bump(t, 8, 0.8, 1.1) - bump(t, 8, 4.8, 1.1)) },
-            blink(period: 4, at: 1.4),
-        ]
+        // 歇着、等你、做完、出错会停上几小时：站着不动，隔一阵演一小段（`Stir` 里的那几种小动作，`CueLineRigView` 排），两段之间渲染服务没有活
+        case .resting, .waiting, .done, .failed: []
         case .hearing: [
             Motion(period: 1.2) { p, t in
                 let nod = bump(t, 1.2, 0, 0.5)
@@ -66,49 +49,6 @@ nonisolated extension CueLine {
                 p[.ty] -= 1.4 * abs(m)
                 p[.rot] += 2.5 * m
             },
-        ]
-        case .waiting: [
-            // 喂、喂：朝你踮两下脚（整只往前凑大一点、眼睛一亮、耳朵跟着扇），再歪着头左右晃着等；环往外一圈圈荡开
-            Motion(period: 2.4) { p, t in
-                let call = bump(t, 2.4, 0, 0.24) + bump(t, 2.4, 0.26, 0.24)
-                p[.ty] -= 6 * call
-                p[.legLength] += 5 * call
-                p[.sy] *= 1 + 0.09 * call
-                p[.sx] *= 1 + 0.04 * call
-                p[.eyeLength] += 2.5 * call
-                p[.rot] += 3 * call
-                p[.earTwist] += 22 * flick(t, 2.4, 0, 0.5, 2)
-            },
-            Motion(period: 2.4) { p, t in
-                let c = cycle(t, 2.4, 0.6), on = c < 1.5 ? sin(c / 1.5 * .pi) : 0
-                p[.rot] += 6 * on * sin(c / 0.5 * tau)
-            },
-            Motion(period: 1.2) { p, t in p[.echoPhase] += t / 1.2 },
-        ]
-        case .done: [
-            // 站在绿环上轻轻晃、眼睛笑着；隔一阵小跳一次（进入时跳两下在换拍里）；一直跳显傻
-            Motion(period: 3.5) { p, t in
-                p[.rot] += 2.5 * wave(t, 3.5)
-            },
-            Motion(period: 7) { p, t in
-                let hop = bump(t, 7, 5.6, 0.38), land = bump(t, 7, 5.98, 0.16)
-                p[.ty] -= 7 * hop
-                p[.leg] *= 1 - 0.6 * hop
-                p[.sy] *= 1 + 0.04 * hop - 0.08 * land
-                p[.sx] *= 1 + 0.05 * land
-                p[.ringRadiusX] += 2.5 * land
-            },
-            Motion(period: 7.0 / 6) { p, t in p[.burstPhase] += t / (7.0 / 6) * tau / 5 },
-        ]
-        case .failed: [
-            // 红环断成两半，左半截吊着像钟摆一样摆；身体打个哆嗦，耳朵抽一下
-            Motion(period: 1.5) { p, t in p[.ringHang] += 18 * wave(t, 1.5) },
-            Motion(period: 3) { p, t in
-                let shiver = flick(t, 3, 0.9, 0.4, 5)
-                p[.tx] += 2.6 * shiver
-                p[.rot] += 1.8 * shiver
-            },
-            Motion(period: 3) { p, t in p[.earTwist] += 14 * flick(t, 3, 2.1, 0.35, 1.5) },
         ]
         case .away: [
             // 很慢很深地呼吸，z 一个接一个从耳边冒出来，耳朵很久抽一下

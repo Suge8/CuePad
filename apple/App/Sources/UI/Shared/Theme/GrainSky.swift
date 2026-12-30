@@ -10,7 +10,7 @@ struct GrainSky: View {
     var fade: CGFloat = 0
 
     var body: some View {
-        DitherImage(asset: period.asset(wide: true), placement: placement, size: size, fade: fade, horizon: size.height * horizon)
+        SkyImage(asset: period.asset(wide: true), placement: placement, size: size, horizon: size.height * horizon, fade: (0, fade))
             .allowsHitTesting(false)
             .readerHidden(true)
     }
