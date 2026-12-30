@@ -9,7 +9,7 @@ public struct MacPresence: Equatable, Sendable {
   public static let renewal: Duration = .seconds(5 * 60)
   public static let lifetime: TimeInterval = 2 * Double(renewal.components.seconds)
 
-  func isOnline(at now: Date) -> Bool { now < onlineUntil }
+  func isOnline(at moment: Date) -> Bool { !saidGoodbye && moment < onlineUntil }
 
   var saidGoodbye: Bool { onlineUntil <= modifiedAt }
 
@@ -55,20 +55,19 @@ extension CueStore {
   }
 
   public func macOnlineUntil(_ host: String) throws -> Date? {
-    guard let presence = try find(MacPresence.self, MacPresence.recordID(host: host)), presence.isOnline(at: timing.now()) else { return nil }
-    expire(at: presence.onlineUntil)
+    guard let presence = try find(MacPresence.self, MacPresence.recordID(host: host)), isOnline(presence) else { return nil }
     return presence.onlineUntil
   }
 
   public func macOnline(_ host: String) throws -> Bool { try macOnlineUntil(host) != nil }
 
   public func macKnownOff(_ host: String, at moment: Speech.Moment) throws -> String? {
-    guard moment.seesPresence(of: host), try macSaidGoodbye(host) else { return nil }
+    guard moment.seesPresence(of: host), try find(MacPresence.self, MacPresence.recordID(host: host))?.saidGoodbye == true else { return nil }
     return try macAgents(on: host).shownName
   }
 
   /// 说过再见的几台（睡了、退出了）
-  public func macsSaidGoodbye() throws -> Set<String> { Set(try select(MacPresence.self).filter(\.saidGoodbye).map(\.hostID)) }
+  public func macsSaidGoodbye() throws -> Set<String> { Set(try select(MacPresence.self).filter { $0.saidGoodbye && !isOnline($0) }.map(\.hostID)) }
 
-  public func macSaidGoodbye(_ host: String) throws -> Bool { try find(MacPresence.self, MacPresence.recordID(host: host))?.saidGoodbye == true }
+  public func macSaidGoodbye(_ host: String) throws -> Bool { try macsSaidGoodbye().contains(host) }
 }

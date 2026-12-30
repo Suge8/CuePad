@@ -43,10 +43,7 @@ extension ActivityDestination: Record {
 extension CueStore {
   public func activityPublisher() throws -> String? {
     if let host = try cueProfile()?.hostID { return host }
-    let now = timing.now()
-    let online = try select(MacPresence.self, orderBy: "hostID").filter { $0.isOnline(at: now) }
-    for presence in online { expire(at: presence.onlineUntil) }
-    return online.first?.hostID
+    return try select(MacPresence.self, orderBy: "hostID").filter(isOnline).first?.hostID
   }
 
   public func activityDestinations() throws -> [ActivityDestination] { try select(ActivityDestination.self, orderBy: "device") }
