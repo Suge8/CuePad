@@ -8,7 +8,8 @@ import UIKit
 #endif
 
 extension NSAttributedString.Key {
-    static let cueCodeBand = NSAttributedString.Key("cue.codeBand")
+    /// 代码块的一行：整行垫这个颜色
+    public static let cueCodeBand = NSAttributedString.Key("cue.codeBand")
 }
 
 /// 轻装饰只改"展示"：TextKit 向内容管理器要每个段落时，返回一份带样式的副本，
@@ -65,6 +66,42 @@ final class CueCodeFragment: NSTextLayoutFragment {
     }
 }
 
+extension CueEditorTheme {
+    /// `range` 这一行 Markdown 摆成什么样：只加属性，字一个不动。
+    public func decorate(_ text: NSMutableAttributedString, in range: NSRange, as line: CueLineStyle, band: CueColor) {
+        func inside(_ part: NSRange) -> NSRange { NSRange(location: range.location + part.location, length: part.length) }
+        let marker = inside(NSRange(location: 0, length: line.markerLength)), isCode = line.kind == .fence || line.kind == .code
+        if isCode {
+            text.addAttributes([.font: codeFont, .cueCodeBand: band], range: range)
+        } else if line.kind == .heading {
+            text.addAttributes([.font: headingFont, .paragraphStyle: paragraphStyle(spacingBefore: headingSpacing)], range: range)
+        } else if line.kind == .list {
+            let hang = (text.mutableString.substring(with: marker) as NSString).size(withAttributes: [.font: font]).width
+            text.addAttribute(.paragraphStyle, value: paragraphStyle(hangingIndent: hang), range: range)
+        }
+        if line.markerLength > 0 { text.addAttributes([.foregroundColor: markerColor, .font: isCode ? codeFont : font], range: marker) }
+        for marker in line.emphasis { text.addAttribute(.foregroundColor, value: markerColor, range: inside(marker)) }
+        for link in line.links {
+            text.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: inside(link.label))
+            for syntax in link.syntax { text.addAttribute(.foregroundColor, value: markerColor, range: inside(syntax)) }
+        }
+        for code in line.inlineCode {
+            text.addAttributes([.font: codeFont, .backgroundColor: codeBackground], range: inside(code))
+            for tick in [NSRange(location: code.location, length: 1), NSRange(location: NSMaxRange(code) - 1, length: 1)] {
+                text.addAttribute(.foregroundColor, value: markerColor, range: inside(tick))
+            }
+        }
+    }
+
+    private func paragraphStyle(spacingBefore: CGFloat = 0, hangingIndent: CGFloat = 0) -> NSParagraphStyle {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineSpacing = lineSpacing
+        paragraph.paragraphSpacingBefore = spacingBefore
+        paragraph.headIndent = hangingIndent
+        return paragraph
+    }
+}
+
 extension EditorCore {
     func decoratedParagraph(_ range: NSRange) -> NSTextParagraph? {
         let text = storage.mutableString
@@ -83,46 +120,9 @@ extension EditorCore {
             // 一写进正文又矮回去，贴着字摆高的宿主（任务气泡）跟着跳
             paragraph.addAttributes([.font: title.font, .foregroundColor: title.color], range: NSRange(location: 0, length: lineRange.length))
         } else {
-            decorate(paragraph, line: line)
+            style.decorate(paragraph, in: NSRange(location: 0, length: paragraph.length), as: line, band: resolved(style.codeBackground))
         }
         return NSTextParagraph(attributedString: paragraph)
-    }
-
-    private func decorate(_ paragraph: NSMutableAttributedString, line: CueLineStyle) {
-        let whole = NSRange(location: 0, length: paragraph.length)
-        let isCode = line.kind == .fence || line.kind == .code
-        if isCode {
-            paragraph.addAttributes([.font: style.codeFont, .cueCodeBand: resolved(style.codeBackground)], range: whole)
-        } else if line.kind == .heading {
-            paragraph.addAttributes([.font: style.headingFont, .paragraphStyle: paragraphStyle(spacingBefore: style.headingSpacing)], range: whole)
-        } else if line.kind == .list {
-            let prefix = paragraph.string.utf16.prefix(line.markerLength)
-            let hang = (String(decoding: prefix, as: UTF16.self) as NSString).size(withAttributes: [.font: style.font]).width
-            paragraph.addAttribute(.paragraphStyle, value: paragraphStyle(hangingIndent: hang), range: whole)
-        }
-        if line.markerLength > 0 {
-            paragraph.addAttributes([.foregroundColor: style.markerColor, .font: isCode ? style.codeFont : style.font],
-                                    range: NSRange(location: 0, length: line.markerLength))
-        }
-        for marker in line.emphasis { paragraph.addAttribute(.foregroundColor, value: style.markerColor, range: marker) }
-        for link in line.links {
-            paragraph.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: link.label)
-            for syntax in link.syntax { paragraph.addAttribute(.foregroundColor, value: style.markerColor, range: syntax) }
-        }
-        for code in line.inlineCode {
-            paragraph.addAttributes([.font: style.codeFont, .backgroundColor: style.codeBackground], range: code)
-            for tick in [NSRange(location: code.location, length: 1), NSRange(location: NSMaxRange(code) - 1, length: 1)] {
-                paragraph.addAttribute(.foregroundColor, value: style.markerColor, range: tick)
-            }
-        }
-    }
-
-    private func paragraphStyle(spacingBefore: CGFloat = 0, hangingIndent: CGFloat = 0) -> NSParagraphStyle {
-        let paragraph = NSMutableParagraphStyle()
-        paragraph.lineSpacing = style.lineSpacing
-        paragraph.paragraphSpacingBefore = spacingBefore
-        paragraph.headIndent = hangingIndent
-        return paragraph
     }
 
     // TextKit 不会因为装饰上下文变了就重新询问未被编辑的段落，必须发一次"仅属性"的编辑通知；

@@ -1,6 +1,7 @@
 import AVFoundation
 import CueEditor
 import CueStore
+import CueText
 import ImageIO
 import SwiftUI
 import UniformTypeIdentifiers

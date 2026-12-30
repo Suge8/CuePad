@@ -20,10 +20,13 @@ struct ProjectFolderScreen: View {
     var body: some View {
         let folder = workspace.folder(place), opened = opened(in: folder), beside = folder.beside
         ZStack(alignment: .leading) {
-            list(folder)
+            ScrollViewReader { scroll in
+                // 接着看到下一份时，树上也看得见是哪一行
+                list(folder).onChange(of: opened?.path) { if let path = $1 { withAnimation(Motion.travel) { scroll.scrollTo(path) } } }
+            }
                 .frame(maxWidth: opened == nil ? .infinity : beside ?? .infinity)
                 .readerHidden(opened != nil && beside == nil)
-            if let opened { ProjectFileBody(folder: folder, path: workspace.current(opened.path, in: folder), line: opened.line).id(opened).padding(.leading, beside ?? 0) }
+            if let opened { ProjectFileBody(folder: folder, path: workspace.current(opened.path, in: folder), line: opened.line) { folder.opened = $0 }.id(opened).transition(ProjectFileBody.arrival).padding(.leading, beside ?? 0) }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { folder.width = $0 }
         .floatingHeader(.verbatim(workspace.folderName(place)), center: {
@@ -105,7 +108,7 @@ struct ProjectFolderScreen: View {
     private func found(_ hits: [FolderHit], in folder: ProjectFolder) -> some View {
         LazyVStack(alignment: .leading, spacing: 0) {
             if hits.isEmpty { EmptyState.noMatch(query).padding(.top, Spacing.section) }
-            ForEach(hits) { hit in HitRow(hit: hit, spot: folder.spot(hit.file.path), words: typing, selected: hit.file.path == opened(in: folder)?.path) { open(hit.file.path, hit.line) } }
+            ForEach(hits) { hit in HitRow(hit: hit, branch: folder.branch(of: hit.file.path), words: typing, selected: hit.file.path == opened(in: folder)?.path) { open(hit.file.path, hit.line) } }
         }
     }
 
@@ -116,7 +119,7 @@ struct ProjectFolderScreen: View {
         let order = mouth == nil ? [:] : Dictionary((branches + rows).prefix(20).enumerated().map { ($1.id, $0) }) { $1 }
         return LazyVStack(alignment: .leading, spacing: 0) {
             if !papers.isEmpty {
-                RecentShelf(papers: papers, folder: folder, mouth: mouth) { open($0.id, $0.file.lines?.first?.lowerBound, lifted: true) }
+                RecentShelf(papers: papers, folder: folder, mouth: mouth) { open($0.id, $0.file.line, lifted: true) }
                 .padding(.bottom, Spacing.part)
             }
             if !branches.isEmpty {
@@ -133,7 +136,7 @@ struct ProjectFolderScreen: View {
         ForEach(rows) { row in
             TreeRow(row: row, touched: folder.touched(row), selected: row.path == opened(in: folder)?.path) {
                 // 另开的目录里的，看的就是改了哪儿：停在头一处
-                if let file = row.file { open(row.path, row.folder == nil ? nil : file.lines?.first?.lowerBound) } else { withAnimation(Motion.nudge) { folder.toggle(row.path) } }
+                if let file = row.file { open(row.path, row.folder == nil ? nil : file.changes?.first?.line) } else { withAnimation(Motion.nudge) { folder.toggle(row.path) } }
             }
             .unpacked(order[row.id] ?? 0, from: mouth)
         }
@@ -142,6 +145,7 @@ struct ProjectFolderScreen: View {
     private func open(_ path: String, _ line: Int? = nil, lifted: Bool = false) {
         guard workspace.layout == .wide else { return workspace.openFile(path, in: place, line: line, lifted: lifted) }
         UIApplication.shared.dropKeyboard()
+        workspace.readyDraft(of: path, in: workspace.folder(place))
         workspace.folder(place).opened = .init(path: path, line: line)
     }
 }
@@ -221,13 +225,14 @@ private struct RecentShelf: View {
     }
 }
 
-/// 点开以后那一页缩小一圈（`CodeLook`），从改过的那几行起，不点开也读得了；图片就是那张图。
+/// 点开以后那一页缩小一圈（`FileLook`），从改过的那几行起，不点开也读得了；图片就是那张图。
 private struct RecentPaper: View {
     let paper: Paper
     let folder: ProjectFolder
     let open: (ProjectFolder.Recent) -> Void
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
+    @Environment(\.dynamicTypeSize) private var type
     @Environment(\.zoomNamespace) private var zoom
     /// 占这一屏的几成宽，露出下一张的边
     static let part: CGFloat = 0.8, widest: CGFloat = 320
@@ -248,7 +253,7 @@ private struct RecentPaper: View {
     }
 
     private func sheet(_ recent: ProjectFolder.Recent, _ mine: String?) -> some View {
-        let spot = folder.spot(recent.file.path)
+        let branch = folder.branch(of: recent.file.path), home = recent.file.path.homePath.parentPath
         return Button { open(recent) } label: {
             VStack(alignment: .leading, spacing: Spacing.group) {
                 page(recent, mine == nil ? .sent : .unsent)
@@ -262,11 +267,11 @@ private struct RecentPaper: View {
                 VStack(alignment: .leading, spacing: Spacing.hair) {
                     FileName(recent.file.path.lastPart).font(Typography.body)
                     HStack(spacing: Spacing.tight) {
-                        if let branch = spot.branch {
+                        if let branch {
                             BranchName(branch)
                             Dot()
-                        } else if !spot.path.parentPath.isEmpty {
-                            Text(verbatim: spot.path.parentPath).lineLimit(1).truncationMode(.head)
+                        } else if !home.isEmpty {
+                            Text(verbatim: home).lineLimit(1).truncationMode(.head)
                             Dot()
                         }
                         if let mine { Text(verbatim: mine).foregroundStyle(palette.signature) } else { LiveText(style: SessionClock.ago(recent.file.modified).live(.list)) }
@@ -279,30 +284,22 @@ private struct RecentPaper: View {
         .buttonStyle(PressStyle(.card))
     }
 
-    @ViewBuilder private func page(_ recent: ProjectFolder.Recent, _ mark: CodeLook.Mark) -> some View {
+    @ViewBuilder private func page(_ recent: ProjectFolder.Recent, _ mark: FileLook.Mark) -> some View {
         if let picture = recent.picture {
             Image(uiImage: picture).resizable().scaledToFit().padding(Self.inset)
-        } else if CodeLook.isProse(recent.file.path) {
-            GeometryReader { proxy in
-                MarkdownText(source: recent.text, style: .document)
-                    .frame(width: (proxy.size.width - 2 * Spacing.block) / Self.prose, alignment: .leading)
-                    .scaleEffect(Self.prose, anchor: .topLeading)
-                    .padding(Spacing.block)
-            }
-            .mask { LinearGradient(stops: [.init(color: .black, location: 0.7), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom) }
         } else {
-            let look = CodeLook(recent.file.path, palette)
+            let look = FileLook(recent.file.path, palette, type), scale = look.isProse ? Self.prose : Self.scale
             Canvas { context, size in
                 context.withCGContext { canvas in
                     UIGraphicsPushContext(canvas)
                     defer { UIGraphicsPopContext() }
                     canvas.translateBy(x: 0, y: Self.inset)
-                    canvas.scaleBy(x: Self.scale, y: Self.scale)
-                    look.draw(
-                        recent.text, from: recent.first, marks: recent.file.lines ?? [], mark,
-                        in: CGSize(width: size.width / Self.scale, height: (size.height - 2 * Self.inset) / Self.scale))
+                    canvas.scaleBy(x: scale, y: scale)
+                    look.draw(recent.version, from: recent.first, mark, in: CGSize(width: size.width / scale, height: (size.height - 2 * Self.inset) / scale))
                 }
             }
+            // 代码的一行正好排满；文稿的行高不一，最底下那一行淡出去
+            .mask { LinearGradient(stops: [.init(color: .black, location: look.isProse ? 0.7 : 1), .init(color: look.isProse ? .clear : .black, location: 1)], startPoint: .top, endPoint: .bottom) }
         }
     }
 }

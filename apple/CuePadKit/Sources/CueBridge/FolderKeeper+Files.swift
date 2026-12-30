@@ -14,18 +14,27 @@ extension FolderKeeper {
     private static let budget = 48 << 20
     /// 小图只给最近的这么多张；原图不到 `plainPicture` 的直接带原图。
     private static let pictures = 200, plainPicture = 32 << 10
-    /// 一份里标出几处改动
-    static let markLimit = 200
 
     struct Stamp: Equatable, Sendable {
         let modified: Int
         let size: Int
-        /// 从分出来起改了哪几行：只有另开的目录里的说得出，文件夹自己的读时拿上一版比
-        var lines: [ClosedRange<Int>]?
 
         init(_ info: stat) { (modified, size) = (info.st_mtimespec.tv_sec * 1_000_000_000 + info.st_mtimespec.tv_nsec, Int(info.st_size)) }
+    }
 
-        func matches(_ file: FolderFile) -> Bool { file.stamp == modified && file.bytes == size && (lines == nil || lines == file.lines) }
+    /// 要送的一份此刻什么样
+    struct Found: Equatable, Sendable {
+        /// 删掉了的没有
+        let stamp: Stamp?
+        /// 从分出来起改了哪几处。文件夹自己的没有：读的时候拿上一版比
+        var changes: [TextChange]?
+        var modified: Int { stamp?.modified ?? 0 }
+
+        func matches(_ file: FolderFile) -> Bool {
+            guard let stamp else { return file.kind == .deleted }
+            guard file.kind != .deleted, file.stamp == stamp.modified, file.bytes == stamp.size else { return false }
+            return changes == nil || changes == file.changes || file.kind != .text
+        }
     }
 
     /// 上一遍看到的：有哪些文件，各自的时刻与大小。
@@ -37,7 +46,7 @@ extension FolderKeeper {
         var stamps: [Stamp?] = []
 
         func same(as last: Self?) -> Bool { last.map { $0.stamps == stamps && $0.paths == paths } ?? false }
-        var found: [String: Stamp] { Dictionary(zip(paths, stamps).compactMap { path, stamp in stamp.map { (path, $0) } }) { $1 } }
+        var found: [String: Found] { Dictionary(zip(paths, stamps).compactMap { path, stamp in stamp.map { (path, Found(stamp: $0)) } }) { $1 } }
     }
 
     // MARK: 有哪些文件
@@ -118,36 +127,38 @@ extension FolderKeeper {
     // MARK: 读
 
     /// 先走的一版：名字都有，正文从最近改的起，凑满 `ahead` 为止。没带正文的是不是真的文字，读过的那一版说了算。
-    @concurrent static func glance(_ changed: [String: Stamp], in root: URL) async -> [(file: FolderFile, body: Data)] {
+    @concurrent static func glance(_ changed: [String: Found], in root: URL) async -> [(file: FolderFile, body: Data)] {
         var left = ahead
-        return changed.sorted { $0.value.modified > $1.value.modified }.map { path, stamp in
+        return changed.sorted { $0.value.modified > $1.value.modified }.map { path, found in
+            guard let stamp = found.stamp else { return deleted(path, in: root) }
             let picture = isPicture(path)
             if stamp.size <= left, stamp.size <= (picture ? plainPicture : textLimit) {
                 left -= stamp.size
-                return read(path, stamp, in: root, text: true, picture: true, before: FolderView([]))
+                return read(path, stamp, found.changes, in: root, text: true, picture: true, before: FolderView([]))
             }
             return (FolderFile(path: path, kind: picture ? .picture : stamp.size <= textLimit ? .text : .other, bytes: stamp.size, stamp: stamp.modified), Data())
         }
     }
 
     /// 没变的从上次那份里拿，变了的读文件。
-    @concurrent static func read(_ wanted: [String: Stamp], in root: URL, all: [String: Stamp], over view: FolderView) async -> [(file: FolderFile, body: Data)] {
+    @concurrent static func read(_ wanted: [String: Found], in root: URL, all: [String: Found], over view: FolderView) async -> [(file: FolderFile, body: Data)] {
         let recent = wanted.keys.sorted { wanted[$0]!.modified > wanted[$1]!.modified }
         var left = budget
         let texts = Set(recent.filter { path in
-            guard !isPicture(path), let size = wanted[path]?.size, size <= textLimit, size <= left else { return false }
+            guard !isPicture(path), let size = wanted[path]?.stamp?.size, size <= textLimit, size <= left else { return false }
             left -= size
             return true
         })
-        let pictured = Set(all.keys.filter(isPicture).sorted { all[$0]!.modified > all[$1]!.modified }.prefix(pictures))
+        let pictured = Set(all.filter { $0.value.stamp != nil && isPicture($0.key) }.sorted { $0.value.modified > $1.value.modified }.prefix(pictures).map(\.key))
         return await withTaskGroup(of: [(file: FolderFile, body: Data)].self) { group in
             let step = 128
             for start in stride(from: 0, to: recent.count, by: step) {
                 group.addTask {
                     recent[start..<min(start + step, recent.count)].map { path in
-                        let stamp = wanted[path]!
-                        if let old = view.file(path), stamp.matches(old), !old.isComing, let body = view.body(path) { return (old, body) }
-                        return read(path, stamp, in: root, text: texts.contains(path), picture: pictured.contains(path), before: view)
+                        let found = wanted[path]!
+                        if let old = view.file(path), found.matches(old), !old.isComing, let body = view.body(path) { return (old, body) }
+                        guard let stamp = found.stamp else { return deleted(path, in: root) }
+                        return read(path, stamp, found.changes, in: root, text: texts.contains(path), picture: pictured.contains(path), before: view)
                     }
                 }
             }
@@ -155,11 +166,18 @@ extension FolderKeeper {
         }
     }
 
-    private static func read(_ path: String, _ stamp: Stamp, in root: URL, text: Bool, picture: Bool, before view: FolderView) -> (file: FolderFile, body: Data) {
+    /// 删掉的没有自己的时刻：删它那一下动过装着它的文件夹
+    private static func deleted(_ path: String, in root: URL) -> (file: FolderFile, body: Data) {
+        var folder = root.appending(path: path).deletingLastPathComponent(), info = stat()
+        while lstat(folder.path, &info) != 0, folder.pathComponents.count > 1 { folder.deleteLastPathComponent() }
+        return (FolderFile(path: path, kind: .deleted, stamp: Stamp(info).modified), Data())
+    }
+
+    private static func read(
+        _ path: String, _ stamp: Stamp, _ changes: [TextChange]?, in root: URL, text: Bool, picture: Bool, before view: FolderView
+    ) -> (file: FolderFile, body: Data) {
         let url = root.appending(path: path)
-        func file(_ kind: FolderFile.Kind, lines: [ClosedRange<Int>]? = nil) -> FolderFile {
-            FolderFile(path: path, kind: kind, bytes: stamp.size, stamp: stamp.modified, lines: stamp.lines ?? lines)
-        }
+        func file(_ kind: FolderFile.Kind) -> FolderFile { FolderFile(path: path, kind: kind, bytes: stamp.size, stamp: stamp.modified) }
         if isPicture(path) {
             guard picture else { return (file(.picture), Data()) }
             if stamp.size <= plainPicture, let plain = try? Data(contentsOf: url) { return (file(.picture), plain) }
@@ -167,7 +185,12 @@ extension FolderKeeper {
         }
         guard text, let body = try? Data(contentsOf: url), !body.contains(0), let now = String(data: body, encoding: .utf8) else { return (file(.other), Data()) }
         guard !isPrivateKey(body) else { return (file(.secret), Data()) }
-        return (file(.text, lines: view.text(path).flatMap { lines($0, now) }), body)
+        let last = view.text(path).map { TextMerge.changes($0, now) } ?? []
+        return (
+            FolderFile(
+                path: path, kind: .text, bytes: stamp.size, stamp: stamp.modified, at: last.first?.line ?? view.file(path)?.at,
+                changes: changes ?? (last.isEmpty ? nil : last)), body
+        )
     }
 
     /// 私钥只列名字，不论 git 忽不忽略它：绑成项目的可能就是 `~/.ssh`。
@@ -184,15 +207,6 @@ extension FolderKeeper {
 
     private static func isPicture(_ path: String) -> Bool {
         UTType(filenameExtension: (path as NSString).pathExtension).map { $0.conforms(to: .image) && !$0.conforms(to: .svg) } ?? false
-    }
-
-    /// 新的那几行，挨着的并成一段，从 1 数。
-    private static func lines(_ before: String, _ after: String) -> [ClosedRange<Int>]? {
-        guard before != after else { return nil }
-        let ranges = TextMerge.added(before, after).sorted().reduce(into: [ClosedRange<Int>]()) { ranges, line in
-            if let last = ranges.last, last.upperBound == line { ranges[ranges.count - 1] = last.lowerBound...line + 1 } else { ranges.append(line + 1...line + 1) }
-        }
-        return ranges.isEmpty ? nil : Array(ranges.prefix(markLimit))
     }
 
     // MARK: 手机上改的写回来

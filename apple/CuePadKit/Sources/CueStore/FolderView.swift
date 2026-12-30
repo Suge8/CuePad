@@ -6,7 +6,7 @@ public struct FolderBranch: Sendable, Identifiable {
   public let path: String
   /// 分支名；没挂分支的是开在里面的那个会话的名字
   public let name: String
-  /// 按路径排，接在 `path` 后面
+  /// 按路径排
   public let files: [FolderFile]
   /// 最近一次改动
   public let modified: Date
@@ -18,17 +18,14 @@ public struct FolderBranch: Sendable, Identifiable {
     self.files = files.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
     modified = files.map(\.modified).max() ?? .distantPast
   }
-
-  /// 它里面的一份，在项目文件夹里是哪一份
-  public func home(of file: FolderFile) -> String { String(file.path.dropFirst(path.count + 1)) }
 }
 
 /// 一个文件夹此刻的样子：几包叠起来，同一份以后叠的为准。
 public struct FolderView: Sendable {
   private let packs: [FolderPack]
   private let places: [String: (pack: Int, file: FolderFile)]
-  /// 另开的几处在哪；一处开在另一处里面的，里面的排在前
-  private let roots: [String]
+  /// 另开的几处各叫什么
+  public let names: [String: String]
   /// 另开的几处，最近动过的在前
   public let branches: [FolderBranch]
 
@@ -38,25 +35,21 @@ public struct FolderView: Sendable {
     var places: [String: (pack: Int, file: FolderFile)] = [:]
     for (index, pack) in packs.enumerated() { for file in pack.files { places[file.path] = (index, file) } }
     self.places = places.filter { $0.value.file.kind != .gone }
-    let found = self.places.values.filter { $0.file.kind == .branch }, roots = found.map(\.file.path).sorted { $0.utf8.count > $1.utf8.count }
-    self.roots = roots
-    let owned = roots.isEmpty ? [:] : Dictionary(grouping: self.places.values.map(\.file)) { file in roots.first(where: file.path.isInside) }
-    branches = found.compactMap { pack, root in
-      owned[root.path].map { FolderBranch(path: root.path, name: String(decoding: packs[pack].body(root), as: UTF8.self), files: $0) }
-    }.sorted { $0.modified > $1.modified }
+    names = packs.last?.names ?? [:]
+    let owned = names.isEmpty ? [:] : Dictionary(grouping: self.places.values.map(\.file), by: \.path.placePath)
+    branches = names.compactMap { path, name in owned[path].map { FolderBranch(path: path, name: name, files: $0) } }.sorted { $0.modified > $1.modified }
   }
 
   /// 送过来的每一份，连同另开的几处
   public var everything: some Collection<FolderFile> { places.values.lazy.map(\.file) }
 
   /// 项目文件夹自己的
-  public var files: some Collection<FolderFile> { everything.filter { [roots] file in file.kind != .branch && !roots.contains(where: file.path.isInside) } }
+  public var files: some Collection<FolderFile> { everything.filter { $0.path.placePath == nil } }
 
-  /// 摆给人看时在哪：另开的目录里的说得出是哪一处，路径从那一处算起。
-  public func spot(_ path: String) -> (branch: FolderBranch?, path: String) {
-    guard let root = roots.first(where: path.isInside) else { return (nil, path) }
-    return (branches.first { $0.path == root }, String(path.dropFirst(root.count + 1)))
-  }
+  public func branch(of path: String) -> FolderBranch? { path.placePath.flatMap { place in branches.first { $0.path == place } } }
+
+  /// 此刻该看哪一份：另开的那处合进来、收走了，就是项目文件夹里的同一份。
+  public func current(_ path: String) -> String { file(path) == nil && file(path.homePath) != nil ? path.homePath : path }
 
   public func file(_ path: String) -> FolderFile? { places[path]?.file }
 
@@ -83,8 +76,8 @@ public struct FolderView: Sendable {
     let words = words.trimmingCharacters(in: .whitespaces).lowercased(), terms = words.split(separator: " ")
     guard let first = terms.first else { return [] }
     let named = everything.filter { file in
-      let path = spot(file.path).path.lowercased()
-      return file.kind != .branch && terms.allSatisfy { path.contains($0) }
+      let path = file.path.homePath.lowercased()
+      return file.kind != .deleted && terms.allSatisfy { path.contains($0) }
     }.map { file in
       let name = file.path.lastPart.lowercased()
       return (rank: name.hasPrefix(first) ? 0 : name.contains(first) ? 1 : 2, file: file)
@@ -136,8 +129,11 @@ public struct FolderTree: Sendable {
 }
 
 extension String {
-  fileprivate func isInside(_ folder: String) -> Bool { utf8.starts(with: folder.utf8) && utf8.dropFirst(folder.utf8.count).first == UInt8(ascii: "/") }
-
+  private var split: Range<Index>? { utf8.firstRange(of: "//".utf8) }
+  /// 另开的哪一处里的（`FolderFile`）；项目文件夹自己的没有
+  public var placePath: String? { split.map { String(self[..<$0.lowerBound]) } }
+  /// 在项目文件夹里是哪一份
+  public var homePath: String { split.map { String(self[$0.upperBound...]) } ?? self }
   public var parentPath: String { lastIndex(of: "/").map { String(self[..<$0]) } ?? "" }
   public var lastPart: String { lastIndex(of: "/").map { String(self[index(after: $0)...]) } ?? self }
 }

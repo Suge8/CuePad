@@ -16,21 +16,24 @@ struct TreeRow: View {
                 switch row.kind {
                 case .folder: FileGlyph(row.open ? .opened : .folder)
                 case .branch: FileGlyph(row.open ? .forkOpened : .fork)
-                case .file: FileGlyph(file: row.name)
+                case .file: FileGlyph(file: row.name).opacity(row.gone ? 0.5 : 1)
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     Group {
                         switch row.kind {
                         case .folder: Text(verbatim: row.name).foregroundStyle(palette.ink).lineLimit(1).truncationMode(.middle)
                         case .branch: BranchTitle(row.name)
-                        case .file: FileName(row.name)
+                        case .file: FileName(row.name, gone: row.gone)
                         }
                     }
                     .font(selected ? Typography.bodyBold : Typography.body)
                     if let folder = row.folder, !folder.isEmpty { Text(verbatim: folder).font(Typography.meta).foregroundStyle(palette.ink3).lineLimit(1).truncationMode(.head) }
                 }
                 Spacer(minLength: Spacing.item)
-                if let touched { LiveText(style: SessionClock.ago(touched).live(.list)).font(Typography.meta).foregroundStyle(palette.ink3).fixedSize() }
+                Group {
+                    if let amount = row.amount { Text(verbatim: amount) } else if let touched, !row.gone { LiveText(style: SessionClock.ago(touched).live(.list)) }
+                }
+                .font(Typography.meta).foregroundStyle(palette.ink3).fixedSize()
             }
             .padding(.leading, CGFloat(row.depth) * Self.step)
             .frame(minHeight: row.folder == nil ? RowMetrics.height : Self.tall)
@@ -40,29 +43,30 @@ struct TreeRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(RowStyle(selected: selected))
-        .accessibilityLabel(Dotted(row.name, row.folder).spoken)
+        .accessibilityLabel(Dotted(row.name, row.gone ? String(localized: "已删除") : row.amount, row.folder).spoken)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityValue(row.kind == .file ? "" : row.open ? String(localized: "已展开") : String(localized: "已收起"))
     }
 }
 
-/// 名字深、后缀浅。
+/// 名字深、后缀浅；删掉的划掉。
 struct FileName: View {
     let name: String
+    let gone: Bool
     @Environment(\.palette) private var palette
     @Environment(\.searchHighlight) private var words
 
-    init(_ name: String) { self.name = name }
+    init(_ name: String, gone: Bool = false) { (self.name, self.gone) = (name, gone) }
 
     var body: some View {
-        Text(shown).lineLimit(1).truncationMode(.middle)
+        Text(shown).strikethrough(gone, color: palette.ink3).lineLimit(1).truncationMode(.middle)
     }
 
     private var shown: AttributedString {
         let suffix = (name as NSString).pathExtension, stem = suffix.isEmpty || name.count == suffix.count + 1 ? name.count : name.count - suffix.count - 1
         var shown = Highlight.matches(name, words)
         let dot = shown.index(shown.startIndex, offsetByCharacters: stem)
-        shown[..<dot].foregroundColor = palette.ink
+        shown[..<dot].foregroundColor = gone ? palette.ink3 : palette.ink
         shown[dot...].foregroundColor = palette.ink3
         return shown
     }
@@ -97,13 +101,14 @@ struct BranchName: View {
 
 struct HitRow: View {
     let hit: FolderHit
-    let spot: (branch: FolderBranch?, path: String)
+    let branch: FolderBranch?
     let words: String
     let selected: Bool
     let open: () -> Void
     @Environment(\.palette) private var palette
 
     var body: some View {
+        let folder = hit.file.path.homePath.parentPath
         Button(action: open) {
             HStack(alignment: .top, spacing: Spacing.group) {
                 FileGlyph(file: hit.file.path.lastPart).padding(.top, Spacing.hair)
@@ -111,9 +116,9 @@ struct HitRow: View {
                     FileName(hit.file.path.lastPart).font(selected ? Typography.bodyBold : Typography.body)
                     if let text = hit.text { Text(Highlight.matches(text, words)).font(Typography.codeNote).foregroundStyle(palette.ink2).lineLimit(2) }
                     HStack(spacing: Spacing.tight) {
-                        if let branch = spot.branch { BranchName(branch).layoutPriority(1) }
-                        if spot.branch != nil, !spot.path.parentPath.isEmpty { Dot() }
-                        if !spot.path.parentPath.isEmpty { Text(verbatim: spot.path.parentPath).lineLimit(1).truncationMode(.head) }
+                        if let branch { BranchName(branch).layoutPriority(1) }
+                        if branch != nil, !folder.isEmpty { Dot() }
+                        if !folder.isEmpty { Text(verbatim: folder).lineLimit(1).truncationMode(.head) }
                     }
                     .font(Typography.meta).foregroundStyle(palette.ink3)
                 }

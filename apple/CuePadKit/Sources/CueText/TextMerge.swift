@@ -5,18 +5,17 @@ public struct TextMerge: Equatable, Sendable {
     public struct Clash: Equatable, Sendable {
         public let mine: String
         public let theirs: String
+    }
 
-        /// 一边的字，分成和另一边一样的、不一样的几段。英文按词比，别的按字比；两边开头一样的整段跳过去，从头一处不同起比 `limit` 个字。
-        public func runs(of side: KeyPath<Self, String>, limit: Int) -> [(text: String, differs: Bool)] {
-            let own = self[keyPath: side], other = side == \Self.mine ? theirs : mine
-            let same = zip(own, other).prefix { $0 == $1 }.map(\.0)
-            let lead = String(same.dropLast(same.reversed().prefix { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") }.count))
-            func words(_ text: String) -> [Substring] { text.dropFirst(lead.count).prefix(limit).matches(of: /[A-Za-z0-9_]+|./.dotMatchesNewlines()).map(\.output) }
-            let mine = words(own), new = Set(mine.difference(from: words(other)).insertions.map { if case .insert(let offset, _, _) = $0 { offset } else { 0 } })
-            return mine.enumerated().reduce(into: lead.isEmpty ? [] : [(lead, false)]) { runs, word in
-                let differs = new.contains(word.offset)
-                if runs.last?.differs == differs { runs[runs.count - 1].text += word.element } else { runs.append((String(word.element), differs)) }
-            }
+    /// `text` 分成和 `other` 一样的、不一样的几段。英文按词比，别的按字比；两边开头一样的整段跳过去，从头一处不同起比 `limit` 个字。
+    public static func runs(_ text: String, beside other: String, limit: Int = .max) -> [(text: String, differs: Bool)] {
+        let same = zip(text, other).prefix { $0 == $1 }.map(\.0)
+        let lead = String(same.dropLast(same.reversed().prefix { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") }.count))
+        func words(_ text: String) -> [Substring] { text.dropFirst(lead.count).prefix(limit).matches(of: /[A-Za-z0-9_]+|./.dotMatchesNewlines()).map(\.output) }
+        let own = words(text), new = Set(own.difference(from: words(other)).insertions.map { if case .insert(let offset, _, _) = $0 { offset } else { 0 } })
+        return own.enumerated().reduce(into: lead.isEmpty ? [] : [(lead, false)]) { runs, word in
+            let differs = new.contains(word.offset)
+            if runs.last?.differs == differs { runs[runs.count - 1].text += word.element } else { runs.append((String(word.element), differs)) }
         }
     }
 
@@ -79,17 +78,26 @@ public struct TextMerge: Equatable, Sendable {
         return start(now) + after[now].utf16.count
     }
 
-    /// `new` 里哪几行是 `old` 没有的，从 0 数。
-    public static func added(_ old: String, _ new: String) -> Set<Int> {
-        let after = lines(new)
-        return Set(after.indices).subtracting(kept(lines(old), in: after).lazy.compactMap(\.self))
+    /// `old` 改成 `new`，改了哪几处。
+    public static func changes(_ old: String, _ new: String) -> [TextChange] {
+        let before = lines(old), after = lines(new)
+        var changes: [TextChange] = [], from = (old: 0, new: 0)
+        func close(_ to: (old: Int, new: Int)) {
+            if from != to { changes.append(TextChange(line: from.new + 1, count: to.new - from.new, before: before[from.old..<to.old].map(String.init))) }
+            from = (to.old + 1, to.new + 1)
+        }
+        for (index, now) in kept(before, in: after).enumerated() { if let now { close((index, now)) } }
+        close((before.count, after.count))
+        // 末尾几行没了，底下没有接上来的：算它前面那一行换过，每一处都有一行可以落脚
+        if let last = changes.last, last.line > after.count { changes[changes.count - 1] = TextChange(line: after.count, count: 1, before: [String(after[after.count - 1])] + last.before) }
+        return changes
     }
 
     /// `old` 的每一行在 `new` 里的第几行，都从 0 数；没留下的是 nil。
     public static func kept(_ old: String, in new: String) -> [Int?] { kept(lines(old), in: lines(new)) }
 
     /// 按字节切：按字切要先认每个字的边界，慢几倍，而且 "\r\n" 是一个字、切不开。
-    private static func lines(_ text: String) -> [Substring] {
+    public static func lines(_ text: String) -> [Substring] {
         text.utf8.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false).map(Substring.init)
     }
 

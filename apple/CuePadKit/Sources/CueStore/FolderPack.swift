@@ -1,6 +1,9 @@
+import CueText
 import Foundation
 
 /// 项目文件夹里的一份文件。
+/// 同一个仓库另开的目录（git worktree）里的也在内，路径从项目文件夹走过去、到那一处断开：`../wt/share//apple/a.swift` 是 `../wt/share`
+/// 里的 `apple/a.swift`。`//` 前面是哪一处（`placePath`），后面是项目文件夹里的哪一份（`homePath`），路径自己说得清，不用另记。
 public struct FolderFile: Codable, Equatable, Sendable, Identifiable {
   public enum Kind: String, Codable, Sendable {
     /// 正文在包里；先到的那一份里可能还只有名字（`isComing`）
@@ -11,8 +14,8 @@ public struct FolderFile: Codable, Equatable, Sendable, Identifiable {
     case other = "o"
     /// 私钥：只有名字，内容不送
     case secret = "s"
-    /// 同一个仓库另开的一处工作目录（git worktree），内容是它的名字；它里面改过的几份各是一份，路径接在它后面
-    case branch = "b"
+    /// 另开的目录里删掉了，项目文件夹里还有
+    case deleted = "d"
     /// 底下几层有、现在没了
     case gone = "x"
 
@@ -23,16 +26,18 @@ public struct FolderFile: Codable, Equatable, Sendable, Identifiable {
   public let path: String
   public let kind: Kind
   public let bytes: Int
-  /// 改动时刻（纳秒）：与大小一起认它变没变
+  /// 改动时刻（纳秒）：与大小一起认它变没变；删掉的是装着它的文件夹的
   public let stamp: Int
-  /// 改了哪几行，从 1 数：文件夹自己的是上一次改的，另开的目录里的是从分出来算起
-  public let lines: [ClosedRange<Int>]?
+  /// 最近一次改到第几行
+  public let at: Int?
+  /// 改了哪几处：文件夹自己的是上一次改的，另开的目录里的是从分出来算起
+  public let changes: [TextChange]?
   fileprivate(set) var chunk = 0
   fileprivate(set) var offset = 0
   fileprivate(set) var length = 0
 
-  public init(path: String, kind: Kind, bytes: Int = 0, stamp: Int = 0, lines: [ClosedRange<Int>]? = nil) {
-    (self.path, self.kind, self.bytes, self.stamp, self.lines) = (path, kind, bytes, stamp, lines)
+  public init(path: String, kind: Kind, bytes: Int = 0, stamp: Int = 0, at: Int? = nil, changes: [TextChange]? = nil) {
+    (self.path, self.kind, self.bytes, self.stamp, self.at, self.changes) = (path, kind, bytes, stamp, at, changes)
   }
 
   public var id: String { path }
@@ -41,9 +46,13 @@ public struct FolderFile: Codable, Equatable, Sendable, Identifiable {
   /// 正文还在路上：这一份先到的只有名字
   public var isComing: Bool { kind == .text && length == 0 && bytes > 0 }
   public var modified: Date { Date(timeIntervalSince1970: Double(stamp) / 1e9) }
+  /// 改了哪几处还值得看：另开的目录里的，一直到合进来；文件夹自己的，隔了一天就是旧事了
+  public var isFresh: Bool { path.placePath != nil || modified.timeIntervalSinceNow > -86_400 }
+  /// 旧事不再带着，改掉的原文也不留
+  public var settled: Self { isFresh ? self : Self(path: path, kind: kind, bytes: bytes, stamp: stamp, at: at) }
 
   private enum CodingKeys: String, CodingKey {
-    case path = "p", kind = "k", bytes = "b", stamp = "s", lines = "l", chunk = "c", offset = "o", length = "n"
+    case path = "p", kind = "k", bytes = "b", stamp = "s", at = "a", changes = "d", chunk = "c", offset = "o", length = "n"
   }
 }
 
@@ -56,13 +65,16 @@ public struct FolderPack: Sendable {
   private struct Head: Codable {
     var chunks: [Int]
     var files: [FolderFile]
+    var names: [String: String]?
   }
 
   public let files: [FolderFile]
+  /// 另开的几处各叫什么
+  public let names: [String: String]
   private let chunks: [Range<Int>]
   private let data: Data
 
-  public static func build(_ contents: [(file: FolderFile, body: Data)]) throws -> Data {
+  public static func build(_ contents: [(file: FolderFile, body: Data)], names: [String: String] = [:]) throws -> Data {
     var chunks: [Data] = [], open = Data(), files: [FolderFile] = []
     for (file, body) in contents.sorted(by: { $0.file.path < $1.file.path }) {
       if !open.isEmpty, open.count + body.count > chunkSize {
@@ -76,7 +88,7 @@ public struct FolderPack: Sendable {
     }
     if !open.isEmpty { chunks.append(open) }
     let packed = try chunks.map { try ($0 as NSData).compressed(using: .lzfse) as Data }
-    let head = try (JSONEncoder().encode(Head(chunks: packed.map(\.count), files: files)) as NSData).compressed(using: .lzfse) as Data
+    let head = try (JSONEncoder().encode(Head(chunks: packed.map(\.count), files: files, names: names)) as NSData).compressed(using: .lzfse) as Data
     var out = Data()
     withUnsafeBytes(of: UInt32(head.count).littleEndian) { out.append(contentsOf: $0) }
     out += head
@@ -97,7 +109,7 @@ public struct FolderPack: Sendable {
       return at..<at + count
     }
     guard at <= data.endIndex else { throw CocoaError(.fileReadCorruptFile) }
-    files = head.files
+    (files, names) = (head.files, head.names ?? [:])
     self.data = data
   }
 
