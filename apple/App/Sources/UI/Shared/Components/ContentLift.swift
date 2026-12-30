@@ -62,7 +62,7 @@ import SwiftUI
             if seen >= 1 {
                 let duration = Motion.Glide.duration(screens: seen / shown.height), skipped = sign * (abs(way) - seen)
                 trail(sign * seen, over: duration, in: content, as: .travel)
-                if skipped != 0, leaving > 0 { trail(skipped, to: skipped, over: duration * Motion.Glide.time(passing: leaving / seen), in: content, as: .skip) }
+                if leaving > 0 { trail(skipped, to: skipped, over: duration * Motion.Glide.time(passing: leaving / seen), in: content, as: .skip) }
             }
         } else {
             arrive()
@@ -71,6 +71,17 @@ import SwiftUI
         if finger.view !== scrollView { scrollView?.addGestureRecognizer(finger) }
         #endif
         place(at: to)
+    }
+
+    /// 滑到一半，要去的最新处自己挪了 `height`（末尾一长串动静收成一行）：滚动位置跟着挪了，画面还在出发那头，挪的这一截算进要略过的里。
+    /// 不算的话画面跟着挪出去那么远，露出离屏的空白，矮得多时整个落在内容外、空着一屏。已经略过了的在到达那头，本就跟着最新处走。
+    func retarget(by height: CGFloat) {
+        guard height != 0, let content, let layer = layer(of: content) else { return }
+        for (key, old) in trails([.skip]) {
+            guard let skip = old.copy() as? CABasicAnimation, let way = skip.toValue as? CGFloat else { continue }
+            (skip.fromValue, skip.toValue) = (way + down(height, in: content), way + down(height, in: content))
+            layer.add(skip, forKey: key)
+        }
     }
 
     /// 撤掉还没略过的那一截，返回有多长（往下为正）。它一直不动，换掉它不看提交早晚；下一帧就到时候的留着：提交上屏时渲染端已经略过了。
