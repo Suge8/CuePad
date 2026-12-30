@@ -239,7 +239,7 @@ final class AppServices {
                 store: store, sync: activitySync, device: device, diagnostics: diagnostics, remoteKnown: { [weak self] in self?.knowsActivityState == true }
             ) { [weak self] in
                 guard let self else { return nil }
-                return try self.activityState(try self.store.snapshot { try CueDigest.read(from: $0) }.value)
+                return try self.activityState(try self.store.snapshot { store in try store.asLastHeard { try CueDigest.read(from: store) } }.value)
             }
         }
     }

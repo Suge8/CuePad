@@ -100,6 +100,10 @@ extension Workspace {
         let (changes, change) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
         // 不用 `Observations`：它每次变化先算一份交出来，攒完还得再算一份
         func read() -> Lineup.Frame { withObservationTracking { Lineup.Frame(self) } onChange: { change.yield() } }
+        let reread = NotificationCenter.default.addObserver(forName: CueStore.reread, object: services.store, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated { self?.rearrange { _ in } }
+        }
+        defer { NotificationCenter.default.removeObserver(reread) }
         lineup.show(read())
         for await _ in changes {
             guard (try? await Task.sleep(for: Lineup.gather)) != nil else { return }

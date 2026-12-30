@@ -31,9 +31,10 @@ final class SnapshotPublisher {
     /// 观察的落点：共用读取交来的那份（`cueUpdates`）直接用，不另读库；共用读取出错停着时，这里也不会因为自己读不出而停。
     /// 钟面、本机情形变了而读出没变，也按手上最新那份重发一次。
     /// 号比手上那份小时内容未必更旧（号只是下限，见 `keep`），不拿它比，这一轮自己读一次库。
+    /// 他刚来、刚走，共用读取里谁也不说离线（`Hearing`）：这里不跟着改口，自己照最近一次拉到的读。
     func write(_ read: CueReading.Read, version: Int) async throws {
-        let behind = version < latest?.version ?? .min
-        keep(read, version)
+        let behind = version < latest?.version ?? .min || store.awaitsMacs
+        if !behind { keep(read, version) }
         try await enqueue(reading: behind, resend: false)
     }
 
@@ -57,7 +58,7 @@ final class SnapshotPublisher {
             guard resend || !superseded else { return false }
             if reading {
                 let version = store.commits
-                keep(try await CueReading.Read.read(from: store, widget: true), version)
+                keep(try await CueReading.Read.lastHeard(from: store), version)
             }
             let read = latest!.read
             try await render(read.widget!, read.digest, resend: resend)

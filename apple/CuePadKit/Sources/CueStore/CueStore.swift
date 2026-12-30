@@ -21,6 +21,7 @@ public actor CueStore {
   public nonisolated let host: String?
   public static let hostEnvironmentKey = "CUEPAD_HOST"
   var readExpiry: Date?
+  var readsLastHeard = false
   var readScopes: [Table: [RowScope]]?
   var readAfter: EarlierRead?
   private var syncSubscribers: [UUID: AsyncStream<SyncChange>.Continuation] = [:]
