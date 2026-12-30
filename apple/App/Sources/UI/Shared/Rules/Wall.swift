@@ -6,8 +6,8 @@ nonisolated struct WallTile: Identifiable, Equatable, Sendable {
     let entry: CardEntry
     let papers: [CardEntry]
     let count: Int
-    /// 文件夹按里面最近动过的那条算。
-    let movedAt: Date
+    /// 文件夹按里面最近写的那条算。
+    let edited: Date
 
     static let papers = 3
 
@@ -15,7 +15,7 @@ nonisolated struct WallTile: Identifiable, Equatable, Sendable {
         entry = CardEntry(card)
         papers = peek?.recent.map(CardEntry.init) ?? []
         count = peek?.count ?? 0
-        movedAt = max(card.edited, peek?.recent.first?.edited ?? .distantPast)
+        edited = max(card.edited, peek?.recent.first?.edited ?? .distantPast)
     }
 
     var id: UUID { entry.id }
@@ -55,6 +55,6 @@ nonisolated struct WallArrangement: Equatable, Sendable {
     }
 
     private static func isNewer(_ a: WallTile, _ b: WallTile) -> Bool {
-        a.movedAt != b.movedAt ? a.movedAt > b.movedAt : (a.card.sortKey, a.id.uuidString) < (b.card.sortKey, b.id.uuidString)
+        a.edited != b.edited ? a.edited > b.edited : (a.card.sortKey, a.id.uuidString) < (b.card.sortKey, b.id.uuidString)
     }
 }

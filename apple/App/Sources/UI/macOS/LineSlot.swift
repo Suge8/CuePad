@@ -2,7 +2,7 @@
 import AppKit
 import SwiftUI
 
-/// 写一句的那一条：问的是哪张卡就盖在它写名字的地方，同访达里改名；那张卡没画出来（滚出去了）就贴着指针，刚在那里放下、点了菜单。
+/// 写一句的那一条：问的是哪张卡就盖在它写名字的地方，同访达里改名；不问哪张卡（菜单里新建）、那张卡没画出来（滚出去了）就贴着指针，刚在那里点了菜单、放下。
 struct LineSlot: View {
     @Environment(Workspace.self) private var workspace
 
@@ -37,12 +37,12 @@ private struct Placed: View {
         .task {
             // 那张卡这一帧才知道问的是它，排完报来自己在哪（`answersHere`）
             await NextFrame.wait()
-            place = workspace.line.card == nil ? pointer.map(Place.pointer) : .card
+            place = workspace.line.card == nil ? .pointer(pointer) : .card
         }
     }
 
-    private var pointer: Spot? {
-        guard let window = NSApp.keyWindow, let content = window.contentView else { return nil }
+    private var pointer: Spot {
+        guard let window = NSApp.mainWindow, let content = window.contentView else { return Spot(point: .zero) }
         let at = content.convert(window.mouseLocationOutsideOfEventStream, from: nil)
         return Spot(point: CGPoint(x: at.x, y: content.isFlipped ? at.y : content.bounds.height - at.y))
     }

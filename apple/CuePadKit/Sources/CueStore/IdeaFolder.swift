@@ -46,7 +46,7 @@ extension CueStore {
 
   /// 单看一个文件夹露出的几条（归档里的，项目的墙上没有它）。
   public func peek(_ folder: UUID, papers: Int) throws -> FolderPeek {
-    let held = try ideas(in: folder).sorted { $0.modifiedAt > $1.modifiedAt }
+    let held = try ideas(in: folder).sorted { $0.edited > $1.edited }
     return FolderPeek(count: held.count, recent: Array(held.prefix(papers)))
   }
 
