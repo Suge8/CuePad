@@ -105,7 +105,7 @@ nonisolated struct RuntimeTimeline {
                 guard let activity = Speech.activity(request, at: moment) else { continue }
                 if case .unconfirmed = activity { entry.unknown += 1; continue }
                 entry.pending += 1
-                if let due = Speech.deadline(request, at: moment) { events[due, default: []].append(Removal(work: index, pending: 1, unknown: 1)) }
+                if let due = Speech.lapse(request, at: moment) { events[due, default: []].append(Removal(work: index, pending: 1, unknown: 1)) }
             }
             for session in states {
                 // 停下来等你的到期了也不变，在跑的没了音信：到点变成什么与到点重读是同一个推导

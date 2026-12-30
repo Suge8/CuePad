@@ -96,7 +96,7 @@ struct LaunchAttachmentTests {
 
         let request = try #require(try await mac.services.store.deliveryRequest(first.request))
         try await clock.waitForSleeper()
-        clock.advance(.seconds(try #require(request.dispatchDeadline).timeIntervalSince(clock.now)))
+        clock.advance(.seconds(DeliveryRequest.phaseLimit))
         let failed = try await mac.services.store.outcome(of: request)
         #expect(failed.failure == "附件未及时传到这台 Mac，未发出，可以重发")
         #expect(mac.host.calls.isEmpty)

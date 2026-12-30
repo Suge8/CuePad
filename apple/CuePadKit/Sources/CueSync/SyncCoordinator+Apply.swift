@@ -44,7 +44,7 @@ extension SyncCoordinator {
       let stored = record.modificationDate
     else { return }
     let toServer = stored.timeIntervalSince(Date(timeIntervalSince1970: Double(created) / 1000))
-    Self.log.info(
+    Self.log.notice(
       "投送请求到达 \(record.recordID.recordName.prefix(8), privacy: .public) \(status, privacy: .public)：创建后 \(toServer, format: .fixed(precision: 1)) 秒到服务器，再 \(Date.now.timeIntervalSince(stored), format: .fixed(precision: 1)) 秒到本机")
   }
 }
