@@ -115,9 +115,9 @@ import Testing
   }
 
   @Test
-  func requestsOlderThanTheMaximumAgeAreAbandonedInsteadOfSurprisingTheUser() async throws {
+  func ordersOlderThanTheMaximumAgeAreAbandonedInsteadOfSurprisingTheUser() async throws {
     let handler = Handler()
-    let stale = try await store.requestDelivery("old prompt", to: pi, on: "mac-a")
+    let stale = try await store.requestStop(of: pi, on: "mac-a")
     try RawDB(fixture.url).exec("UPDATE deliveryRequests SET createdAt = createdAt - 86400000")
 
     let executor = executor(handler)

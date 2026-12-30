@@ -46,6 +46,9 @@ public enum DeliveryMode: String, Sendable, CaseIterable {
   /// 对会话说的话：一定开一轮，人说的让那件事回到进行中（`reopenTasks(spokenBy:)`）。
   public static let toSession: Set<DeliveryMode> = [.send, .answer, .retry]
 
+  /// 他说的话：晚到也照送，不按钟点作废；晚到时后面已有新的话才不送（`CueStore.overdueDelivery`）。别的是指令，过了时候再执行会办错事（停错一轮）。
+  static let spoken: Set<DeliveryMode> = [.send, .answer, .start]
+
   /// 在路上时会话算在用的：说的话与斜杠命令。命令不一定开一轮，开了才算说话（`CueStore.commandOpened`）；改设置都不算。
   public static let occupying: Set<DeliveryMode> = toSession.union([.command])
 
@@ -155,13 +158,24 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
 
   public static let phaseLimit: TimeInterval = 600
 
-  public var dispatchDeadline: Date? { serverAt.map { $0.addingTimeInterval(Self.phaseLimit) } }
-
-  static func dispatchDeadlineSQL(_ alias: String) -> String {
-    "(\(alias).serverAt + \(Int(phaseLimit * 1000)))"
+  /// 还没派发的这一阶段到什么时候算晚：没人接手的从服务器收下起算，Mac 接手准备的从接手起算。
+  var lateAt: Date? {
+    let sinceServer = serverAt?.addingTimeInterval(Self.phaseLimit)
+    return status == .known(.preparing) ? deadlineAt ?? sinceServer : sinceServer
   }
 
+  static func lateAtSQL(_ alias: String) -> String {
+    let sinceServer = "\(alias).serverAt + \(Int(phaseLimit * 1000))"
+    return "(CASE \(alias).status WHEN '\(DeliveryStatus.preparing.rawValue)' THEN COALESCE(\(alias).deadlineAt, \(sinceServer)) ELSE \(sinceServer) END)"
+  }
+
+  var awaitsMac: Bool { status == .known(.pending) && mode.known.map(DeliveryMode.spoken.contains) == true }
+
+  /// 到点就不派发的时刻；还在等 Mac 来取的话没有。
+  public var dispatchDeadline: Date? { awaitsMac ? nil : lateAt }
+
   public var expiry: ShownText {
+    if awaitsMac { return ShownText("到得太晚，后面已有新的话，没有发送，可以重发") }
     guard status == .known(.preparing), let waiting = reason, waiting != DeliveryPreparation.ready else { return ShownText("超时没有发送，可以重发") }
     return ShownText("超时没有发送（\(waiting.embedded)），可以重发")
   }

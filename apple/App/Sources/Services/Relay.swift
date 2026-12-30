@@ -6,7 +6,7 @@ import Observation
 import os
 
 /// 门铃：经自建中转（`relay/server.ts`）与同一个人的其它设备保持一条长连接。本机的一批改动被 iCloud 收下就按一下，
-/// 别的设备听到就去 iCloud 拉一次；门铃不带内容，数据只有 iCloud 一份。通着（`isLive`）时 Mac 不按节奏拉、手机按节奏的拉取降为兜底，连不上或断了换回快档（`SyncPoller.Cadence`）。
+/// 别的设备听到就去 iCloud 拉一次；门铃不带内容，数据只有 iCloud 一份。通着（`isLive`）时两端按节奏的拉取都降为兜底，连不上或断了换回快档（`SyncPoller.Cadence`）。
 ///
 /// 按了不等于对方听得到：换网、挂起之后旧连接的 TCP 还挂着，写进去不报错、也到不了。所以按完接着 ping，中转回了才算按到（`answered`）；
 /// 没回就断开这条连接，重连入房再按。路径变了（换网、网络回来）也当场 ping 一次，不等下一次心跳。
@@ -56,7 +56,7 @@ final class Relay {
     private var owesRing: Bool { answered < asked }
     @ObservationIgnored private var wanted = false
     private var downSince: ContinuousClock.Instant?
-    /// 连接失败了（第一次就失败也算），还在按退避重连：Mac 据此闲着也按节奏拉（`SyncPoller.Cadence.mac`），手机远看据此说连不上中转（`LiveRemote.unreached`）
+    /// 连接失败了（第一次就失败也算），还在按退避重连：手机远看据此说连不上中转（`LiveRemote.unreached`）
     var isDown: Bool { downSince != nil }
 
     nonisolated static let pingInterval = Duration.seconds(10)

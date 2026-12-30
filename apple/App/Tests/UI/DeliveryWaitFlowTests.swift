@@ -60,7 +60,7 @@ extension UpgradePreparationTests {
         try await eventually("另一处已接手") { blocker.messages.count == 1 }
 
         let later = try await workspace.said(ComposerDraft(text: "阻塞后才写下的一句"), to: target, mode: .send)
-        _ = try await eventually(store, { try $0.deliveryRequest(later.id) }) { $0?.dispatchDeadline != nil }
+        _ = try await eventually(store, { try $0.deliveryRequest(later.id) }) { $0?.serverAt != nil }
 
 
         old.close(bye: "reload")
@@ -71,10 +71,8 @@ extension UpgradePreparationTests {
         let failed = try await eventually(store, { try $0.deliveryRequest(request.id) }) { $0?.status == .known(.failed) }
         let shown = Said.request(try #require(failed)).trip(at: app.services.speech)
         #expect(shown == .failed(.reported("超时没有发送，可以重发")))
-        let laterFailure = try await store.outcome(of: later)
-        #expect(laterFailure.status == .known(.failed))
-        #expect(Said.request(laterFailure).trip(at: app.services.speech) == .failed(.reported("超时没有发送，可以重发")))
-        #expect(ready.messages.isEmpty)
+        #expect(try await store.outcome(of: later).status == .known(.succeeded))
+        #expect(ready.messages.map(\.text) == ["阻塞后才写下的一句"], "排在后面的话晚了也照送")
         await app.services.executor.beginStop()()
     }
 }

@@ -187,12 +187,8 @@ struct ReceiptTests {
         try await eventually("回执回来") { try await trip(of: first, services) == .delivered }
         try await eventually("会话行回到已发出，不再数没送到") { row(services)?.label == "已发出" && services.sessionFeed.undelivered["atlas"] == nil }
 
-        let expires = try #require(try await store.deliveryRequest(second.id)?.dispatchDeadline).addingTimeInterval(Speech.receiptLimit)
-        try await advance(to: expires.addingTimeInterval(-1))
-        #expect(try await trip(of: second, services) == .sent)
-        try await advance(to: expires)
-        try await eventually("到期按未确认") { try await trip(of: second, services).unconfirmedReason != nil }
-        #expect(row(services)?.isRunning == false)
+        try await advance(to: clock.now.addingTimeInterval(DeliveryRequest.phaseLimit * 2))
+        #expect(try await trip(of: second, services) == .sent, "Mac 没说之前不替它判")
         #expect(Speech.undelivered(try await store.deliveryRequests(), at: services.speech) == 0)
         try await cloud.macAnswers(second.id)
         await services.syncing.syncNow()

@@ -25,6 +25,7 @@ public enum Speech {
 
   public static func activity(_ request: DeliveryRequest, at moment: Moment) -> Activity? {
     guard request.status != .known(.preparing) else { return nil }
+    if let due = lapse(request, at: moment), moment.now >= due { return .unconfirmed }
     switch trip(request, at: moment) {
     case .preparing, .failed: return nil
     case .sending, .sent: return .pending
@@ -109,19 +110,24 @@ public enum Speech {
     request.status.known.map(DeliveryStatus.waiting.contains) == true
   }
 
-  static func expiry(of request: DeliveryRequest) -> Date? {
-    guard awaitsDispatch(request) else { return nil }
-    return request.dispatchDeadline?.addingTimeInterval(receiptLimit)
-  }
-
   public static func deadline(said: Date, delivered: Date?, reachedServer: Bool, host: String?, at moment: Moment) -> Date? {
     guard delivered == nil else { return nil }
     return due(said: said, reachedServer: reachedServer, host: host, at: moment)
   }
 
+  /// 到点没有结论就说没确认的时刻。对会话说的话等 Mac 来取时没有：送没送成只听 Mac 的；开新会话的有，到点放开输入框，让他确认后另开。
   public static func deadline(_ request: DeliveryRequest) -> Date? {
+    request.awaitsMac && request.mode != .known(.start) ? nil : lapse(request)
+  }
+
+  /// 过了这一刻还没结论，不再算在跑（岛、进行中的件数）。
+  public static func lapse(_ request: DeliveryRequest) -> Date? {
     guard request.isOpen else { return nil }
-    return awaitsDispatch(request) ? expiry(of: request) : request.deadlineAt
+    return awaitsDispatch(request) ? request.lateAt?.addingTimeInterval(receiptLimit) : request.deadlineAt
+  }
+
+  public static func lapse(_ request: DeliveryRequest, at moment: Moment) -> Date? {
+    lapse(request).map { patient($0, host: request.hostID, at: moment) }
   }
 
   public static func deadline(_ request: DeliveryRequest, at moment: Moment) -> Date? {

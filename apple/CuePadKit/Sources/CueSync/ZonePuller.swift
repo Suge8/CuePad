@@ -11,7 +11,7 @@ actor ZonePuller {
   private let generation: SyncGeneration
   private var running: (id: UUID, task: Task<SyncPullResult, any Error>)?
   private var queued: (id: UUID, task: Task<SyncPullResult, any Error>)?
-  /// 欠着一次拉取：每次开始就记上，拉成了才勾掉。门铃通着的 Mac、没开着会话页的手机都不按节奏拉，所以没拉成的每种情形都有谁再叫（`due`）：
+  /// 欠着一次拉取：每次开始就记上，拉成了才勾掉。没开着会话页的手机不按节奏拉，Mac 隔 30 秒才拉一次，所以没拉成的每种情形都有谁再叫（`due`）：
   /// - 请求失败（不管哪种毛病），或从没同步过的本机碰到区还没建：自己按退避排（`retryLater`）。
   /// - 被等待按住（`RetryHeld`）：自己排在放行的那一刻（`SyncCoordinator.serverOpens`）。
   /// - 账号闸门关着、拉到一半关上（`canSync`、`SyncPaused`）：不排，认好账号时的 `retryDue` 叫。

@@ -8718,6 +8718,22 @@
         }
       }
     },
+    "到得太晚，后面已有新的话，没有发送，可以重发" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not sent: it arrived late and you’ve said more since. You can resend."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到得太晚，后面已有新的话，没有发送，可以重发"
+          }
+        }
+      }
+    },
     "到期仍未派发（%@），没有发出，可以重发" : {
       "extractionState" : "manual",
       "localizations" : {

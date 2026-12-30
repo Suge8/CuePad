@@ -34,7 +34,7 @@ extension CueStore {
     guard let status = request.status.known else { return nil }
     let kept = Self.keptRetention, short = DeliveryExecutor.retention.seconds
     switch status {
-    case .pending, .preparing: return request.dispatchDeadline?.addingTimeInterval(kept)
+    case .pending, .preparing: return request.lateAt?.addingTimeInterval(kept)
     case .executing, .confirming: return request.deadlineAt?.addingTimeInterval(kept)
     case .succeeded, .failed, .unconfirmed: break
     }

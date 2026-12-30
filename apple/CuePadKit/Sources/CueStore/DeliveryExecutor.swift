@@ -150,7 +150,7 @@ public actor DeliveryExecutor {
     guard let candidates = await reporting({ try await store.actionableDeliveries(for: hostID) }) else { return nil }
     for request in candidates {
       if waiting.has(request.id) || fetching.has(request.id) { continue }
-      if isExpired(request) {
+      if await isOverdue(request) {
         await finish(request, .failed(request.expiry))
         continue
       }
@@ -184,7 +184,7 @@ public actor DeliveryExecutor {
         Self.log.info("领取投送请求 \(request.id.uuidString.prefix(8), privacy: .public) \(request.mode.rawValue, privacy: .public)，创建后 \(age, format: .fixed(precision: 1)) 秒")
         return Dispatch(request: claimed, access: access)
       }
-      if isExpired(request) { await finish(request, .failed(request.expiry)) }
+      if await isOverdue(request) { await finish(request, .failed(request.expiry)) }
     }
     return nil
   }
@@ -195,7 +195,9 @@ public actor DeliveryExecutor {
     }
   }
 
-  func isExpired(_ request: DeliveryRequest) -> Bool { request.dispatchDeadline.map { timing.now() >= $0 } ?? false }
+  private func isOverdue(_ request: DeliveryRequest) async -> Bool {
+    await reporting { try await store.isDeliveryOverdue(request.id) } ?? false
+  }
 
   private struct Dispatch {
     let request: DeliveryRequest

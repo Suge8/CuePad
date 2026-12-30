@@ -113,7 +113,7 @@ extension CueStore {
     let requests = try select(DeliveryRequest.self, orderBy: "createdAt DESC, rowid DESC")
     let now = timing.now()
     for request in requests {
-      if let due = Speech.deadline(request), due > now { expire(at: due) }
+      if let due = Speech.lapse(request), due > now { expire(at: due) }
     }
     return requests
   }
