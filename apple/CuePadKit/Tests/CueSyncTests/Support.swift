@@ -25,6 +25,10 @@ actor FakeZone: ZoneChangeSource {
     fetches.append(ids)
     return ids.compactMap { server[$0] }
   }
+
+  func records(of type: String, after cursor: Data?) async throws -> RecordPage {
+    RecordPage(records: server.values.filter { $0.recordType == type }, next: nil)
+  }
 }
 
 actor FakeUploader: RecordUploader {
@@ -61,9 +65,9 @@ actor FakeUploader: RecordUploader {
 let testZone = CKRecordZone.ID(zoneName: "CuePadTest", ownerName: CKCurrentUserDefaultName)
 
 extension ZonePuller {
-  /// 一次拉取只把全区扫描往前走一页：接着拉到扫完，同 `CloudSync` 听着 `scanOwed` 接着叫。
-  func pullThroughScan(_ coordinator: SyncCoordinator) async throws {
-    repeat { try await pull() } while try await coordinator.scanInProgress() != nil
+  /// 一次拉取只往前走一页（全区扫描或补列）：接着拉到不欠，同 `CloudSync` 听着 `pageOwed` 接着叫。
+  func pullThrough(_ coordinator: SyncCoordinator) async throws {
+    repeat { try await pull() } while try await coordinator.owesPage()
   }
 }
 
@@ -181,6 +185,11 @@ extension CueStore {
 
 extension SyncCoordinator {
   func record(for id: CKRecord.ID) async throws -> CKRecord? { try await record(for: id, unpulled: unpulledColumns()) }
+
+  func owesPage() async throws -> Bool {
+    if try await scanInProgress() != nil { return true }
+    return try await fillInProgress() != nil
+  }
 
   func sent(_ sent: SentRecords) async -> SendOutcome {
     await self.sent(sent, for: OutgoingBatch(saves: sent.saved + sent.failedSaves.map(\.record), deletes: sent.deleted + sent.failedDeletes.map(\.id), zoneEpoch: zoneEpoch))

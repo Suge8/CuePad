@@ -135,6 +135,15 @@ actor SimulatedCloud: SyncCloud {
     return ids.compactMap { zone[$0]?.record.withoutFile }
   }
 
+  /// 游标是上一页最后一个记录名。
+  func records(of type: String, after cursor: Data?) throws -> RecordPage {
+    guard zoneExists else { throw CKError(.zoneNotFound) }
+    let after = cursor.map { String(decoding: $0, as: UTF8.self) } ?? ""
+    let found = zone.values.map(\.record).filter { $0.recordType == type && $0.recordID.recordName > after }.sorted { $0.recordID.recordName < $1.recordID.recordName }
+    let page = found.prefix(pageSize)
+    return RecordPage(records: page.map(\.withoutFile), next: found.count > page.count ? page.last.map { Data($0.recordID.recordName.utf8) } : nil)
+  }
+
   func uploadFile(_ record: CKRecord, progress: @Sendable (Double) -> Void) -> SentRecords {
     progress(1)
     return upload(saving: [record], deleting: [])
@@ -307,6 +316,7 @@ extension SimulatedCloudWrapper {
   func relaySecret() async throws -> Data { await inner.relaySecret() }
   func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch { try await inner.changes(since: token, keys: keys) }
   func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] { try await inner.records(ids) }
+  func records(of type: String, after cursor: Data?) async throws -> RecordPage { try await inner.records(of: type, after: cursor) }
   func upload(saving: [CKRecord], deleting: [CKRecord.ID]) async throws -> SentRecords { await inner.upload(saving: saving, deleting: deleting) }
   func uploadFile(_ record: CKRecord, progress: @escaping @Sendable (Double) -> Void) async throws -> SentRecords {
     await inner.uploadFile(record, progress: progress)
@@ -345,6 +355,7 @@ struct UnreachableCloud: SyncCloud {
   func relaySecret() throws -> Data { throw Self.failure }
   func changes(since token: Data?, keys: [String]) throws -> ZoneChangeBatch { throw Self.failure }
   func records(_ ids: [CKRecord.ID]) throws -> [CKRecord] { throw Self.failure }
+  func records(of type: String, after cursor: Data?) throws -> RecordPage { throw Self.failure }
   func upload(saving: [CKRecord], deleting: [CKRecord.ID]) throws -> SentRecords {
     let ids = saving.map(\.recordID) + deleting
     throw CKError(.partialFailure, userInfo: [CKPartialErrorsByItemIDKey: Dictionary(uniqueKeysWithValues: ids.map { ($0, Self.offline) })])

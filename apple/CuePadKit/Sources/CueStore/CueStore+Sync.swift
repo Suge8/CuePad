@@ -227,15 +227,14 @@ extension CueStore {
     try db.first("SELECT 1 FROM syncRecords WHERE pushedModifiedAt IS NOT NULL") { _ in true } ?? false
   }
 
-  /// 同步区从头扫一遍（CueSync 的 `ZonePuller.scan`）时，本机记着"云端有"的记录里哪些还没扫到，记在 `syncRecords.unseen`：
+  /// 同步区从头扫一遍（CueSync 的 `ZonePuller.scanPage`）时，本机记着"云端有"的记录里哪些还没扫到，记在 `syncRecords.unseen`：
   /// 扫描要跨多次启动才走得完，扫到过哪些得落盘。扫到一条（`markSeen`）、云端确认过一条（`setMetadata`：拉到的、自己发上去的）就清掉它的；
   /// 扫完还标着的是云端已经没有的（`unseenRecords`）。
-  /// 开始一遍：`marking` 时把记着"云端有"的都标上，否则只清掉上一遍留下的。交回记着"云端有"的条数。
-  package func beginZoneScan(marking: Bool) throws -> Int {
+  /// 开始一遍：把记着"云端有"的都标上，交回条数。
+  package func beginZoneScan() throws -> Int {
     try write {
-      try db.run("UPDATE syncRecords SET unseen = NULL WHERE unseen IS NOT NULL")
-      if marking { try db.run("UPDATE syncRecords SET unseen = 1 WHERE pushedModifiedAt IS NOT NULL") }
-      return try db.first("SELECT count(*) FROM syncRecords WHERE pushedModifiedAt IS NOT NULL") { Int($0.int(0)) } ?? 0
+      try db.run("UPDATE syncRecords SET unseen = iif(pushedModifiedAt IS NULL, NULL, 1)")
+      return try db.first("SELECT count(*) FROM syncRecords WHERE unseen = 1") { Int($0.int(0)) } ?? 0
     }
   }
 
@@ -248,6 +247,13 @@ extension CueStore {
   package func unseenRecords() throws -> [SyncKey] {
     try db.query("SELECT recordName, recordType FROM syncRecords WHERE unseen = 1 ORDER BY recordName") { ($0.text(0), $0.text(1)) }
       .compactMap { name, type in Table(rawValue: type).map { SyncKey(table: $0, id: name) } }
+  }
+
+  /// 本机记着的这张表的记录名，按名字排在 `after` 之后的头 `limit` 个。
+  package func recordNames(of table: Table, after: String?, limit: Int) throws -> [String] {
+    try db.query(
+      "SELECT recordName FROM syncRecords WHERE recordType = ? AND recordName > ? ORDER BY recordName LIMIT ?", [table.rawValue, after ?? "", limit]
+    ) { $0.text(0) }
   }
 
   package func reserveForUpload(_ versions: [SyncRow]) throws -> Set<String> {

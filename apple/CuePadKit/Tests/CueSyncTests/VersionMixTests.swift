@@ -51,7 +51,7 @@ import Testing
     #expect(seen.body == "又改了一次，还没发出去就拉了" && seen.archivedAt == archived)
   }
 
-  /// 旧版离线时改了一张、删了一张，都没发出去；升级后第一件事是拉取（要补列，全区从头扫一遍）。
+  /// 旧版离线时改了一张、删了一张，都没发出去；升级后第一件事是拉取（要补列）。
   @Test(arguments: [true, false]) func offlineEditsAndDeletesFromTheOldBuildSurviveTheCatchUpAfterUpdating(oldBuildRecordedItsFields: Bool) async throws {
     let edited = try await mac.store.createCard(body: "手机离线时改")
     let deleted = try await mac.store.createCard(body: "手机离线时删")
@@ -83,67 +83,93 @@ import Testing
     #expect(try await phone.store.card(deleted.id) == nil)
   }
 
-  /// 更早的版本（没记过拉取时认得的字段）升级后，全区要从头扫一遍。手机上每次只开几秒、只够扫一页就被切走：
-  /// 一次次接着往下扫，不从头来，几成也接着上次的数；每次打开先拉到 Mac 刚写的，不排在扫描后面。
-  @Test func aScanAfterUpdatingAdvancesEvenWhenEachOpeningLastsOnlyOnePage() async throws {
-    try await aPhoneThatJustUpdated()
+  /// 手机上每次只开几秒、只够取一页就被切走：升级后补列一次次接着往下补，不从头来；每次打开先拉到 Mac 刚写的，不排在补列后面。
+  @Test func fillingInAfterAnUpdateAdvancesEvenWhenEachOpeningLastsOnlyOnePage() async throws {
+    try await macWritesWhatTheOldBuildMisses()
+    try await pull(phone, as: OldBuild(cloud: cloud))
+    try await updatePhone()
 
-    var scanned: [Data?] = []
-    var shown: [Double] = []
+    var asked: [String] = []
     var openings = 0
-    while openings < 6 {
+    while openings < 8 {
       openings += 1
       let latest = try await mac.store.createCard(body: "第 \(openings) 次打开前 Mac 新写的")
       try await push(mac)
-      let known = try await phone.store.syncState(ZonePuller.tokenKey)
-      let reopened = SyncCoordinator(store: phone.store, zoneID: testZone)
-      let opening = Opening(cloud: cloud, pages: 2) { await reopened.state.catchUpProgress }
-      let finished = await Result { try await ZonePuller(source: opening, coordinator: reopened).pullThroughScan(reopened) }
+      let opening = Opening(cloud: cloud, limit: 2)
+      let finished = await Result { try await self.pull(self.phone, as: opening) }
       #expect(try await phone.store.card(latest.id) != nil)
-      scanned += await opening.requests.map(\.token).filter { $0 != known }
-      shown += await opening.requests.compactMap(\.shown)
+      asked += await opening.asked.filter { $0 != Opening.changes }
       if case .success = finished { break }
     }
 
-    #expect(openings == 3)
-    #expect(scanned.count == 3 && scanned.first == .some(nil) && Set(scanned).count == scanned.count)
-    #expect(shown.count == 2 && shown == shown.sorted() && shown[0] > 0.3 && shown[1] < 1)
-    #expect(try await phone.store.modifiedAts(in: .cards) == mac.store.modifiedAts(in: .cards))
-    #expect(try await phone.reconcileDelta().saves.isEmpty)
+    // 卡按名字两页（一页 400 条），新表按类型两页（云一页给 100 条）
+    #expect(openings == 4 && asked.count == 4 && Set(asked).count == 4)
+    try await phoneHasEverything()
 
-    let after = Opening(cloud: cloud, pages: .max) { nil }
-    try await ZonePuller(source: after, coordinator: SyncCoordinator(store: phone.store, zoneID: testZone)).pull()
-    #expect(await after.requests.count == 1)
+    let after = Opening(cloud: cloud, limit: .max)
+    try await pull(phone, as: after)
+    #expect(await after.asked == [Opening.changes])
   }
 
-  /// 停在 App 里不退出，升级后的扫描还要好多页才走完：每次拉取只扫一页就交回，其间 Mac 写的（回执、新消息）下一次拉取就到，
-  /// 不排到扫完；补列不算在追积压，对话照常跟着最新。
-  @Test func whatTheMacWritesDuringAScanAfterUpdatingArrivesWithoutWaitingForTheScan() async throws {
-    try await aPhoneThatJustUpdated()
-    let app = Opening(cloud: cloud, pages: .max) { nil }
+  /// 停在 App 里不退出，升级后还要好几页才补完：每次拉取只补一页就交回，其间 Mac 写的（回执、新消息）下一次拉取就到，
+  /// 不排到补完；补列不算在追积压，对话照常跟着最新。
+  @Test func whatTheMacWritesWhileThePhoneFillsInAfterAnUpdateArrivesWithoutWaiting() async throws {
+    try await macWritesWhatTheOldBuildMisses()
+    try await pull(phone, as: OldBuild(cloud: cloud))
+    try await updatePhone()
+    let app = Opening(cloud: cloud, limit: .max)
     let puller = ZonePuller(source: app, coordinator: phone.coordinator)
 
     #expect(try await puller.pull().caughtUp)
-    #expect(await app.requests.count == 2)
+    #expect(await app.asked.count == 2)
     #expect(await phone.coordinator.state.catchingUp == false)
 
-    let receipt = try await mac.store.createCard(body: "扫描途中 Mac 写的")
+    let receipt = try await mac.store.createCard(body: "补列途中 Mac 写的")
     try await push(mac)
     try await puller.pull()
     #expect(try await phone.store.card(receipt.id) != nil)
-    #expect(try await phone.coordinator.scanInProgress() != nil)
+    #expect(try await phone.coordinator.owesPage())
 
-    try await puller.pullThroughScan(phone.coordinator)
-    #expect(try await phone.store.modifiedAts(in: .cards) == mac.store.modifiedAts(in: .cards))
+    try await puller.pullThrough(phone.coordinator)
+    try await phoneHasEverything()
   }
 
-  /// 两台同步好 250 张卡，手机从没记过拉取字段的旧版升上来；云一页给 100 条。
-  private func aPhoneThatJustUpdated() async throws {
-    for index in 0..<250 { _ = try await mac.store.createCard(body: "第 \(index) 张") }
-    try await push(mac)
-    try await pull(phone)
-    try await phone.store.setSyncState(SyncCoordinator.pulledFieldsKey, nil)
+  /// 新手机第一次同步走到一半就升级：接着往下走，不从头来；升级前已经落的那几页缺的列与表，走完随后补上。
+  @Test func updatingHalfwayThroughTheFirstSyncContinuesAndFillsInTheEarlierPages() async throws {
+    try await macWritesWhatTheOldBuildMisses()
     await cloud.inject(pageSize: 100) { _ in nil }
+    let old = ZonePuller(source: OldBuild(cloud: cloud), coordinator: phone.coordinator)
+    for _ in 0..<4 { #expect(try await old.pull() == .catchingUp) }
+    try await updatePhone()
+
+    let app = Opening(cloud: cloud, limit: .max)
+    try await pull(phone, as: app)
+
+    // 卡 450 条、记忆 150 条、默认项目与门槛：每页 100，走过 4 页，还剩 3 页
+    #expect(await app.asked.prefix { $0 == Opening.changes }.count == 3)
+    try await phoneHasEverything()
+  }
+
+  /// Mac 归档了 450 张卡（旧版不认得归档时刻）、记下 150 条记忆（旧版没有这张表）。
+  private func macWritesWhatTheOldBuildMisses() async throws {
+    for index in 0..<450 { try await mac.store.archive(try await mac.store.createCard(body: "第 \(index) 张").id) }
+    for index in 0..<150 { _ = try await mac.store.noteCueLine("第 \(index) 条", source: .you) }
+    try await push(mac)
+  }
+
+  /// 迁移只给本机加空列，令牌、已拉到的记录、走到一半的同步原样留着。
+  private func updatePhone() async throws {
+    let known = SyncCoordinator.syncedFields.filter { !$0.hasPrefix("\(Self.newTable.rawValue).") && $0 != "cards.\(Self.newColumn)" }
+    try await phone.store.setSyncState(SyncCoordinator.pulledFieldsKey, SyncCoordinator.encode(known))
+    await cloud.inject(pageSize: 100) { _ in nil }
+  }
+
+  private func phoneHasEverything() async throws {
+    #expect(try await phone.store.modifiedAts(in: .cards) == mac.store.modifiedAts(in: .cards))
+    #expect(try await phone.store.modifiedAts(in: Self.newTable) == mac.store.modifiedAts(in: Self.newTable))
+    let archived = "SELECT id, \(Self.newColumn) FROM cards ORDER BY id"
+    #expect(try RawDB(phone.fixture.url).rows(archived) == RawDB(mac.fixture.url).rows(archived))
+    #expect(try await phone.reconcileDelta().saves.isEmpty)
   }
 
   private func push(_ rig: Rig) async throws {
@@ -155,7 +181,7 @@ import Testing
   }
 
   private func pull(_ rig: Rig, as source: (any ZoneChangeSource)? = nil) async throws {
-    try await ZonePuller(source: source ?? cloud, coordinator: rig.coordinator).pull()
+    try await ZonePuller(source: source ?? cloud, coordinator: rig.coordinator).pullThrough(rig.coordinator)
   }
 }
 
@@ -174,6 +200,11 @@ private struct OldBuild: ZoneChangeSource {
     try await cloud.records(ids).filter { $0.recordType != VersionMixTests.newTable.rawValue }.map(Self.old)
   }
 
+  func records(of type: String, after cursor: Data?) async throws -> RecordPage {
+    let page = try await cloud.records(of: type, after: cursor)
+    return RecordPage(records: page.records.map(Self.old), next: page.next)
+  }
+
   private static func old(_ record: CKRecord) -> CKRecord {
     let copy = record.copy() as! CKRecord
     copy[VersionMixTests.newColumn] = nil
@@ -181,25 +212,36 @@ private struct OldBuild: ZoneChangeSource {
   }
 }
 
-/// 手机打开一次：取满 `pages` 页变更就被切走（下一个请求断掉）。记下每个请求从哪个令牌起、发出时界面上写着几成。
+/// 手机打开一次：发满 `limit` 个请求就被切走（下一个断掉）。记下每个请求要的是什么。
 private actor Opening: ZoneChangeSource {
   struct Left: Error {}
+  static let changes = "新变更"
   let cloud: SimulatedCloud
-  let pages: Int
-  let shown: @Sendable () async -> Double?
-  private(set) var requests: [(token: Data?, shown: Double?)] = []
+  let limit: Int
+  private(set) var asked: [String] = []
 
-  init(cloud: SimulatedCloud, pages: Int, shown: @escaping @Sendable () async -> Double?) {
+  init(cloud: SimulatedCloud, limit: Int) {
     self.cloud = cloud
-    self.pages = pages
-    self.shown = shown
+    self.limit = limit
+  }
+
+  private func ask(_ what: String) throws {
+    if asked.count == limit { throw Left() }
+    asked.append(what)
   }
 
   func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch {
-    if requests.count == pages { throw Left() }
-    requests.append((token, await shown()))
+    try ask(Self.changes)
     return try await cloud.changes(since: token, keys: keys)
   }
 
-  func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] { try await cloud.records(ids) }
+  func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] {
+    try ask("按名字从 \(ids.first?.recordName ?? "") 起")
+    return try await cloud.records(ids)
+  }
+
+  func records(of type: String, after cursor: Data?) async throws -> RecordPage {
+    try ask("\(type) 从 \(cursor.map { String(decoding: $0, as: UTF8.self) } ?? "头") 起")
+    return try await cloud.records(of: type, after: cursor)
+  }
 }

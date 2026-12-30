@@ -54,6 +54,7 @@ import Testing
     let cut = FakeZone([page("v1", [home], more: true), .failure(CKError(.networkFailure))])
     let puller = ZonePuller(source: cut, coordinator: rig.coordinator)
     try await puller.pull()
+    #expect(await rig.coordinator.state.catchUpProgress == 1.0 / 3)
     await #expect(throws: CKError.self) { try await puller.pull() }
     #expect(Set(try await store.cards(in: Project.defaultID).map(\.id)) == [kept.id, goneElsewhere.id, unpushed.id])
 
@@ -85,7 +86,7 @@ import Testing
     let deleted = ZoneChangeBatch(modifications: [], deletions: [(onServer.recordID, "cards")], token: Data("t1".utf8), moreComing: false)
     let zone = FakeZone([page("v1", [onServer], more: true), .success(deleted)])
 
-    try await ZonePuller(source: zone, coordinator: rig.coordinator).pullThroughScan(rig.coordinator)
+    try await ZonePuller(source: zone, coordinator: rig.coordinator).pullThrough(rig.coordinator)
 
     #expect(try await store.cards(in: Project.defaultID).isEmpty)
   }
@@ -155,6 +156,7 @@ import Testing
       return page
     }
     func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] { [] }
+    func records(of type: String, after cursor: Data?) async throws -> RecordPage { RecordPage(records: [], next: nil) }
   }
 
   actor CountingZone: ZoneChangeSource {
@@ -171,5 +173,6 @@ import Testing
       return ZoneChangeBatch(modifications: [], deletions: [], token: Data(String((Int(current) ?? 0) + 1).utf8), moreComing: false)
     }
     func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] { [] }
+    func records(of type: String, after cursor: Data?) async throws -> RecordPage { RecordPage(records: [], next: nil) }
   }
 }
