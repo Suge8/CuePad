@@ -17,6 +17,7 @@ struct SessionMenuItems: View {
             if let tier { Section { CueTierMenu(sessionID: session.sessionID, tier: tier) } }
             Section {
                 RowActionButtons(actions: [SessionActions.rename(session, task: pin, in: workspace)], place: .menu)
+                if let pin { Button(LocalizedStringResource("打开任务", table: "Menu"), icon: .task) { workspace.openTask(pin.id) } }
                 if let link = task {
                     if session.calledBy == nil, !link.bindable.isEmpty { SessionTaskBindItems(session: session, tasks: link.bindable) }
                     if !link.former.isEmpty { FormerSessions(sessions: link.former) }
@@ -29,8 +30,8 @@ struct SessionMenuItems: View {
             #if os(macOS)
             Section { SessionPlaceItems(session: session) }
             #endif
-            if let complete = SessionActions.complete(session, task: pin, in: workspace) {
-                Section { RowActionButtons(actions: [complete], place: .menu) }
+            Section {
+                RowActionButtons(actions: [SessionActions.later(pin, in: workspace), SessionActions.complete(session, task: pin, in: workspace)].compactMap(\.self), place: .menu)
             }
         }
         .menuIcons()

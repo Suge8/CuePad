@@ -41,10 +41,16 @@ extension CueStore {
     }
   }
 
-  public func returnToTodo(_ id: UUID, to slot: CardSlot?, after previous: UUID?) throws {
+  /// 收回待办：它的会话留着，不再等他。撤销时把各步原来的开工时刻写回去，会话停在哪一问还是哪一问。
+  @discardableResult
+  public func returnToTodo(_ id: UUID, to slot: CardSlot? = nil, after previous: UUID? = nil) throws -> CardChange {
     try write {
+      let started = try db.query(
+        "SELECT id, startedAt FROM cards WHERE startedAt IS NOT NULL AND completedAt IS NULL AND id IN (\(Self.subtree(from: "SELECT ?")))", [id]
+      ) { ($0.uuid(0), $0.date(1)) }
       try applyStatus(id, .todo)
       if let slot { try relocate(id, to: slot, after: previous) }
+      return .shelve(id: id, started: Dictionary(uniqueKeysWithValues: started))
     }
   }
 

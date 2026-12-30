@@ -123,11 +123,14 @@ struct Palette {
         let fill: Color
         let ink: Color
         let soft: Color
+        /// 压在实色上的钮
+        let wash: Color
 
         fileprivate init(fill: Color, ink: Color) {
             self.fill = fill
             self.ink = ink
             soft = ink.opacity(0.82)
+            wash = ink.opacity(0.14)
         }
     }
 

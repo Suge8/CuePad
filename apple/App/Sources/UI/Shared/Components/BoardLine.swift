@@ -11,6 +11,10 @@ struct BoardLine: View {
     let project: Project?
     let pulse: BoardPulse
     let said: String?
+    /// 他先放着的（`LaterStack`）：图标与那一句都不着色，退到在跑的后面
+    var later = false
+    /// 看板的窄列里一行放不下两样
+    var narrow = false
     @Environment(\.palette) private var palette
     @Environment(\.rowSurface) private var surface
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -21,7 +25,7 @@ struct BoardLine: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-            if let shown = pulse.shown { AgentGrain(agent: pulse.agent, shown: shown, side: Self.mark) }
+            if let shown = pulse.shown { AgentGrain(agent: pulse.agent, shown: shown, side: Self.mark, calm: later) }
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                     name.lineLimit(stacks ? 2 : 1).layoutPriority(1)
@@ -36,7 +40,7 @@ struct BoardLine: View {
                     }
                 }
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-                    BoardNow(pulse: pulse, said: said, lines: 1, leads: true)
+                    BoardNow(pulse: pulse, said: said, lines: 1, leads: true, calm: later)
                     if !stacks { tag.fixedSize() }
                 }
             }
@@ -48,7 +52,7 @@ struct BoardLine: View {
         .contentShape(.rect)
     }
 
-    private var stacks: Bool { typeSize.isAccessibilitySize }
+    private var stacks: Bool { narrow || typeSize.isAccessibilitySize }
 
     private var vitals: some View { BoardVitals(pulse: pulse, project: stacks ? project : nil).font(Typography.doingName) }
 
@@ -59,7 +63,7 @@ struct BoardLine: View {
     private var name: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
             if pinned { BoardPin() }
-            Text(verbatim: title.textGlyphs).font(Typography.doingName).foregroundStyle(palette.ink2)
+            Text(verbatim: title.textGlyphs).font(Typography.doingName).foregroundStyle(later ? palette.ink3 : palette.ink2)
         }
     }
 }

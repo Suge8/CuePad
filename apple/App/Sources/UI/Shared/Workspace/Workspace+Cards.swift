@@ -60,6 +60,11 @@ extension Workspace {
         try await confirmComplete(task, subtasks: subtasks, busy: busy, anchored: anchored, then: proceed ?? { try await $0.complete(task) })
     }
 
+    func returnToTodo(_ id: UUID) async throws {
+        let undo = try await services.store.returning(id)
+        say("已移回待办", tone: .plain(.task), next: .undo("移回待办", undo))
+    }
+
     func reopen(_ id: UUID) async throws {
         services.stage.press(id, .reopened)
         do { try await services.store.setStatus(id, .todo) } catch { services.stage.drop(id); throw error }
@@ -108,6 +113,11 @@ extension Workspace {
         guard let session else { return openTask(task) }
         openTask = nil
         openSession(session.id, sessionID: session.sessionID, in: column)
+    }
+
+    func openTask(_ id: UUID) {
+        let store = services.store
+        attempt { if let card = try await store.card(id) { self.openTask(card) } }
     }
 
     func openTask(_ card: Card) {
@@ -188,6 +198,14 @@ extension Workspace {
         leave(.card(id))
         leave(.folder(id))
         say("已归档", tone: .plain(.archive), next: .undo("归档") { try await store.undo(change) })
+    }
+
+    func trashProject(_ id: UUID) {
+        let store = services.store
+        attempt {
+            let schedules = try await store.trashProject(id)
+            self.say("已删除", tone: .plain(.trash), next: .undo("删除") { try await store.restoreProject(id, reviving: schedules) })
+        }
     }
 
     func trash(_ id: UUID) async throws { try await trash([id]) }

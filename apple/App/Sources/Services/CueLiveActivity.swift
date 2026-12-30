@@ -163,6 +163,14 @@ final class CueLiveActivity {
         if sync != nil { observe(activity) }
     }
 
+    /// 他放下了正写着的那一件：从系统此刻显示的那一份里去掉它，不读本地库，所以不会把 Mac 刚推来的盖成旧的。Mac 的下一份照常盖过来
+    static func skip(_ task: UUID) async {
+        for activity in running {
+            let shown = activity.content
+            await activity.update(ActivityContent(state: CueActivityState(now: shown.state.now.without(waiting: task)), staleDate: shown.staleDate))
+        }
+    }
+
     nonisolated static var running: [Activity<CueActivityAttributes>] {
         Activity<CueActivityAttributes>.activities
             .filter { [.active, .stale].contains($0.activityState) }

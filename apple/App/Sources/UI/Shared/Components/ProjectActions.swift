@@ -20,13 +20,10 @@ struct ProjectActions: View {
             Menu(LocalizedStringResource("文件夹", table: "Menu"), icon: .folder) { ProjectFolderItems(project: project) }
         } else {
             Button(LocalizedStringResource("新建灵感文件夹…", table: "Menu"), icon: .add) { workspace.newFolder(in: id) }
-            Button(LocalizedStringResource("查看进展", table: "Menu"), icon: .task) { workspace.showProgress(of: id) }
         }
         if !project.isDefault {
             Divider()
-            Button(LocalizedStringResource("移到回收站", table: "Menu"), icon: .trash, role: .destructive) {
-                workspace.perform { try await $0.trashProject(id) }
-            }
+            Button(LocalizedStringResource("删除", table: "Menu"), icon: .trash, role: .destructive) { workspace.trashProject(id) }
         }
     }
 }

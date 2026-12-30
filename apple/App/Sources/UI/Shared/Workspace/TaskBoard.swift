@@ -65,6 +65,8 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         var asks: [Ask]
         var item: Item
         var running: [SessionListItem] = []
+        /// 他先放着
+        var later = false
 
         var id: Flight { item.flight }
         var agent: SessionListItem { asks[0].agent }
@@ -95,7 +97,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         return try works.compactMap { work in
             guard let card = try store.card(work.id) else { return nil }
             let asks = work.asking.map { Held.Ask(agent: agent($0)) } + work.replies.map { Held.Ask(agent: agent($0)) }
-            return Held(asks: asks, item: try item(card), running: running[work.id].map { $0.map(agent) } ?? [])
+            return Held(asks: asks, item: try item(card), running: running[work.id].map { $0.map(agent) } ?? [], later: work.later)
         }
     }
 
@@ -130,10 +132,14 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         switch column {
         case .todo: todo.count
         case .advancing: advancing.count
-        case .waiting: held.count
+        case .waiting: held.count { !$0.later }
         case .done: doneDays.today
         }
     }
+
+    /// 此刻要他回的，与他先放着的
+    var ready: [Held] { held.filter { !$0.later } }
+    var later: [Held] { held.filter(\.later) }
 
     /// 等你的那几件里有回答此刻发不出去的（它的 Mac 没开）：写在"几件等你"旁边，一处说清是哪台、什么时候能发，各张卡上只留一个记号（`MacOffMark`）。
     func unreachable(at moment: Speech.Moment) -> Dotted? {

@@ -14,11 +14,11 @@ struct TrashScreen: View {
                     EmptyState(mascot: .trash, title: "回收站是空的").listRowBackground(Color.clear)
                 }
                 if !data.projects.isEmpty {
-                    Section("项目") { ForEach(data.projects) { row($0) } }
+                    Section("项目") { ForEach(data.projects) { TrashItemRow(item: $0) } }
                 }
                 ForEach(data.runs) { run in
                     Section {
-                        ForEach(run.items) { row($0) }
+                        ForEach(run.items) { TrashItemRow(item: $0) }
                     } header: {
                         ProjectRunHeader(project: data.project(of: run, in: workspace.catalog), count: run.items.count).textCase(nil)
                     }
@@ -35,11 +35,18 @@ struct TrashScreen: View {
             try TrashSummary.read(from: store)
         }
     }
+}
 
-    private func row(_ item: TrashItem) -> some View {
+private struct TrashItemRow: View {
+    let item: TrashItem
+    @State private var confirming = false
+    @Environment(Workspace.self) private var workspace
+    @Environment(\.palette) private var palette
+
+    var body: some View {
         let swipes = RowSwipes(
             leading: [RowAction("恢复", menu: LocalizedStringResource("恢复", table: "Menu"), icon: .restore, tone: .primary) { workspace.restore(item) }],
-            trailing: [RowAction("永久删除", menu: LocalizedStringResource("永久删除", table: "Menu"), icon: .trash, tone: .destructive) { workspace.purge(item) }])
+            trailing: [RowAction("永久删除", menu: LocalizedStringResource("永久删除…", table: "Menu"), icon: .trash, tone: .destructive) { confirming = true }])
         return HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
             Group {
                 if let card = item.card { CardKindMark(card: card) } else { ProjectGlyph(project: item.project) }
@@ -59,6 +66,9 @@ struct TrashScreen: View {
         .listRowBackground(palette.paper)
         .listSwipes(swipes)
         .contextMenu { RowActionButtons(actions: swipes.leading + swipes.trailing, place: .menu) }
+        .dialog("永久删除「\(item.title)」？", isPresented: $confirming, message: "此操作无法撤销。", buttons: [
+            DialogButton(title: "永久删除", role: .destructive) { workspace.purge(item) }
+        ])
     }
 }
 

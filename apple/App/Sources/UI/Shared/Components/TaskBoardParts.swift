@@ -60,7 +60,7 @@ struct BoardColumn: View {
     }
 
     private var header: some View {
-        BoardColumnHeader(column: column, board: board, marked: headLead == 0)
+        BoardColumnHeader(column: column, board: board)
             .padding(.leading, headLead).padding(.horizontal, BoardCardMetrics.inset)
     }
 
@@ -185,12 +185,13 @@ struct BoardColumn: View {
                 DottedLines(off).font(Typography.meta).foregroundStyle(palette.ink3).frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Spacing.tight).transition(.opacity)
             }
-            ForEach(board.held) { held in
+            ForEach(board.ready) { held in
                 let session = held.session.sessionID
                 waitFace(held).boardFlight(held.id).benchSpot(held.id)
                     .boardDraggable(.task(held.item.id), flight: held.id, session: session)
             }
-            if board.count(.waiting) == 0 { empty("没有等你的事") }
+            if board.held.isEmpty { empty("没有等你的事") }
+            if !board.later.isEmpty { LaterStack(held: board.later).padding(.horizontal, TaskMetrics.cardPadding).transition(.opacity) }
         case .done:
             DoneWall(rows: DoneRow.rows(today: board.done, earlier: earlier ?? [], days: board.doneDays, across: across), across: across) { card($0, look: $1) }
             Color.clear.frame(height: 1).onScrollVisibilityChange(threshold: 0.01) { atEnd = $0 }

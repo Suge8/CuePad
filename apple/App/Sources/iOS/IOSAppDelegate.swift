@@ -37,6 +37,7 @@ final class IOSAppDelegate: NSObject, UIApplicationDelegate {
         guard case .ready(let services) = launch else { return }
         alerts.services = services
         services.alerts = alerts
+        LaterIntent.run = services.setAside
     }
 
     func application(

@@ -95,6 +95,7 @@ flowchart LR
 | 托管 | hosted | a session CuePad started and keeps alive in the background |
 | 派活 / 投送 | dispatch / delivery | sending a prompt or card to a session (`DeliveryRequest`) |
 | 等你 | needs you | Needs you; a task whose session has stopped and will not move until you act (it asked, replied, failed, was interrupted, or your message did not reach it) and that Cue is not handling |
+| 稍后 | later | Later; a waiting task you set aside. It goes last in 等你 and leaves the counts, the badge, alerts, the Dynamic Island and widgets, and comes back by itself the next time the task stops for you (`Mark.later`) |
 | Cue | Cue | the assistant that watches sessions |
 | 大脑 | brain | the agent and model Cue runs on |
 | 放权（三档） | hand-over tier | how much a session lets Cue decide (`CueTier`) |

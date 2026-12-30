@@ -83,12 +83,13 @@ nonisolated struct RuntimeTimeline {
 
     init(_ digest: CueDigest, at moment: Speech.Moment) {
         let source = digest.tally
-        waiting = source.waitingWorks
+        let all = source.waitingWorks
+        waiting = all.filter { !$0.later }
         tally = CueNow.Tally()
         tally.asks = waiting.count { !$0.asking.isEmpty }
         tally.reply = waiting.count - tally.asks
         advancing = source.advancing.count
-        let held = Set(waiting.map(\.id))
+        let held = Set(all.map(\.id))
         subagents = 0
         agentCount = CueAgents.count(in: source.works)
         let counted = Dictionary(uniqueKeysWithValues: CueAgents.sessions(in: source.works).map { ($0.sessionID, $0) })
