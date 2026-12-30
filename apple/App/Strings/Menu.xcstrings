@@ -193,6 +193,22 @@
         }
       }
     },
+    "会话自己" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Session’s Own Agent"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话自己"
+          }
+        }
+      }
+    },
     "你的上一条" : {
       "localizations" : {
         "en" : {

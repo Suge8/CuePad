@@ -206,26 +206,5 @@ struct RealCodexHostedTests {
             #expect(try rig.transcript(session).messages.contains { $0.role == .known(.system) && $0.text == ChatNotice.stopped.rawValue })
         }
     }
-
-    // MARK: 其他
-
-    @Test func aHostedSessionNamesItselfFromItsFirstMessageInATemporaryThread() async throws {
-        try await withCodexRig { rig in
-            rig.model.onTitle { _ in .say(#"{"line":"Fix blank login page"}"#) }
-            let id = try await open(rig, "token-name")
-            #expect(rig.bridge.writesLines(id))
-            try await rig.bridge.send(SessionMessage(text: "Fix the login page that renders blank after sign-in. Reply with OK only."), to: id)
-            try await eventually("这一轮做完、第一句话上报") {
-                rig.bridge.session(id: id).map { $0.state == .settled && $0.firstMessage != nil && rig.replies($0).last != nil } == true
-            }
-            let name = try await rig.bridge.suggestName(for: id, by: LineWriter(model: nil, thinking: .low))
-            #expect(name == "Fix blank login page")
-            #expect(rig.bridge.session(id: id)?.name == nil, "只起名，不写回")
-            #expect(rig.bridge.sessions.map(\.id) == [id], "临时线程不是会话")
-            try await rig.bridge.configure(SessionConfig(name: name), in: id)
-            let thread = try await rig.runtime.control(try #require(rig.runtime.tracked[id])).call("thread/read", ["threadId": .string(try #require(rig.bridge.session(id: id)).sessionID)])
-            #expect(thread["thread"]?["name"]?.string == name, "写进了 Codex")
-        }
-    }
 }
 #endif

@@ -9,17 +9,17 @@ final class SessionNamer {
     static let log = Logger(subsystem: AppIdentity.id, category: "session-name")
     private let bridge: Bridge
     private let store: CueStore
-    private let settings: AppSettings
+    private let lines: LineWriter
     private var tried: Set<String> = []
 
-    init(bridge: Bridge, store: CueStore, settings: AppSettings) {
+    init(bridge: Bridge, store: CueStore, lines: LineWriter) {
         self.bridge = bridge
         self.store = store
-        self.settings = settings
+        self.lines = lines
     }
 
     func consider(_ session: CueBridge.Session) {
-        guard session.name == nil, !session.agent.titlesSessions, session.firstMessage != nil, !session.upgrading, bridge.writesLines(session.id),
+        guard session.name == nil, !session.agent.titlesSessions, session.firstMessage != nil, !session.upgrading,
               tried.insert(session.sessionID).inserted else { return }
         Task { await name(session) }
     }
@@ -27,8 +27,8 @@ final class SessionNamer {
     private func name(_ session: CueBridge.Session) async {
         let id = session.id, sessionID = session.sessionID
         do {
-            guard try await store.titling(of: sessionID) == .suggested else { return }
-            let name = try await bridge.suggestName(for: id, by: settings.progress.writer(for: session.agent))
+            guard let first = session.firstMessage, try await store.titling(of: sessionID) == .suggested else { return }
+            let name = try await lines.write(.name, from: SessionName.display(name: nil, firstMessage: first), for: session)
             guard bridge.session(id: id)?.name == nil, try await store.titling(of: sessionID) == .suggested else { return }
             try await bridge.configure(SessionConfig(name: name), in: id)
         } catch {

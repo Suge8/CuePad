@@ -110,7 +110,7 @@ private struct CueView: View {
                 ZStack(alignment: .topLeading) {
                     Image(WidgetSky.asset(period, shape)).resizable().interpolation(.none).scaledToFill()
                         .frame(width: room.size.width, height: room.size.height).clipped()
-                    CueLineFace(now.beat).frame(width: side, height: side)
+                    PosterFigure(poster: poster, side: side)
                         .offset(x: (room.size.width - art.width * scale) / 2 + shape.cloud * art.width * scale - side / 2,
                                 y: (room.size.height - art.height * scale) / 2 + shape.perch * scale - side * CueLine.Tier(side: side).ground + Self.sink)
                 }

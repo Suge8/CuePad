@@ -5,7 +5,7 @@ extension AnyTransition {
         insertion: .opacity.animation(Motion.fade.delay(Motion.Fade.yield)), removal: .opacity.animation(Motion.yield))
 }
 
-/// App 与小组件同一份：等你的与工作中的各几件（`CueNow.counts`），没有就不占地方。头像那一层（`cueDisc`、`cueMarks`，扩展里的头像 `CueNowFace`；App 里会动的头像 `CueAvatar` 套同一层）也在这里。
+/// App 与小组件同一份：等你的与工作中的各几件（`CueNow.counts`），没有就不占地方。头像那一层（`cueDisc`、`cueMarks`，`CueAvatar` 套它）也在这里。
 struct CueLedger: View {
     let now: CueNow
     @Environment(\.palette) private var palette
@@ -93,24 +93,6 @@ private struct CueDisc: ViewModifier {
 
     func body(content: Content) -> some View {
         content.frame(width: size, height: size).background(filled ? palette.hair : .clear, in: .circle)
-    }
-}
-
-struct CueNowFace: View {
-    let now: CueNow
-    let size: CGFloat
-    var badge = false
-    var rim: Color?
-    var disc = true
-    @Environment(\.isLuminanceReduced) private var dimmed
-
-    var body: some View {
-        CueLineFace(now.beat).padding(disc ? size * 0.06 : 0)
-            .id(now.beat).transition(dimmed ? .identity : .opacity)
-            .animation(dimmed ? nil : Motion.fade, value: now.beat)
-            .cueDisc(size: size, filled: disc)
-            .cueMarks(size: size, badge: badge ? now.needsYou : nil, rim: rim)
-            .readerHidden(true)
     }
 }
 

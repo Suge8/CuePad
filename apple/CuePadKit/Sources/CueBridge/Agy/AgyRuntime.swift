@@ -244,8 +244,15 @@ struct AgyDialect: ACPDialect {
     var arguments: [String] = Self.arguments
     var account: ModelAccount? { AgyRuntime.account }
 
+    /// 只能当问一句就走的小会话：说明追加在它的系统提示后面，不换它的身份；来问权限的一律不给（`ACPSession`）。
+    /// 会话它一定会存，所以给一个用完就删的目录，不进用户的历史；登录在系统钥匙串里，照用。
     func brain(_ config: CueBrainConfig, directory: URL) throws -> ACPBrainSetup {
-        throw HostedSessionError.rejected(String(localized: "Antigravity 不能当 Cue"))
+        guard config.mcp.isEmpty else { throw HostedSessionError.rejected(String(localized: "Antigravity 不能当 Cue")) }
+        let home = directory.appending(path: "gemini", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        return ACPBrainSetup(
+            arguments: ["\(AgyRuntime.facts.homeOption!)=\(home.path)"] + Self.arguments, environment: [:],
+            meta: ["antigravity": ["systemPrompt": ["append": .string(config.systemPrompt)]]])
     }
 }
 #endif

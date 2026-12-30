@@ -29,6 +29,7 @@ final class AppServices {
     #if os(macOS)
     let bridge: Bridge
     let cue: CueService
+    let lines: LineWriter
     /// 开预览的隧道口（手机远看的入口）
     @ObservationIgnored var openLiveTunnel = LiveTunnel.Server.open
     #endif
@@ -204,6 +205,7 @@ final class AppServices {
         cue = CueService(
             recorder: stateRecorder, runtimes: runtimes, sync: self.sync, library: location.directory,
             piAgentDirectory: mac.paths.pi.agentDirectory, dependencies: mac.cue)
+        lines = LineWriter(setup: cue.setup, settings: settings, ask: mac.cue.ask)
     }
     #else
     init(
