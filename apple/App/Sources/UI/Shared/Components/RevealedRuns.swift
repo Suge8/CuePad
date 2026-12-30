@@ -41,6 +41,10 @@ struct RevealedRuns: View {
     @LoopsPlay private var play
     @State private var settledAt: Double?
     @State private var reached: Extent?
+    @State private var grown = 0.0
+
+    /// 字落到几成
+    private func share(at t: Double) -> Double { clock.length == 0 ? 1 : clock.head(t + Motion.Reveal.step) / Double(clock.length) }
 
     private struct Extent: Equatable {
         var runs: Int
@@ -62,6 +66,7 @@ struct RevealedRuns: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .hidden()
+        .modifier(GrowsByLine(share: grown))
         .overlay(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: Spacing.item) {
                 ForEach(0..<extent.runs, id: \.self) { index in
@@ -79,7 +84,9 @@ struct RevealedRuns: View {
         }
         .background {
             TimelineView(.animation(minimumInterval: Motion.Reveal.step, paused: settledAt == still && !(speaking && play == .going))) { context in
-                Color.clear.onChange(of: self.extent(offsets, at: context.date.timeIntervalSinceReferenceDate), initial: true) { _, now in reached = now }
+                let t = context.date.timeIntervalSinceReferenceDate
+                Color.clear.onChange(of: self.extent(offsets, at: t), initial: true) { _, now in reached = now }
+                    .onChange(of: share(at: t), initial: true) { _, now in grown = now }
             }
         }
         .preference(key: StillRevealing.self, value: settledAt != still && Date.now.timeIntervalSinceReferenceDate < still)
@@ -101,6 +108,29 @@ struct RevealedRuns: View {
         return runs.map { run in
             defer { at += run.length }
             return at
+        }
+    }
+}
+
+/// 气泡跟着字一行一行长高：一上来就占满整条的话，上面的先被整屏推走，留一大块还没有字的底。
+private struct GrowsByLine: ViewModifier {
+    let share: Double
+    @ScaledMetric(relativeTo: .body) private var line = Typography.readingLineSpacing + 21
+
+    func body(content: Content) -> some View { Rows(share: share, line: line) { content } }
+
+    private struct Rows: Layout {
+        let share: Double
+        let line: CGFloat
+
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            let full = subviews[0].sizeThatFits(proposal), rows = max(1, (full.height / line).rounded())
+            guard share < 1 else { return full }
+            return CGSize(width: full.width, height: min(full.height, min(rows, (share * rows).rounded(.down) + 1) * full.height / rows))
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            subviews[0].place(at: bounds.origin, proposal: proposal)
         }
     }
 }

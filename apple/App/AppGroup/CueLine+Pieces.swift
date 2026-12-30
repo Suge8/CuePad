@@ -112,6 +112,8 @@ nonisolated extension CueLine {
         for (piece, width) in back { pieces.append(with(piece, "c-", strokes: [casingOf(width)])) }
         for piece in ringBack { pieces.append(with(piece, "c-", strokes: [ringCasing])) }
         for piece in ringBack { pieces.append(with(piece, "", strokes: [Stroke(paint: .ring, width: rw)])) }
+        let shines = b[.ringShine] > 0.02 && full > 0 ? shine(b, rx: rx, ry: ry, width: rw) : (back: [], front: [])
+        pieces += shines.back
 
         // 卡片与耳朵的贴边，再卡片、耳朵
         pieces.append(Piece(id: "c-card", chain: body, path: cardPath, fill: .paper, strokes: [Stroke(paint: .paper, width: w + 2 * casing)]))
@@ -180,6 +182,7 @@ nonisolated extension CueLine {
             pieces.append(casing)
         }
         for (piece, _) in ringFront { pieces.append(with(piece, "", strokes: [Stroke(paint: .ring, width: rw)])) }
+        pieces += shines.front
 
         // 小记号：声波（在听，从右边朝耳朵来）、欢呼线（做完）、z（休眠）；实心的形，各自先垫一圈贴边。
         // 小记号随框缩放（越荡越大），形的粗细跟着大小走（静止的样子与动起来的那只每一刻都一样），贴边的线宽除回去

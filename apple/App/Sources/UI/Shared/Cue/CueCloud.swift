@@ -1,7 +1,7 @@
 import Observation
 import SwiftUI
 
-/// Cue 带走的那朵云：从已经画好的天上剪下来的、它平时站的那一朵，照轮廓取，边上按网点散开；落回去时一格一格对得上。
+/// Cue 带走的那朵云：从已经画好的天上剪下来的、它平时站的那一朵，照轮廓取，边上散成颗粒；落回去时一粒一粒对得上。
 struct CueCloud: View {
     static let size = CGSize(width: 300, height: 88)
     /// 云面离这一块的上沿多远
@@ -12,18 +12,27 @@ struct CueCloud: View {
         static let shared = Cut()
         fileprivate private(set) var image: CGImage?
 
-        /// surface：云面正中在这张天里的哪一点
-        func take(from sky: CGImage, surface: CGPoint) {
-            let cell = DitherGPU.cell, corner = CGPoint(x: surface.x - CueCloud.size.width / 2, y: surface.y - CueCloud.surface)
-            image = sky.cropping(to: CGRect(
-                x: (corner.x / cell).rounded(), y: (corner.y / cell).rounded(), width: CueCloud.size.width / cell, height: CueCloud.size.height / cell))
+        /// grain：天上一粒多大（点）；surface：云面正中在这张天里的哪一点
+        func take(from sky: CGImage, grain: CGFloat, surface: CGPoint) {
+            let corner = CGPoint(x: surface.x - CueCloud.size.width / 2, y: surface.y - CueCloud.surface)
+            let area = CGRect(x: (corner.x / grain).rounded(), y: (corner.y / grain).rounded(), width: (CueCloud.size.width / grain).rounded(), height: (CueCloud.size.height / grain).rounded())
+            guard let cloud = sky.cropping(to: area) else { return }
+            image = cloud.masking(outline(grain))
+        }
+
+        @ObservationIgnored private var traced: (grain: CGFloat, outline: CGImage)?
+
+        private func outline(_ grain: CGFloat) -> CGImage {
+            if let traced, traced.grain == grain { return traced.outline }
+            let outline = CueCloud.trace(grain)
+            traced = (grain, outline)
+            return outline
         }
     }
 
     var body: some View {
-        ZStack { if let image = Cut.shared.image { Image(decorative: image, scale: 1 / DitherGPU.cell).interpolation(.none).resizable() } }
+        ZStack { if let image = Cut.shared.image { Image(decorative: image, scale: 1).interpolation(.none).resizable() } }
             .frame(width: Self.size.width, height: Self.size.height)
-            .mask { Image(decorative: Self.outline, scale: 1 / DitherGPU.cell).interpolation(.none).resizable() }
     }
 
     /// 四个时段的云都盖得住的轮廓（点）：一团一团的椭圆，底是平的
@@ -34,20 +43,19 @@ struct CueCloud: View {
     ]
     private static let floor = (from: 68.0, to: 88.0)
 
-    /// 一格一像素，按天空同一张网点表取舍
-    private static let outline: CGImage = {
-        let width = Int(size.width / DitherGPU.cell), height = Int(size.height / DitherGPU.cell)
+    /// 一粒一像素，边上按随机数散开。`CGImage` 的遮罩：0 是留、255 是去
+    fileprivate static func trace(_ grain: CGFloat) -> CGImage {
+        let width = Int((size.width / grain).rounded()), height = Int((size.height / grain).rounded())
         let pixels = (0..<height).flatMap { y in
-            (0..<width).flatMap { x in
-                let at = CGPoint(x: (Double(x) + 0.5) * DitherGPU.cell, y: (Double(y) + 0.5) * DitherGPU.cell)
+            (0..<width).map { x -> UInt8 in
+                let at = CGPoint(x: (Double(x) + 0.5) * grain, y: (Double(y) + 0.5) * grain)
                 let inside = puffs.map { 1 - pow((at.x - $0.midX) / $0.width * 2, 2) - pow((at.y - $0.midY) / $0.height * 2, 2) }.max()!
-                let ink = min(inside * 5, (floor.to - at.y) / (floor.to - floor.from))
-                return [UInt8](repeating: Halftone.bayer(x, y) < ink ? 255 : 0, count: 4)
+                let ink = min(inside * 3.2, (floor.to - at.y) / (floor.to - floor.from))
+                return DotField.noise(x, y) < ink ? 0 : 255
             }
         }
         return CGImage(
-            width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
-            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: CGDataProvider(data: Data(pixels) as CFData)!,
-            decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
-    }()
+            maskWidth: width, height: height, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: width,
+            provider: CGDataProvider(data: Data(pixels) as CFData)!, decode: nil, shouldInterpolate: false)!
+    }
 }

@@ -10,7 +10,7 @@ extension PiRuntime {
         installScript: "curl -fsSL https://pi.dev/install.sh | sh", installDirectory: ".local/bin", upgradeCommand: "pi update --self",
         installPrerequisite: .node,
         homeMeansInstalled: false,
-        sessionFiles: SessionFileFormat(ingest: History.ingest, depth: 2, naming: .idSuffix) { $0.pi.sessionsDirectory },
+        sessionFiles: SessionFileFormat(ingest: History.ingest, tokens: .pi, depth: 2, naming: .idSuffix) { $0.pi.sessionsDirectory },
         probe: askPi, brain: { PiBrain() }, projectFolder: ".pi", resume: resumeArguments,
         globalReads: ["AGENTS.override.md", "AGENTS.md", "CLAUDE.md"])
 

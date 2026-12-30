@@ -4,7 +4,7 @@ import SwiftUI
 
 /// 底栏：几格图形横着铺开、裸放，不装进一条栏里，也不各垫一块玻璃；页的内容在它身后慢慢淡掉（`NarrowFloor`），图形压在那上面。
 /// 选中的那格垫一块玻璃（`lens`），换格时它滑过去；按住横着拖，它跟着手指走，松手落在最近的一格。
-/// Cue 那一格是它的头像（接力的光点落在这里），右上角是等你的会话数；进展那一格右上角是工作中的数，同 Mac 会话条顶上那两格。
+/// Cue 那一格是它静止的图形（会动的它只在页上有一只；接力的光点落在这里），右上角是等你的会话数；进展那一格右上角是工作中的数，同 Mac 会话条顶上那两格。
 struct NarrowTabBar: View {
     /// 眼前这一页把自己的画铺到了底栏后面（空看板的云海、没有待办的那一页天，`PagePicture`）。
     let overPicture: Bool
@@ -17,7 +17,7 @@ struct NarrowTabBar: View {
     @GestureState private var pressed = false
 
     private static let lens = CGSize(width: 72, height: 40)
-    private static let face = CueAvatar.Size.row.side
+    private static let face: CGFloat = 32
     /// 这一排的下沿探进安全区这么多：贴着安全区上沿摆的话离屏幕底边太远，像悬着（系统的底栏也探进去）
     private static let sink: CGFloat = 10
     static let clearance = lens.height + Spacing.tight * 2 - sink
@@ -75,7 +75,7 @@ struct NarrowTabBar: View {
         switch tab {
         case .cue:
             cell(tab, title: Text(verbatim: workspace.cue.name), count: waiting, column: .waiting, value: waiting > 0 ? Text("\(waiting) 等你") : nil) {
-                CueAvatar(workspace.cue.beat, size: .row, plate: false).relaySpot(cue: workspace.mainRoute == .cue ? nil : .entry)
+                Image(.cue).relaySpot(cue: workspace.mainRoute == .cue ? nil : .entry)
             }
         case .progress:
             cell(tab, title: Text("进展"), count: moving, column: .advancing, value: moving > 0 ? Text("\(moving) 工作中") : nil) { Image(.task) }
@@ -84,7 +84,7 @@ struct NarrowTabBar: View {
         }
     }
 
-    /// 图形的墨色跟着它压着的底：Cue 的根页是天空、空看板与没有待办时是云海，按压着的那一截的明暗取、不再降一档（上面有网点，淡了读不清）；别的页是页底，用界面的。
+    /// 图形的墨色跟着它压着的底：Cue 的根页是天空、空看板与没有待办时是云海，按压着的那一截的明暗取、不再降一档（上面有颗粒，淡了读不清）；别的页是页底，用界面的。
     private var sky: Palette? {
         let period = CueSky.period(dark: palette.dark)
         let dim: Bool? = workspace.mainRoute == .cue ? period.dim : overPicture ? period.cloudsDim : nil
@@ -123,13 +123,24 @@ struct NarrowTabBar: View {
     }
 }
 
-/// 手机底栏露没露着（键盘起来时盖住了）。环境里放的是这一份、一直不换，露没露着由读它的几处自己跟：
+/// 手机底栏露没露着（键盘起来时盖住了），它连同屏幕底边占多高。环境里放的是这一份、一直不换，露没露着由读它的几处自己跟：
 /// 直接把真假放进环境的话，收一次键盘整棵树的文字、按钮、玻璃都要重查一遍。
 @Observable final class NarrowBar {
     private(set) var up = true
+    /// 键盘不在时，页底那一截安全区（`NarrowBarRoom` 加上屏幕自己的）；没量到是 nil
+    private(set) var floor: CGFloat?
 
-    /// 键盘占没占着
-    func covered(_ covered: Bool) { if up == covered { up = !covered } }
+    nonisolated struct Room: Equatable {
+        /// 键盘占没占着
+        let covered: Bool
+        let inset: CGFloat
+    }
+
+    func take(_ room: Room) {
+        if up == room.covered { up = !room.covered }
+        let floor = room.inset + NarrowTabBar.clearance
+        if self.floor != floor { self.floor = floor }
+    }
 }
 
 extension EnvironmentValues {

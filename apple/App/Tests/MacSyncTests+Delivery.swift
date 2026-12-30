@@ -105,21 +105,19 @@ extension MacSyncTests {
     }
 
     @Test
-    func 主动拉取的条件_没有连着的会话时不因旧记录而拉_有本机待执行请求时拉() async throws {
+    func 主动拉取的条件_闲着每30秒拉_有本机待执行请求时加快() async throws {
         try await StateRecorder(store: services.store, hostID: TestApp.hostID).update(sessionID: "stale", state: .settled, title: "旧会话")
         services.startSpeechClock()
         let waiting = Watch(services.syncing.pollingCondition())
-        #expect(try await waiting.next("没有可拉的事时给出空节奏") == .some(nil))
+        #expect(try await waiting.next("闲着时的节奏") == .some(SyncPoller.Cadence(every: .seconds(30))))
 
         _ = try await services.store.requestDelivery(
             "hi", to: SendTarget(kind: .piSession, name: "app", ref: "sess-1"), on: TestApp.hostID)
-        while try await waiting.next("有待执行请求后给出拉取节奏") == .some(nil) {}
-        #expect(services.pollingCadence != nil)
+        while try await waiting.next("有待执行请求后加快") != .some(SyncPoller.Cadence(every: .seconds(2))) {}
     }
 
     @Test
-    func 主动拉取的条件_Cue在这台值班时也拉_没网时不拉() async throws {
-        #expect(services.pollingCadence == nil)
+    func 主动拉取的条件_Cue在这台值班时加快_没网时不拉() async throws {
         try await services.store.updateCueProfile { [hostID = TestApp.hostID] in
             $0.hostID = hostID
             $0.enabledAt = .now
@@ -127,7 +125,7 @@ extension MacSyncTests {
         services.start()
         try await eventually("Cue 在这台值班") { services.cue.onDuty }
         #expect(services.bridge.slots.isEmpty && !services.hasOpenDeliveries)
-        #expect(services.pollingCadence != nil)
+        #expect(services.pollingCadence == SyncPoller.Cadence(every: .seconds(2)))
 
         services.online = false
         #expect(services.pollingCadence == nil, "Cue 值班、没网：\(String(describing: services.pollingCadence?.interval))")

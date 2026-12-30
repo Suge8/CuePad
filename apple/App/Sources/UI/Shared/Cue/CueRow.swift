@@ -10,7 +10,7 @@ struct CueSegment: View, Equatable {
 
     /// 新到的淡入由 `ChatRows` 挂在插进来的那一格上（`equatable()` 外面）：挂在格子里面的过渡不会播。各格用 `equatable()` 包着，带时间的一格也只是一个子视图（`ChatRows` 按一格一个认，`CueRow` 的时间与内容在它自己的竖排里）。
     var body: some View {
-        ChatRows(rows, id: \.row.id, spacing: 0, enters: { CueRow.arrives($0.row, swapsInPlace: services.cueOnDutyHere) ? .arrival : .identity }) { row in
+        ChatRows(rows, id: \.row.id, spacing: 0, enters: { CueRow.enters($0.row, swapsInPlace: services.cueOnDutyHere) }) { row in
             row.equatable().benchSpot(row.row.id)
         }
     }
@@ -59,17 +59,19 @@ struct CueRow: View, Equatable {
 
     private var item: some View {
         content
-            .overlay(alignment: .topLeading) {
-                CueUnreadDot(unread: unread).alignmentGuide(.leading) { [straddlesDot] in
-                    straddlesDot ? $0[HorizontalAlignment.center] : $0[.trailing] + CueUnreadDot.gap
-                }
-            }
+            .environment(\.cueFresh, unread)
             .padding(.top, stamp == nil ? CuePage.gap(before: row.speaker, joined: joined) : railed ? CuePage.stampAbove : CuePage.stampBelow)
             .background(alignment: .bottom) {
                 if unread {
                     CueEndProbe { visible in seen[row.id] = visible ? row.date : nil }
                 }
             }
+    }
+
+    /// 在干活的那只这时正从它的位置上让开（`LiveFigure`）：说话时它一缩一跳走掉，气泡接着就露；多一行经过时它先往下走，那一行再在让出来的地方显出来。
+    static func enters(_ row: CueThread.Row, swapsInPlace: Bool) -> AnyTransition {
+        if case .process = row { return .opacity.animation(Motion.fade.delay(0.2)) }
+        return arrives(row, swapsInPlace: swapsInPlace) ? .opacity.animation(Motion.fade.delay(0.1)) : .identity
     }
 
     static func arrives(_ row: CueThread.Row, swapsInPlace: Bool) -> Bool {
@@ -99,7 +101,6 @@ struct CueRow: View, Equatable {
         }
     }
 
-    private var straddlesDot: Bool { margin < CueUnreadDot.room }
     /// 靠右的时间让开右下角那两步（`ChatSteps`），对话两侧留的边已经占去的那截不再让
     private var besideSteps: CGFloat { max(0, CuePage.stepsCorner + FloatingGlyph.size - margin) }
 }
@@ -130,6 +131,6 @@ struct CueEnding: View {
     }
 
     private func figure(speaking: Bool) -> some View {
-        LiveFigure(live: speaking ? nil : FigureLive(cue: workspace.cue.presence, now: workspace.cue.now), handoff: FigureHandoff(reply: newestSaid, speaking: speaking), onSky: true, drawn: workspace.cue.face == .talk)
+        LiveFigure(live: speaking ? nil : FigureLive(cue: workspace.cue.presence, now: workspace.cue.now), handoff: FigureHandoff(reply: newestSaid, speaking: speaking), onSky: true, drawn: workspace.cue.face == .talk) { workspace.cue.working = $0 }
     }
 }

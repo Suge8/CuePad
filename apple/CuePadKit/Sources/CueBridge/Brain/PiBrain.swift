@@ -119,10 +119,7 @@ final class PiBrain: HostedSession {
         window = model?["contextWindow"]?.int
     }
 
-    func stop() -> @concurrent @Sendable () async -> Void {
-        let process = process
-        return { await process?.stop() }
-    }
+    func stop() -> @concurrent @Sendable () async -> Void { session.closing(process) }
 
     private func command(_ command: [String: JSONValue]) async throws -> JSONValue {
         guard let process else { throw HostedSessionError.notRunning }

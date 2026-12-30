@@ -5,6 +5,9 @@ nonisolated enum Route: Hashable, Codable {
     case shelf
     case project(UUID)
     case folder(UUID)
+    case projectFolder(FolderPlace)
+    /// 项目文件夹里的一份；`line`：打开时停在第几行
+    case projectFile(FolderPlace, String, line: Int?)
     case archive
     case trash
     case library
@@ -34,6 +37,8 @@ extension Route {
         case .shelf: "shelf"
         case .project: "project"
         case .folder: "folder"
+        case .projectFolder: "projectFolder"
+        case .projectFile: "projectFile"
         case .archive: "archive"
         case .trash: "trash"
         case .library: "library"

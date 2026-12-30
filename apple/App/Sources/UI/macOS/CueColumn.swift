@@ -73,8 +73,8 @@ struct CueTitle: View {
         withAnimation(Motion.nudge) { open = next }
     }
 
-    /// Mac 的按钮按标签的理想宽排，不把给的宽传下去，所以给定宽：收着是名牌的宽；长开时离板的两边与上沿同样一小圈（板里再留整道页边的话，右栏里第四项数字放不下）。
-    private var width: CGFloat? { open ? WideMetrics.cue - 2 * CuePanel.float - 2 * Spacing.item : PlateStyle.column.width }
+    /// 收着时名牌自己定（`PlateLayout`）。Mac 的按钮按标签的理想宽排，不把给的宽传下去，所以长开时给定宽：离板的两边与上沿同样一小圈（板里再留整道页边的话，右栏里第四项数字放不下）。
+    private var width: CGFloat? { open ? WideMetrics.cue - 2 * CuePanel.float - 2 * Spacing.item : nil }
     private static let fold = ControlMetrics.height
     private static let shape = RoundedRectangle(cornerRadius: PlateStyle.column.height / 2)
 }

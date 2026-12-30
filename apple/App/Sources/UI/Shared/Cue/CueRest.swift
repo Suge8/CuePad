@@ -14,7 +14,7 @@ struct CueRest: View {
             let side = max(0, min(CueSky.side, room.size.height - line - Self.gap, CueOrbit.widest(in: room.size.width)))
             VStack(spacing: Self.gap) {
                 Color.clear.frame(width: side, height: side)
-                    .anchorPreference(key: CueStandKey.self, value: .bounds) { CueStand(place: $0, room: room.size, orbit: orbit) }
+                    .anchorPreference(key: CueStandKey.self, value: .bounds) { CueStand(place: $0, orbit: orbit) }
                     .overlay { CueOrbitReach(orbit: orbit, side: side) { workspace.enter(task: $0.id) } }
                 words.modifier(Settled(progress: workspace.cue.shown(.hold)))
             }
@@ -85,12 +85,11 @@ private struct CueOrbitReach: View {
     private func moon(at point: CGPoint) -> CueOrbit.Moon? { orbit.moon(at: CGPoint(x: point.x - margin, y: point.y - margin), in: size) }
 }
 
-/// 没有等你的事时 Cue 待的那一格。
+/// 举着等你的那一面里 Cue 站的那一格。
 struct CueStand {
     let place: Anchor<CGRect>
-    /// 它待的那一块多大：换了大小才算换地方；往外拉着换面时格子跟手，不算
-    let room: CGSize
-    let orbit: CueOrbit
+    /// 绕着它转的那一圈；站在卡上时没有
+    var orbit: CueOrbit?
 }
 
 struct CueStandKey: PreferenceKey {

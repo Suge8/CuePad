@@ -104,6 +104,7 @@ extension OpenCodeRuntime {
                     transcript: transcript, whole: from == nil)],
                 host: hostID)
             guard broken.isEmpty else { return enqueueIngest(sessionID, urgent: true) }
+            try await store.recordTokens([TokenFile(path: Self.path(sessionID), agent: .opencode, days: next.tokens, whole: true)], host: hostID)
             guard self.connection === connection else { return }
             checkpoints[sessionID] = next
             if sessions[sessionID]?.firstMessage == nil, let first = next.history.firstMessage {

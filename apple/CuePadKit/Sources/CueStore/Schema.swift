@@ -13,7 +13,7 @@
 ///
 /// 每张表的列与去向（明文、加密、只留本机）在它的记录类型上声明一次（`Record.columns`，`RecordColumn`），建表、读写与同步都从那里推出。
 ///
-/// 本机表（不同步）：`Table.synced` 之外的表，另有 piProcesses、syncRecords、syncState，以及 searchIndex（FTS5，由触发器随同步表维护，可随时重建）。
+/// 本机表（不同步）：`Table.synced` 之外的表，另有 piProcesses、syncRecords、syncState、tokenFiles、tokenUse，以及 searchIndex（FTS5，由触发器随同步表维护，可随时重建）。
 ///
 /// 同步表只加表或可空列，不改已有列：其他版本的设备仍按旧字段读写同一批记录。下线的字段与表删掉本地列、不再读写，
 /// CloudKit 里照原样声明为已下线（`CloudKitSchema.retiredFields` / `retiredTypes`，生产环境删不掉）。
@@ -81,6 +81,24 @@ enum Schema {
     """,
     // 122：灵感的正文最后改动的时刻（`editedAt`，`CueStore.editedAt`），项目的先后照它
     "ALTER TABLE cards ADD COLUMN editedAt INTEGER; DROP INDEX cards_projectID_progress;\n" + cardProgressIndex,
+    // 123：项目文件夹在手机上的那份（`FolderCopy`），与手机上开着哪个文件夹（`Viewer.folder`）
+    """
+    CREATE TABLE folderCopies (
+      id TEXT PRIMARY KEY NOT NULL, projectID TEXT NOT NULL, hostID TEXT NOT NULL, packs TEXT, top BLOB NOT NULL, originals TEXT,
+      failure TEXT, modifiedAt INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX folderCopies_modified ON folderCopies(id, modifiedAt);
+    ALTER TABLE sessionViewers ADD COLUMN folder TEXT;
+    """,
+    // 124：每天用掉多少 token（`tokenDays`，`CueStore.recordTokens`），与 Mac 本机的账
+    """
+    CREATE TABLE tokenDays (
+      id TEXT PRIMARY KEY NOT NULL, hostID TEXT NOT NULL, agent TEXT NOT NULL, day INTEGER NOT NULL,
+      fresh INTEGER NOT NULL, cached INTEGER NOT NULL, output INTEGER NOT NULL, modifiedAt INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX tokenDays_modified ON tokenDays(id, modifiedAt);
+
+    """ + tokenLedger,
   ]
 
   static let syncRecordsTable = """

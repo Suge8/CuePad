@@ -5,7 +5,7 @@ extension AnyTransition {
         insertion: .opacity.animation(Motion.fade.delay(Motion.Fade.yield)), removal: .opacity.animation(Motion.yield))
 }
 
-/// App 与小组件同一份：等你的与工作中的各几件（`CueNow.counts`），没有就不占地方。头像那一层（`cueDisc`、`cueMarks`，`CueAvatar` 套它）也在这里。
+/// App 与小组件同一份：等你的与工作中的各几件（`CueNow.counts`），没有就不占地方。
 struct CueLedger: View {
     let now: CueNow
     @Environment(\.palette) private var palette
@@ -49,50 +49,6 @@ extension CueNow.Entry {
         case .working: String(localized: "\(count) 工作中")
         case .unconfirmed: String(localized: "\(count) 状态未确认")
         }
-    }
-}
-
-struct CueFaceMarks: ViewModifier {
-    let size: CGFloat
-    var badge: Int? = nil
-    var rim: Color?
-    @Environment(\.palette) private var palette
-
-    func body(content: Content) -> some View {
-        let rim = rim ?? palette.paper
-        let line = max(size * 0.05, 1.2)
-        content
-            .overlay(alignment: .topTrailing) {
-                if let badge, badge > 0 {
-                    Text(badge, format: .number).font(.system(size: max(size * 0.3, 8), weight: .bold)).monospacedDigit()
-                        .foregroundStyle(palette.onFill)
-                        .padding(.horizontal, size * 0.08).frame(minWidth: size * 0.42, minHeight: size * 0.42)
-                        .background(palette.waitingFill, in: .capsule)
-                        .padding(line).background(rim, in: .capsule)
-                        .offset(x: size * 0.16, y: -size * 0.12)
-                        .transition(Motion.pop)
-                }
-            }
-    }
-}
-
-extension View {
-    func cueDisc(size: CGFloat, filled: Bool = true) -> some View {
-        modifier(CueDisc(size: size, filled: filled))
-    }
-
-    func cueMarks(size: CGFloat, badge: Int?, rim: Color? = nil) -> some View {
-        modifier(CueFaceMarks(size: size, badge: badge, rim: rim))
-    }
-}
-
-private struct CueDisc: ViewModifier {
-    let size: CGFloat
-    let filled: Bool
-    @Environment(\.palette) private var palette
-
-    func body(content: Content) -> some View {
-        content.frame(width: size, height: size).background(filled ? palette.hair : .clear, in: .circle)
     }
 }
 

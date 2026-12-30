@@ -93,6 +93,8 @@ extension SyncIssue {
         case .agentCatalogs: String(localized: "一个 Agent 的模型与命令")
         case .previews: String(localized: "一份作品")
         case .thumbs: String(localized: "一张预览图")
+        case .folderCopies: String(localized: "一个项目文件夹里的内容")
+        case .tokenDays: String(localized: "一天的 token 用量")
         case .accountQuotas: String(localized: "订阅额度")
         case .cueMessages: String(localized: "和 Cue 的一条对话")
         case .cueLines: String(localized: "Cue 记忆里的一条")

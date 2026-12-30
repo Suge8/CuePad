@@ -23,7 +23,7 @@ extension CueStore {
         """
         UPDATE deliveryRequests AS r SET status = 'executing', handledBy = ?, deadlineAt = ?, failure = NULL,
           modifiedAt = MAX(modifiedAt + 1, ?) WHERE id = ? AND status IN (\(DeliveryStatus.waitingSQL))
-          AND \(DeliveryRequest.dispatchDeadlineSQL("r")) > ?
+          AND serverAt IS NOT NULL AND NOT (\(Self.overdueDelivery(at: "?")))
           AND NOT (\(Self.abandonedDelivery))
         """, [host, deadline, stamp, id, timing.now()])
       guard db.changes > 0, var claimed = try find(DeliveryRequest.self, id), try stillSleeps(claimed) else { return nil }
@@ -120,6 +120,20 @@ extension CueStore {
     (\(endedLater)) OR EXISTS (SELECT 1 FROM deliveryRequests AS c WHERE c.mode = 'withdraw' AND c.content = r.id)
     """
 
+  /// 过了时候、不再派发的：指令与接手了没准备好的到点就算；他说的话晚到时，后面已有新的话送到那条会话（或那张卡又交出去过）才算。
+  private static func overdueDelivery(at now: String) -> String {
+    """
+    r.mode NOT IN (\(sqlList(DeliveryMode.timeless.sorted { $0.rawValue < $1.rawValue }))) AND \(DeliveryRequest.lateAtSQL("r")) <= \(now) AND (r.status <> '\(DeliveryStatus.pending.rawValue)'
+      OR r.mode NOT IN (\(sqlList(DeliveryMode.spoken.sorted { $0.rawValue < $1.rawValue })))
+      OR EXISTS (SELECT 1 FROM sendRecords AS s WHERE s.targetRef = r.targetRef AND s.sentAt > r.createdAt)
+      OR (r.mode = '\(DeliveryMode.start.rawValue)' AND r.cardID IS NOT NULL AND NOT \(latestHandoff("r"))))
+    """
+  }
+
+  func isDeliveryOverdue(_ id: UUID) throws -> Bool {
+    try db.first("SELECT 1 FROM deliveryRequests AS r WHERE r.id = ?1 AND \(Self.overdueDelivery(at: "?2"))", [id, timing.now()]) { _ in true } ?? false
+  }
+
   func isDeliveryAbandoned(_ id: UUID) throws -> Bool {
     try db.first("SELECT 1 FROM deliveryRequests AS r WHERE r.id = ? AND (\(Self.abandonedDelivery))", [id]) { _ in true } ?? false
   }
@@ -145,9 +159,9 @@ extension CueStore {
     try write {
       try db.run(
         """
-        UPDATE deliveryRequests AS r SET status = 'preparing', failure = ?, modifiedAt = MAX(modifiedAt + 1, ?)
+        UPDATE deliveryRequests AS r SET status = 'preparing', failure = ?, deadlineAt = COALESCE(deadlineAt, ?), modifiedAt = MAX(modifiedAt + 1, ?)
         WHERE id = ? AND status = ? AND status IN (\(DeliveryStatus.waitingSQL))
-        """, [reason.stored, stamp, request.id, request.status.rawValue])
+        """, [reason.stored, timing.now().addingTimeInterval(DeliveryRequest.phaseLimit), stamp, request.id, request.status.rawValue])
       guard db.changes > 0, let current = try find(DeliveryRequest.self, request.id) else { return nil }
       if let due = current.dispatchDeadline, timing.now() >= due {
         try applyDeliveryOutcome(current, .failed(current.expiry), at: timing.now())
@@ -167,8 +181,8 @@ extension CueStore {
   func expiredUnclaimedDeliveries(for host: String) throws -> [DeliveryRequest] {
     let now = timing.now()
     return try pendingDeliveries(for: host).filter { request in
-      guard let due = request.dispatchDeadline else { return false }
-      guard due > now else { return true }
+      guard let due = request.lateAt else { return false }
+      guard due > now else { return try isDeliveryOverdue(request.id) }
       expire(at: due)
       return false
     }

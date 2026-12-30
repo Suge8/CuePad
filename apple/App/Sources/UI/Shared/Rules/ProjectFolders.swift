@@ -19,29 +19,6 @@ nonisolated enum ProjectFolders {
         }
     }
 
-    static var pending: String { String(localized: "开始时创建") }
-
-    static func place(of project: Project, bindings: [DirectoryBinding], workMac: MacAgents?) -> Dotted {
-        let own = bindings.filter { $0.projectID == project.id }
-        guard own.isEmpty else { return Dotted(own.map { String(localized: "\($0.macName) 上的 \($0.folder)") }) }
-        guard let workMac else { return Dotted(String(localized: "需要装有 CuePad 的 Mac")) }
-        return Dotted(String(localized: "\(workMac.shownName) 上的 \(Workspaces.folderName(for: project))"), pending)
-    }
-
-    struct Menu: Equatable {
-        struct Unbind: Equatable {
-            let title: Dotted
-            let binding: DirectoryBinding
-        }
-
-        let unbinds: [Unbind]
-    }
-
-    static func menu(for project: UUID, bindings: [DirectoryBinding], host: String?) -> Menu {
-        let own = bindings.filter { $0.projectID == project && (host == nil || $0.hostID == host) }
-        return Menu(unbinds: own.map { Menu.Unbind(title: Dotted(String(localized: "解除绑定", table: "Menu"), own.count > 1 ? $0.macName : nil), binding: $0) })
-    }
-
     struct Candidate: Identifiable, Equatable, Sendable {
         var id: String { "\(hostID)/\(folder)" }
         let hostID: String
@@ -49,43 +26,55 @@ nonisolated enum ProjectFolders {
         let folder: String
         let target: FolderSource
         let usedBy: String?
-        let sessions: Int
+        /// 这个项目正绑着的
+        let bound: Bool
     }
 
+    /// 一台 Mac 上能选的
     struct CandidateGroup: Identifiable {
         let id: String
         let name: String?
-        let items: [Candidate]
+        let bound: Candidate?
+        let others: [Candidate]
     }
 
     static func candidateGroups(_ candidates: [Candidate]) -> [CandidateGroup] {
         let byHost = Dictionary(grouping: candidates, by: \.hostID)
         return byHost.map { host, items in
-            CandidateGroup(id: host, name: byHost.count > 1 ? items.first?.macName : nil, items: items)
+            CandidateGroup(id: host, name: byHost.count > 1 ? items.first?.macName : nil, bound: items.first(where: \.bound), others: items.filter { !$0.bound })
         }.sorted { $0.id < $1.id }
     }
 
-    static func candidates(folders: [SessionFolder], bindings: [DirectoryBinding], projects: [Project], excluding project: UUID?) -> [Candidate] {
-        let own = Set(bindings.filter { $0.projectID == project }.map { "\($0.hostID)/\($0.folder)" })
+    static func candidates(folders: [SessionFolder], bindings: [DirectoryBinding], projects: [Project], for project: UUID?) -> [Candidate] {
         let owners = Dictionary(
             bindings.filter { $0.projectID != project }.compactMap { binding in
                 projects.first { $0.id == binding.projectID }.map { ("\(binding.hostID)/\(binding.folder)", $0.shownName) }
             }, uniquingKeysWith: { first, _ in first })
-        var seen = own
-        var result: [Candidate] = []
-        func add(host: String, macName: String, folder: String, target: FolderSource, usedBy: String?, sessions: Int) {
+        var seen: Set<String> = [], result: [Candidate] = []
+        func add(host: String, macName: String, folder: String, target: FolderSource, usedBy: String? = nil, bound: Bool = false) {
             let key = "\(host)/\(folder)"
             guard seen.insert(key).inserted else { return }
-            result.append(Candidate(hostID: host, macName: macName, folder: folder, target: target, usedBy: usedBy ?? owners[key], sessions: sessions))
+            result.append(Candidate(hostID: host, macName: macName, folder: folder, target: target, usedBy: usedBy ?? owners[key], bound: bound))
+        }
+        for binding in bindings where binding.projectID == project {
+            add(host: binding.hostID, macName: binding.macName, folder: binding.folder, target: .project(binding.projectID), bound: true)
         }
         for item in folders {
             add(
                 host: item.hostID, macName: item.macName, folder: item.folder, target: .besideSession(item.sessionID),
-                usedBy: item.projectID.flatMap { id in projects.first { $0.id == id }?.shownName }, sessions: item.count)
+                usedBy: item.projectID.flatMap { id in projects.first { $0.id == id && id != project }?.shownName })
         }
         for binding in bindings where binding.projectID != project {
-            add(host: binding.hostID, macName: binding.macName, folder: binding.folder, target: .project(binding.projectID), usedBy: nil, sessions: 0)
+            add(host: binding.hostID, macName: binding.macName, folder: binding.folder, target: .project(binding.projectID))
         }
         return result
+    }
+
+    /// 表单里给哪几台 Mac 换了文件夹，`nil` 是不绑定；没动过的不在里面
+    typealias Picks = [String: Candidate?]
+
+    /// 这台 Mac 上用哪个：换过的照换的，没换过的照绑着的
+    static func folder(on host: String, _ picks: Picks, bound: [DirectoryBinding]) -> String? {
+        if let pick = picks[host] { pick?.folder } else { bound.first { $0.hostID == host }?.folder }
     }
 }

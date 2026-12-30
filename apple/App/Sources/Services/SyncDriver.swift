@@ -253,6 +253,11 @@ final class SyncDriver {
         return try await engine.fetchFile(key, urgency, waits: waits)
     }
 
+    /// 下载到几成；还没开始是 nil
+    func progress(of key: String?) -> Double? {
+        if let key, case .downloading(let fraction) = fileTransfers[key] { fraction } else { nil }
+    }
+
     func retryFile(_ key: String) {
         guard case .failed = fileTransfers[key] else { return }
         fileTransfers[key] = nil

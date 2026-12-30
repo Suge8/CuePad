@@ -1,10 +1,12 @@
 import Foundation
 
 extension DeliveryExecutor {
+  /// 等到这条的期限；没有期限的（等附件的话）从现在起给一个阶段的时间。请求没了就抛。
   func untilDue(_ id: DeliveryRequest.ID) async throws {
+    let limit = timing.now().addingTimeInterval(DeliveryRequest.phaseLimit)
     for try await expired in store.observe({ store -> Bool? in
       guard let request = try store.deliveryRequest(id) else { return nil }
-      guard let due = request.dispatchDeadline else { return false }
+      let due = request.dispatchDeadline ?? limit
       if store.timing.now() >= due { return true }
       store.expire(at: due)
       return false
@@ -13,11 +15,6 @@ extension DeliveryExecutor {
       if expired { return }
     }
     throw CancellationError()
-  }
-
-  func isDue(_ id: DeliveryRequest.ID) async throws -> Bool {
-    guard let current = try await store.deliveryRequest(id) else { return true }
-    return isExpired(current)
   }
 
   func fetch(_ keys: [String], for request: DeliveryRequest) {
@@ -68,7 +65,7 @@ extension DeliveryExecutor {
         }
         guard !Task.isCancelled else { return }
         try await store.abandonPreparedDeliveries(for: self.hostID)
-        if try await self.isDue(stored.id) {
+        if try await store.isDeliveryOverdue(stored.id) {
           await self.finish(stored, .failed(stored.expiry))
         } else if ready {
           try await store.deliveryTargetReady(stored.id)

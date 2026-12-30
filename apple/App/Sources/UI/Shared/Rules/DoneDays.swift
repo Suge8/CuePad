@@ -1,10 +1,19 @@
+import CueStore
 import Foundation
 
-/// 最近两周每天做完几件（`TaskBoard.doneDays`），早的在前，最后一天是今天。
+/// 最近两周每天做完几件、用掉多少 token（`TaskBoard.doneDays`），早的在前，最后一天是今天。
 nonisolated struct DoneDays: Equatable, Sendable {
     struct Day: Equatable, Sendable {
         let date: Date
         let count: Int
+        let tokens: Int
+
+        /// 与“3 件”并排写的：“13 亿 token”
+        var spent: String {
+            let short = tokens.formatted(.number.notation(.compactName).precision(.significantDigits(1...3)))
+            let unit = short.firstIndex { !$0.isASCII } ?? short.endIndex
+            return String(localized: "\(unit == short.endIndex ? short : "\(short[..<unit].trimmingCharacters(in: .whitespaces)) \(short[unit...])") token")
+        }
     }
 
     let days: [Day]
@@ -16,7 +25,8 @@ nonisolated struct DoneDays: Equatable, Sendable {
     var today: Int { days.last?.count ?? 0 }
     /// 今天以前的一共几件
     var past: Int { days.dropLast().reduce(0) { $0 + $1.count } }
-    var isEmpty: Bool { days.allSatisfy { $0.count == 0 } }
+    var hasTokens: Bool { days.contains { $0.tokens > 0 } }
+    var isEmpty: Bool { !hasTokens && days.allSatisfy { $0.count == 0 } }
 
     /// 那天做完几件；两周以前的浪上没有，不知道
     func count(on day: Date) -> Int? { days.first { $0.date == day }?.count }
@@ -36,6 +46,6 @@ nonisolated struct DoneDays: Equatable, Sendable {
 extension TaskBoard {
     nonisolated var doneDays: DoneDays {
         let counts = finished.values.reduce(into: [Date: Int]()) { $0.merge($1, uniquingKeysWith: +) }
-        return DoneDays(days: (0..<DoneDays.span).reversed().compactMap { Calendar.current.date(byAdding: .day, value: -$0, to: today) }.map { .init(date: $0, count: counts[$0] ?? 0) })
+        return DoneDays(days: (0..<DoneDays.span).reversed().compactMap { Calendar.current.date(byAdding: .day, value: -$0, to: today) }.map { .init(date: $0, count: counts[$0] ?? 0, tokens: tokens[TokenDay($0)] ?? 0) })
     }
 }

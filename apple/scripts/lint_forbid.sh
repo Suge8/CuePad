@@ -38,7 +38,7 @@ forbid "按名字取图用 Image(decorative:)，或经 Icon、BrandMark：Image(
 forbid "查问题时加的 NSLog、print、_printChanges 提交前删：要留的日志写 Logger(category:)，调试专用的输出放 UI/Debug" \
   '(?<![\w.])(NSLog|print)\(|\b_printChanges\(' 'App/Sources/UI/Debug/**' '**/Tests/**'
 forbid "产品代码不写 #if DEBUG，经 DebugHooks 碰调试画面：两种构建的分叉收在 DebugHooks 一处（Release 里钩子什么都不做）；调试代码放 App/Sources/UI/Debug，Kit 里只给调试用的整个文件包起来（演示数据 Seed.swift、演示的在线会话 DemoSession.swift、同步测量的断网开关 CloudOutage.swift 与模拟云 SharedCloud.swift、SimulatedCloud.swift）" \
-  '^\s*#(?:if|elseif)\b.*\bDEBUG\b' 'App/Sources/UI/Debug/**' '**/CueStore/Seed.swift' '**/CueBridge/DemoSession.swift' '**/CueSync/CloudOutage.swift' '**/CueSync/SharedCloud.swift' '**/CueSync/SimulatedCloud.swift'
+  '^\s*#(?:if|elseif)\b.*\bDEBUG\b' 'App/Sources/UI/Debug/**' '**/CueStore/Seed.swift' '**/CueBridge/DemoSession.swift' '**/CueSync/CloudOutage.swift' '**/CueSync/SharedCloud*.swift' '**/CueSync/SimulatedCloud.swift'
 forbid "输入框经 Workspace.speak 同步取走草稿；消息落库经 AppServices.recordSpeech，语音身份原子复核只在 CueStore+VoiceRecovery；同一去处共用发送顺序，界面不等上传与执行结果" \
   '(\baddCueMessage\(\s*\.you\b|\bstore\.(requestDelivery|speak)\()' 'App/Sources/Services/AppServices+Speaking.swift' '**/CueAgent/CueTools+Say.swift' '**/Tests/**' 'App/Sources/UI/Debug/**'
 forbid "界面上请求到哪了只读 Speech.trip（发送中、已送达、没能送达，含超时与本机同步不通）：直接看请求的原始状态会长出第二套状态机，超时与断网时说法对不上" \

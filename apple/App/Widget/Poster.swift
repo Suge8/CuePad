@@ -147,7 +147,7 @@ struct PosterBody: View {
     /// 最大的那一句：有多长就写多大
     private func big(_ line: String) -> some View {
         ViewThatFits(in: .horizontal) {
-            ForEach(IslandType.lines, id: \.self) { Text(verbatim: line).font($0).lineLimit(1).fixedSize() }
+            ForEach(IslandType.lines, id: \.self) { Text(verbatim: line).font(RoundedFace.fixed($0)).lineLimit(1).fixedSize() }
             Text(wholeWords: line).font(IslandType.lineTwo).lineSpacing(IslandType.lineSpacing).lineLimit(2).fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(ink).multilineTextAlignment(.leading)

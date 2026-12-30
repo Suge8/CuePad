@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 会动的那只头像 Cue，填满给它的方框。两组层叠在 stage 里（stage 把画布缩放到方框那么大）：
 /// - steady：常驻的那组，每笔一层，挂这一拍烘好的一圈关键帧（`CueLineBake`），渲染服务循环放，App 进程不逐帧算；
-/// - overlay：换拍、对事反应那几秒，按 60 帧/秒在后台采样一路的样子放路径关键帧（`CueLineOverlay`），放着时 steady 藏起来，放完再露出来。
+/// - overlay：换拍、对事反应、自己演一小段（`CueRhythm`）那几秒，在后台采样一路的样子放路径关键帧（`CueLineOverlay`），放着时 steady 藏起来，放完再露出来。
 /// 停着（`LoopPlay.paused`）时停的是 stage 的钟，再放时从停下的那一刻接着走；静止的样子（`.still`）与 `CueLineFace` 画的一样，换拍直接换。
 /// stir：Cue 本人那几件事各自最近一次的时刻（只给 48pt 以上的，调用方按 `Size.lively` 给），变了就反应一下。
 struct CueLineRigView {
@@ -72,6 +72,7 @@ struct CueLineRigView {
             // 藏着时换了拍、换了大小的接不上，往下走摆成静止的样子，露出来从那儿放起
             if view.play == .paused, drawn, course?.leg.beat == view.beat { return pause() }
             let resumed = resume(), now = now
+            defer { fidget(tier, paints) }
             guard view.play == .going else {
                 course = nil
                 stop()
@@ -93,8 +94,8 @@ struct CueLineRigView {
             }
             var moved = resumed
             if let stir = view.stir, let stirred, stir != stirred {
-                for event in CueLine.Stir.allCases {
-                    guard let at = stir[event], at != stirred[event], Date.now.timeIntervalSince(at) < 1 else { continue }
+                for (event, at) in stir.at {
+                    guard at != stirred[event], Date.now.timeIntervalSince(at) < 1 else { continue }
                     moved = course.react(event, at: now - Date.now.timeIntervalSince(at)) || moved
                 }
             }
@@ -108,8 +109,54 @@ struct CueLineRigView {
         /// stage 的钟：停着的那一段不算。`course` 与各层的动画都按它
         private var now: Double { stage.convertTime(CACurrentMediaTime(), from: nil) }
 
+        /// 没人叫它时隔一阵自己演一小段（`CueRhythm`），两段之间一动不动。只有看得清、又会停很久的那几拍；一段一段接着排，换了拍从头数
+        private func fidget(_ tier: CueLine.Tier, _ paints: Paints) {
+            guard let view, view.play == .going, view.stir != nil, let rhythm = CueRhythm(view.beat) else {
+                fidgeting?.task.cancel()
+                fidgeting = nil
+                return
+            }
+            guard fidgeting?.beat != view.beat else { return }
+            fidgeting?.task.cancel()
+            fidgeting = (view.beat, Task { [weak self] in
+                var rhythm = rhythm
+                while let (wait, act) = rhythm.next() {
+                    guard (try? await Task.sleep(for: .seconds(wait), tolerance: .seconds(0.5))) != nil, let self else { return }
+                    guard let course, course.end <= now, view.play == .going else { continue }
+                    await play(act, tier, paints)
+                }
+            })
+        }
+
+        /// 这几拍站着不动，一个动作从头到尾长什么样只看是哪一拍、多大
+        private func play(_ act: CueLine.Act, _ tier: CueLine.Tier, _ paints: Paints) async {
+            guard let beat = view?.beat, let take = await take(act, beat, tier), !Task.isCancelled, let course, course.end <= now else { return }
+            arrange { take.play(paints, in: self, from: now) }
+            performing?.cancel()
+            performing = Task {
+                guard (try? await Task.sleep(for: .seconds(take.duration + 0.1))) != nil else { return }
+                arrange { overlay.sublayers = nil }
+            }
+        }
+
+        private func take(_ act: CueLine.Act, _ beat: CueBeat, _ tier: CueLine.Tier) async -> CueLineOverlay? {
+            if act == .blink, let blink, blink.beat == beat, blink.tier == tier { return blink.take }
+            var course = CueLineCourse(beat, since: 0)
+            _ = course.react(.act(act), at: 0)
+            let take = await CueLineOverlay.of(course, from: 0, tier: tier, rate: 30)
+            guard view?.beat == beat else { return nil }
+            if act == .blink { blink = (beat, tier, take) }
+            return take
+        }
+
+        /// 眨眼隔几秒一次，算过就留着；别的一段两三秒、一份好几兆，演的时候现算
+        private var blink: (beat: CueBeat, tier: CueLine.Tier, take: CueLineOverlay)?
+        private var fidgeting: (beat: CueBeat, task: Task<Void, Never>)?
+
         /// 正演着的不再等它演完收掉，接着走时从停下的那一刻重取
         private func pause() {
+            fidgeting?.task.cancel()
+            fidgeting = nil
             guard stage.speed > 0 else { return }
             let now = now
             if let course, course.end > now { performing?.cancel() }
@@ -131,7 +178,7 @@ struct CueLineRigView {
                 guard !Task.isCancelled else { return }
                 arrange {
                     if steadySince != course.leg.since { build(course.leg.beat, tier, paints, since: course.leg.since) }
-                    performance.play(paints, in: self)
+                    performance.play(paints, in: self, from: now)
                 }
                 guard (try? await Task.sleep(for: .seconds(performance.duration + 0.1))) != nil else { return }
                 arrange { overlay.sublayers = nil }

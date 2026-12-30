@@ -110,8 +110,10 @@ extension AppServices {
         try await request(on: host) { try await store.requestTidy(orders, on: host) }
     }
 
+    /// 那台 Mac 没开也照发，在 iCloud 里等它（`DeliveryMode.timeless`）
     func requestLibraryEdit(_ edit: LibraryEdit, title: String, on host: String) async throws -> DeliveryRequest {
-        try await request(on: host) { try await store.requestLibraryEdit(edit, title: title, on: host) }
+        try await requireRemote(host)
+        return try await store.requestLibraryEdit(edit, title: title, on: host)
     }
 
     func requestTranscript(of session: SessionState) async throws -> DeliveryRequest {
@@ -121,4 +123,12 @@ extension AppServices {
 
 nonisolated extension SessionState {
     var target: SendTarget { SendTarget(kind: .piSession, name: title, ref: sessionID) }
+}
+
+nonisolated extension DeliveryRequest {
+    /// 有了结果之后：办成了才往下走，没办成、说不准办没办成都抛出原因。
+    func requireDone() throws {
+        if let failure { throw SendError.notDelivered(failure) }
+        if status != .known(.succeeded) { throw SendError.unconfirmed(reason?.text ?? Speech.unconfirmedReason.text) }
+    }
 }

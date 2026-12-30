@@ -12,6 +12,7 @@ final class MacExecutor {
     private let workspaces: Workspaces
     let recorder: StateRecorder
     private let library: AgentLibraryFiles
+    private let folders: FolderKeeper
     let brief: SessionBrief
     private let fetchFile: FileFetching
     private let refreshQuota: AccountQuotas.Query
@@ -20,7 +21,7 @@ final class MacExecutor {
 
     init(
         store: CueStore, bridge: Bridge, runtimes: [AgentKind: any AgentRuntime], indexers: [AgentKind: HistoryIndexer], hostID: String,
-        workspaces: Workspaces, recorder: StateRecorder, library: AgentLibraryFiles, brief: SessionBrief, fetchFile: @escaping FileFetching,
+        workspaces: Workspaces, recorder: StateRecorder, library: AgentLibraryFiles, folders: FolderKeeper, brief: SessionBrief, fetchFile: @escaping FileFetching,
         refreshQuota: @escaping AccountQuotas.Query,
         reportIssue: @escaping @MainActor (AppServices.StartupIssue) -> Void
     ) {
@@ -32,6 +33,7 @@ final class MacExecutor {
         self.workspaces = workspaces
         self.recorder = recorder
         self.library = library
+        self.folders = folders
         self.brief = brief
         self.fetchFile = fetchFile
         self.refreshQuota = refreshQuota
@@ -97,7 +99,13 @@ final class MacExecutor {
             _ = try await library.tidy(orders)
         case .libraryEdit:
             guard let edit = request.libraryEdit else { throw SendError.unsupportedMode(request.mode.rawValue) }
-            try await library.write(edit)
+            guard case .folder(let project, _) = edit.file else { try await library.write(edit); break }
+            // 写没写成，都先把此刻的那份送出去再回执：手机说「已保存」时文件夹里也是新的，撞了时新的已经到了、能当场合
+            let written: Result<Void, any Error>
+            do { written = .success(try await library.write(edit)) } catch { written = .failure(error) }
+            // 没送成的原因它自己记在那份里，不算这次没写成
+            try? await folders.refresh(project)
+            try written.get()
         }
         return .succeeded
     }

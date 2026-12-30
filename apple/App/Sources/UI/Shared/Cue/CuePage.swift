@@ -24,12 +24,13 @@ struct CuePage: View {
     private var catchingUp: Bool { services.syncing.isCatchingUp(on: cue.hostID) }
     var body: some View {
         page
-            .backgroundPreferenceValue(CueStandKey.self) { CueSky(cue: cue, empty: thread?.rows.isEmpty == true, stand: $0) }
+            .backgroundPreferenceValue(CueStandKey.self) { CueSky(cue: cue, stand: $0) }
             .environment(\.skyPage, true)
             .observing(services.store, into: $thread, onError: workspace.fail) { try CueThread.read(from: $0) }
             .previewPresenter($opened, reply: .cue)
             .panel(isPresented: Bindable(cue).showsSchedules) { CueSchedulePage() }
             .modifier(CueViewing(thread: thread, catchingUp: catchingUp, seen: $seen, follow: $follow))
+            .onChange(of: thread?.rows.isEmpty == true, initial: true) { cue.untalked = $1 }
             .onChange(of: thread != nil, initial: true) { _, loaded in
                 guard loaded else { return }
                 DebugHooks.mark("cue")

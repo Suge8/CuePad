@@ -4,14 +4,18 @@ import UIKit
 
 struct SearchCapsule: View {
     @Binding var query: String
-    let focusRequests: Int
+    /// 框里此刻的字，连输入法里还没上屏的字母一起；边打边搜的才接
+    var typing: Binding<String>?
+    /// 变一次就要一次键盘；不给就等他点
+    var focusRequests: Int?
+    var prompt = SearchScreen.prompt
     @Environment(\.palette) private var palette
 
     var body: some View {
         HStack(spacing: Spacing.glyph) {
             // 导航栏里的项会把符号放大一档：定在常规档，与搜索入口、进展页搜索钮里的放大镜一样大
             Image(.search).imageScale(.medium).foregroundStyle(palette.ink3).readerHidden(true)
-            BarTextField(text: $query, focusRequests: focusRequests, prompt: SearchScreen.prompt)
+            BarTextField(text: $query, typing: typing, focusRequests: focusRequests, prompt: prompt)
         }
         .padding(.leading, Spacing.group).padding(.trailing, Spacing.item).frame(maxWidth: .infinity)
         .fieldArea()
@@ -24,7 +28,8 @@ struct SearchCapsule: View {
 /// 只报上屏的字。清除用系统的清除钮：自画的叉清空时输入法还攥着组合到一半的拼音，接着打的字续在那半截后面。
 private struct BarTextField: UIViewRepresentable {
     @Binding var text: String
-    let focusRequests: Int
+    let typing: Binding<String>?
+    let focusRequests: Int?
     let prompt: String
     @Environment(\.palette) private var palette
 
@@ -89,8 +94,11 @@ private struct BarTextField: UIViewRepresentable {
         /// 字的每一次变化都经过这里（打字、输入法上屏、清除钮）；`editingChanged` 在选候选词上屏时不发。
         /// 拼音还没上屏时不报：搜的是上屏的字，结果不随每个字母闪"未找到"。
         func textFieldDidChangeSelection(_ field: UITextField) {
-            guard field.markedTextRange == nil else { return }
             let text = field.text ?? ""
+            // 拼音键盘在音节之间插的窄空格（U+2006）不是他打的
+            let typed = text.replacing("\u{2006}", with: "")
+            if let typing = parent.typing, typing.wrappedValue != typed { typing.wrappedValue = typed }
+            guard field.markedTextRange == nil else { return }
             if parent.text != text { parent.text = text }
         }
 

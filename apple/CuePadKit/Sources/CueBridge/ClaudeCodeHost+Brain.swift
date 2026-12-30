@@ -100,7 +100,8 @@ extension ClaudeHostedSession: HostedSession {
 
     func stop() -> @concurrent @Sendable () async -> Void {
         let process = stream?.process
-        return { await process?.stop() }
+        guard let brain else { return { await process?.stop() } }
+        return brain.closing(process)
     }
 }
 #endif

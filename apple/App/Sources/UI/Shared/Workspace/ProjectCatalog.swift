@@ -9,6 +9,8 @@ nonisolated struct ProjectCatalog: Equatable, Sendable {
     var directories: [UUID: String]
     var bindings: [DirectoryBinding]
     var workMac: MacAgents?
+    /// 说过再见的几台 Mac
+    var offMacs: Set<String>
 
     var openTasks: [UUID: Int] { taskCounts.mapValues(\.open) }
 
@@ -27,6 +29,7 @@ nonisolated struct ProjectCatalog: Equatable, Sendable {
         switch route {
         case .project(let id)?: id
         case .folder(let id)?: folder(id)?.projectID
+        case .projectFolder(let place)?, .projectFile(let place, _, _)?: place.project
         default: nil
         }
     }
@@ -36,6 +39,7 @@ nonisolated struct ProjectCatalog: Equatable, Sendable {
         switch route {
         case .project(let id): project(id) == nil
         case .folder(let id): folder(id) == nil
+        case .projectFolder(let place), .projectFile(let place, _, _): !bindings.contains { $0.projectID == place.project && $0.hostID == place.host }
         default: false
         }
     }
@@ -49,6 +53,7 @@ nonisolated struct ProjectCatalog: Equatable, Sendable {
             taskCounts: try store.taskCounts(),
             directories: try store.projectDirectories(),
             bindings: try store.directoryBindings(),
-            workMac: try store.workMac().map(store.macAgents(on:)))
+            workMac: try store.workMac().map(store.macAgents(on:)),
+            offMacs: try store.macsSaidGoodbye())
     }
 }

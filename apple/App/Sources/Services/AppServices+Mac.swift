@@ -46,6 +46,7 @@ extension AppServices {
         follow(stopping: { String(localized: "这台 Mac 的技能与规则已停止同步到手机与 iPad") }) { [library] in
             try await library.keep()
         }
+        follow(stopping: { String(localized: "项目文件夹里的内容已停止同步到手机与 iPad") }) { [folders] in try await folders.keep() }
         startCue()
         startSync()
         startRelay()
@@ -53,8 +54,22 @@ extension AppServices {
         startSpeechClock()
         startSessionFeed()
         startAccountQuotas()
+        startTokens()
         startAlerts()
     }
+
+    /// 会话文件里有新写的就记进账，隔一会儿一次：一轮里每次请求都写一行，不必行行上传。
+    private func startTokens() {
+        let reader = TokenReader(paths: paths, store: store, host: hostID)
+        follow(stopping: { String(localized: "token 用量已停止统计") }, restartable: true) { [tokensDue, settings, timing] in
+            for await _ in tokensDue.stream {
+                try await reader.catchUp(settings.connectedAgents)
+                try await timing.sleep(Self.tokenPace)
+            }
+        }
+    }
+
+    private static let tokenPace = Duration.seconds(60)
 
     private func startRuntimes() {
         for (agent, runtime) in runtimes where !runtimeIndexes(agent) {
@@ -260,6 +275,7 @@ extension AppServices {
             case .event(.updated(let update)):
                 noteUnreadable(update)
                 bridge.read(update)
+                tokensDue.continuation.yield()
                 pending.append(update)
                 if pending.count >= Self.backfillBatch || !backfilling && (!update.messages.isEmpty || update.renamed) {
                     due?.cancel()
@@ -274,6 +290,7 @@ extension AppServices {
             case .event(.backfillFinished(let files)):
                 await flush()
                 backfilling = false
+                tokensDue.continuation.yield()
                 do {
                     guard try await historyStore.backfillFinished(files, of: agent) else { continue }
                     try await stateRecorder.dropUnindexedHosted(of: agent)

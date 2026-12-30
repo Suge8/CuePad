@@ -16,7 +16,7 @@ extension DshRuntime {
         installScript: "npm install -g @deepseek-ai/dsh",
         installPrerequisite: .node,
         login: .arguments(["web"]), setsHome: true,
-        sessionFiles: SessionFileFormat(ingest: DshHistory.ingest, depth: 3, naming: .inDirectory(file: DshHistory.fileName)) {
+        sessionFiles: SessionFileFormat(ingest: DshHistory.ingest, tokens: .dsh, depth: 3, naming: .inDirectory(file: DshHistory.fileName)) {
             $0.home(of: .dsh).appending(path: sessions, directoryHint: .isDirectory)
         },
         releasesIdleHosted: true, probe: askDsh, brain: { ACPSession(dialect: DshDialect()) }, smallModel: "flash", sharedSkills: .topLevel, projectFolder: ".dsh", resume: nil)

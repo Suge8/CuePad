@@ -12,7 +12,7 @@ extension ClaudeCodeRuntime {
         command: "claude", homeVariable: "CLAUDE_CONFIG_DIR", minimumVersion: AgentVersion(2, 1, 169),
         installScript: "curl -fsSL https://claude.ai/install.sh | bash", installDirectory: ".local/bin",
         login: .arguments(["auth", "login"]),
-        sessionFiles: SessionFileFormat(ingest: ClaudeHistory.ingest, depth: 2, naming: .id) {
+        sessionFiles: SessionFileFormat(ingest: ClaudeHistory.ingest, tokens: .claude, depth: 2, naming: .id) {
             $0.home(of: .claudeCode).appending(path: "projects", directoryHint: .isDirectory)
         },
         releasesIdleHosted: true, probe: askClaude, brain: { ClaudeHostedSession(timing: .system) }, smallModel: "haiku", sharedSkills: .none, projectFolder: ".claude", resume: resumeArguments, selfManagedSkills: "synced",

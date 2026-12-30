@@ -7,7 +7,7 @@ extension CodexRuntime {
     nonisolated public static let facts = AgentFacts(
         command: "codex", homeVariable: "CODEX_HOME", installScript: "curl -fsSL https://chatgpt.com/codex/install.sh | sh", installDirectory: ".local/bin",
         login: .arguments(["login"]), setsHome: true,
-        sessionFiles: SessionFileFormat(ingest: CodexHistory.ingest, depth: 4, naming: .idSuffix, sidecar: CodexHistory.sidecar) {
+        sessionFiles: SessionFileFormat(ingest: CodexHistory.ingest, tokens: .codex, depth: 4, naming: .idSuffix, sidecar: CodexHistory.sidecar) {
             $0.home(of: .codex).appending(path: "sessions", directoryHint: .isDirectory)
         },
         releasesIdleHosted: true, probe: askCodex, brain: { CodexBrain() }, smallModel: "luna", projectFolder: ".codex", resume: { id, _ in ["resume", id] }, selfManagedSkills: ".system",
