@@ -37,6 +37,8 @@ final class ProjectFolder: Identifiable {
     private(set) var view: FolderView?
     private(set) var tree: FolderTree?
     private(set) var recent: [Recent] = []
+    /// 另开的几处。打开这一页时最近动过的在前；看着的时候不换位置，Agent 正写着也点得准，新开的插在最前
+    private(set) var branches: [FolderBranch] = []
     /// 还没到的那一包
     private(set) var awaited: String?
     private(set) var unfolded: Set<String> = []
@@ -73,12 +75,14 @@ final class ProjectFolder: Identifiable {
         shareable[file.path] = named
     }
 
+    func arrange() { branches = view?.branches ?? [] }
+
     func toggle(_ path: String) { if unfolded.remove(path) == nil { unfolded.insert(path) } }
 
     /// 刚改过的在树的哪儿：时间写在看得见的最里面那一行，展开一层就往里走一层。
     func touched(_ row: FolderRow) -> Date? {
         switch row.kind {
-        case .branch: row.open ? nil : view?.branches.first { $0.path == row.path }?.modified
+        case .branch: row.open ? nil : branches.first { $0.path == row.path }?.modified
         case .file where row.folder != nil: row.file?.modified
         case .file: recent.first { $0.id == row.path }?.file.modified
         case .folder: row.open ? nil : recent.first { $0.id.hasPrefix(row.path + "/") && spot($0.id).branch == nil }?.file.modified
@@ -113,7 +117,8 @@ final class ProjectFolder: Identifiable {
             // 头一回就没读成的：只有原因，没有树
             if next.failure != nil, view.files.isEmpty { return }
             for branch in view.branches { for file in branch.files { homes[file.path] = branch.home(of: file) } }
-            withAnimation(self.view == nil ? Motion.fade : Motion.travel) { (self.view, self.tree, self.recent) = (view, tree, recent) }
+            let places = Dictionary(uniqueKeysWithValues: branches.enumerated().map { ($1.path, $0) }), branches = view.branches.sorted { places[$0.path] ?? -1 < places[$1.path] ?? -1 }
+            withAnimation(self.view == nil ? Motion.fade : Motion.travel) { (self.view, self.tree, self.recent, self.branches) = (view, tree, recent, branches) }
         } catch { damage = error.localizedDescription }
     }
 
@@ -254,7 +259,10 @@ extension Workspace {
         }
     }
 
-    func openFolder(_ place: FolderPlace) { push(.projectFolder(place)) }
+    func openFolder(_ place: FolderPlace) {
+        folder(place).arrange()
+        push(.projectFolder(place))
+    }
 
     func openFile(_ path: String, in place: FolderPlace, line: Int? = nil, lifted: Bool = false) {
         let folder = folder(place)
