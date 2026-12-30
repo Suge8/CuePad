@@ -72,7 +72,7 @@ struct DonePoster {
     /// 图自己的几何：大小固定，不跟界面的间距档
     private static let margin: CGFloat = 28, head: CGFloat = 24, foot: CGFloat = 22, cue: CGFloat = 46, logo: CGFloat = 26
     /// 小字与底下大数的基线隔多远。按基线摆：中文的圆体与英文的系统字体，同一字号行高差一大截
-    private static let leading: CGFloat = 58
+    private nonisolated static let leading: CGFloat = 58
 
     private var counts: [Int] { days.days.map(\.count) }
     private var tokens: [Int] { days.days.map(\.tokens) }
