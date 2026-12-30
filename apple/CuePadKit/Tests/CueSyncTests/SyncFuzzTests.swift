@@ -345,7 +345,11 @@ final class FuzzRun {
     defer { devices[d].flights[index] = flight }
     switch flight.stage {
     case .picked:
-      flight.batch = try await devices[d].coordinator.reserveForUpload(flight.batch).batch
+      do { flight.batch = try await devices[d].coordinator.reserveForUpload(flight.batch).batch } catch is SyncPaused {
+        // 挑出之后别的请求碰到区不在、停下等决定了：这批不发，同 `RecordSender`
+        note(d, "停下，不发 \(flight.batch.names.map { $0.prefix(8) }.sorted())")
+        return true
+      }
       flight.stage = .reserved
       return flight.batch.isEmpty
     case .reserved:

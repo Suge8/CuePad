@@ -20,11 +20,11 @@ extension FuzzRun {
   }
 
   /// 收尾时一次拉完（不再有故障，也就不会停在半路）。
-  /// 一次拉取只把全区扫描往前走一页：接着拉到扫完，同 `CloudSync` 听着 `scanOwed` 接着叫。
+  /// 一次拉取只往前走一页：接着拉到不欠，同 `CloudSync` 听着 `pageOwed` 接着叫。
   func pullThrough(_ d: Int) async -> SyncPullResult? {
     while true {
       guard let result = await pull(d) else { continue }
-      if (try? await devices[d].coordinator.scanInProgress()) == nil { return result }
+      if (try? await devices[d].coordinator.owesPage()) != true { return result }
     }
   }
 }
@@ -120,4 +120,6 @@ struct Tap: ZoneChangeSource, @unchecked Sendable {
     run.note(device, "交给拉取器")
     return found
   }
+
+  func records(of type: String, after cursor: Data?) async throws -> RecordPage { try await cloud.records(of: type, after: cursor) }
 }

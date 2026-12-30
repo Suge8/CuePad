@@ -8,9 +8,17 @@ struct ZoneChangeBatch: Sendable {
   var moreComing: Bool
 }
 
+/// 一类记录里的一页（`ZoneChangeSource.records(of:after:)`）。`next` 是下一页的游标，没有下一页是 nil。
+struct RecordPage: Sendable {
+  var records: [CKRecord]
+  var next: Data?
+}
+
 protocol ZoneChangeSource: Sendable {
   func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch
   func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord]
+  /// 区里现有的这一类记录，一次一页。刚写下的可能还查不到（`ZonePuller.fillPage`）。
+  func records(of type: String, after cursor: Data?) async throws -> RecordPage
 }
 
 protocol RecordUploader: Sendable {
@@ -79,7 +87,9 @@ struct CloudDatabase: SyncCloud {
 
   func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch {
     let since = try token.flatMap { try NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: $0) }
-    let result = try await database { try await $0.recordZoneChanges(inZoneWith: zoneID, since: since, desiredKeys: keys) }
+    let result = try await database {
+      try await $0.recordZoneChanges(inZoneWith: zoneID, since: since, desiredKeys: keys, resultsLimit: CloudKitLimits.recordsPerRequest)
+    }
     var modifications: [CKRecord] = []
     for (_, outcome) in result.modificationResultsByID.sorted(by: { $0.key.recordName < $1.key.recordName }) {
       modifications.append(try outcome.get().record)
@@ -101,6 +111,23 @@ struct CloudDatabase: SyncCloud {
       }
     }
     return found
+  }
+
+  func records(of type: String, after cursor: Data?) async throws -> RecordPage {
+    let cursor = try cursor.flatMap { try NSKeyedUnarchiver.unarchivedObject(ofClass: CKQueryOperation.Cursor.self, from: $0) }
+    let keys = ZonePuller.fieldsWithoutFiles, limit = CloudKitLimits.recordsPerRequest
+    do {
+      let (found, next) = try await database { database in
+        if let cursor { return try await database.records(continuingMatchFrom: cursor, desiredKeys: keys, resultsLimit: limit) }
+        let query = CKQuery(recordType: type, predicate: NSPredicate(value: true))
+        return try await database.records(matching: query, inZoneWith: zoneID, desiredKeys: keys, resultsLimit: limit)
+      }
+      return RecordPage(
+        records: try found.map { try $0.1.get() }, next: try next.map { try NSKeyedArchiver.archivedData(withRootObject: $0, requiringSecureCoding: true) })
+    } catch let error as CKError where error.code == .unknownItem {
+      // 这个环境的结构里还没有这一类（开发环境没导入新的）：一条也没有
+      return RecordPage(records: [], next: nil)
+    }
   }
 
   func upload(saving records: [CKRecord], deleting ids: [CKRecord.ID]) async throws -> SentRecords {

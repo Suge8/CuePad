@@ -97,6 +97,21 @@ struct SharedCloud: SyncCloud {
     return found
   }
 
+  /// 游标是上一页最后一个记录名。
+  func records(of type: String, after cursor: Data?) async throws -> RecordPage {
+    let row = try admit("records")
+    await wait(latency.records)
+    let rows = try database { db in
+      _ = try Self.zone(db)
+      return try db.rows(
+        "SELECT seq, name, type, data FROM records WHERE type = ? AND data IS NOT NULL AND name > ? ORDER BY name LIMIT \(Self.page + 1)",
+        type, cursor.map { String(decoding: $0, as: UTF8.self) } ?? "")
+    }
+    let taken = rows.prefix(Self.page)
+    finish(row, landed: Date.now.timeIntervalSince1970, names: taken.map { "\($0.type):\($0.name)" })
+    return RecordPage(records: try taken.compactMap { try $0.data.map { try Self.record($0) } }, next: rows.count > taken.count ? taken.last.map { Data($0.name.utf8) } : nil)
+  }
+
   func uploadFile(_ record: CKRecord, progress: @escaping @Sendable (Double) -> Void) async throws -> SentRecords {
     try await upload(saving: [record], deleting: [], progress: progress)
   }
