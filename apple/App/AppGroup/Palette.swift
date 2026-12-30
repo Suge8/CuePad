@@ -264,57 +264,6 @@ struct Palette {
     var quietFill: Color { dark ? Color(hex: 0x525257) : Color(hex: 0x68686E) }
 
 
-    struct ProjectColor {
-        let stored: String
-        let name: String
-        fileprivate let light: UInt32
-        fileprivate let dark: UInt32
-        /// 纸飞机的尾翼（`PaperPlane`）从里往外三档，灰色的项目是银尾加一道金
-        fileprivate let tail: [UInt32]
-    }
-
-    static let projectColors = [
-        ProjectColor(stored: "#D9774B", name: String(localized: "橙色"), light: 0xC0603A, dark: 0xE08A62, tail: [0x8E2F3A, 0xE0602F, 0xFF9E4F]),
-        ProjectColor(stored: "#C9A227", name: String(localized: "芥黄"), light: 0x858024, dark: 0xCFC45E, tail: [0x7A5216, 0xCFA022, 0xF7D54A]),
-        ProjectColor(stored: "#5E9E5A", name: String(localized: "绿色"), light: 0x4F8A4C, dark: 0x7DB878, tail: [0x1D5B52, 0x3E9E4F, 0x9AD85C]),
-        ProjectColor(stored: "#3F8FB8", name: String(localized: "蓝色"), light: 0x357DA3, dark: 0x6AAAD0, tail: [0x24418F, 0x2B86D6, 0x5FD0F5]),
-        ProjectColor(stored: "#3AA088", name: String(localized: "青绿"), light: 0x2E8A75, dark: 0x5CBBA3, tail: [0x12506B, 0x159C8A, 0x62E0AE]),
-        ProjectColor(stored: "#A260C4", name: String(localized: "紫色"), light: 0x9358B3, dark: 0xB585D6, tail: [0x4B2C97, 0x9A4FD8, 0xF08AE0]),
-        ProjectColor(stored: "#D0607D", name: String(localized: "粉色"), light: 0xC2577A, dark: 0xE07E9A, tail: [0x86246B, 0xE54C84, 0xFF9C9C]),
-        ProjectColor(stored: "#8A8A84", name: String(localized: "灰色"), light: 0x7A7A80, dark: 0x9F9FA6, tail: [0x454F80, 0x7F90C4, 0xFFCF6E]),
-    ]
-
-    static let neutralProject = "#8A8A84"
-    private static let fallbackProjectColor = projectColors.first { $0.stored == neutralProject }!
-
-    /// 没有图的成果角上淡淡一个项目图标（`DoneFace`）
-    func projectMark(_ stored: String) -> Color { project(stored).opacity(dark ? 0.26 : 0.18) }
-
-    private static func entry(_ stored: String) -> ProjectColor {
-        projectColors.first { $0.stored.caseInsensitiveCompare(stored) == .orderedSame } ?? fallbackProjectColor
-    }
-
-    func project(_ stored: String) -> Color {
-        let entry = Self.entry(stored)
-        return Color(hex: dark ? entry.dark : entry.light)
-    }
-
-    static func planeTail(_ stored: String) -> [Color] { entry(stored).tail.map { Color(hex: $0) } }
-
-    /// 纸飞机的纸跟着天的光走：迎光、半暗、暗、折缝亮、折缝暗、描边
-    static func planePaper(_ period: SkyPeriod) -> [Color] {
-        let hexes: [UInt32] = switch period {
-        case .dawn: [0xFFF8EE, 0xFFE1D8, 0xEDC1D2, 0xAE8CC6, 0x7462AC, 0x3A2A66]
-        case .day: [0xFFFEF8, 0xE3E9FB, 0xC2CDF2, 0x8794D6, 0x5A66B0, 0x1F2354]
-        case .dusk: [0xFFF4DC, 0xFFD3B4, 0xF0A5AC, 0xB06AA6, 0x753F8E, 0x3B1B52]
-        case .night: [0xF1F4FF, 0xC6D2FA, 0x97A7E8, 0x6370C2, 0x414A94, 0x10123A]
-        }
-        return hexes.map { Color(hex: $0) }
-    }
-
-    /// 纸飞机投在云上的影子
-    static let planeShade = Color(hex: 0x343A80).opacity(0.34)
-
     var note: Color { kraft(dark ? 0.12 : 0.1) }
     /// 装灵感的文件夹：和便签同一种纸，牛皮色掺得多，看着厚一层。前片上沿受光、往下深一点，后片最深。
     var folderLit: Color { kraft(dark ? 0.18 : 0.17) }
@@ -325,7 +274,7 @@ struct Palette {
     private func kraft(_ part: Double) -> Color { paper.mix(with: Color(hex: dark ? 0xB8A27A : 0x9A8257), by: part, in: .device) }
 }
 
-private extension Color {
+extension Color {
     nonisolated init(hex: UInt32) {
         self.init(red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }

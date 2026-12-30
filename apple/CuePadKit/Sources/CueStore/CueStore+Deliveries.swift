@@ -164,6 +164,16 @@ extension CueStore {
     throw CancellationError()
   }
 
+  /// 等到它有结论；途中知道那台 Mac 不在（刚回到前台才拉到的、等着时睡了的）就不等，交回 nil。
+  public nonisolated func outcome(of request: DeliveryRequest, whileOnline host: String) async throws -> DeliveryRequest? {
+    let answered = observe { store in
+      guard let current = try store.latest(of: request) else { throw CueStoreError.notFound }
+      return try !current.isOpen || !store.macOnline(host) ? current : nil
+    }
+    for try await current in answered { if let current { return current.isOpen ? nil : current } }
+    throw CancellationError()
+  }
+
   public func latest(of request: DeliveryRequest) throws -> DeliveryRequest? {
     if var current = try deliveryRequest(request.id) {
       guard current.isOpen else { return current }

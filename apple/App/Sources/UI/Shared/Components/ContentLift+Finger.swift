@@ -6,7 +6,7 @@ extension ContentLift {
     /// 拖照样拖得起来，拖起来就归系统的滚动。没在滑就不碍事。
     final class Finger: UIGestureRecognizer {
         private weak var lift: ContentLift?
-        private var holds = false
+        private(set) var holds = false
 
         init(on lift: ContentLift) {
             self.lift = lift
@@ -23,7 +23,7 @@ extension ContentLift {
                 other.isEnabled = false
                 other.isEnabled = true
             }
-            lift.grabbed(true)
+            lift.taken(false)
             lift.halt()
         }
 
@@ -34,7 +34,7 @@ extension ContentLift {
         override func reset() {
             guard holds else { return }
             holds = false
-            if let lift, !lift.scrolled { lift.grabbed(false) }
+            lift?.catchUp()
         }
     }
 }

@@ -94,6 +94,9 @@ private struct Observing<T: Sendable & Equatable, ID: Equatable>: ViewModifier {
         content
             .onAppear(perform: readNow)
             .onChange(of: Run(id: id, active: active), readNow)
+            .onReceive(NotificationCenter.default.publisher(for: CueStore.reread, object: store)) { _ in
+                if active, value != nil, let now = try? store.snapshot(read) { value = now.value }
+            }
             .task(id: Run(id: id, active: active)) {
                 guard active || prefetch && value == nil else { return }
                 let updates = start.map { store.observe(from: $0, read) } ?? store.observe(after: value, read)

@@ -108,6 +108,6 @@ extension CueStore {
                     DefaultProjectSnapshot.Card(id: $0.id, title: $0.isTask ? try name(of: $0).title : $0.heading, modifiedAt: $0.edited)
                 },
                 total: cards.count,
-                cover: home.map { ProjectCover(ProjectIcon(stored: $0.icon)).rawValue }))
+                color: home?.color))
     }
 }

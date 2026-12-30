@@ -167,6 +167,14 @@ extension Workspace {
 struct ProjectFormRequest: Identifiable {
     let id = UUID()
     var project: Project?
+    /// 新项目先给的颜色
+    fileprivate(set) var color = Palette.projectColors[0].stored
+}
+
+extension Workspace {
+    func openNewProject() {
+        projectForm = ProjectFormRequest(color: Palette.freshProjectColor(beside: catalog?.projects.map(\.color) ?? []))
+    }
 }
 
 enum LibraryPane: Int, CaseIterable, Comparable {

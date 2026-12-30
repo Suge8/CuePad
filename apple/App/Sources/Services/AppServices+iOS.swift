@@ -1,7 +1,7 @@
 #if os(iOS)
 import CueStore
 import Foundation
-import UIKit
+import SwiftUI
 
 extension AppServices {
     func start() {
@@ -38,17 +38,35 @@ extension AppServices {
 
     /// App 来到前台时记一次他来到这台、连上门铃：起来时已在前台的当场一次，之后每次 `willEnterForeground`（他点开的冷启动也发，推送在后台叫起来的不发）。
     /// 按回到前台而不是变活跃：拉下控制中心再收起这类短暂失活不算离开过这台。当场订上：`notifications(named:)` 要等任务跑起来才订，会漏掉启动那一次。
+    /// 来与走当场记进 `Hearing`，走时界面也当场重读：离开那一声返回后系统就拍切换快照，回来先看到的是它。
     private func followFront(_ viewer: ViewerKeeper) {
         let (fronts, front) = AsyncStream<Void>.makeStream()
-        if UIApplication.shared.isInFront { front.yield() }
-        NotificationCenter.default.addObserver(forName: UIApplication.willEnterForegroundNotification, object: nil, queue: nil) { _ in front.yield() }
+        func on(_ name: Notification.Name, _ body: @escaping @MainActor (AppServices) -> Void) {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
+                MainActor.assumeIsolated { if let self { body(self) } }
+            }
+        }
+        let arrived: @MainActor (AppServices) -> Void = {
+            $0.store.arrived()
+            front.yield()
+        }
+        if UIApplication.shared.isInFront { arrived(self) }
+        on(UIApplication.willEnterForegroundNotification, arrived)
+        on(UIApplication.didEnterBackgroundNotification) { $0.left() }
         follow {
             for await _ in fronts {
-                await self.store.returnToMacs()
                 self.speechClock.returned()
                 self.relay?.resume()
                 await viewer.arrive()
             }
+        }
+    }
+
+    private func left() {
+        store.left()
+        withTransaction(\.disablesAnimations, true) {
+            sessionFeed.reread()
+            NotificationCenter.default.post(name: CueStore.reread, object: store)
         }
     }
 

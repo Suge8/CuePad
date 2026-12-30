@@ -21,7 +21,7 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
     @State private var highlight = ChatHighlight()
     @State private var column = UUID()
     @State private var folds = ChatFolds()
-    @State private var reading = ChatReading()
+    @State private var lift = ContentLift()
 
     /// 记下时的可见区可能还不是最终的（iPhone 冷启动时第一次排版的窗口只有图标那么大），按那时记的条数排，可见区长大的那一帧上面就空着。
     /// 从哪条看起的话连它前面那条一起排：头一行停在顶上时，上面接着他问的那句。
@@ -41,12 +41,12 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
         GeometryReader { proxy in
             let size = proxy.size, window = self.window(size), first = ids.count - window
             let margin = ChatLayout.margin(size.width, readingWidth: readingWidth, inset: inset)
-            ChatScroll(readingWidth: readingWidth, inset: inset, follow: $follow, holding: holding, below: below, reading: reading, start: start) {
+            ChatScroll(readingWidth: readingWidth, inset: inset, follow: $follow, holding: holding, below: below, lift: lift, start: start) {
                 content(ChatWindow(column: column, count: window, earlier: first > 0 ? paging.step(size, first) : 0) { showEarlier(size) })
                     .environment(\.chatMargin, margin)
             }
             .overlay(alignment: .bottomTrailing) {
-                ChatSteps(place: place, ids: ids, mine: mine, followKey: followKey, reading: reading, below: below?.go, follow: $follow).yieldsToLine()
+                ChatSteps(place: place, ids: ids, mine: mine, followKey: followKey, reading: lift.reading, below: below?.go, follow: $follow).yieldsToLine()
             }
             .onChange(of: ids, initial: true) {
                 let index = self.first ?? ids.count - self.window(size)
