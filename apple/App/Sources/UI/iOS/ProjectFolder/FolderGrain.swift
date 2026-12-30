@@ -137,7 +137,7 @@ struct Glyph {
 };
 
 // 小图标都画在 20 见方的格子里；art 是 FileGlyph.Art
-static float4 pouch(float2 p, float2 cell, bool open, bool dark, float sharp, constant float4 *ramp) {
+static float4 pouch(float2 p, float2 cell, bool open, bool fork, bool dark, float sharp, constant float4 *ramp) {
     p -= float2(0.5, 2.3);
     float back = rear(p, 19.0, 15.6, 6.6, 2.3, 3.3), top = open ? 7.0 : 4.9, wide = open ? 17.4 : 19.0, down = (p.y - top) / (15.6 - top);
     float front = slab(float2(p.x - (open ? (15.6 - p.y) * 0.30 : 0.0), p.y), float2(wide * 0.5, (top + 15.6) * 0.5), float2(wide, 15.6 - top) * 0.5, 3.1);
@@ -145,7 +145,12 @@ static float4 pouch(float2 p, float2 cell, bool open, bool dark, float sharp, co
     // 张着口的，前片外面留一道缝；合着的压一道影
     if (open) o *= 1.0 - cover(front - 1.05, sharp);
     else o = over(solid(lit(ramp, dark, 0.05, cell, 0.3), 0.55 * exp(-max(front, 0.0) / 0.55) * cover(back, sharp)), o);
-    return over(solid(lit(ramp, dark, 0.90 - 0.34 * down - 0.18 * p.x / 19.0 + 0.12 * exp(-max(-front, 0.0) / 0.5) * (1.0 - down), cell, 0.55), cover(front, sharp)), o);
+    o = over(solid(lit(ramp, dark, 0.90 - 0.34 * down - 0.18 * p.x / 19.0 + 0.12 * exp(-max(-front, 0.0) / 0.5) * (1.0 - down), cell, 0.55), cover(front, sharp)), o);
+    if (!fork) return o;
+    // 分叉压在前片正中，跟着它一起歪
+    float2 q = float2(p.x - (open ? (15.6 - p.y) * 0.30 : 0.0) - wide * 0.5, p.y - (top + 15.6) * 0.5), foot = float2(-2.5, 2.5), tip = float2(-2.5, -2.5), side = float2(2.5, -1.9);
+    float line = min(rod(q, foot, tip), rod(q, float2(-2.5, 1.0), side)) - 0.5, dot = min(min(length(q - foot), length(q - tip)), length(q - side)) - 1.25;
+    return over(solid(lit(ramp, dark, dark ? 0.0 : 0.06, cell, 0.25), cover(min(line, dot), sharp)), o);
 }
 
 static float4 page(float2 p, float2 cell, int art, bool dark, float sharp, constant float4 *ramp) {
@@ -195,7 +200,7 @@ static float4 asleep(float2 p, float2 cell, bool dark, float sharp, constant flo
 kernel void glyph(constant Glyph &g [[buffer(0)]], device uchar4 *out [[buffer(1)]], constant float4 *ramp [[buffer(2)]], uint2 gid [[thread_position_in_grid]]) {
     float sharp = float(g.side) / 20.0;
     float2 p = (float2(gid) + 0.5) / sharp, cell = float2(gid / g.cell);
-    float4 o = g.art < 2 ? pouch(p, cell, g.art == 1, g.dark, sharp, ramp) : g.art == 9 ? asleep(p, cell, g.dark, sharp, ramp) : page(p, cell, g.art, g.dark, sharp, ramp);
+    float4 o = g.art < 2 || g.art > 9 ? pouch(p, cell, g.art % 2 == 1, g.art > 9, g.dark, sharp, ramp) : g.art == 9 ? asleep(p, cell, g.dark, sharp, ramp) : page(p, cell, g.art, g.dark, sharp, ramp);
     out[gid.y * g.side + gid.x] = uchar4(round(saturate(o) * 255.0));
 }
 """#

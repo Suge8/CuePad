@@ -47,6 +47,8 @@ final class ProjectFolder: Identifiable {
     /// 到了却打不开
     private var damage: String?
     @ObservationIgnored private var packs: [String: FolderPack] = [:]
+    /// 另开的目录里见过的几份，在项目文件夹里各是哪一份
+    @ObservationIgnored private var homes: [String: String] = [:]
 
     init(place: FolderPlace) { self.place = place }
 
@@ -75,7 +77,20 @@ final class ProjectFolder: Identifiable {
 
     /// 刚改过的在树的哪儿：时间写在看得见的最里面那一行，展开一层就往里走一层。
     func touched(_ row: FolderRow) -> Date? {
-        recent.first { row.file == nil ? !row.open && $0.id.hasPrefix(row.path + "/") : $0.id == row.path }?.file.modified
+        switch row.kind {
+        case .branch: row.open ? nil : view?.branches.first { $0.path == row.path }?.modified
+        case .file where row.folder != nil: row.file?.modified
+        case .file: recent.first { $0.id == row.path }?.file.modified
+        case .folder: row.open ? nil : recent.first { $0.id.hasPrefix(row.path + "/") && spot($0.id).branch == nil }?.file.modified
+        }
+    }
+
+    func spot(_ path: String) -> (branch: FolderBranch?, path: String) { view?.spot(path) ?? (nil, path) }
+
+    /// 那处合进来、收走了，它里面的就是项目文件夹里的同一份。
+    fileprivate func home(of path: String) -> String {
+        guard let view, view.file(path) == nil, let home = homes[path], view.file(home) != nil else { return path }
+        return home
     }
 
     /// 几页叠着时各自都会报来，压在底下的那页读到的可能已经旧了：只收更新的。
@@ -97,6 +112,7 @@ final class ProjectFolder: Identifiable {
             (self.packs, awaited, copy, damage) = (packs, nil, next, nil)
             // 头一回就没读成的：只有原因，没有树
             if next.failure != nil, view.files.isEmpty { return }
+            for branch in view.branches { for file in branch.files { homes[file.path] = branch.home(of: file) } }
             withAnimation(self.view == nil ? Motion.fade : Motion.travel) { (self.view, self.tree, self.recent) = (view, tree, recent) }
         } catch { damage = error.localizedDescription }
     }
@@ -136,12 +152,27 @@ extension UnsentFile {
 
 /// 树里此刻看得见的一行
 struct FolderRow: Identifiable {
+    enum Kind { case folder, branch, file }
+
     let path: String
     let name: String
     let depth: Int
+    var kind = Kind.folder
     var file: FolderFile?
+    /// 平铺着的：在哪个文件夹里
+    var folder: String?
     var open = false
     var id: String { path }
+
+    /// 另开的几处，点开就是改过的那几份：统共没多少，平铺着
+    static func shown(_ branches: [FolderBranch], unfolded: Set<String>) -> [FolderRow] {
+        branches.flatMap { branch in
+            let open = unfolded.contains(branch.path)
+            return [FolderRow(path: branch.path, name: branch.name, depth: 0, kind: .branch, open: open)] + (open ? branch.files.map { file in
+                FolderRow(path: file.path, name: file.path.lastPart, depth: 1, kind: .file, file: file, folder: branch.home(of: file).parentPath)
+            } : [])
+        }
+    }
 
     static func shown(_ tree: FolderTree, unfolded: Set<String>, in folder: String = "", depth: Int = 0) -> [FolderRow] {
         let level = tree.level(folder)
@@ -150,7 +181,7 @@ struct FolderRow: Identifiable {
             return [FolderRow(path: path, name: String(path.dropFirst(folder.isEmpty ? 0 : folder.count + 1)), depth: depth, open: open)]
                 + (open ? shown(tree, unfolded: unfolded, in: path, depth: depth + 1) : [])
         }
-        return folders + level.files.map { FolderRow(path: $0.path, name: $0.path.lastPart, depth: depth, file: $0) }
+        return folders + level.files.map { FolderRow(path: $0.path, name: $0.path.lastPart, depth: depth, kind: .file, file: $0) }
     }
 }
 
@@ -187,7 +218,7 @@ private struct FolderFollowing: ViewModifier {
                 }
                 await FileGlyph.ready(scale: scale, palette)
                 await folder.show(copy, urgency, services)
-                workspace.followUnsent(in: folder)
+                workspace.followDrafts(in: folder)
             }
     }
 }
@@ -214,8 +245,14 @@ extension Workspace {
         services.settings.unsentKeys.compactMap { key in if key.host == place.host, case .folder(place.project, let path) = key.file { path } else { nil } }.sorted()
     }
 
-    /// 都跟上刚到的这一版：写成了的收起，点过发送的接着发，不用等他点开
-    func followUnsent(in folder: ProjectFolder) { for path in unsentPaths(in: folder.place) { readyDraft(of: path, in: folder) } }
+    /// 都跟上刚到的这一版，不用等他点开：写成了的收起，点过发送的接着发；点开着的换了一处看（`current`），那一处的先备好，中间不空一帧
+    func followDrafts(in folder: ProjectFolder) {
+        for path in unsentPaths(in: folder.place) { readyDraft(of: path, in: folder) }
+        for key in fileDrafts.keys where key.host == folder.place.host {
+            guard case .folder(folder.place.project, let path) = key.file, folder.home(of: path) != path else { continue }
+            readyDraft(of: folder.home(of: path), in: folder)
+        }
+    }
 
     func openFolder(_ place: FolderPlace) { push(.projectFolder(place)) }
 
@@ -226,6 +263,9 @@ extension Workspace {
         readyDraft(of: path, in: folder)
         push(.projectFile(place, path, line: line))
     }
+
+    /// 点开的那份此刻该看哪一份。从另开的目录里点开、那处已经合进来的，原地换成项目文件夹里的；手上还有没发的，留在原来那份上。
+    func current(_ path: String, in folder: ProjectFolder) -> String { draft(of: path, in: folder)?.dirty == true ? path : folder.home(of: path) }
 
     func readyDraft(of path: String, in folder: ProjectFolder) {
         let key = FileDraftKey(folder.place, path)

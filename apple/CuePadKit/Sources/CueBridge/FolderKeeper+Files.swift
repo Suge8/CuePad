@@ -10,17 +10,22 @@ extension FolderKeeper {
     /// 一个文件夹最多多少份
     private static let countLimit = 100_000
     /// 正文进包的一份最大多少、一个文件夹一共多少；再大的点开才取。
-    private static let textLimit = 256 << 10, budget = 48 << 20
+    static let textLimit = 256 << 10
+    private static let budget = 48 << 20
     /// 小图只给最近的这么多张；原图不到 `plainPicture` 的直接带原图。
     private static let pictures = 200, plainPicture = 32 << 10
+    /// 一份里标出几处改动
+    static let markLimit = 200
 
     struct Stamp: Equatable, Sendable {
         let modified: Int
         let size: Int
+        /// 从分出来起改了哪几行：只有另开的目录里的说得出，文件夹自己的读时拿上一版比
+        var lines: [ClosedRange<Int>]?
 
         init(_ info: stat) { (modified, size) = (info.st_mtimespec.tv_sec * 1_000_000_000 + info.st_mtimespec.tv_nsec, Int(info.st_size)) }
 
-        func matches(_ file: FolderFile) -> Bool { file.stamp == modified && file.bytes == size }
+        func matches(_ file: FolderFile) -> Bool { file.stamp == modified && file.bytes == size && (lines == nil || lines == file.lines) }
     }
 
     /// 上一遍看到的：有哪些文件，各自的时刻与大小。
@@ -58,7 +63,7 @@ extension FolderKeeper {
         return lstat(path, &info) == 0 ? Stamp(info) : nil
     }
 
-    private static func isRepository(_ root: URL) -> Bool {
+    static func isRepository(_ root: URL) -> Bool {
         sequence(first: root) { $0.path == "/" ? nil : $0.deletingLastPathComponent() }.contains { FileManager.default.fileExists(atPath: $0.appending(path: ".git").path) }
     }
 
@@ -74,14 +79,18 @@ extension FolderKeeper {
     }
 
     private static func tracked(_ root: URL) async throws -> [String] {
+        try await git(["ls-files", "-z", "-co", "--exclude-standard"], in: root).split(separator: "\0").map(String.init)
+    }
+
+    /// `answers`：退出码是这几个的，也算答了。
+    static func git(_ question: [String], in root: URL, answers: ClosedRange<Int32> = 0...0) async throws -> String {
         guard let git = await git.value else { throw Failure.noGit }
         // 只看，不去刷新索引：会和 Agent 正在跑的 git 抢锁
         let environment = ProcessInfo.processInfo.environment.merging(["GIT_OPTIONAL_LOCKS": "0"]) { $1 }
-        let listed = await ChildProcess.attemptKeepingErrors(
-            git, ["-C", root.path, "ls-files", "-z", "-co", "--exclude-standard"], environment: environment, timeout: .seconds(20))
-        switch listed.attempt {
-        case .finished(status: 0, let output): return output.split(separator: "\0").map(String.init)
-        case .finished: throw Failure.git(listed.errors)
+        let asked = await ChildProcess.attemptKeepingErrors(git, ["-C", root.path] + question, environment: environment, timeout: .seconds(20))
+        switch asked.attempt {
+        case .finished(let status, let output) where answers.contains(status): return output
+        case .finished: throw Failure.git(asked.errors)
         case .timedOut, .notStarted: throw Failure.git(String(localized: "git 没有响应"))
         }
     }
@@ -149,7 +158,7 @@ extension FolderKeeper {
     private static func read(_ path: String, _ stamp: Stamp, in root: URL, text: Bool, picture: Bool, before view: FolderView) -> (file: FolderFile, body: Data) {
         let url = root.appending(path: path)
         func file(_ kind: FolderFile.Kind, lines: [ClosedRange<Int>]? = nil) -> FolderFile {
-            FolderFile(path: path, kind: kind, bytes: stamp.size, stamp: stamp.modified, lines: lines)
+            FolderFile(path: path, kind: kind, bytes: stamp.size, stamp: stamp.modified, lines: stamp.lines ?? lines)
         }
         if isPicture(path) {
             guard picture else { return (file(.picture), Data()) }
@@ -183,14 +192,16 @@ extension FolderKeeper {
         let ranges = TextMerge.added(before, after).sorted().reduce(into: [ClosedRange<Int>]()) { ranges, line in
             if let last = ranges.last, last.upperBound == line { ranges[ranges.count - 1] = last.lowerBound...line + 1 } else { ranges.append(line + 1...line + 1) }
         }
-        return ranges.isEmpty ? nil : Array(ranges.prefix(20))
+        return ranges.isEmpty ? nil : Array(ranges.prefix(markLimit))
     }
 
     // MARK: 手机上改的写回来
 
-    static func place(_ path: String, in directory: String) throws -> URL {
+    /// 只写得进这个文件夹，和同一个仓库另开的几处。
+    static func place(_ path: String, in directory: String) async throws -> URL {
         let root = URL(filePath: directory, directoryHint: .isDirectory).realPath, file = root.appending(path: path).realPath
-        guard file.path.hasPrefix(root.path + "/"), !file.pathComponents.contains(".git"), FileManager.default.fileExists(atPath: file.path) else { throw AgentLibraryError.gone }
+        let roots = file.path.hasPrefix(root.path + "/") ? [root] : try await checkouts(of: root).map(\.root)
+        guard roots.contains(where: { file.path.hasPrefix($0.path + "/") }), !file.pathComponents.contains(".git"), FileManager.default.fileExists(atPath: file.path) else { throw AgentLibraryError.gone }
         return file
     }
 }

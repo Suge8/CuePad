@@ -8016,6 +8016,22 @@
         }
       }
     },
+    "全部文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All files"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部文件"
+          }
+        }
+      }
+    },
     "全部项目" : {
       "localizations" : {
         "en" : {
@@ -12332,6 +12348,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "小组件更新失败"
+          }
+        }
+      }
+    },
+    "尚未合并" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not merged yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未合并"
           }
         }
       }

@@ -9,7 +9,7 @@ struct ProjectFilePage: View {
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
-        let folder = workspace.folder(place)
+        let folder = workspace.folder(place), path = workspace.current(path, in: folder)
         ProjectFileBody(folder: folder, path: path, line: line)
             .floatingHeader(.verbatim(path.lastPart), detail: folder.detail(of: path, in: workspace)) { FileTool(folder: folder, path: path) }
             .followingFolder(folder, .needed)
@@ -27,12 +27,13 @@ struct ProjectFolderHead: View {
     var body: some View {
         let folder = workspace.folder(place), name = String(localized: "文件夹"), shut = { folder.opened = nil }
         let tree = PaneTitle(crumb: .init(workspace.catalog?.project(place.project), in: workspace), title: name, handle: handle, close: close)
-        if let path = folder.opened?.path, let beside = folder.beside {
+        let path = folder.opened.map { workspace.current($0.path, in: folder) }
+        if let path, let beside = folder.beside {
             HStack(spacing: 0) {
                 tree.frame(width: max(0, beside + Spacing.item - inset.leading), alignment: .leading)
                 FileTitle(folder: folder, path: path, close: shut)
             }
-        } else if let path = folder.opened?.path {
+        } else if let path {
             FileTitle(folder: folder, path: path, crumb: .init(title: name, action: shut), handle: handle, close: close)
         } else {
             tree
@@ -51,9 +52,14 @@ private struct FileTitle: View {
 
     var body: some View {
         PaneTitle(crumb: crumb, title: path.lastPart, handle: handle, close: close, marks: {
-            if let state = folder.gone(path) ? String(localized: "文件已不在 Mac 上") : workspace.draft(of: path, in: folder)?.shownState {
-                Text(verbatim: state).font(Typography.toolbarSubtitle).foregroundStyle(palette.ink3).lineLimit(1).padding(.trailing, PaneCell.pad)
+            Group {
+                if let state = folder.gone(path) ? String(localized: "文件已不在 Mac 上") : workspace.draft(of: path, in: folder)?.shownState {
+                    Text(verbatim: state).lineLimit(1)
+                } else if let branch = folder.spot(path).branch {
+                    CappedWidth(cap: 200) { BranchName(branch) }
+                }
             }
+            .font(Typography.toolbarSubtitle).foregroundStyle(palette.ink3).padding(.trailing, PaneCell.pad)
         }, tools: { FileTool(folder: folder, path: path) })
     }
 }
@@ -88,7 +94,9 @@ extension ProjectFolder {
 
     fileprivate func detail(of path: String, in workspace: Workspace) -> Dotted {
         if gone(path) { return Dotted(String(localized: "文件已不在 Mac 上")) }
-        return Dotted(workspace.draft(of: path, in: self)?.shownState ?? (path.parentPath.isEmpty ? workspace.folderName(place) : path.parentPath))
+        if let state = workspace.draft(of: path, in: self)?.shownState { return Dotted(state) }
+        let spot = spot(path)
+        return Dotted(spot.branch?.name, spot.path.parentPath).nonEmpty ?? Dotted(workspace.folderName(place))
     }
 }
 
@@ -149,6 +157,7 @@ struct ProjectFileBody: View {
                         initialText: { draft.body }, theme: .editor(palette, horizontalInset: Spacing.page), handle: draft.handle, onChange: { draft.changed(body: $0) },
                         onError: workspace.fail, fits: true
                     )
+                    .id(path)
                     .frame(minHeight: viewport, alignment: .top).fieldArea()
                 }
                 .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { viewport = $1 }
