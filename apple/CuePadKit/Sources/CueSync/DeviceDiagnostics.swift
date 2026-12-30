@@ -7,9 +7,6 @@ public struct DeviceDiagnostic: Equatable, Sendable {
   public var file: String
   public var content: Data
 
-  /// 一条记录连字段不超过 1MB；留出名字与加密的余量。大于它的发送方不传。
-  public static let maxBytes = 900_000
-
   public init(device: String, deviceName: String, file: String, content: Data) {
     self.device = device
     self.deviceName = deviceName
