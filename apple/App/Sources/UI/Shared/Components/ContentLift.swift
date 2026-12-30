@@ -164,9 +164,9 @@ import SwiftUI
     /// 也不只靠读数：系统一帧里第三次起的不送，正好是最后那次的话，到了底 ↓ 还一直留着。
     func tells() {
         guard let shown else { return }
-        let away = bounded(.infinity) - reached(shown) > ChatFollow.slack, above = anchor.above(inside(shown.minY))
+        let away = bounded(.infinity) - reached(shown) > ChatFollow.slack, edge = anchor.edge(inside(shown.minY))
         if reading.away != away { reading.away = away }
-        if reading.above != above { reading.above = above }
+        if reading.edge != edge { reading.edge = edge }
     }
 
     #if os(iOS)

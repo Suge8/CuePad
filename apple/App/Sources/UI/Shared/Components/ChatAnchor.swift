@@ -22,8 +22,11 @@ nonisolated final class ChatAnchor: Sendable {
         var layout = 0
         var onScreen: Set<UUID> = []
         /// 只为它变了时也报一次读数，箭头好再认一遍（`ContentLift.tells`）：离屏的空白换成真的，总高没变，滚动视图那边一点动静没有
-        var above: UUID?
+        var edge = Edge.unlaid
     }
+
+    /// 上一条从哪往上找：`before`，还没从可见区顶上过去的头一条之前；`end`，各条都过去了
+    enum Edge: Equatable { case unlaid, before(UUID), end }
 
     private struct Mark {
         let run: Span
@@ -214,8 +217,7 @@ nonisolated final class ChatAnchor: Sendable {
 
     var place: CGFloat { state.withLock(\.place) }
 
-    /// 露着的从 `y` 起时，在它以上起头的最后一条
-    func above(_ y: CGFloat) -> UUID? { state.withLock { Self.begun(above: y - begins, in: $0) } }
+    func edge(_ y: CGFloat) -> Edge { state.withLock { Self.edge(y - begins, in: $0) } }
 
     /// 没跟着最新，停在他翻到的地方
     var keeping: Bool { state.withLock(\.keeping) }
@@ -265,7 +267,7 @@ nonisolated final class ChatAnchor: Sendable {
             // 不到一点的是平台对齐到像素差的
             let top = state.top, shift = keeping ? (top - read).rounded(.toNearestOrEven) : 0
             return Tracked(
-                shift: shift, layout: shift == 0 ? 0 : state.layout, onScreen: Self.onScreen(top, height, state), above: Self.begun(above: top - begins, in: state))
+                shift: shift, layout: shift == 0 ? 0 : state.layout, onScreen: Self.onScreen(top, height, state), edge: Self.edge(top - begins, in: state))
         }
     }
 
@@ -318,10 +320,15 @@ nonisolated final class ChatAnchor: Sendable {
         Set(state.runs.lazy.filter { $0.top < top + height && $0.top + $0.height > top }.map(\.id))
     }
 
-    private static func begun(above y: CGFloat, in state: State) -> UUID? {
-        guard let run = state.runs.last(where: { $0.top < y }) else { return nil }
-        guard state.real.contains(run.id), let rows = state.segments[run.id]?.rows else { return run.id }
-        return rows.last { run.top + $0.top < y }?.id ?? run.id
+    /// 认还没过去的头一条，不认过去了的最后一条：那条可能在离屏的空白里，只知道是哪一段，从段头往上找就跳过了好几条
+    private static func edge(_ y: CGFloat, in state: State) -> Edge {
+        for run in state.runs where run.top + run.height > y {
+            guard state.real.contains(run.id), let rows = state.segments[run.id]?.rows else {
+                if run.top >= y { return .before(run.id) } else { continue }
+            }
+            if let row = rows.first(where: { run.top + $0.top >= y }) { return .before(row.id) }
+        }
+        return state.runs.isEmpty ? .unlaid : .end
     }
 
     private static func mark(at top: CGFloat, height: CGFloat, in state: State) -> Mark? {

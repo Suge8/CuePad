@@ -16,8 +16,12 @@ struct ChatSteps<Key: Equatable>: View {
     @Environment(\.replyHeight) private var replyHeight
 
     private var previous: UUID? {
-        guard let above = reading.above, let at = ids.firstIndex(of: above) else { return nil }
-        return ids[...at].last(where: mine.contains)
+        let at = switch reading.edge {
+        case .unlaid: 0
+        case .before(let row): ids.firstIndex(of: row) ?? 0
+        case .end: ids.count
+        }
+        return ids[..<at].last(where: mine.contains)
     }
 
     private var unseen: Bool { follow.deferred || left.map { $0.missed || $0.at != followKey } ?? false }
@@ -127,8 +131,8 @@ private struct KeyedStep: ViewModifier {
 
 /// 画面此刻真停在哪。只由 `ContentLift` 写；`ChatSteps` 照它显示，对话不跟着重算。
 @Observable final class ChatReading {
-    /// 在可见区上沿以上起头的最后一条
-    var above: UUID?
+    /// 上一条从哪往上找
+    var edge = ChatAnchor.Edge.unlaid
     /// 离开最新处了，底下还有没露出来的
     var away = false
 }
