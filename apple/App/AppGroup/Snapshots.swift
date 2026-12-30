@@ -25,8 +25,8 @@ nonisolated struct DefaultProjectSnapshot: Codable, Equatable, Sendable {
     var shownName: String { Project.shownName(id: Project.defaultID, name: name) }
     var cards: [Card]
     var total: Int
-    /// 项目的像素封面（`ProjectCover` 的名字）：小组件的上半是它
-    var cover: String?
+    /// 项目的颜色：小组件的上半是它铺成的一片（`ProjectField`）
+    var color: String?
 }
 
 nonisolated protocol SnapshotFile: Codable, Sendable {

@@ -167,7 +167,7 @@ private struct WidgetBubble: View {
     }
 }
 
-/// 默认项目最近记下的灵感：项目的像素封面占上半（同项目页），下面是最新的几条；一条都没有时封面照样在，下面一句"还没有灵感"。
+/// 默认项目最近记下的灵感：项目的颜色占上半（同项目页），下面是最新的几条；一条都没有时颜色照样在，下面一句"还没有灵感"。
 private struct DefaultProjectView: View {
     let snapshot: DefaultProjectSnapshot?
     let family: WidgetFamily
@@ -202,26 +202,22 @@ private struct DefaultProjectView: View {
         }
     }
 
-    /// 还没打开过 App（没有快照）时不知道封面是哪张：铺 Cue 的天
+    /// 还没打开过 App（没有快照）时不知道是什么颜色：铺 Cue 的天
     private var art: Image {
-        snapshot?.cover.flatMap(WidgetCover.image)
+        snapshot?.color.flatMap { WidgetField.image($0, dark: scheme == .dark) }
             ?? Image(decorative: WidgetSky.asset(SkyPeriod(dark: scheme == .dark, hour: Calendar.current.component(.hour, from: date)), .wide))
     }
 }
 
-/// 项目的像素封面，在小组件里缩回一格一像素。系统按屏幕给小组件里的图限了像素数（中号那一块的两倍）：
-/// 原图一格 8×8，在 iPad 与 2 倍屏的 iPhone 上超限，整个小组件归档失败，一直停在占位的样子。
-private enum WidgetCover {
-    private static let cell = 8
-
-    static func image(_ name: String) -> Image? {
-        guard let art = UIImage(named: "cover-\(name)")?.cgImage else { return nil }
-        let size = CGSize(width: art.width / cell, height: art.height / cell), format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        let small = UIGraphicsImageRenderer(size: size, format: format).image { context in
-            context.cgContext.interpolationQuality = .none
-            UIImage(cgImage: art).draw(in: CGRect(origin: .zero, size: size))
+/// 项目的颜色铺成的一片（`ProjectField`），浓淡是烘好的
+private enum WidgetField {
+    static func image(_ color: String, dark: Bool) -> Image? {
+        guard let art = UIImage(named: ProjectField.asset)?.cgImage else { return nil }
+        var tones = Data(count: art.width * art.height)
+        tones.withUnsafeMutableBytes { bytes in
+            CGContext(data: bytes.baseAddress, width: art.width, height: art.height, bitsPerComponent: 8, bytesPerRow: art.width, space: art.colorSpace!, bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+                .draw(art, in: CGRect(x: 0, y: 0, width: art.width, height: art.height))
         }
-        return small.cgImage.map { Image(decorative: $0, scale: 1) }
+        return Image(decorative: ProjectField.image(tones, width: art.width, height: art.height, ramp: Palette(dark: dark).field(color)), scale: 1)
     }
 }

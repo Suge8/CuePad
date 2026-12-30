@@ -29,19 +29,18 @@ extension SessionState {
 }
 
 extension CueStore {
-  public func runtimeIsConfirmed(_ session: SessionState, at now: Date? = nil) throws -> Bool {
-    try runtimeDeadline(session, presences: runtimePresences(), at: now ?? stamp) != nil
+  public func runtimeIsConfirmed(_ session: SessionState) throws -> Bool {
+    try runtimeDeadline(session, presences: runtimePresences()) != nil
   }
 
   private func runtimePresences() throws -> [String: MacPresence] {
     Dictionary(try select(MacPresence.self).map { ($0.hostID, $0) }, uniquingKeysWith: { _, last in last })
   }
 
-  private func runtimeDeadline(_ session: SessionState, presences: [String: MacPresence], at now: Date) -> Date? {
+  private func runtimeDeadline(_ session: SessionState, presences: [String: MacPresence]) -> Date? {
     guard session.state != .known(.ended), session.state != .known(.interrupted),
       let boot = session.bootID, let presence = presences[session.hostID], presence.bootID == boot,
-      presence.isOnline(at: now) else { return nil }
-    expire(at: presence.onlineUntil)
+      isOnline(presence) else { return nil }
     return presence.onlineUntil
   }
 
@@ -56,15 +55,14 @@ extension CueStore {
     var state = state
     state.runtimeUntil = nil
     guard let host = state.hostID, host == (try cueProfile()?.activeHost), let boot = state.bootID,
-      let presence = try runtimePresences()[host], presence.bootID == boot, presence.isOnline(at: timing.now()) else { return state }
-    expire(at: presence.onlineUntil)
+      let presence = try runtimePresences()[host], presence.bootID == boot, isOnline(presence) else { return state }
     state.runtimeUntil = presence.onlineUntil
     return state
   }
 
   func runtimeProjection(_ sessions: [SessionState]) throws -> [SessionState] {
     guard !sessions.isEmpty else { return [] }
-    let presences = try runtimePresences(), now = timing.now(), remoteOff = try remoteOffHosts()
+    let presences = try runtimePresences(), remoteOff = try remoteOffHosts()
     let opened = try deliveryOrigins(among: sessions.compactMap { $0.calledBy == nil ? nil : $0.turnOpener?.delivery })
     var names: [String: String]?
     return try sessions.map { session in
@@ -74,8 +72,8 @@ extension CueStore {
         if names == nil { names = try macNames() }
         session.remoteOffMac = MacAgents.shownName(names?[session.hostID])
       }
-      session.runtimeUntil = runtimeDeadline(session, presences: presences, at: now)
-      if session.runtimeUntil == nil, session.state != .known(.ended), presences[session.hostID]?.isOnline(at: now) != true {
+      session.runtimeUntil = runtimeDeadline(session, presences: presences)
+      if session.runtimeUntil == nil, session.state != .known(.ended), presences[session.hostID].map(isOnline) != true {
         if names == nil { names = try macNames() }
         session.offlineMac = MacAgents.shownName(names?[session.hostID])
       }

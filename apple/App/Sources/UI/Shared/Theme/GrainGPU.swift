@@ -1,7 +1,7 @@
 import MetalKit
 import SwiftUI
 
-/// 细颗粒的画法，全 App 一份：等你的卡底下的浪（`WaveSea`）、图标里那一道（`AgentGrain`、`StateSign`）、停着的一道浪（`GrainHills`）。着色器第一次用时在运行时编（同 `SkyGPU`）。
+/// 细颗粒的画法，全 App 一份：等你的卡底下的浪（`WaveSea`）、图标里那一道（`AgentGrain`、`StateSign`）、停着的一道浪（`GrainHills`）、项目的颜色（`ProjectCoverImage`）。着色器第一次用时在运行时编（同 `SkyGPU`）。
 @Observable final class GrainGPU {
     static let shared = GrainGPU()
     nonisolated static let mostWords = 8
@@ -40,6 +40,29 @@ import SwiftUI
         var ridged = false
     }
 
+    /// 项目的颜色铺成的一片：只有浓淡，颜色另查（`ProjectField`）
+    struct Field: Hashable {
+        let width, height: Int
+        /// 一点几粒
+        let grain: Float
+        /// 形状
+        let seed: Float
+        /// 下沿散成细沙的那一截（点）
+        let fade: Float
+
+        init(_ project: UUID, size: CGSize, scale: CGFloat, fade: CGFloat = 0) {
+            let grain = scale / GrainGPU.pixels(scale), id = project.uuid
+            (width, height) = (max(1, Int((size.width * grain).rounded())), max(1, Int((size.height * grain).rounded())))
+            let head = UInt32(id.0) << 24 | UInt32(id.1) << 16 | UInt32(id.2) << 8 | UInt32(id.3)
+            (self.grain, seed, self.fade) = (Float(grain), Float(head % 9973) / 9973 * 40, Float(fade))
+        }
+    }
+
+    private struct FieldUniforms {
+        var width, height: UInt32
+        var grain, seed, fade: Float
+    }
+
     private struct HillsUniforms {
         var width, height, count: UInt32
         var grain, deep: Float
@@ -59,6 +82,7 @@ import SwiftUI
     @ObservationIgnored private lazy var icon = Task { [device] in try! await device.makeComputePipelineState(function: library.value.makeFunction(name: "mark")!) }
     @ObservationIgnored private lazy var hills = Task { [device] in try! await device.makeComputePipelineState(function: library.value.makeFunction(name: "hills")!) }
     @ObservationIgnored private lazy var ridges = Task { [device] in try! await device.makeComputePipelineState(function: library.value.makeFunction(name: "ridges")!) }
+    @ObservationIgnored private lazy var field = Task { [device] in try! await device.makeComputePipelineState(function: library.value.makeFunction(name: "field")!) }
     /// 浪的那一条，编好之前是 nil（`warm`）
     private(set) var wave: MTLComputePipelineState?
 
@@ -97,6 +121,18 @@ import SwiftUI
             encoder.setBytes(job.ramp, length: job.ramp.count * MemoryLayout<SIMD4<Float>>.stride, index: 3)
         }
         return sheet.image(width: job.width, height: job.height)
+    }
+
+    /// 一粒一个字节，由上往下一行行排
+    func render(_ job: Field) async throws -> Data {
+        let pipeline = await field.value
+        let sheet = device.makeBuffer(length: job.width * job.height, options: .storageModeShared)!
+        var uniforms = FieldUniforms(width: UInt32(job.width), height: UInt32(job.height), grain: job.grain, seed: job.seed, fade: job.fade)
+        try await queue.compute(pipeline, width: job.width, height: job.height) { encoder in
+            encoder.setBytes(&uniforms, length: MemoryLayout<FieldUniforms>.stride, index: 0)
+            encoder.setBuffer(sheet, offset: 0, index: 1)
+        }
+        return Data(bytes: sheet.contents(), count: sheet.length)
     }
 
     /// 图标的形状：每个像素盖住几成
@@ -250,6 +286,23 @@ kernel void hills(constant Hills &t [[buffer(0)]], device uchar4 *out [[buffer(1
     if ((high < 1.2 && front < 0.0) || cover < hash(cell + 5.3) * 0.98 + 0.02) { out[index] = uchar4(0); return; }
     float tone = (front > 0.0 ? 0.55 + min(1.0, front / t.deep) * 2.4 : 0.35) + speck(cell) * 0.55;
     out[index] = uchar4(round(float4(shade(ramp, clamp(tone, 0.0, 2.9999)), 1.0) * 255.0));
+}
+
+struct Field {
+    uint width, height;
+    float grain, seed, fade;
+};
+
+// 几团颜色化开：上面淡，给名字留着；越往下越浓
+kernel void field(constant Field &f [[buffer(0)]], device uchar *out [[buffer(1)]], uint2 gid [[thread_position_in_grid]]) {
+    float2 cell = float2(gid), p = (cell + 0.5) / f.grain, size = float2(f.width, f.height) / f.grain, q = p / max(size.x, size.y);
+    float2 pull = float2(noise(q * 2.1 + f.seed), noise(q * 2.1 + f.seed + 9.0)) - 0.5;
+    float2 pool = float2(noise(q * 1.7 + pull * 2.2 + f.seed + 3.0), noise(q * 1.5 + pull * 2.6 + f.seed + 17.0));
+    float down = p.y / size.y;
+    float tone = 2.5 * smoothstep(0.12, 1.15, down + (pool.x - 0.5) * 1.15) + 0.9 * (pool.y - 0.5) - 0.25 - 0.55 * (1.0 - smoothstep(0.10, 0.55, down)) + speck(cell) * 0.42;
+    float up = f.fade > 0.0 ? (size.y - p.y) / f.fade + 0.10 * sin(p.x / (f.fade * 0.72) + 1.0) : 1.0;
+    bool sand = up < 1.0 && speck(cell + 71.0) * 0.5 + 0.5 >= pow(saturate(up), 1.3) * 1.04;
+    out[gid.y * f.width + gid.x] = sand ? 0 : uchar(1.0 + round(saturate(tone / 3.0) * 254.0));
 }
 
 // 左边来光，山脚化进雾里

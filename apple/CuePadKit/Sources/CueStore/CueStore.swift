@@ -15,6 +15,7 @@ public actor CueStore {
   public nonisolated let timing: Timing
   /// 这台 Mac 开没开手机遥控：同一个库的读写各实例共用一份（`RemoteControl`）。
   public nonisolated let remote: RemoteControl
+  package nonisolated let hearing: Hearing
   /// 这个库所在的 Mac（手机为 nil）：`hostID` 是它的会话，由这里补任务、收空任务、请休眠、对齐标题，别的设备只改卡与发话。
   /// 同一台 Mac 上的命令行由环境变量 `hostEnvironmentKey` 给（Cue 的工具进程由 App 给）；没给的写完由 App 收到改动后再判（`settleHostedSessions`）。
   public nonisolated let host: String?
@@ -48,10 +49,11 @@ public actor CueStore {
     let listener = ChangeListener(names: names)
     self.queue = queue
     executor = queue.asUnownedSerialExecutor()
-    let remote = RemoteControl()
+    let remote = RemoteControl(), hearing = Hearing()
     self.remote = remote
-    reader = try CueStore(reading: location, timing: timing, remote: remote, on: nil)
-    rereader = try CueStore(reading: location, timing: timing, remote: remote, on: DispatchSerialQueue(label: "CueStore.rereads", qos: .userInitiated))
+    self.hearing = hearing
+    reader = try CueStore(reading: location, timing: timing, remote: remote, hearing: hearing, on: nil)
+    rereader = try CueStore(reading: location, timing: timing, remote: remote, hearing: hearing, on: DispatchSerialQueue(label: "CueStore.rereads", qos: .userInitiated))
     db = connection
     self.timing = timing
     self.host = host
@@ -86,7 +88,7 @@ public actor CueStore {
     }
   }
 
-  private init(reading location: LibraryLocation, timing: Timing, remote: RemoteControl, on queue: DispatchSerialQueue?) throws {
+  private init(reading location: LibraryLocation, timing: Timing, remote: RemoteControl, hearing: Hearing, on queue: DispatchSerialQueue?) throws {
     let connection = try SQLite(path: location.databaseURL.path)
     try connection.exec(Self.shadowedEmptyTasks)
     try connection.exec("PRAGMA query_only = ON")
@@ -95,6 +97,7 @@ public actor CueStore {
     reader = nil
     rereader = nil
     self.remote = remote
+    self.hearing = hearing
     host = nil
     db = connection
     self.timing = timing

@@ -29,7 +29,7 @@ extension TokenSheet {
 
     private static let glyphs: [(String, Font)] = [
         ("mark", Glyph.mark), ("at", Glyph.at(Glyph.chevronSize)), ("project", Glyph.project(Glyph.chevronSize)), ("small", Glyph.small), ("row", Glyph.row),
-        ("control", Glyph.control), ("controlBold", Glyph.controlBold), ("railTool", Glyph.railTool), ("large", Glyph.large), ("projectIdentity", .system(size: Glyph.projectIdentity)), ("hero", Glyph.hero),
+        ("control", Glyph.control), ("controlBold", Glyph.controlBold), ("railTool", Glyph.railTool), ("large", Glyph.large), ("hero", Glyph.hero),
     ]
 
     private static let fonts: [(String, Font)] = [
