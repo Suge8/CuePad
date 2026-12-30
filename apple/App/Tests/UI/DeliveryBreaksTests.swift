@@ -89,6 +89,25 @@ struct DeliveryBreaksTests {
         await app.services.executor.beginStop()()
     }
 
+    @Test func 还没落进会话他就让它休眠_不为这句再叫醒它() async throws {
+        let app = TestApp()
+        let (target, ext, _) = try await rig.session(app)
+        ext.onCommand = { [weak ext] _, command in
+            if command["t"] as? String == "end" { ext?.closeAfterReply(bye: "quit") }
+            return command["t"] as? String == "send" ? nil : ["ok": true]
+        }
+        defer { ext.close(bye: "quit") }
+        let request = try await rig.say("先放着", to: target, in: app)
+        try await app.services.executor.start()
+        try await eventually("Agent 收到了") { ext.messages.count == 1 }
+        let ending = Task { await Workspace(services: app.services).end(target) }
+        let done = try await app.services.store.outcome(of: request)
+        #expect(done.reason == DeliveryPreparation.abandoned)
+        await ending.value
+        #expect(app.host.calls.isEmpty)
+        await app.services.executor.beginStop()()
+    }
+
     enum Leftover: String, CaseIterable, Sendable {
         case landed = "其实在会话里"
         case saidAgain = "他后来重发过，送到了"

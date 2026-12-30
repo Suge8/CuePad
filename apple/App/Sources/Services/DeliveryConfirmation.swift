@@ -52,10 +52,11 @@ struct DeliveryConfirmation {
         var connection = first, drops = 0
         do {
             while true {
-                let changes = bridge.changes()
+                // 先看连接、后读记录：读的时候断了，`hold` 当场知道，回来再读一遍，不拿断开之前读的当准
+                let changes = bridge.changes(), held = connection.flatMap { bridge.session(id: $0)?.id }
                 if let settled = try await verdict(request, in: session) { return settled }
                 try Task.checkCancellation()
-                if let held = connection, bridge.session(id: held) != nil {
+                if let held {
                     switch try await hold(request, on: held, changes) {
                     case .landed: return .succeeded
                     case .dropped: connection = nil; continue
@@ -66,6 +67,8 @@ struct DeliveryConfirmation {
                     if drops > Self.attempts { return .failed(DeliveryRequest.lostReason) }
                     if drops > 1 { try await store.timing.sleep(Self.pause) }
                 }
+                // 之后他点名让它休眠了、或撤回了这句：不为它再叫醒会话
+                if try await store.isDeliveryAbandoned(request.id) { return .failed(DeliveryPreparation.abandoned) }
                 do { connection = try await hand(request, session) } catch {
                     try Task.checkCancellation()
                     if DeliveryRefusal.definitelyNotHanded(request.mode, error) { return .failed(ShownText(error)) }
