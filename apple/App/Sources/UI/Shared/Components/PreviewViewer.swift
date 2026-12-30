@@ -98,7 +98,7 @@ private struct PreviewWaiting: View {
                 Image(decorative: thumb.image, scale: 1).resizable().interpolation(.high).aspectRatio(thumb.aspect, contentMode: .fit)
             }
             VStack(spacing: Spacing.group) {
-                if case .failed = transfer {
+                if case .failed(let failure) = transfer, failure != .cleaned {
                     Button { services.syncing.retryFile(preview.key) } label: { mark }.buttonStyle(PressStyle()).accessibilityLabel("重试")
                 } else {
                     mark

@@ -72,6 +72,7 @@ struct SettingsPage: View {
         #endif
         SettingsGroup(title: "我的数据", icon: .synced) {
             SyncRows()
+            AttachmentRetentionRow()
             MyDataRows(scroll: scroll)
         }
         .id(MyDataRows.group)

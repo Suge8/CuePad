@@ -89,6 +89,7 @@ private struct ChatImage: View {
     var body: some View {
         Button(action: open) {
             Thumbnail(hash: hash, height: side, cornerRadius: Radius.block, fitWidth: fitWidth)
+                .background(palette.paper, in: .rect(cornerRadius: Radius.block))
                 .previewSource(zoom, cornerRadius: Radius.block) { [services, hash, side, scale] in
                     await AttachmentLooks.picture(hash, pixels: Thumbnail.pixels(height: side, scale: scale), services)
                 }
@@ -110,6 +111,7 @@ private struct ChatImage: View {
 struct ChatFiles: View {
     let files: [DraftFile]
     var trip = BubbleTrip.arrived
+    @Environment(\.palette) private var palette
 
     private static var maxWidth: CGFloat { 300 }
 
@@ -117,6 +119,7 @@ struct ChatFiles: View {
         VStack(alignment: .trailing, spacing: Spacing.tight) {
             ForEach(files) { file in
                 FileChip(key: file.key, name: file.name, among: files, group: "chat-files-" + files.map(\.key).joined(separator: ","))
+                    .background(palette.paper, in: .rect(cornerRadius: Radius.block))
                     .frame(maxWidth: Self.maxWidth)
             }
         }

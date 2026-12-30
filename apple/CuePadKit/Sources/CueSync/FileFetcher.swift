@@ -177,7 +177,12 @@ actor FileFetcher {
         continue
       }
       guard let attachment else {
-        hold(key, CueStoreError.notFound)
+        if await coordinator.facts.reconciled, (try? await coordinator.store.isCleanedAttachment(key)) == true {
+          board.set(key, .failed(.cleaned))
+          answer(key, .failure(FileFetchFailure.cleaned))
+        } else {
+          hold(key, CueStoreError.notFound)
+        }
         continue
       }
       guard !parked.contains(key), urgency == .needed ? urgent : calm else {

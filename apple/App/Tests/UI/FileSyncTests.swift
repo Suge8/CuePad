@@ -45,6 +45,20 @@ struct FileSyncTests {
         try await eventually("没有要传的附件了，提示收掉") { !services.syncing.state.filesOverQuota }
     }
 
+    @Test func 发过的附件到期清掉了_说已清理_不一直等下载() async throws {
+        let cloud = SimulatedCloud([.peerFloor(CueStore.peerFloor)])
+        let app = TestApp(sync: .built { CloudSync(store: $0) { cloud } })
+        let services = app.services!
+        let key = String(repeating: "ab", count: 32) + ".png"
+        try await services.store.addCueMessage(.you, text: "看看这张\n\n\(CueFormat.imageMarkup(key: key))")
+        try RawDB(services.location.databaseURL).exec("UPDATE cueMessages SET createdAt = 1000")
+        services.startSync()
+        try await eventually("同步拉完一遍") { services.syncing.state.reconciled }
+
+        await #expect(throws: FileFetchFailure.cleaned) { try await services.original(key, .needed) }
+        try await eventually("界面说已清理") { FileStatus.trouble(key, services.syncing) == String(localized: "已清理") }
+    }
+
     @Test func 别的设备的文件先到记录_看到时取小的_点开才取大的() async throws {
         let small = pngData(width: 8, height: 8)
         let big = Data(repeating: 7, count: FileFetcher.unaskedLimit + 1)

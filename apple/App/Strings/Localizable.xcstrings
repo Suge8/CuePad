@@ -1801,6 +1801,22 @@
         }
       }
     },
+    "%lld 天后" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After %lld days"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 天后"
+          }
+        }
+      }
+    },
     "%lld 失败" : {
       "localizations" : {
         "en" : {
@@ -2389,6 +2405,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "+%lld 处"
+          }
+        }
+      }
+    },
+    "1 年后" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After 1 year"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 年后"
           }
         }
       }
@@ -6279,6 +6311,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "从 iCloud 重新下载"
+          }
+        }
+      }
+    },
+    "从不" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Never"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从不"
           }
         }
       }
@@ -13254,6 +13302,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已永久删除，但有 %lld 个附件文件删除失败"
+          }
+        }
+      }
+    },
+    "已清理" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleaned up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已清理"
           }
         }
       }
@@ -20978,6 +21042,22 @@
         }
       }
     },
+    "清理发过的附件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clean up sent attachments"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清理发过的附件"
+          }
+        }
+      }
+    },
     "清空" : {
       "localizations" : {
         "en" : {
@@ -21198,6 +21278,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "灵感、任务和附件已删除，诊断日志删除失败：%@。请再点一次「删除全部数据」"
+          }
+        }
+      }
+    },
+    "灵感和任务里的一直保留" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ideas and tasks keep theirs"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "灵感和任务里的一直保留"
           }
         }
       }
@@ -27644,6 +27740,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "附件取过了仍不在这台 Mac 上，没有发出，可以重发"
+          }
+        }
+      }
+    },
+    "附件已到期清理" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This attachment has been cleaned up"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "附件已到期清理"
           }
         }
       }
