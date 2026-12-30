@@ -50,8 +50,8 @@ struct SpeechBubble: View {
         } else if let reason = trip.unconfirmedReason {
             line(reason) { $0.ink3 }
             button(String(localized: "重发…")) { confirmingAgain = true }
-                .dialog("要重发吗？", isPresented: $confirmingAgain, message: "上一条可能已经执行，重发可能让 Agent 重复操作。原消息会保留。", buttons: [
-                    DialogButton(title: "重发") { workspace.sayAgain(said, restoringInto: underway.box) },
+                .dialog("要重发吗？", isPresented: $confirmingAgain, message: "上一条可能已经执行，重发可能让 Agent 重复操作。", buttons: [
+                    DialogButton(title: "重发") { workspace.resend(said, restoringInto: underway.box) },
                 ])
         } else if case .failed(let undelivered) = bubble(underway, trip) {
             line(undelivered.reason) { $0.failure }.alwaysSelectable()

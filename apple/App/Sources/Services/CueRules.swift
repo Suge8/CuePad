@@ -14,13 +14,12 @@ nonisolated enum CuePresence: Equatable, Sendable {
     static func derive(_ digest: CueDigest, at moment: Speech.Moment) -> CuePresence {
         guard digest.enabled else { return .disabled }
         let trip = digest.lastYou.map {
-            Speech.trip(said: $0.said, delivered: $0.delivered, reachedServer: $0.reachedServer, host: digest.hostID, at: moment)
+            Speech.trip(delivered: $0.delivered, reachedServer: $0.reachedServer, host: digest.hostID, at: moment)
         }
         if !digest.hostOnline && moment.hears(digest.hostID) { return .asleep }
         if digest.remoteOff, !moment.isLocal(digest.hostID) {
             return .unreachable(String(localized: "「\(digest.hostName ?? MacAgents.unnamed)」已关闭手机遥控"))
         }
-        if case .unconfirmed(let reason) = trip { return .unconfirmed(reason) }
         if let trip, trip.inTransit { return .sending(trip == .sent ? .sent : .sending) }
         if !digest.hostOnline { return .unconfirmed(String(localized: "状态未确认")) }
         // 「送达」「在忙」「歇着」是几条各自同步的记录，先后不定；话在它手里、还没答，它就是在想，不等「在忙」那条到
@@ -32,6 +31,8 @@ nonisolated enum CuePresence: Equatable, Sendable {
     }
 
     var isUnconfirmed: Bool { if case .unconfirmed = self { true } else { false } }
+
+    var isSending: Bool { if case .sending = self { true } else { false } }
 
     var isUnreachable: Bool { if case .unreachable = self { true } else { false } }
 

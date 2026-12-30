@@ -196,7 +196,7 @@ struct ReceiptTests {
     }
 
     @Test
-    func 断网时说的话_排着不判没能送达_恢复后立即同步并重开拉取_时限从恢复起算() async throws {
+    func 断网时说的话_排着不判没能送达_恢复后立即同步并重开拉取() async throws {
         let app = TestApp(timing: clock.timing)
         let services = app.services!
         let store = services.store
@@ -246,21 +246,10 @@ struct ReceiptTests {
         try await eventually("会话行回到发送中") { row(services)?.status == .delivery(.inTransit(.sending)) }
         #expect(services.sessionFeed.undelivered["atlas"] == nil)
 
-        clock.advance(.seconds(Speech.sendLimit - 1))
-        #expect(try await trips() == [.sending, .sending])
+        clock.advance(.seconds(Speech.receiptLimit * 5))
         #expect(try await presence(services) == .sending(.sending))
-        clock.advance(.seconds(1))
-        let since = try #require(services.speech.reachableSince)
-        try await eventually("发送等待到点") { services.speech.now >= since.addingTimeInterval(Speech.sendLimit) }
-        let cueTrip = try await trip(of: toCue, services)
-        #expect(cueTrip.failure == nil && !cueTrip.inTransit && cueTrip != .delivered)
-        #expect(try await trip(of: toSession, services) == .sending)
+        #expect(try await trips() == [.sending, .sending], "没交到之前一直在路上，不替那台判")
         #expect(Speech.undelivered(try await store.deliveryRequests(), at: services.speech) == 0)
-        await workspace.resend(.cue(toCue, host: "mac-cue"), restoringInto: Bindable(workspace.cue).draft).value
-        #expect(workspace.notice?.isError == true)
-        #expect(try await store.cueMessages().contains { $0.id == toCue.id })
-        await workspace.sayAgain(.cue(toCue, host: "mac-cue"), restoringInto: Bindable(workspace.cue).draft).value
-        #expect(try await store.cueMessages().contains { $0.id == toCue.id })
     }
 
     @Test(arguments: ["future-outcome", "unconfirmed"])

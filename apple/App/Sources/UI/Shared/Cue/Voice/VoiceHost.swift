@@ -254,7 +254,6 @@ extension VoiceCommandResult.Rejection {
         switch self {
         case .originalMissing: "原来的记录已不存在，无法继续"
         case .alreadyHandled: "这个请求已经处理过"
-        case .unconfirmed: "上次请求未确认，不能重发"
         case .sourceMismatch: "请求不匹配，未执行"
         case .unavailable: "操作暂不可用，请稍后再试"
         case .failed: "操作失败，请检查 Mac 上的资料库"

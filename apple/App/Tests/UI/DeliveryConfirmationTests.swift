@@ -13,7 +13,7 @@ struct DeliveryConfirmationTests {
         try await app.connect(.pi)
         app.services.start()
         let id = UUID().uuidString.lowercased()
-        let file = app.piPaths.sessionsDirectory.appending(path: "--confirmation--/\(id).jsonl")
+        let file = app.piPaths.sessionsDirectory.appending(path: "--demo--/\(id).jsonl")
         try Self.write([], session: id, cwd: app.directory.path, to: file)
         let ext = try await app.host.connect(id, cwd: app.directory.path, sessionFile: file.path)
         ext.onCommand = { _, _ in ["ok": true] }
@@ -107,27 +107,23 @@ struct DeliveryConfirmationTests {
         await app.services.executor.beginStop()()
     }
 
-    @Test func 接收App在ACK后停止且不重开_发送端断网也按持久期限结束等待() async throws {
+    @Test(arguments: [DeliveryStatus.executing, .confirming])
+    func 接收的Mac停在半路没回来_发送端一直是在路上_不替它判(stage: DeliveryStatus) async throws {
         let clock = ManualTiming()
         let mac = TestApp(timing: clock.timing), phone = TestApp(timing: clock.timing, host: "phone")
         let (target, ext, _) = try await session(mac)
+        if stage == .executing { ext.onCommand = { _, command in command["t"] as? String == "send" ? nil : ["ok": true] } }
         defer { ext.close(bye: "quit") }
         let request = try await say("不依赖接收端活着", to: target, in: mac)
         try await mac.services.executor.start()
-        let confirming = try await settledDispatch(request, in: mac)
-        #expect(confirming.status.rawValue == "confirming")
+        try await eventually("停在这一步") { try await mac.services.store.deliveryRequest(request.id)?.status == .known(stage) && ext.messages.count == 1 }
         let row = try #require(try await mac.services.store.syncRow(recordName: request.id.uuidString.lowercased()))
-        #expect(try await phone.services.store.applyRemote([.save(row, systemFields: Data())]).isEmpty)
-        phone.services.startSpeechClock()
-        let due = try #require(Speech.deadline(confirming))
         await mac.services.executor.beginStop()()
         mac.bridge.stop()
-        try await clock.waitForSleeper()
-        clock.advance(.seconds(due.timeIntervalSince(clock.now) + 1))
-        try await eventually("发送端自己的时钟结束等待") { phone.services.speech.now >= due }
+        #expect(try await phone.services.store.applyRemote([.save(row, systemFields: Data())]).isEmpty)
+        clock.advance(.seconds(86_400))
         let received = try #require(try await phone.services.store.deliveryRequest(request.id))
-        #expect(Speech.trip(received, at: phone.services.speech).unconfirmedReason != nil)
-        #expect(Speech.trip(received, at: phone.services.speech).failure == nil)
+        #expect(Speech.trip(received, at: .always(at: clock.now)).inTransit)
         #expect(ext.messages.count == 1)
     }
 }

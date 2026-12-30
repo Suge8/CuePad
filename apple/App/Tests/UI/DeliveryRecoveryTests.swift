@@ -12,27 +12,15 @@ import Testing
 @Suite(.releasesLibraries)
 struct DeliveryRecoveryTests {
     let clock = ManualTiming()
-    private func outcome(_ request: DeliveryRequest, in appStore: CueStore) async throws -> DeliveryRequest {
-        let clock = clock
-        let done = try await awaitNext("请求收尾", from: appStore.observe({ try $0.deliveryRequest(request.id) })) { raw in
-            guard let raw else { return false }
-            if !raw.isOpen { return true }
-            if raw.status == .known(.confirming), let due = raw.deadlineAt {
-                clock.advance(.seconds(max(0, due.timeIntervalSince(clock.now)) + 1))
-            }
-            return false
-        }
-        return try #require(done)
-    }
+    private func outcome(_ request: DeliveryRequest, in store: CueStore) async throws -> DeliveryRequest { try await clock.outlast(request, in: store) }
 
     private func session(_ app: TestApp, reply: String) async throws -> (SessionState, FakeExtension) {
         let id = UUID().uuidString.lowercased()
         let ext = try await app.host.connect(id, cwd: app.directory.path)
-        ext.onCommand = { [weak ext] _, command in
+        ext.onCommand = { _, command in
             guard command["t"] as? String == "send" else { return ["ok": true] }
             switch reply {
             case "timeout": return nil
-            case "disconnect": ext?.close(bye: "quit"); return nil
             case "failed": return ["ok": false, "error": "failed: 写入时连接断开"]
             default: return ["ok": true]
             }
@@ -57,40 +45,32 @@ struct DeliveryRecoveryTests {
         await app.services.consumeHistory(AsyncStream { $0.yield(.updated(update)); $0.finish() }, agent: .pi)
     }
 
-    @Test(arguments: ["timeout", "disconnect", "failed", "ack"])
-    func 回执丢失或弱确认都不授权重发_晚到历史接替原气泡(reply: String) async throws {
+    @Test(arguments: ["timeout", "failed", "ack"])
+    func 会话里没有就是没送到_能重发_点两下也只多一句_晚到的记录照样改判(reply: String) async throws {
         let app = TestApp(timing: clock.timing), store = app.services.store
         let (target, ext) = try await session(app, reply: reply)
         defer { ext.close(bye: "quit") }
         let request = try await say("从中断的地方继续", to: target, app: app)
         try await app.services.executor.start()
-        if reply == "timeout" {
-            try await eventually("话交给了宿主") { ext.messages.count == 1 }
-            clock.advance(AgentTimeouts.ack)
+        let lost = reply == "failed" ? try await store.outcome(of: request) : try await outcome(request, in: store)
+        #expect(lost.failure == (reply == "failed" ? "写入时连接断开" : DeliveryRequest.lostReason.text))
+        #expect(ext.messages.map(\.text) == ["从中断的地方继续"], "同一个编号再问，Agent 不会多收一句")
+
+        if reply == "ack" {
+            try await history(ext.messages, session: target.sessionID, app: app)
+            let digest = try await SessionDigest.read(target.id, sessionID: target.sessionID, from: store)
+            #expect(digest.messages.filter { $0.role == .known(.user) }.map(\.text) == ["从中断的地方继续"])
+            #expect(Chat.outgoing(digest.deliveries, messages: digest.messages).isEmpty)
+        } else {
+            let workspace = Workspace(services: app.services), box = app.services.settings.replyDraftBinding(for: target.id)
+            for _ in 0..<2 { await workspace.resend(.request(lost), restoringInto: box).value }
+            let again = try await store.deliveryRequests(toSession: target.sessionID)
+            #expect(again.count == 1 && again.first?.id != request.id, "重发换掉没送到的那句，第二下不再发")
         }
-        let uncertain = try await outcome(request, in: store)
-        #expect(uncertain.status == .known(.unconfirmed))
-        #expect(uncertain.failure == nil)
-        #expect(ext.messages.map(\.text) == ["从中断的地方继续"])
-        #expect(Chat.outgoing([uncertain], messages: []).map(\.id) == [request.id])
-
-        let workspace = Workspace(services: app.services)
-        await workspace.resend(.request(uncertain), restoringInto: app.services.settings.replyDraftBinding(for: target.id)).value
-        #expect(workspace.notice?.isError == true)
-        #expect(try await store.deliveryRequests(toSession: target.sessionID).map(\.id) == [request.id])
-
-        await app.services.executor.beginStop()()
-        try await app.services.executor.start()
-        #expect(try await store.deliveryRequest(request.id)?.status == .known(.unconfirmed))
-        try await history(ext.messages, session: target.sessionID, app: app)
-        let digest = try await SessionDigest.read(target.id, sessionID: target.sessionID, from: store)
-        #expect(digest.messages.filter { $0.role == .known(.user) }.map(\.text) == ["从中断的地方继续"])
-        #expect(Chat.outgoing(digest.deliveries, messages: digest.messages).isEmpty)
-        #expect(try await store.latest(of: request)?.status == .known(.succeeded))
         await app.services.executor.beginStop()()
     }
 
-    @Test func 重开App与更新的旧pending同步都不能再派发已领取的话() async throws {
+    @Test func 重开时手上没办完的话以原编号再交_旧的pending同步回来也只有一句() async throws {
         let app = TestApp(timing: clock.timing), store = app.services.store
         let (target, ext) = try await session(app, reply: "ack")
         defer { ext.close(bye: "quit") }
@@ -99,13 +79,12 @@ struct DeliveryRecoveryTests {
         try RawDB(app.services.location.databaseURL).exec(
             "UPDATE deliveryRequests SET status = 'executing', handledBy = '\(TestApp.hostID)', deadlineAt = createdAt - 1000")
         try await app.services.executor.start()
-        #expect(try await outcome(request, in: store).status == .known(.unconfirmed))
+        try await eventually("以原编号交了") { ext.messages.map(\.deliveryID) == [request.id.uuidString] }
         old.fields["modifiedAt"] = .int(Int64(Date.now.addingTimeInterval(60).timeIntervalSince1970 * 1000))
         #expect(try await store.applyRemote([.save(old, systemFields: Data())]).isEmpty)
-        let next = try await say("只检查结果", to: target, app: app)
-        _ = try await outcome(next, in: store)
-        #expect(ext.messages.map(\.text) == ["只检查结果"])
-        #expect(try await store.deliveryRequest(request.id)?.status == .known(.unconfirmed))
+        try await history(ext.messages, session: target.sessionID, app: app)
+        #expect(try await outcome(request, in: store).status == .known(.succeeded))
+        #expect(ext.messages.count == 1)
         await app.services.executor.beginStop()()
     }
 
@@ -128,23 +107,6 @@ struct DeliveryRecoveryTests {
         #expect(Chat.outgoing(digest.deliveries, messages: digest.messages).isEmpty)
         #expect(digest.messages.map(\.text) == ["只上传一次结果"])
         await mac.services.executor.beginStop()()
-    }
-
-    @Test func 明确再说一次保留原来的未知_不伪装成安全重发() async throws {
-        let app = TestApp(timing: clock.timing), store = app.services.store
-        let (target, ext) = try await session(app, reply: "ack")
-        defer { ext.close(bye: "quit") }
-        let first = try await say("继续检查", to: target, app: app)
-        try await app.services.executor.start()
-        let uncertain = try await outcome(first, in: store)
-        let workspace = Workspace(services: app.services)
-        await workspace.sayAgain(.request(uncertain), restoringInto: app.services.settings.replyDraftBinding(for: target.id)).value
-        let second = try #require(try await store.deliveryRequests().first { $0.id != first.id })
-        _ = try await outcome(second, in: store)
-        #expect(try await store.deliveryRequests().count == 2)
-        #expect(try await store.deliveryRequest(first.id)?.status == .known(.unconfirmed))
-        #expect(ext.messages.map(\.text) == ["继续检查", "继续检查"])
-        await app.services.executor.beginStop()()
     }
 
     @Test func 其他接入仍保留各自的受理合同() async throws {
@@ -190,7 +152,7 @@ struct DeliveryRecoveryTests {
         ext.sendRaw(#"{"t":"state","state":{"kind":"thinking","since":\#(newTurn),"turnSince":\#(newTurn),"opener":{"delivery":"\#(UUID().uuidString)","cue":false}}}"#)
         try await eventually("桥看到后来的一轮") { app.bridge.session(id: ext.id)?.turnStartedAt != began }
         try await app.services.executor.start()
-        #expect(try await outcome(second, in: store).status == .known(.succeeded))
+        #expect(try await store.outcome(of: second).status == .known(.succeeded))
         #expect(ext.messages.map(\.text) == ["先检查一次", "接着检查上传"])
         #expect(!ext.commands.contains { $0.json["t"] as? String == "abort" })
         let session = app.bridge.session(id: ext.id)
@@ -215,7 +177,6 @@ struct DeliveryRecoveryTests {
         let request = try #require(try await store.deliveryRequests().first)
         try await app.services.executor.start()
         try await eventually("话交给了宿主") { ext.messages.count == 1 }
-        clock.advance(AgentTimeouts.ack)
         _ = try await outcome(request, in: store)
         let workspace = Workspace(services: app.services), taskID = task.id
         try await StateRecorder(store: store, hostID: host).update(sessionID: "later-session", state: .thinking)
