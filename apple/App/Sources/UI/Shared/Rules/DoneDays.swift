@@ -8,8 +8,7 @@ nonisolated struct DoneDays: Equatable, Sendable, Identifiable {
         let count: Int
         let tokens: Int
 
-        /// 与“3 件”并排写的：“13 亿 token”
-        var spent: String { String(localized: "\(DoneDays.short(tokens)) token") }
+        var spent: String { String(localized: "消耗 \(DoneDays.short(tokens)) token") }
     }
 
     /// “13 亿”、“1.3B”

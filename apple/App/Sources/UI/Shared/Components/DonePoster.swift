@@ -28,7 +28,7 @@ struct DoneShare: View {
             }
             .aspectRatio(DonePoster.size.width / DonePoster.size.height, contentMode: .fit)
             .clipShape(.rect(cornerRadius: Radius.sheet))
-            .accessibilityElement().accessibilityLabel("两周做完 \(poster.done) 件").accessibilityValue(Text(verbatim: days.hasTokens ? poster.spent : "")).accessibilityAddTraits(.isImage)
+            .accessibilityElement().accessibilityLabel(Text(verbatim: poster.spoken)).accessibilityAddTraits(.isImage)
             if case .success(let made) = made {
                 ShareLink(item: made.file, preview: SharePreview(poster.range, image: Image(decorative: made.image, scale: 1))) { Label("分享", icon: .share) }
                     .buttonStyle(ControlButtonStyle(kind: .primary))
@@ -67,10 +67,12 @@ struct DonePoster {
     static let size = CGSize(width: 400, height: 500)
     private static let scale: CGFloat = 3
     /// 水面在哪、日期那一条多高、山与冰各占多高
-    private static let water: CGFloat = 250, band: CGFloat = 22, land: CGFloat = 140, ice: CGFloat = 84
+    private static let water: CGFloat = 236, band: CGFloat = 22, land: CGFloat = 126, ice: CGFloat = 72
     private static let deep = size.height - water - band
     /// 图自己的几何：大小固定，不跟界面的间距档
-    private static let margin: CGFloat = 28, head: CGFloat = 26, foot: CGFloat = 24, cue: CGFloat = 46
+    private static let margin: CGFloat = 28, head: CGFloat = 24, foot: CGFloat = 22, cue: CGFloat = 46, logo: CGFloat = 26
+    /// 小字与底下大数的基线隔多远。按基线摆：中文的圆体与英文的系统字体，同一字号行高差一大截
+    private nonisolated static let leading: CGFloat = 58
 
     private var counts: [Int] { days.days.map(\.count) }
     private var tokens: [Int] { days.days.map(\.tokens) }
@@ -80,21 +82,25 @@ struct DonePoster {
         return (first..<last).formatted(.interval.month(.abbreviated).day())
     }
 
-    var done: Int { counts.reduce(0, +) }
-    var spent: String { String(localized: "\(total) token") }
-    private var total: String { DoneDays.short(tokens.reduce(0, +)) }
+    private var done: String { Self.tasks(counts.reduce(0, +)) }
+    private var spent: String { String(localized: "\(DoneDays.short(tokens.reduce(0, +))) token") }
+    private static func tasks(_ count: Int) -> String { String(localized: "\(count) 个任务") }
+
+    var spoken: String {
+        ([String(localized: "两周做完"), done] + (days.hasTokens ? [String(localized: "消耗"), spent] : [])).joined(separator: " ")
+    }
 
     func image() async throws -> CGImage {
         let wide = Self.size.width
-        func paint(_ values: [Int], full: Int, height: CGFloat, ramp: [Color], ridged: Bool = false) async throws -> CGImage {
+        func paint(_ values: [Int], height: CGFloat, ramp: [Color], ridged: Bool = false) async throws -> CGImage {
             let size = CGSize(width: wide, height: height)
             return try await GrainGPU.shared.render(GrainGPU.Hills(
-                size: size, crest: GrainHills.crest(values, full: max(full, values.max() ?? 0), size: size, edge: 0), deep: height * 0.63, ramp: ramp, scale: Self.scale, ridged: ridged))
+                size: size, crest: GrainHills.crest(values, full: max(1, values.max() ?? 0), size: size, edge: 0), deep: height * 0.63, ramp: ramp, scale: Self.scale, ridged: ridged))
         }
         let sky = try await GrainSky(period: .day, size: CGSize(width: wide, height: Self.water), horizon: 0.86).image(scale: Self.scale)
-        let land = try await paint(counts, full: DoneTide.full, height: Self.land, ramp: Palette.Poster.land, ridged: true)
-        let sea = try await paint(counts.map { _ in 1 }, full: 1, height: Self.deep, ramp: Palette.Poster.sea)
-        let ice = days.hasTokens ? try await paint(tokens, full: DoneTide.fullTokens, height: Self.ice, ramp: Palette.Poster.ice) : nil
+        let land = try await paint(counts, height: Self.land, ramp: Palette.Poster.land, ridged: true)
+        let sea = try await paint(counts.map { _ in 1 }, height: Self.deep, ramp: Palette.Poster.sea)
+        let ice = days.hasTokens ? try await paint(tokens, height: Self.ice, ramp: Palette.Poster.ice) : nil
         let renderer = ImageRenderer(content: sheet(sky: sky, land: land, sea: sea, ice: ice))
         renderer.scale = Self.scale
         guard let image = renderer.cgImage else { throw CocoaError(.fileWriteUnknown) }
@@ -102,7 +108,7 @@ struct DonePoster {
     }
 
     private func sheet(sky: CGImage, land: CGImage, sea: CGImage, ice: CGImage?) -> some View {
-        let summit = Self.summit(counts, full: DoneTide.full, height: Self.land), pit = Self.summit(tokens, full: DoneTide.fullTokens, height: Self.ice)
+        let summit = Self.summit(counts, height: Self.land), pit = Self.summit(tokens, height: Self.ice)
         // 站在图里，不出边
         let top = CGPoint(x: min(max(summit.x, Self.margin), Self.size.width - Self.margin), y: summit.y)
         // 山顶在左半边时大字让到右边
@@ -127,20 +133,15 @@ struct DonePoster {
             }
             .font(Typography.posterDay).frame(height: Self.band).offset(y: Self.water)
             peak(top, left: left)
-            VStack(alignment: left ? .leading : .trailing, spacing: 0) {
-                Text("两周做完").font(Typography.posterLead)
-                figure(done.formatted(), Text("件"))
-            }
+            figure("两周做完", done, alignment: left ? .leading : .trailing)
             .frame(maxWidth: .infinity, alignment: left ? .leading : .trailing).padding(.horizontal, Self.margin).padding(.top, Self.head)
             VStack(alignment: .leading, spacing: Spacing.item) {
-                if days.hasTokens {
-                    let number = total.prefix { $0.isNumber || $0.isPunctuation }
-                    figure(String(number), Text("\(total.dropFirst(number.count).trimmingCharacters(in: .whitespaces)) token"))
-                }
-                HStack {
+                if days.hasTokens { figure("消耗", spent) }
+                HStack(spacing: Spacing.glyph) {
                     Text(verbatim: range).font(Typography.posterNote).opacity(0.72)
                     Spacer()
-                    Text(verbatim: "CuePad").font(Typography.posterNoteBold)
+                    Image(.cue).resizable().scaledToFit().frame(width: Self.logo, height: Self.logo)
+                    Text(verbatim: "CuePad").font(Typography.posterName)
                 }
             }
             .padding(.horizontal, Self.margin).padding(.bottom, Self.foot).frame(maxHeight: .infinity, alignment: .bottom)
@@ -152,16 +153,21 @@ struct DonePoster {
 
     /// 最高那天几件，写在 Cue 朝着边的那一侧，不挨着大字；边上放不下时写到另一侧
     private func peak(_ top: CGPoint, left: Bool) -> some View {
-        let room = left ? Self.size.width - top.x : top.x, outward = room > 90, right = left == outward
-        return Text("\(counts.max() ?? 0) 件").font(Typography.posterNoteBold).fixedSize()
+        let room = left ? Self.size.width - top.x : top.x, outward = room > 112, right = left == outward
+        return Text(verbatim: Self.tasks(counts.max() ?? 0)).font(Typography.posterNoteBold).fixedSize()
             .frame(width: 0, alignment: right ? .leading : .trailing)
             .position(x: top.x + (right ? 1 : -1) * (Self.cue / 2 + Spacing.glyph), y: Self.water - top.y - 14)
     }
 
-    private func figure(_ number: String, _ unit: Text) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-            Text(verbatim: number).font(Typography.posterFigure)
-            unit.font(Typography.posterUnit)
+    /// 数放大，数后面的单位小一档
+    private func figure(_ lead: LocalizedStringKey, _ text: String, alignment: HorizontalAlignment = .leading) -> some View {
+        let number = text.prefix { $0.isNumber || $0.isPunctuation }
+        return ZStack(alignment: Alignment(horizontal: alignment, vertical: .firstTextBaseline)) {
+            Text(lead).font(Typography.posterLead).alignmentGuide(.firstTextBaseline) { $0[.firstTextBaseline] + Self.leading }
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
+                Text(verbatim: String(number)).font(Typography.posterFigure)
+                Text(verbatim: text.dropFirst(number.count).trimmingCharacters(in: .whitespaces)).font(Typography.posterUnit)
+            }
         }
         .lineLimit(1)
     }
@@ -171,8 +177,8 @@ struct DonePoster {
     }
 
     /// 最高的那天：横着在哪、多高
-    private static func summit(_ values: [Int], full: Int, height: CGFloat) -> CGPoint {
-        let points = GrainHills.crest(values, full: max(full, values.max() ?? 0), size: CGSize(width: size.width, height: height), edge: 0).dropFirst().dropLast()
+    private static func summit(_ values: [Int], height: CGFloat) -> CGPoint {
+        let points = GrainHills.crest(values, full: max(1, values.max() ?? 0), size: CGSize(width: size.width, height: height), edge: 0).dropFirst().dropLast()
         return points.max { $0.y <= $1.y } ?? .zero
     }
 }
