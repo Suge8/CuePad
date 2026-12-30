@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 做完那一列顶上的浪：日期是水面，上面是每天做完几件，底下是每天用掉多少 token，今天在最右；没有用量就只有上面那道。
-/// 两道各按自己最高的那天画，不标刻度，准确的数写在上面。按着横着划，划到哪天写哪天的数，松手就翻到那天做完的；点一天也翻过去。
+/// 两道各按自己最高的那天画，不标刻度，准确的数写在上面。按着横着划、指针移到哪天，就写哪天的数；松手或点一下翻到那天做完的。
 /// 单独一页时是两周，上面写着今天几件；四列并排时矮一截、只画一周，今天几件在列头上写着。
 struct DoneTide: View {
     let days: DoneDays
@@ -45,14 +45,20 @@ struct DoneTide: View {
             }
             .background(alignment: .leading) {
                 if let index = days.days.firstIndex(where: { $0.date == held }) {
-                    Rectangle().fill(palette.ink3).frame(width: 1).offset(x: Self.edge + cell * (CGFloat(index) + 0.5))
+                    // 到日期那一条断开，不从字上穿过去
+                    VStack(spacing: Self.axis + 2 * Spacing.hair) {
+                        palette.ink3
+                        if under > 0 { palette.ink3.frame(height: under) }
+                    }
+                    .padding(.bottom, under > 0 ? 0 : Self.axis + Spacing.hair)
+                    .frame(width: 1).offset(x: Self.edge + cell * (CGFloat(index) + 0.5))
                 }
             }
             .contentShape(.rect)
-            .modifier(Scrub { x, ends in
-                let day = days.days[min(max(Int((x - Self.edge) / cell), 0), days.days.count - 1)].date
-                held = ends ? nil : day
-                if ends { jump(day) }
+            .modifier(Scrub { spot in
+                let day = spot.x.map { days.days[min(max(Int(($0 - Self.edge) / cell), 0), days.days.count - 1)].date }
+                if case .over = spot { held = day } else { held = nil }
+                if case .picked = spot, let day { jump(day) }
             })
         }
     }
@@ -64,10 +70,10 @@ struct DoneTide: View {
         LaneLine(lead: lead, tail: days.isEmpty ? nil : days.hasTokens ? shown.spent : days.line, inks: days.hasTokens ? (palette.finished, palette.signature) : nil)
     }
 
-    /// 四列并排时几件在列头上写着，这里只写用掉多少；划到哪天两样都写
+    /// 四列并排时几件在列头上写着，这里只写用掉多少；划到哪天两样都写，是哪天看底下加粗的
     private var note: some View {
         HStack(spacing: Spacing.item) {
-            if held != nil { Text(verbatim: lead).foregroundStyle(palette.finished) }
+            if held != nil { Text("\(shown.count) 件").foregroundStyle(palette.finished) }
             Text(verbatim: shown.spent).foregroundStyle(palette.signature)
             Spacer(minLength: 0)
         }
@@ -102,18 +108,29 @@ struct DoneTide: View {
     }
 }
 
-/// 点一下，或按着横着划：竖着的归页面滚动。
+/// 点一下、按着横着划，或指针移过：竖着的归页面滚动。
 private struct Scrub: ViewModifier {
-    /// 在哪、是不是松手了
-    let at: (CGFloat, Bool) -> Void
+    enum Spot {
+        case over(CGFloat), picked(CGFloat), left
+
+        var x: CGFloat? {
+            switch self {
+            case .over(let x), .picked(let x): x
+            case .left: nil
+            }
+        }
+    }
+
+    let at: (Spot) -> Void
     @State private var last: CGFloat = 0
 
     func body(content: Content) -> some View {
-        let tapped = content.gesture(SpatialTapGesture().onEnded { at($0.location.x, true) })
+        let pointed = content.gesture(SpatialTapGesture().onEnded { at(.picked($0.location.x)) })
+            .onContinuousHover { if case .active(let point) = $0 { at(.over(point.x)) } else { at(.left) } }
         #if os(iOS)
-        tapped.gesture(HorizontalPan(allows: { _ in true }, changed: { _ in }, ended: { _, _ in at(last, true) }, located: { last = $0; at($0, false) }))
+        pointed.gesture(HorizontalPan(allows: { _ in true }, changed: { _ in }, ended: { _, _ in at(.picked(last)) }, located: { last = $0; at(.over($0)) }))
         #else
-        tapped.gesture(DragGesture(minimumDistance: 4).onChanged { at($0.location.x, false) }.onEnded { at($0.location.x, true) })
+        pointed.gesture(DragGesture(minimumDistance: 4).onChanged { at(.over($0.location.x)) }.onEnded { at(.picked($0.location.x)) })
         #endif
     }
 }
