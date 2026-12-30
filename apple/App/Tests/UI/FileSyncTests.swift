@@ -59,6 +59,27 @@ struct FileSyncTests {
         try await eventually("界面说已清理") { FileStatus.trouble(key, services.syncing) == String(localized: "已清理") }
     }
 
+    @Test(arguments: [true, false]) func 没登录iCloud时_同步过的不清附件_从没同步过的照清(synced: Bool) async throws {
+        let cloud = SimulatedCloud([.peerFloor(CueStore.peerFloor)])
+        await cloud.setAccount(.noAccount)
+        let clock = ManualTiming()
+        let app = TestApp(sync: .built { CloudSync(store: $0) { cloud } }, timing: clock.timing)
+        let services = app.services!, database = RawDB(services.location.databaseURL)
+        let hash = String(repeating: "ab", count: 32), key = hash + ".png"
+        try await services.store.addCueMessage(.you, text: "看看这张\n\n\(CueFormat.imageMarkup(key: key))")
+        try database.exec("""
+            UPDATE cueMessages SET createdAt = 1000;
+            INSERT INTO attachments (id, hash, byteCount, format, createdAt, modifiedAt) VALUES ('\(UUID().uuidString.lowercased())', '\(hash)', 1, 'png', 1000, 1000);
+            """)
+        if synced { try database.exec("INSERT INTO syncRecords (recordName, recordType, pushedModifiedAt) VALUES ('x', 'cards', 1000)") }
+        let started = clock.now
+        services.startSync()
+        services.startDailyCleanup()
+
+        try await eventually("清完，等下一次") { clock.hasSleeper(until: started.addingTimeInterval(synced ? 3_600 : 86_400)) }
+        #expect(try await services.store.hasAttachment(key) == synced)
+    }
+
     @Test func 别的设备的文件先到记录_看到时取小的_点开才取大的() async throws {
         let small = pngData(width: 8, height: 8)
         let big = Data(repeating: 7, count: FileFetcher.unaskedLimit + 1)

@@ -7,9 +7,9 @@ struct AttachmentRetentionRow: View {
     @State private var retention: AttachmentRetention?
 
     var body: some View {
-        SettingRow(title: "清理发过的附件", status: retention == .forever ? nil : Dotted(String(localized: "灵感和任务里的一直保留"))) {
+        SettingRow(title: "清理附件", status: retention == .forever ? nil : Dotted(String(localized: "灵感和任务里的一直保留"))) {
             if let retention {
-                MenuButton(sections: [choices(retention)], accessibilityLabel: "清理发过的附件", value: retention.name) { SettingPick(value: retention.name) }
+                MenuButton(sections: [choices(retention)], accessibilityLabel: "清理附件", value: retention.name) { SettingPick(value: retention.name) }
             }
         }
         .observing(services.store, into: $retention, onError: workspace.fail) { try $0.attachmentRetention() }

@@ -1,7 +1,7 @@
 import Foundation
 
 /// 发给会话与 Cue 的附件留多久，从最后一次发它算起；灵感、任务与还留着的会话里的不看它（`referencedAttachments`）。
-/// 整个账号一份（`Mark.attachmentRetention`）：清掉一份附件是所有设备上一起没。
+/// 从短到长，设置里的菜单照这个排。整个账号一份（`Mark.attachmentRetention`）：清掉一份附件是所有设备上一起没。
 public enum AttachmentRetention: Int, CaseIterable, Sendable {
   case week = 7
   case month = 30
@@ -10,6 +10,7 @@ public enum AttachmentRetention: Int, CaseIterable, Sendable {
   case forever = 0
 
   static let standard = month
+  static let shortest = allCases[0]
 
   /// 最后一次发它不晚于这一刻的到期了。
   func cutoff(at now: Date) -> Date { self == .forever ? .distantPast : now.addingTimeInterval(-Double(rawValue) * 86_400) }
@@ -40,6 +41,6 @@ extension CueStore {
         SELECT sentAt AS at FROM sendRecords WHERE instr(content, ?1) > 0 UNION ALL SELECT createdAt FROM cueMessages WHERE instr(text, ?1) > 0)
       """, [key]) { $0.dateOrNil(0) }
     guard let sent = sent ?? nil else { return false }
-    return sent <= AttachmentRetention.week.cutoff(at: timing.now())
+    return sent <= AttachmentRetention.shortest.cutoff(at: timing.now())
   }
 }
