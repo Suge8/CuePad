@@ -48,8 +48,8 @@ extension ChatScroll {
         next.scrolled(
             atNewest: reading.nearNewest || following, on: place.near && place.below ? follow.wrappedValue.start(start) : nil, nearOldest: reading.nearOldest,
             byUser: scrolling && !follow.wrappedValue.pinned && before?.scrolled != place.scrolled)
-        // 带着动画长的是这一页自己的，不是对来的
-        if next.following, grown > 0, !eased { next.deferGrowth(holding: holding) }
+        // 带着动画长的是这一页自己的，不是对来的。他正滚着的不攒：攒下就不归最新处管了，之后滚开多远都没人认他走了，对完把他拉回来；停手时他还没走的，一次滑过去
+        if next.following, grown > 0, !eased, !scrolling { next.deferGrowth(holding: holding) }
         if next != follow.wrappedValue { follow.wrappedValue = next }
         // 不归最新处的规则管的，正在读的挪了多少就跟过去多少。刚不归它管的那一次也是：排版还是照归它管时记的（`keeps` 是假），滚动视图的高却这就要变，等不到下一次排版
         let holds = keeps || !following || !next.pinned

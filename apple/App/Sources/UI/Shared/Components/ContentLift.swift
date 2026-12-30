@@ -12,8 +12,8 @@ import SwiftUI
     /// 滚动视图正由这里挪着；上一次知道它停在哪
     private var moving = false
     private var stood: CGFloat?
-    /// 贴着最新时最靠下停过哪（我们放的，或他自己滚到的），他往上滚开多远从这里算
-    private var lowest: CGFloat = 0
+    /// 他自己往上滚开了多远，跟着最新的凭它认他走没走（`strays`）。没跟着时就是离最新处多远；跟上以后底下再长、我们为守住原处挪的都不算
+    private var strayed: CGFloat = 0
     /// 带着动画变的那一下（`eases`）起步时滚动视图多高、停在哪
     private var ease: (height: CGFloat, y: CGFloat)?
     let still = NSHashTable<PlatformView>.weakObjects()
@@ -67,9 +67,7 @@ import SwiftUI
     /// 离最早那头仍不到一屏、不再排开更早的，停在"更早的 N 条"上。
     func scroll(by height: CGFloat) {
         mark.told += height
-        let strayed = lowest - (stood ?? lowest)
         move(to: bounded(anchor.place))
-        lowest += strayed
     }
 
     /// 平台的滚动视图变了（内容长高收矮、可见区变高变矮）：不在该停的那一处就放回去。滚动位置只归这里和上面几处放，SwiftUI 的锚定一样都不用。
@@ -81,6 +79,7 @@ import SwiftUI
             rebase()
             return tells()
         }
+        if rest != nil { strayed = 0 }
         move(to: eased(to: place) ?? bounded(place))
     }
 
@@ -108,13 +107,11 @@ import SwiftUI
     /// 反过来，甩到了底、还在回弹时又来一截，读数一越线就当他走了，之后都不跟。
     func shifted() {
         guard !moving, let shown else { return }
-        let way = shown.minY - (stood ?? 0), ends = way < 0 && abs(shown.minY - bounded(.infinity)) < 1, cut = ends || abs(shown.minY - bounded(anchor.place)) < 1
+        let was = stood ?? 0, way = shown.minY - was, cut = way < 0 && abs(shown.minY - bounded(.infinity)) < 1 || abs(shown.minY - bounded(anchor.place)) < 1
         stood = shown.minY
         guard scrolled || way != 0 && !cut else { return keep() }
-        let at = reached(shown)
-        lowest = ends || rest == nil ? at : max(lowest, at)
         rebase()
-        if scrolled { strays(by: lowest - at) }
+        if scrolled { strays(by: (rest == nil ? bounded(offset.goal) : strayed + reached(was)) - reached(shown.minY)) }
         if let ease, rest == nil {
             // 眼前的还在半路，他滚了多少就算多少
             self.ease = (ease.height, ease.y + way)
@@ -125,9 +122,10 @@ import SwiftUI
         tells()
     }
 
-    /// 他停在离最新处 `far` 远的地方了：够远就是走了，之后守着他停的地方
+    /// 他自己往上滚开了 `far`：够远就是走了，之后守着他停的地方
     func strays(by far: CGFloat) {
-        guard rest != nil, far > ChatFollow.slack else { return }
+        strayed = max(0, far)
+        guard rest != nil, strayed > ChatFollow.slack else { return }
         anchor.keeps()
         ease = nil
         taken(true)
@@ -142,7 +140,7 @@ import SwiftUI
     }
 
     func rests(at place: CGFloat, for row: UUID? = nil) {
-        ease = nil
+        (ease, strayed) = (nil, 0)
         anchor.put(place, for: row)
     }
 
@@ -153,18 +151,17 @@ import SwiftUI
         moving = true
         set(y)
         (moving, stood) = (false, shown?.minY)
-        lowest = stood ?? 0
         tells()
     }
 
-    /// 滚到了哪，拉过了头的只算到头：不满一屏的往下拉不算滚开
-    private func reached(_ shown: CGRect) -> CGFloat { bounded(shown.minY + top) }
+    /// 滚动视图到了 `y`，拉过了头的只算到头：不满一屏的往下拉不算滚开
+    private func reached(_ y: CGFloat) -> CGFloat { bounded(y + top) }
 
     /// 箭头照滚动视图此刻真停在哪显示：放好、他滚过、内容变高变矮、重新排过，都在这里认一次。不看他要去哪，还没动身的不算到了；
     /// 也不只靠读数：系统一帧里第三次起的不送，正好是最后那次的话，到了底 ↓ 还一直留着。
     func tells() {
         guard let shown else { return }
-        let away = bounded(.infinity) - reached(shown) > ChatFollow.slack, edge = anchor.edge(inside(shown.minY))
+        let away = bounded(.infinity) - reached(shown.minY) > ChatFollow.slack, edge = anchor.edge(inside(shown.minY))
         if reading.away != away { reading.away = away }
         if reading.edge != edge { reading.edge = edge }
     }
@@ -190,7 +187,11 @@ import SwiftUI
         return max(-top, min(y - top, scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height))
     }
 
-    private func set(_ y: CGFloat) { scrollView?.contentOffset.y = y }
+    /// 横着的一起放：两侧的边变了（侧栏、Cue 开合），系统按差多少把横着的也挪一截，几下之后整段滑出去
+    private func set(_ y: CGFloat) {
+        guard let scroll = scrollView else { return }
+        scroll.contentOffset = CGPoint(x: -scroll.adjustedContentInset.left, y: y)
+    }
 
     /// 他正滚着：手指拖着、惯性，与点状态栏回顶、旁白翻页；按住了正滑着的画面也算。手指只是搁着不算
     var scrolled: Bool { finger.holds || scrollView.map { $0.isDragging || $0.isDecelerating || $0.isScrollAnimating } ?? false }
