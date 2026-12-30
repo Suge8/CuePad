@@ -13,7 +13,7 @@ extension AgyRuntime {
     nonisolated public static let facts = AgentFacts(
         command: "agy", homeVariable: "CUEPAD_GEMINI_DIR", minimumVersion: AgentVersion(1, 5, 22),
         installScript: "curl -fsSL https://antigravity.google/cli/install.sh | bash", upgradeCommand: "agy update", login: .acp(arguments: AgyDialect.arguments, method: "oauth-personal"),
-        homeOption: "--gemini_dir", homeMeansInstalled: false, releasesIdleHosted: true, probe: ask, brain: { ACPSession(dialect: AgyDialect()) }, sharesLibrary: false,
+        homeOption: "--gemini_dir", homeMeansInstalled: false, releasesIdleHosted: true, probe: ask, brain: { ACPSession(dialect: AgyDialect()) }, smallModel: "flash", sharesLibrary: false,
         projectFolder: ".gemini", resume: { id, _ in ["--conversation", id] })
 
     /// 只握手、列会话（不开会话：开了就落一个空会话进它的历史）。没登录时列会话回 ACP 的 `auth_required`。

@@ -74,10 +74,10 @@ final class ACPSession {
 
     @discardableResult
     func launch(
-        _ executable: URL, environment: [String: String], directory: URL, timing: Timing = .system, spawned: (ChildProcess) async throws -> Void = { _ in }
+        _ executable: URL, environment: [String: String], directory: URL, arguments: [String]? = nil, timing: Timing = .system, spawned: (ChildProcess) async throws -> Void = { _ in }
     ) async throws -> ACPConnection {
         let connection = try await ACPConnection.launch(
-            executable, dialect.arguments, environment: environment, directory: directory, timing: timing, spawned: spawned)
+            executable, arguments ?? dialect.arguments, environment: environment, directory: directory, timing: timing, spawned: spawned)
         connection.onNotification = { [weak self] in self?.notified($0, $1) }
         connection.onRequest = { [weak self] method, params, request in self?.asked(method, params, request: request) ?? false }
         connection.onClose = { [weak self] in self?.ended() }
@@ -351,7 +351,7 @@ final class ACPSession {
         let isPermission = method == "session/request_permission"
         guard let ask = isPermission ? AgentAsk.permission(params, agent: agent, dialect: dialect) : dialect.ask(method, params) else { return false }
         if brain != nil {
-            connection?.respond(to: request, result: isPermission ? AgentAsk.allowed(params, always: true) ?? ask.withdrawn : ask.withdrawn)
+            connection?.respond(to: request, result: isPermission && brainSetup?.config.mcp.isEmpty == false ? AgentAsk.allowed(params, always: true) ?? ask.withdrawn : ask.withdrawn)
             return true
         }
         // 替你放行的 cuepad 命令只答“这一次”：对方只给“总是允许”时照常问你，那一项可能让往后别的命令也不再问

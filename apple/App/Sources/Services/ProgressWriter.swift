@@ -7,7 +7,7 @@ import OSLog
 
 /// 在跑的会话做到哪了（`SessionState.progress`）：一轮忙满一分钟写第一句，之后还有动静时隔 `ProgressPreference.pace` 写一句，材料没变就不写。
 /// 有动静就排一次、到点写那时的样子，不在有动静的那一刻看到没到点：跑一条十分钟的命令时中间没有动静。
-/// 由会话自己的进程请模型写；关掉了、写不了的那几家、没写成的那一次，写 AI 最近说的那句。
+/// 请小会话写（`LineWriter`）；关掉了、没写成的那一次，写 AI 最近说的那句。
 @MainActor
 final class ProgressWriter {
     private static let log = Logger(subsystem: AppIdentity.id, category: "session-progress")
@@ -28,14 +28,16 @@ final class ProgressWriter {
     private let bridge: Bridge
     private let store: CueStore
     private let settings: AppSettings
+    private let lines: LineWriter
     /// 每条会话排着的、上一次写的；`began` 是那一轮的 `busySince`
     private var queued: [String: Queued] = [:]
     private var asked: [String: Asked] = [:]
 
-    init(bridge: Bridge, store: CueStore, settings: AppSettings) {
+    init(bridge: Bridge, store: CueStore, settings: AppSettings, lines: LineWriter) {
         self.bridge = bridge
         self.store = store
         self.settings = settings
+        self.lines = lines
         Task { [weak self] in
             for await _ in Observations({ settings.progress.pace }) {
                 guard let self else { return }
@@ -83,8 +85,8 @@ final class ProgressWriter {
     }
 
     private func line(from material: String, in id: CueBridge.Session.ID) async -> String? {
-        guard settings.progress.asksModel, bridge.writesLines(id), let agent = bridge.session(id: id)?.agent else { return nil }
-        do { return try await bridge.write(.progress, from: material, by: settings.progress.writer(for: agent), in: id) } catch {
+        guard settings.progress.asksModel, let session = bridge.session(id: id) else { return nil }
+        do { return try await lines.write(.progress, from: material, for: session) } catch {
             Self.log.notice("没写成做到哪了，改用 AI 最近说的那句：\(String(describing: error))")
             return nil
         }

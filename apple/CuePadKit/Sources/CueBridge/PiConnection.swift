@@ -56,13 +56,6 @@ final class PiConnection: SessionLink {
         connection.write(PiWire.upgrade)
     }
 
-    func writesLines(_: Session.ID) -> Bool { extensionVersion >= PiWire.linesExtension }
-
-    func write(_ line: OneLiner, from text: String, by writer: LineWriter, in _: Session.ID) async throws -> String {
-        // 模型自己的时限由扩展掐（`timeoutMs`），这里多留一份收发的
-        try await request(allowing: line.budget + AgentTimeouts.ack) { try PiWire.lineCommand(id: $0, line, text: text, by: writer) }.line ?? ""
-    }
-
     func refreshQuota() async throws { _ = try await request { try PiWire.bare("quota", id: $0) } }
 
     private func request(allowing: Duration? = nil, encode: (String) throws -> Data) async throws -> PiWire.Ack {
