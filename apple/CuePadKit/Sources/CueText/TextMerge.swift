@@ -1,20 +1,27 @@
 /// 同一段正文从 `base` 起被改成了两份，按行合成一份：只有一边改过的地方取改过的，两边在同一处各加的都留。
 /// 两边把同一处改成了不同的字，合不到一起（`parted`），`text` 在那一处取 `mine`；要不要另留 `theirs` 由调用方定。
 public struct TextMerge: Equatable, Sendable {
+    /// 合不到一起的一处，两边各改成了什么；删掉了的是空的。
+    public struct Clash: Equatable, Sendable {
+        public let mine: String
+        public let theirs: String
+    }
+
     public let text: String
-    public let parted: Bool
+    public let clashes: [Clash]
+    public var parted: Bool { !clashes.isEmpty }
 
     public init(base: String, mine: String, theirs: String) {
-        if mine == theirs || theirs == base { (text, parted) = (mine, false); return }
-        if mine == base { (text, parted) = (theirs, false); return }
+        if mine == theirs || theirs == base { (text, clashes) = (mine, []); return }
+        if mine == base { (text, clashes) = (theirs, []); return }
         let old = Self.lines(base), mine = Self.lines(mine), theirs = Self.lines(theirs)
         let inMine = Self.kept(old, in: mine), inTheirs = Self.kept(old, in: theirs)
-        var merged: [Substring] = [], clash = false
+        var merged: [Substring] = [], clashes: [Clash] = []
         var from = (old: 0, mine: 0, theirs: 0)
         func settle(_ to: (old: Int, mine: Int, theirs: Int)) {
             let (lines, parted) = Self.settle(old[from.old..<to.old], mine[from.mine..<to.mine], theirs[from.theirs..<to.theirs])
             merged += lines
-            clash = clash || parted
+            clashes += parted
         }
         for index in old.indices {
             guard let my = inMine[index], let their = inTheirs[index] else { continue }
@@ -24,23 +31,23 @@ public struct TextMerge: Equatable, Sendable {
         }
         settle((old.count, mine.count, theirs.count))
         text = merged.joined(separator: "\n")
-        parted = clash
+        self.clashes = clashes
     }
 
     private static func settle(_ old: ArraySlice<Substring>, _ mine: ArraySlice<Substring>, _ theirs: ArraySlice<Substring>)
-        -> (ArraySlice<Substring>, parted: Bool)
+        -> (ArraySlice<Substring>, clashes: [Clash])
     {
-        if mine == theirs || theirs == old { return (mine, false) }
-        if mine == old { return (theirs, false) }
-        if mine.starts(with: old) { return (theirs + mine.dropFirst(old.count), false) }
-        if theirs.starts(with: old) { return (mine + theirs.dropFirst(old.count), false) }
-        if mine.reversed().starts(with: old.reversed()) { return (mine.dropLast(old.count) + theirs, false) }
-        if theirs.reversed().starts(with: old.reversed()) { return (theirs.dropLast(old.count) + mine, false) }
+        if mine == theirs || theirs == old { return (mine, []) }
+        if mine == old { return (theirs, []) }
+        if mine.starts(with: old) { return (theirs + mine.dropFirst(old.count), []) }
+        if theirs.starts(with: old) { return (mine + theirs.dropFirst(old.count), []) }
+        if mine.reversed().starts(with: old.reversed()) { return (mine.dropLast(old.count) + theirs, []) }
+        if theirs.reversed().starts(with: old.reversed()) { return (theirs.dropLast(old.count) + mine, []) }
         if old.count > 1, old.count == mine.count, old.count == theirs.count {
             let each = zip(old, zip(mine, theirs)).map { settle([$0], [$1.0], [$1.1]) }
-            return (ArraySlice(each.flatMap(\.0)), each.contains(where: \.parted))
+            return (ArraySlice(each.flatMap(\.0)), each.flatMap(\.clashes))
         }
-        return (mine, true)
+        return (mine, [Clash(mine: mine.joined(separator: "\n"), theirs: theirs.joined(separator: "\n"))])
     }
 
     /// `old` 换成 `new` 之后，原来 `offset`（UTF-16）处的光标该在哪：那一行还在就跟着它；被改写了就停在同一位置那一行的末尾，删掉了就停在上一行末尾。
@@ -59,9 +66,20 @@ public struct TextMerge: Equatable, Sendable {
         return start(now) + after[now].utf16.count
     }
 
-    private static func lines(_ text: String) -> [Substring] { text.split(separator: "\n", omittingEmptySubsequences: false) }
+    /// `new` 里哪几行是 `old` 没有的，从 0 数。
+    public static func added(_ old: String, _ new: String) -> Set<Int> {
+        let after = lines(new)
+        return Set(after.indices).subtracting(kept(lines(old), in: after).lazy.compactMap(\.self))
+    }
 
-    /// `old` 的每一行在 `new` 里的第几行，没留下的是 nil。
+    /// `old` 的每一行在 `new` 里的第几行，都从 0 数；没留下的是 nil。
+    public static func kept(_ old: String, in new: String) -> [Int?] { kept(lines(old), in: lines(new)) }
+
+    /// 按字节切：按字切要先认每个字的边界，慢几倍，而且 "\r\n" 是一个字、切不开。
+    private static func lines(_ text: String) -> [Substring] {
+        text.utf8.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false).map(Substring.init)
+    }
+
     private static func kept(_ old: [Substring], in new: [Substring]) -> [Int?] {
         let change = new.difference(from: old)
         var removed = Set<Int>(), inserted = Set<Int>()

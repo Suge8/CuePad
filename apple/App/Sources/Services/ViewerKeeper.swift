@@ -32,7 +32,8 @@ final class ViewerKeeper {
     nonisolated struct Viewing: Equatable, Sendable {
         var sessions: Set<Page> = []
         var cue = false
-        var isEmpty: Bool { sessions.isEmpty && !cue }
+        var folder: FolderSight?
+        var isEmpty: Bool { sessions.isEmpty && !cue && folder == nil }
     }
 
     private nonisolated struct Latest: Sendable {
@@ -43,6 +44,7 @@ final class ViewerKeeper {
 
     private var shown: [UUID: Set<Page>] = [:]
     private var cueShown: Set<UUID> = []
+    private var folders: [UUID: FolderSight] = [:]
     private var away: Set<Away> = []
 
     var present: Bool { away.isEmpty }
@@ -54,7 +56,7 @@ final class ViewerKeeper {
     #endif
 
     var viewing: Viewing {
-        present ? Viewing(sessions: Set(shown.values.flatMap(\.self)), cue: !cueShown.isEmpty) : Viewing()
+        present ? Viewing(sessions: Set(shown.values.flatMap(\.self)), cue: !cueShown.isEmpty, folder: folders.values.first) : Viewing()
     }
 
     @ObservationIgnored private let latest = OSAllocatedUnfairLock(initialState: Latest())
@@ -74,6 +76,11 @@ final class ViewerKeeper {
 
     func show(_ pages: [Page], in window: UUID) {
         shown[window] = pages.isEmpty ? nil : Set(pages)
+        moved()
+    }
+
+    func showFolder(_ folder: FolderSight?, in window: UUID) {
+        folders[window] = folder
         moved()
     }
 
@@ -141,7 +148,7 @@ final class ViewerKeeper {
         let sessionIDs = try viewing.sessions.compactMap { page in
             try page.sessionID ?? store.sessionPage(SessionQuery(id: page.id)).items.first?.state.sessionID
         }
-        return try store.recordViewing(device: device, sessionIDs: Set(sessionIDs), cue: viewing.cue)
+        return try store.recordViewing(device: device, sessionIDs: Set(sessionIDs), cue: viewing.cue, folder: viewing.folder)
     }
 }
 
@@ -229,7 +236,11 @@ struct SessionViewing: ViewModifier {
             .onChange(of: phase == .active ? workspace.shownSessions : [], initial: true) { _, page in
                 keeper.show(page, in: window)
             }
-            .onDisappear { keeper.show([], in: window) }
+            .onChange(of: phase == .active ? workspace.shownFolder : nil, initial: true) { _, folder in keeper.showFolder(folder, in: window) }
+            .onDisappear {
+                keeper.show([], in: window)
+                keeper.showFolder(nil, in: window)
+            }
     }
 }
 #endif

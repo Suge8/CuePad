@@ -45,7 +45,11 @@ import Testing
     try await store.setCueState(.tool, detail: "建任务 · 修好登录页")
     try await store.mark(.cueRead)
     try await store.recordMacPresence(host: "mac") { true }
-    try await store.recordViewing(device: "phone", sessionIDs: ["s1", "s2"], cue: false)
+    let place = FolderPlace(project: project.id, host: "mac")
+    try await store.recordViewing(device: "phone", sessionIDs: ["s1", "s2"], cue: false, folder: FolderSight(place, path: "a.png"))
+    let readme = (file: FolderFile(path: "README.md", kind: .text, bytes: 6), body: Data("你好".utf8))
+    _ = try await store.recordFolder(FolderCopy(place, top: FolderPack.build([readme]), originals: [FolderOriginal(path: "a.png", stamp: 1, key: hash)]))
+    try await store.noteFolder(place, failure: "文件夹「p」不存在")
     try await store.recordActivityDestination(device: "phone", activityID: "activity", token: "private-push-token", environment: "production", startedAt: .now)
     try await store.recordMacAgents(host: "mac", name: "工作室", [MacAgent(kind: .pi, model: nil, models: [])], problems: [MacAgentProblem(kind: .codex, reason: .notLoggedIn)])
     let skill = "---\nname: pr\ndescription: 写 PR\n---\n"
@@ -89,7 +93,7 @@ import Testing
     let push = RecordMapper.record(from: try #require(try await store.syncRow(recordName: destination)), zoneID: testZone)
     #expect(push.encryptedValues["token"] as? String == "private-push-token" && push["token"] == nil)
 
-    let names = ["projects": "name", "sendRecords": "content"]
+    let names = ["projects": "name", "sendRecords": "content", "folderCopies": "top"]
     let answer = ChatMessage.recordID(sessionID: "s1", entryID: "answer/1").uuidString.lowercased()
     let asked = RecordMapper.record(from: try #require(try await store.syncRow(recordName: answer)), zoneID: testZone)
     #expect(asked.encryptedValues["question"] as? String == "要覆盖 public/feed.xml 吗？" && asked["question"] == nil)

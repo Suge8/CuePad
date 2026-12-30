@@ -112,10 +112,29 @@ public struct AgentLibraryFiles: Sendable {
             file = URL(filePath: path, directoryHint: .isDirectory).appending(path: AgentSkill.fileName).realPath
             guard FileManager.default.fileExists(atPath: file.path) else { throw AgentLibraryError.gone }
             current = LibraryFileReading.read(file) ?? ""
+        case .folder(let project, let path):
+            guard let directory = projects[project] else { throw AgentLibraryError.gone }
+            file = try FolderKeeper.place(path, in: directory)
+            current = try String(contentsOf: file, encoding: .utf8)
         }
-        guard LibraryEdit.base(of: current) == edit.base else { throw AgentLibraryError.changedOnMac }
-        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(edit.text.utf8).write(to: file, options: .atomic)
+        // 上一次其实写成了、结果没送到：再发来的同一份也算写成
+        guard current != edit.text else { return }
+        guard edit.grows(from: current) else { throw AgentLibraryError.changedOnMac }
+        try Self.put(edit.text, at: file)
+    }
+
+    /// 换掉内容，执行位与扩展属性留着（`Data.write(.atomic)` 会丢扩展属性）。
+    private static func put(_ text: String, at file: URL) throws {
+        let files = FileManager.default
+        guard files.fileExists(atPath: file.path) else {
+            try files.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            return try Data(text.utf8).write(to: file, options: .atomic)
+        }
+        let spare = try files.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: file, create: true)
+        defer { try? files.removeItem(at: spare) }
+        let next = spare.appending(path: file.lastPathComponent)
+        try Data(text.utf8).write(to: next)
+        _ = try files.replaceItemAt(file, withItemAt: next)
     }
 
     public func keep() async throws {

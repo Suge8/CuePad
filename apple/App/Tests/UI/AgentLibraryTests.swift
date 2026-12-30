@@ -120,10 +120,10 @@ struct AgentLibraryTests {
         let seen = try #require(found.instruction(.project(project.id)))
 
         let file = LibraryFile.instruction(seen.kind)
-        try await workspace.saveFile(LibraryEdit(file: file, base: seen.hash ?? "", text: "# Site\n\n先跑测试\n"), in: found)
+        try await workspace.saveFile(LibraryEdit(file: file, base: seen.hash ?? "", text: "# Site\n\n先跑测试\n"), on: found.hostID)
         #expect(read(folder.appending(path: "AGENTS.md")) == "# Site\n\n先跑测试\n")
         await #expect(throws: AgentLibraryError.changedOnMac) {
-            try await workspace.saveFile(LibraryEdit(file: file, base: seen.hash ?? "", text: "覆盖"), in: found)
+            try await workspace.saveFile(LibraryEdit(file: file, base: seen.hash ?? "", text: "覆盖"), on: found.hostID)
         }
         try write("# Site\n\n别处改的\n", folder.appending(path: "AGENTS.md"))
         try await eventually("编辑页读到别处改的") { workspace.library?.instruction(.project(project.id))?.hash == hash("# Site\n\n别处改的\n") }
@@ -152,7 +152,7 @@ struct AgentLibraryTests {
         let merged = try await library("合并好了") { $0.instruction(.global)?.hash == hash("规则一\n\n规则二\n") }
         let global = try #require(merged.instruction(.global))
         try await workspace.saveFile(
-            LibraryEdit(file: .instruction(.global), base: global.hash ?? "", text: "规则一\n\n规则二\n\n后来加的\n"), in: merged)
+            LibraryEdit(file: .instruction(.global), base: global.hash ?? "", text: "规则一\n\n规则二\n\n后来加的\n"), on: merged.hostID)
 
         await #expect(throws: AgentLibraryError.changedSinceTidy) { try await undo.run(workspace) }
 

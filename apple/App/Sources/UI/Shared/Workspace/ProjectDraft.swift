@@ -23,7 +23,8 @@ struct ProjectDraft {
 
     var trimmedName: String { name.trimmingCharacters(in: .whitespaces) }
 
-    func save(in workspace: Workspace, created: @escaping @MainActor (UUID) async throws -> Void) -> Bool {
+    /// `also` 接在名字、图标写好之后：绑文件夹、打开新建的
+    func save(in workspace: Workspace, also: @escaping @MainActor (UUID) async throws -> Void) -> Bool {
         guard canSave else { return false }
         let name = trimmedName == project?.shownName ? project?.name ?? trimmedName : trimmedName
         let store = workspace.services.store, existing = project?.id, icon = icon.rawValue, color = color
@@ -36,7 +37,7 @@ struct ProjectDraft {
                 if icon != was?.icon { $0.icon = icon }
                 if color != was?.color { $0.color = color }
             }
-            if existing == nil { try await created(id) }
+            try await also(id)
         }
         return true
     }

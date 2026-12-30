@@ -121,13 +121,11 @@ private struct FileDraftLoading: ViewModifier {
     @Environment(Workspace.self) private var workspace
 
     func body(content: Content) -> some View {
-        let draft = workspace.draft(of: file, in: library)
         content
             .observingLibraryTexts(library?.textPaths(for: file) ?? [], in: library, into: $texts)
             .onChange(of: library?.arrived(file, in: texts), initial: true) { _, arrived in
                 guard let library, let arrived else { return }
                 _ = workspace.fileDraft(file, text: arrived, on: library.hostID)
             }
-            .task(id: draft?.state) { await draft?.settleSoon() }
     }
 }

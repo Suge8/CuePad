@@ -321,7 +321,7 @@ struct LibraryFileHead: View {
             }, tools: {
                 #if os(iOS)
                 HeadTool(label: "发往 Mac", icon: .send) { if let draft { Task { await draft.send() } } }
-                    .disabled(!(draft?.dirty ?? false) || draft?.state == .saving || draft?.conflicted == true)
+                    .disabled(draft?.unsent != true || draft?.conflicted == true)
                 #endif
             })
             .help(library?.file(file).flatMap { library?.shown($0.textPath) } ?? "")

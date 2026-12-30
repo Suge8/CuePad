@@ -46,6 +46,7 @@ extension AppServices {
         follow(stopping: { String(localized: "这台 Mac 的技能与规则已停止同步到手机与 iPad") }) { [library] in
             try await library.keep()
         }
+        follow(stopping: { String(localized: "项目文件夹里的内容已停止同步到手机与 iPad") }) { [folders] in try await folders.keep() }
         startCue()
         startSync()
         startRelay()

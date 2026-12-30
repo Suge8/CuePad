@@ -81,6 +81,15 @@ enum Schema {
     """,
     // 122：灵感的正文最后改动的时刻（`editedAt`，`CueStore.editedAt`），项目的先后照它
     "ALTER TABLE cards ADD COLUMN editedAt INTEGER; DROP INDEX cards_projectID_progress;\n" + cardProgressIndex,
+    // 123：项目文件夹在手机上的那份（`FolderCopy`），与手机上开着哪个文件夹（`Viewer.folder`）
+    """
+    CREATE TABLE folderCopies (
+      id TEXT PRIMARY KEY NOT NULL, projectID TEXT NOT NULL, hostID TEXT NOT NULL, packs TEXT, top BLOB NOT NULL, originals TEXT,
+      failure TEXT, modifiedAt INTEGER NOT NULL
+    ) STRICT;
+    CREATE INDEX folderCopies_modified ON folderCopies(id, modifiedAt);
+    ALTER TABLE sessionViewers ADD COLUMN folder TEXT;
+    """,
   ]
 
   static let syncRecordsTable = """

@@ -37,7 +37,7 @@ extension DebugScene {
         #if os(macOS)
         all += [.agentSetup, .connected, .update, .menuBar, .wallGap, .select]
         #else
-        all += [.cuePanel, .sheets]
+        all += [.cuePanel, .projectFolder, .sheets]
         #endif
         return Dictionary(all.flatMap { entry in entry.names.map { ($0, entry) } }, uniquingKeysWith: { _, _ in fatalError("画面名登记了两次") })
     }()

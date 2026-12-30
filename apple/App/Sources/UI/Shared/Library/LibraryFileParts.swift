@@ -1,5 +1,6 @@
 import CueEditor
 import CueStore
+import CueText
 import SwiftUI
 
 
@@ -108,6 +109,7 @@ struct MergeBar: View {
     }
 }
 
+/// 两边改了同一处：各摆一行，留哪份点哪份。颜色同代码页，蓝的是他的，绿的是文件里的。
 struct ConflictBar: View {
     let draft: FileDraft
     @Environment(\.palette) private var palette
@@ -115,21 +117,30 @@ struct ConflictBar: View {
     var body: some View {
         LibraryFileBar {
             Text(verbatim: String(localized: Self.fact)).font(Typography.secondary).foregroundStyle(palette.ink).lineLimit(2)
-            Spacer(minLength: Spacing.item)
-            if case .conflict(_?) = draft.state {
-                Button(Self.take) { draft.takeFile() }
-                    .buttonStyle(ControlButtonStyle(kind: .secondary, size: .compact))
-                Button("保留我的") { Task { await draft.keepMine() } }
-                    .buttonStyle(ControlButtonStyle(kind: .secondary, size: .compact))
-            }
+        } below: {
+            version(\.mine, palette.signatureWash) { Button("保留我的") { Task { await draft.keepMine() } } }
+            version(\.theirs, palette.diffAdded) { Button(Self.take) { draft.takeFile() } }
         }
+    }
+
+    private func version(_ side: KeyPath<TextMerge.Clash, String>, _ ground: Color, @ViewBuilder keep: () -> some View) -> some View {
+        let text = draft.clashes.map { $0[keyPath: side] }.joined(separator: "\n")
+        return HStack(spacing: Spacing.item) {
+            Group {
+                if text.isEmpty { Text("已删除").font(Typography.secondary).foregroundStyle(palette.ink2) } else { Text(verbatim: text).font(Typography.codeNote).foregroundStyle(palette.ink) }
+            }
+            .lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
+            keep().buttonStyle(ControlButtonStyle(kind: .secondary, size: .compact))
+        }
+        .padding(.leading, Spacing.group).padding(.trailing, Spacing.glyph).padding(.vertical, Spacing.glyph)
+        .background(ground, in: .rect(cornerRadius: Radius.block))
     }
 
     #if os(macOS)
     private static let fact: LocalizedStringResource = "文件已在别处修改"
     private static let take: LocalizedStringResource = "使用文件版本"
     #else
-    private static let fact: LocalizedStringResource = "Mac 版本已修改，你的改动未发送"
+    private static let fact: LocalizedStringResource = "两边改了同一处"
     private static let take: LocalizedStringResource = "使用 Mac 版本"
     #endif
 }

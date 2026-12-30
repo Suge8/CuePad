@@ -15,27 +15,20 @@ extension Workspace {
             projects: catalog?.projects ?? [], bindings: catalog?.bindings ?? [], host: localHost, workMac: catalog?.workMac?.hostID)
     }
 
-    func chooseFolder(for project: Project) {
-        #if os(macOS)
-        ProjectDirectory.choose(for: project.id, workspace: self)
-        #else
-        folderPicker = project
-        #endif
-    }
+    /// 知道别处的那台 Mac 没开（睡了、退出了）
+    func isOff(_ host: String) -> Bool { services.speech.seesPresence(of: host) && catalog?.offMacs.contains(host) == true }
 
-    func unbindFolder(_ binding: DirectoryBinding, of project: Project) {
-        let id = project.id, name = project.shownName
-        attempt {
-            if binding.hostID == self.localHost {
-                try await self.services.store.setDirectory(nil, for: id)
-            } else {
-                try await self.requestFolder(BindRequest(project: id, folder: nil), title: name, on: binding.hostID)
-            }
-        }
+    func bindings(of project: UUID?) -> [DirectoryBinding] { catalog?.bindings.filter { $0.projectID == project } ?? [] }
+
+    #if os(macOS)
+    /// 没有文件夹的项目，开工时建在哪
+    func pendingFolder(of project: Project) -> String {
+        UserHome.shown(services.workspaces.directory(for: project).path(percentEncoded: false))
     }
+    #endif
 
     func requestFolder(_ bind: BindRequest, title: String, on host: String) async throws {
         let request = try await services.requestBind(bind, title: title, on: host)
-        if let failure = try await services.store.outcome(of: request).failure { throw SendError.notDelivered(failure) }
+        try await services.store.outcome(of: request).requireDone()
     }
 }

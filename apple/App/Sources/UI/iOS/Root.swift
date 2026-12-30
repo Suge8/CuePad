@@ -47,7 +47,6 @@ struct IOSRoot: View {
                 }
             }
             .sheet(item: $workspace.projectForm) { ProjectFormSheet($0) }
-            .sheet(item: Binding(get: { workspace.folderPicker }, set: { workspace.folderPicker = $0 })) { FolderPickerSheet(project: $0) }
             .overlay { TaskBubbleSlot() }
             .overlay { CardMoreSlot() }
             .overlay { Prewarm() }
@@ -146,6 +145,8 @@ struct RouteView: View {
         case .search: SearchScreen()
         case .library: LibraryScreen()
         case .libraryFile(let file): LibraryFileScreen(file: file)
+        case .projectFolder(let place): ProjectFolderScreen(place: place)
+        case .projectFile(let place, let path, let line): ProjectFilePage(place: place, path: path, line: line).zoomed(from: path, in: workspace.folder(place).lifted == path ? zoom : nil)
         case .session(let route): SessionPage(route, column: column)
         case .card(let id): CardEditorScreen(cardID: id).zoomed(from: id, in: zoom)
         }
