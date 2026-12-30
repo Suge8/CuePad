@@ -23,7 +23,7 @@ struct ProjectFolderScreen: View {
             list(folder)
                 .frame(maxWidth: opened == nil ? .infinity : beside ?? .infinity)
                 .readerHidden(opened != nil && beside == nil)
-            if let opened { ProjectFileBody(folder: folder, path: opened.path, line: opened.line).id(opened).padding(.leading, beside ?? 0) }
+            if let opened { ProjectFileBody(folder: folder, path: workspace.current(opened.path, in: folder), line: opened.line).id(opened).padding(.leading, beside ?? 0) }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { folder.width = $0 }
         .floatingHeader(.verbatim(workspace.folderName(place)), center: {
@@ -105,26 +105,37 @@ struct ProjectFolderScreen: View {
     private func found(_ hits: [FolderHit], in folder: ProjectFolder) -> some View {
         LazyVStack(alignment: .leading, spacing: 0) {
             if hits.isEmpty { EmptyState.noMatch(query).padding(.top, Spacing.section) }
-            ForEach(hits) { hit in HitRow(hit: hit, words: typing, selected: hit.file.path == opened(in: folder)?.path) { open(hit.file.path, hit.line) } }
+            ForEach(hits) { hit in HitRow(hit: hit, spot: folder.spot(hit.file.path), words: typing, selected: hit.file.path == opened(in: folder)?.path) { open(hit.file.path, hit.line) } }
         }
     }
 
     private func browse(_ tree: FolderTree, in folder: ProjectFolder) -> some View {
         // 改了还没写进 Mac 的排在最前，免得忘
         let unsent = workspace.unsentPaths(in: place), papers = unsent.map(Paper.mine) + folder.recent.filter { !unsent.contains($0.id) }.map(Paper.recent)
-        let rows = FolderRow.shown(tree, unfolded: folder.unfolded), order = mouth == nil ? [:] : Dictionary(rows.prefix(20).enumerated().map { ($1.id, $0) }) { $1 }
+        let branches = FolderRow.shown(folder.view?.branches ?? [], unfolded: folder.unfolded), rows = FolderRow.shown(tree, unfolded: folder.unfolded)
+        let order = mouth == nil ? [:] : Dictionary((branches + rows).prefix(20).enumerated().map { ($1.id, $0) }) { $1 }
         return LazyVStack(alignment: .leading, spacing: 0) {
             if !papers.isEmpty {
                 RecentShelf(papers: papers, folder: folder, mouth: mouth) { open($0.id, $0.file.lines?.first?.lowerBound, lifted: true) }
                 .padding(.bottom, Spacing.part)
             }
-            if tree.level("").isEmpty { EmptyState(mascot: .empty, title: "文件夹是空的") {}.padding(.top, Spacing.section) }
-            ForEach(rows) { row in
-                TreeRow(row: row, touched: folder.touched(row), selected: row.path == opened(in: folder)?.path) {
-                    if row.file == nil { withAnimation(Motion.nudge) { folder.toggle(row.path) } } else { open(row.path) }
-                }
-                .unpacked(order[row.id] ?? 0, from: mouth)
+            if !branches.isEmpty {
+                ShelfTitle("尚未合并")
+                lines(branches, in: folder, order)
+                ShelfTitle("全部文件").padding(.top, Spacing.part)
             }
+            if tree.level("").isEmpty { EmptyState(mascot: .empty, title: "文件夹是空的") {}.padding(.top, Spacing.section) }
+            lines(rows, in: folder, order)
+        }
+    }
+
+    private func lines(_ rows: [FolderRow], in folder: ProjectFolder, _ order: [String: Int]) -> some View {
+        ForEach(rows) { row in
+            TreeRow(row: row, touched: folder.touched(row), selected: row.path == opened(in: folder)?.path) {
+                // 另开的目录里的，看的就是改了哪儿：停在头一处
+                if let file = row.file { open(row.path, row.folder == nil ? nil : file.lines?.first?.lowerBound) } else { withAnimation(Motion.nudge) { folder.toggle(row.path) } }
+            }
+            .unpacked(order[row.id] ?? 0, from: mouth)
         }
     }
 
@@ -159,6 +170,15 @@ private enum Paper: Identifiable {
     }
 }
 
+private struct ShelfTitle: View {
+    let title: LocalizedStringResource
+    @Environment(\.palette) private var palette
+
+    init(_ title: LocalizedStringResource) { self.title = title }
+
+    var body: some View { Text(title).font(Typography.secondaryBold).foregroundStyle(palette.ink2) }
+}
+
 private struct RecentShelf: View {
     let papers: [Paper]
     let folder: ProjectFolder
@@ -171,7 +191,7 @@ private struct RecentShelf: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.group) {
-            Text("刚改过").font(Typography.secondaryBold).foregroundStyle(palette.ink2)
+            ShelfTitle("刚改过")
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: Spacing.group) {
                     ForEach(Array(papers.enumerated()), id: \.element.id) { order, paper in
@@ -228,7 +248,8 @@ private struct RecentPaper: View {
     }
 
     private func sheet(_ recent: ProjectFolder.Recent, _ mine: String?) -> some View {
-        Button { open(recent) } label: {
+        let spot = folder.spot(recent.file.path)
+        return Button { open(recent) } label: {
             VStack(alignment: .leading, spacing: Spacing.group) {
                 page(recent, mine == nil ? .sent : .unsent)
                     .frame(maxWidth: .infinity).frame(height: Self.height)
@@ -241,8 +262,11 @@ private struct RecentPaper: View {
                 VStack(alignment: .leading, spacing: Spacing.hair) {
                     FileName(recent.file.path.lastPart).font(Typography.body)
                     HStack(spacing: Spacing.tight) {
-                        if !recent.file.path.parentPath.isEmpty {
-                            Text(verbatim: recent.file.path.parentPath).lineLimit(1).truncationMode(.head)
+                        if let branch = spot.branch {
+                            BranchName(branch)
+                            Dot()
+                        } else if !spot.path.parentPath.isEmpty {
+                            Text(verbatim: spot.path.parentPath).lineLimit(1).truncationMode(.head)
                             Dot()
                         }
                         if let mine { Text(verbatim: mine).foregroundStyle(palette.signature) } else { LiveText(style: SessionClock.ago(recent.file.modified).live(.list)) }
@@ -280,86 +304,6 @@ private struct RecentPaper: View {
                 }
             }
         }
-    }
-}
-
-// MARK: 树
-
-private struct TreeRow: View {
-    let row: FolderRow
-    let touched: Date?
-    let selected: Bool
-    let action: () -> Void
-    @Environment(\.palette) private var palette
-    private static let step: CGFloat = 20
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: Spacing.group) {
-                if row.file == nil { FileGlyph(row.open ? .opened : .folder) } else { FileGlyph(file: row.name) }
-                Group { if row.file == nil { Text(verbatim: row.name).foregroundStyle(palette.ink).lineLimit(1).truncationMode(.middle) } else { FileName(row.name) } }
-                    .font(selected ? Typography.bodyBold : Typography.body)
-                Spacer(minLength: Spacing.item)
-                if let touched { LiveText(style: SessionClock.ago(touched).live(.list)).font(Typography.meta).foregroundStyle(palette.ink3).fixedSize() }
-            }
-            .padding(.leading, CGFloat(row.depth) * Self.step)
-            .frame(height: RowMetrics.height)
-            .background(alignment: .leading) {
-                HStack(spacing: Self.step - ControlMetrics.stroke) { ForEach(0..<row.depth, id: \.self) { _ in palette.hair.frame(width: ControlMetrics.stroke) } }.padding(.leading, Self.step / 2)
-            }
-            .contentShape(.rect)
-        }
-        .buttonStyle(RowStyle(selected: selected))
-        .accessibilityLabel(row.name)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityValue(row.file != nil ? "" : row.open ? String(localized: "已展开") : String(localized: "已收起"))
-    }
-}
-
-/// 名字深、后缀浅。
-private struct FileName: View {
-    let name: String
-    @Environment(\.palette) private var palette
-    @Environment(\.searchHighlight) private var words
-
-    init(_ name: String) { self.name = name }
-
-    var body: some View {
-        Text(shown).lineLimit(1).truncationMode(.middle)
-    }
-
-    private var shown: AttributedString {
-        let suffix = (name as NSString).pathExtension, stem = suffix.isEmpty || name.count == suffix.count + 1 ? name.count : name.count - suffix.count - 1
-        var shown = Highlight.matches(name, words)
-        let dot = shown.index(shown.startIndex, offsetByCharacters: stem)
-        shown[..<dot].foregroundColor = palette.ink
-        shown[dot...].foregroundColor = palette.ink3
-        return shown
-    }
-}
-
-private struct HitRow: View {
-    let hit: FolderHit
-    let words: String
-    let selected: Bool
-    let open: () -> Void
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        Button(action: open) {
-            HStack(alignment: .top, spacing: Spacing.group) {
-                FileGlyph(file: hit.file.path.lastPart).padding(.top, Spacing.hair)
-                VStack(alignment: .leading, spacing: Spacing.hair) {
-                    FileName(hit.file.path.lastPart).font(selected ? Typography.bodyBold : Typography.body)
-                    if let text = hit.text { Text(Highlight.matches(text, words)).font(Typography.codeNote).foregroundStyle(palette.ink2).lineLimit(2) }
-                    if !hit.file.path.parentPath.isEmpty { Text(verbatim: hit.file.path.parentPath).font(Typography.meta).foregroundStyle(palette.ink3).lineLimit(1).truncationMode(.head) }
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.vertical, Spacing.item).contentShape(.rect)
-        }
-        .buttonStyle(RowStyle(selected: selected))
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 #endif

@@ -5,6 +5,19 @@ public struct TextMerge: Equatable, Sendable {
     public struct Clash: Equatable, Sendable {
         public let mine: String
         public let theirs: String
+
+        /// 一边的字，分成和另一边一样的、不一样的几段。英文按词比，别的按字比；两边开头一样的整段跳过去，从头一处不同起比 `limit` 个字。
+        public func runs(of side: KeyPath<Self, String>, limit: Int) -> [(text: String, differs: Bool)] {
+            let own = self[keyPath: side], other = side == \Self.mine ? theirs : mine
+            let same = zip(own, other).prefix { $0 == $1 }.map(\.0)
+            let lead = String(same.dropLast(same.reversed().prefix { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_") }.count))
+            func words(_ text: String) -> [Substring] { text.dropFirst(lead.count).prefix(limit).matches(of: /[A-Za-z0-9_]+|./.dotMatchesNewlines()).map(\.output) }
+            let mine = words(own), new = Set(mine.difference(from: words(other)).insertions.map { if case .insert(let offset, _, _) = $0 { offset } else { 0 } })
+            return mine.enumerated().reduce(into: lead.isEmpty ? [] : [(lead, false)]) { runs, word in
+                let differs = new.contains(word.offset)
+                if runs.last?.differs == differs { runs[runs.count - 1].text += word.element } else { runs.append((String(word.element), differs)) }
+            }
+        }
     }
 
     public let text: String

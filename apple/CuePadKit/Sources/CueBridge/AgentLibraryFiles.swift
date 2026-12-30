@@ -114,7 +114,7 @@ public struct AgentLibraryFiles: Sendable {
             current = LibraryFileReading.read(file) ?? ""
         case .folder(let project, let path):
             guard let directory = projects[project] else { throw AgentLibraryError.gone }
-            file = try FolderKeeper.place(path, in: directory)
+            file = try await FolderKeeper.place(path, in: directory)
             current = try String(contentsOf: file, encoding: .utf8)
         }
         // 上一次其实写成了、结果没送到：再发来的同一份也算写成

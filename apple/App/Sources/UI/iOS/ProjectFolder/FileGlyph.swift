@@ -9,6 +9,8 @@ struct FileGlyph: View {
         case folder, opened, text, code, data, script, image, media, pdf
         /// 睡着的 Mac
         case asleep
+        /// 另开的目录：文件夹上画着分叉
+        case fork, forkOpened
     }
 
     let art: Art
@@ -41,7 +43,7 @@ struct FileGlyph: View {
     private static func job(_ art: Art, side: CGFloat, scale: CGFloat, _ palette: Palette) -> FolderGrain.Glyph {
         FolderGrain.Glyph(
             art: art, side: Int((side * scale).rounded()), cell: Int(GrainGPU.pixels(scale)),
-            ramp: GrainGPU.ramp(palette.grain([.folder, .opened].contains(art) ? .moving : .quiet)), dark: palette.dark)
+            ramp: GrainGPU.ramp(palette.grain([.folder, .opened, .fork, .forkOpened].contains(art) ? .moving : .quiet)), dark: palette.dark)
     }
 
     private static func art(of name: String) -> Art {

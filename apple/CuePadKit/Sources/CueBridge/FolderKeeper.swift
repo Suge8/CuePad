@@ -40,6 +40,8 @@ public actor FolderKeeper {
         /// 时刻变了、内容没变的：记着，不反复读
         var same: [String: Stamp] = [:]
         var seen: Seen?
+        var worktrees = Worktrees()
+        var branches: [Branch] = []
     }
 
     private let store: CueStore
@@ -67,22 +69,26 @@ public actor FolderKeeper {
         }
     }
 
-    /// 手机上开着的，隔半秒对一遍；文件多、对一遍要很久的隔得也久，最多占一成的时间。十分钟没动静的算放下了（App 被系统收走时来不及报）。
+    /// 手机上开着的，隔半秒对一遍，平均最多占一成的时间：花了多久就欠下十倍的歇，偶尔重一遍（问 git）先欠着，欠多了才隔得久。
+    /// 十分钟没动静的算放下了（App 被系统收走时来不及报）。
     private func watch(_ viewed: [UUID: FolderCue]) async {
-        var took = Duration.zero
+        var owed = Duration.zero, turn = 0
         while !Task.isCancelled {
-            let here = viewed.filter { $0.value.viewed!.timeIntervalSinceNow > -600 }
-            guard !here.isEmpty, (try? await Task.sleep(for: max(.milliseconds(500), took * 10))) != nil else { return }
-            took = await ContinuousClock().measure { for (project, cue) in here { try? await refresh(project, wanted: cue.wanted) } }
+            let here = viewed.filter { $0.value.viewed!.timeIntervalSinceNow > -600 }, rest = max(.milliseconds(500), owed - .seconds(5))
+            guard !here.isEmpty, (try? await Task.sleep(for: rest)) != nil else { return }
+            let took = await ContinuousClock().measure { for (project, cue) in here { try? await refresh(project, wanted: cue.wanted, turn: turn) } }
+            owed = max(.zero, owed - rest) + took * 10
+            turn += 1
         }
     }
 
-    /// 照此刻的文件送一遍，没变就不写；`wanted` 是手机等着原件的那几份。没对成就把原因送过去，再抛出。一遍写下了才轮到下一遍。
-    public func refresh(_ project: UUID, wanted: Set<String> = []) async throws {
+    /// 照此刻的文件送一遍，没变就不写；`wanted` 是手机等着原件的那几份，`turn` 见 `look(at:_:beside:turn:)`。
+    /// 没对成就把原因送过去，再抛出。一遍写下了才轮到下一遍。
+    public func refresh(_ project: UUID, wanted: Set<String> = [], turn round: Int? = nil) async throws {
         let before = turn
         let mine = Task(priority: .utility) {
             _ = await before?.result
-            do { try await look(project, wanted) } catch where !Task.isCancelled {
+            do { try await look(project, wanted, round) } catch where !Task.isCancelled {
                 if let noted = try await store.noteFolder(FolderPlace(project: project, host: host), failure: error.localizedDescription) {
                     known[project]?.copy = noted
                     Self.log.error("文件夹没送成：\(error.localizedDescription, privacy: .public)")
@@ -94,30 +100,39 @@ public actor FolderKeeper {
         try await mine.value
     }
 
-    private func look(_ project: UUID, _ wanted: Set<String>) async throws {
+    private func look(_ project: UUID, _ wanted: Set<String>, _ round: Int?) async throws {
         guard let directory = try await store.projectDirectories()[project] else { throw AgentLibraryError.noFolder }
         let began = ContinuousClock.now, root = URL(filePath: directory, directoryHint: .isDirectory).realPath
         var now = try await known(project, at: root)
         let last = now.copy, seen = try await Self.see(root, now.seen)
-        let unchanged = seen.same(as: now.seen)
-        now.seen = seen
+        if seen.asked != now.seen?.asked {
+            do { now.worktrees = try await Self.worktrees(of: root, now.view) { [store] in try await store.sessionTitle(in: $0) } } catch {
+                Self.log.error("另开的目录没认全，照上一遍的：\(error.localizedDescription, privacy: .public)")
+            }
+        }
+        let branches = await Self.look(at: now.worktrees, now.branches, beside: root, turn: round)
+        let unchanged = seen.same(as: now.seen) && branches.elementsEqual(now.branches) { $0.same(as: $1) }
+        (now.seen, now.branches) = (seen, branches)
         now.copy.failure = nil
         if unchanged, now.copy == last, wanted.allSatisfy({ path in last.originals.contains { $0.path == path && $0.key != nil } }) { return known[project] = now }
-        let found = seen.found, view = now.view
+        let view = now.view, found = branches.reduce(into: seen.found) { $0.merge($1.found) { $1 } }
+        let names = branches.filter { !$0.found.isEmpty }.map { (file: FolderFile(path: $0.place.path, kind: .branch), body: Data($0.place.name.utf8)) }
         let changed = found.filter { path, stamp in view.file(path).map { !stamp.matches($0) || $0.isComing } ?? true && now.same[path] != stamp }
-        var news = view.files.filter { found[$0.path] == nil }.map { (file: FolderFile(path: $0.path, kind: .gone), body: Data()) }
+        let named = Set(names.map(\.file.path))
+        var news = view.everything.filter { found[$0.path] == nil && !named.contains($0.path) }.map { (file: FolderFile(path: $0.path, kind: .gone), body: Data()) }
         let gone = news.count
+        news += names.filter { view.body($0.file.path) != $0.body }
         now.same = now.same.filter { found[$0.key] != nil }
         let before = try now.copy.top.isEmpty ? [:] : FolderPack(now.copy.top).byPath
         if changed.values.reduce(0, { $0 + $1.size }) > Self.ahead {
             var first = now.copy
-            first.top = try FolderPack.build(Array(await Self.glance(changed, in: root).reduce(into: before) { $0[$1.file.path] = $1 }.values))
+            first.top = try FolderPack.build(Array(await (Self.glance(changed, in: root) + names).reduce(into: before) { $0[$1.file.path] = $1 }.values))
             // 几万份的光名字就过了一条记录的上限
             if first.top.count > Table.recordLimit { (first.packs, first.top) = (first.packs + [try attach(first.top)], Data()) }
             _ = try await store.recordFolder(first)
         }
         for (file, body) in await Self.read(changed, in: root, all: found, over: view) {
-            if let old = view.file(file.path), old.kind == file.kind, file.kind == .text, view.body(file.path) == body {
+            if let old = view.file(file.path), old.kind == file.kind, file.kind == .text, found[file.path]?.lines == nil || old.lines == file.lines, view.body(file.path) == body {
                 now.same[file.path] = found[file.path]
             } else {
                 news.append((file, body))
@@ -126,7 +141,7 @@ public actor FolderKeeper {
         for path in wanted { if let stamp = found[path] { sendOriginal(path, stamp, in: root, &now.copy) } }
         if !news.isEmpty {
             now.copy.top = try FolderPack.build(Array(news.reduce(into: before) { $0[$1.file.path] = $1 }.values))
-            if now.copy.top.count > Self.topLimit { try await fold(&now, found, in: root) }
+            if now.copy.top.count > Self.topLimit { try await fold(&now, found, names, in: root) }
             now.view = try FolderView(now.packs + (now.copy.top.isEmpty ? [] : [FolderPack(now.copy.top)]))
         }
         if now.copy == last, last.modifiedAt != .distantPast { return known[project] = now }
@@ -152,10 +167,10 @@ public actor FolderKeeper {
     }
 
     /// 记录里那一层攒大了，落成附件：底包留着，底包以后改的并成一包；这一包过了底包的一半，才连底包一起重打。所以最多两包。
-    private func fold(_ now: inout Known, _ found: [String: Stamp], in root: URL) async throws {
+    private func fold(_ now: inout Known, _ found: [String: Stamp], _ names: [(file: FolderFile, body: Data)], in root: URL) async throws {
         let base = now.packs.first, above = try now.packs.dropFirst() + [FolderPack(now.copy.top)]
         let whole = base.map { above.reduce(0) { $0 + $1.byteCount } > $0.byteCount / 2 } ?? false
-        let next = whole ? try await FolderPack.build(Self.read(found, in: root, all: found, over: FolderView(now.packs + above.suffix(1))))
+        let next = whole ? try await FolderPack.build(Self.read(found, in: root, all: found, over: FolderView(now.packs + above.suffix(1))) + names)
             : above.count == 1 ? now.copy.top : try FolderPack.build(Array(above.reduce(into: [:]) { $0.merge($1.byPath) { $1 } }.values))
         let kept = whole ? 0 : min(1, now.packs.count)
         let key = try attach(next)

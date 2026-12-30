@@ -29,15 +29,19 @@ struct CodeEditor: UIViewRepresentable {
 
     func makeUIView(context: Context) -> CodeTextView {
         let view = CodeTextView(draft.body, look: CodeLook(name, palette))
-        view.onChange = { [draft] in draft.changed(body: $0) }
         view.onFocus = { [handle] in handle.focused = $0 }
         view.start = start
-        draft.handle.code = view
         handle.view = view
         return view
     }
 
     func updateUIView(_ view: CodeTextView, context: Context) {
+        // 开着时可能换成另一处的同一份（`Workspace.current`）：停在哪儿照旧
+        if draft.handle.code !== view {
+            draft.handle.code = view
+            view.onChange = { [draft] in draft.changed(body: $0) }
+            if view.text != draft.body { view.load(draft.body) }
+        }
         view.clear(top)
         view.show(sent: sent, changed: changed, palette: palette)
     }

@@ -11,6 +11,8 @@ public struct FolderFile: Codable, Equatable, Sendable, Identifiable {
     case other = "o"
     /// 私钥：只有名字，内容不送
     case secret = "s"
+    /// 同一个仓库另开的一处工作目录（git worktree），内容是它的名字；它里面改过的几份各是一份，路径接在它后面
+    case branch = "b"
     /// 底下几层有、现在没了
     case gone = "x"
 
@@ -23,7 +25,7 @@ public struct FolderFile: Codable, Equatable, Sendable, Identifiable {
   public let bytes: Int
   /// 改动时刻（纳秒）：与大小一起认它变没变
   public let stamp: Int
-  /// 上一次改了哪几行，从 1 数
+  /// 改了哪几行，从 1 数：文件夹自己的是上一次改的，另开的目录里的是从分出来算起
   public let lines: [ClosedRange<Int>]?
   fileprivate(set) var chunk = 0
   fileprivate(set) var offset = 0

@@ -109,7 +109,7 @@ struct MergeBar: View {
     }
 }
 
-/// 两边改了同一处：各摆一行，留哪份点哪份。颜色同代码页，蓝的是他的，绿的是文件里的。
+/// 两边改了同一处：各摆一行，留哪份点哪份。颜色同代码页，蓝的是他的，绿的是文件里的；两边一样的字淡下去，深的就是差在哪儿。
 struct ConflictBar: View {
     let draft: FileDraft
     @Environment(\.palette) private var palette
@@ -124,16 +124,34 @@ struct ConflictBar: View {
     }
 
     private func version(_ side: KeyPath<TextMerge.Clash, String>, _ ground: Color, @ViewBuilder keep: () -> some View) -> some View {
-        let text = draft.clashes.map { $0[keyPath: side] }.joined(separator: "\n")
-        return HStack(spacing: Spacing.item) {
+        HStack(spacing: Spacing.item) {
             Group {
-                if text.isEmpty { Text("已删除").font(Typography.secondary).foregroundStyle(palette.ink2) } else { Text(verbatim: text).font(Typography.codeNote).foregroundStyle(palette.ink) }
+                if draft.clashes.allSatisfy({ $0[keyPath: side].isEmpty }) {
+                    Text("已删除").font(Typography.secondary).foregroundStyle(palette.ink2)
+                } else {
+                    Text(draft.clashes.map { shown($0, side) }.reduce(AttributedString()) { $0.characters.isEmpty ? $1 : $0 + "\n" + $1 }).font(Typography.codeNote)
+                }
             }
             .lineLimit(3).frame(maxWidth: .infinity, alignment: .leading)
             keep().buttonStyle(ControlButtonStyle(kind: .secondary, size: .compact))
         }
         .padding(.leading, Spacing.group).padding(.trailing, Spacing.glyph).padding(.vertical, Spacing.glyph)
         .background(ground, in: .rect(cornerRadius: Radius.block))
+    }
+
+    private func shown(_ clash: TextMerge.Clash, _ side: KeyPath<TextMerge.Clash, String>) -> AttributedString {
+        let runs = clash.runs(of: side, limit: 800)
+        return runs.enumerated().reduce(into: AttributedString()) { shown, run in
+            var piece = AttributedString(run.element.differs ? run.element.text : Self.near(run.element.text, opens: run.offset == 0, closes: run.offset == runs.count - 1))
+            piece.foregroundColor = run.element.differs ? palette.ink : palette.ink3
+            shown += piece
+        }
+    }
+
+    /// 一样的字只留挨着不同处的那一点；开头的缩进不占地方。
+    private static func near(_ text: String, opens: Bool, closes: Bool) -> String {
+        let text = opens ? text.drop(while: \.isWhitespace) : text[...]
+        return text.count > 24 ? (opens ? "" : text.prefix(12)) + "…" + (closes ? "" : text.suffix(12)) : String(text)
     }
 
     #if os(macOS)

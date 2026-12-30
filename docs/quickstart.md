@@ -44,7 +44,7 @@ The level is set per session. A session you start yourself begins at Mine. A ses
 
 ## Next to your own habits
 
-**CuePad stays out of git.** It has no worktrees, change view or pull requests, and never changes a repository. It asks git one thing: which files to leave out when you open a project's folder on your phone. The session header shows which branch the working folder is on, and "worktree" if it is one, read only. Keep using your own worktree tool.
+**CuePad stays out of git.** It makes no worktrees or pull requests and never changes a repository. It only asks git two things, for the project folders you open on your phone: which files to leave out, and what has changed in the repository's other worktrees but isn't merged yet. The session header shows which branch the working folder is on, and "worktree" if it is one, read only. Keep using your own worktree tool.
 
 **A project is bound to a folder.** Right-click a project in the sidebar › "Edit Project…" › Folder. Agent sessions run in that folder belong to the project, and new ones start there. Subfolders count; with several matches the deepest folder wins. A worktree inside the folder belongs to the project; one outside it is another folder and does not match.
 
