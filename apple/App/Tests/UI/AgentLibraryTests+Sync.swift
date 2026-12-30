@@ -44,12 +44,12 @@ extension AgentLibraryTests {
 
         try write("# Site\n\nMac 上改的\n", folder.appending(path: "AGENTS.md"))
         await #expect(throws: AgentLibraryError.changedOnMac) {
-            try await workspace.saveFile(LibraryEdit(file: file, base: seen.hash ?? "", text: "手机改的\n"), in: library)
+            try await workspace.saveFile(LibraryEdit(file: file, base: seen.hash ?? "", text: "手机改的\n"), on: library.hostID)
         }
         let followed = try await phoneSees("手机跟上 Mac 上的改动") { $0.instruction(.project(project.id))?.hash == LibraryEdit.base(of: "# Site\n\nMac 上改的\n") }
         try await eventually("手机跟上正文") { try await text(file, in: followed, store: phone.services.store) == "# Site\n\nMac 上改的\n" }
         let current = try #require(followed.instruction(.project(project.id)))
-        try await workspace.saveFile(LibraryEdit(file: file, base: current.hash ?? "", text: "手机改的\n"), in: library)
+        try await workspace.saveFile(LibraryEdit(file: file, base: current.hash ?? "", text: "手机改的\n"), on: library.hostID)
         #expect(read(folder.appending(path: "AGENTS.md")) == "手机改的\n")
 
         let merge = try #require(library.merge(into: .project(project.id)))

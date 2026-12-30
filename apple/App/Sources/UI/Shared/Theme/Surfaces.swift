@@ -12,9 +12,14 @@ extension View {
     /// 数字滚动走这里，直接套在 `Text` 上（drawingGroup 画不了平台视图，`ThinkingWord` 带光泽层的那处因此没用）。光用
     /// `contentTransition(.numericText)` 时，系统在 CPU 上按每帧不同的缩放画这几个字，每画一次往 CoreGraphics 的字形位图缓存里添一份、
     /// 不回收（macOS 27.3 实测：三个会话流式输出时每秒约 0.5 MB）；跟一个 drawingGroup 改走 Metal 合成就不添。
+    /// drawingGroup 把自己的框按像素取整，再拿它去量里面的字：少了零点几点，正好放得下的字就被截成「…」。框里多留一点，外面再收回来。
     /// iOS 26 上不跟：长按抬起的卡里只要有 drawingGroup，菜单出来前整张卡会空几帧、像闪一下（26.5 实测，27.0 没有）；那里的字形缓存也不涨。
     @ViewBuilder func rolling(_ transition: ContentTransition = .numericText()) -> some View {
-        if #available(iOS 27, *) { contentTransition(transition).drawingGroup() } else { contentTransition(transition) }
+        if #available(iOS 27, *) {
+            Slack { contentTransition(transition) }.drawingGroup().padding(.trailing, -Slack.room)
+        } else {
+            contentTransition(transition)
+        }
     }
 
     func counting(_ value: Int) -> some View { rolling(.numericText(value: Double(value))).animation(Motion.nudge, value: value) }
@@ -23,6 +28,19 @@ extension View {
 
     func glass<S: Shape>(in shape: S, interactive: Bool = false, depth: GlassDepth? = nil, drawn: Bool = true) -> some View {
         modifier(GlassSurface(shape: shape, interactive: interactive, depth: depth, drawn: drawn))
+    }
+}
+
+private struct Slack: Layout {
+    static let room: CGFloat = 1
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width.map { max(0, $0 - Self.room) }, height: proposal.height))
+        return CGSize(width: size.width + Self.room, height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 

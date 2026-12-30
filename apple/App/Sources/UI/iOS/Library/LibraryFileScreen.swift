@@ -26,7 +26,7 @@ struct LibraryFileScreen: View {
 
     private func send(_ draft: FileDraft?) -> some View {
         Button("发往 Mac", icon: .send) { if let draft { Task { await draft.send() } } }
-            .disabled(!(draft?.dirty ?? false) || draft?.state == .saving || draft?.conflicted == true)
+            .disabled(draft?.unsent != true || draft?.conflicted == true)
     }
 }
 #endif

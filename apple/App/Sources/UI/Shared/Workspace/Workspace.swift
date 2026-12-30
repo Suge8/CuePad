@@ -118,6 +118,9 @@ final class Workspace {
     var openLibraryFile: LibraryFile? { if case .library(let file)? = overlay { file } else { nil } }
     func close(_ page: Overlay) { if overlay == page { overlay = nil } }
     var fileDrafts: [FileDraftKey: FileDraft] = [:]
+    #if os(iOS)
+    var projectFolders: [FolderPlace: ProjectFolder] = [:]
+    #endif
     var openTask: TaskBubble.Request? {
         didSet { if openTask == nil, let oldValue { closedTask = (oldValue.task, .now) } }
     }
@@ -176,7 +179,6 @@ final class Workspace {
     /// 点名要这个会话的回复框接焦点：别处点名的（引用、点选、再点一次已在这一排的会话），与 Mac 上新进这一排的会话（`settle`，触屏上不替人弹键盘）。
     /// 页不自己一摆出来就拿：启动时几页一起摆出来、答完题输入框重新出来，都会从别处把焦点拿走。
     var replyFocus: UUID?
-    var folderPicker: Project?
 
     private(set) var agentLinks = AgentLinks(items: [:], launching: [:])
     private(set) var library: AgentLibrary?

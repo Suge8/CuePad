@@ -75,7 +75,7 @@ private struct GrainMark: View {
             .debugSettling(GrainGPU.shared.marks[sheet] == nil)
             // 换一份就换一个视图去要，不用 onChange，理由同 `SkyImage`
             .background {
-                Color.clear.onAppear { GrainGPU.shared.want(sheet) }.id(sheet)
+                Color.clear.onAppear { GrainGPU.shared.marks.want(sheet) }.id(sheet)
             }
     }
 

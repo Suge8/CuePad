@@ -14,7 +14,7 @@ import ImageIO
 
         var aspect: CGFloat { size.width / size.height }
 
-        fileprivate init(image: CGImage, thumb: Thumb) { (self.image, size, milliseconds) = (image, thumb.size, thumb.milliseconds) }
+        init(image: CGImage, size: CGSize, milliseconds: Int? = nil) { (self.image, self.size, self.milliseconds) = (image, size, milliseconds) }
     }
 
     @ObservationIgnored private let store: CueStore
@@ -36,7 +36,7 @@ import ImageIO
               let source = CGImageSourceCreateWithData(thumb.image as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
         else { return nil }
-        let new = Drawn(image: image, thumb: thumb)
+        let new = Drawn(image: image, size: thumb.size, milliseconds: thumb.milliseconds)
         drawn.setObject(new, forKey: hash as NSString, cost: image.bytesPerRow * image.height)
         return new
     }

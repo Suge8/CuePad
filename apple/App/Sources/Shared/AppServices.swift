@@ -133,8 +133,9 @@ final class AppServices {
     @ObservationIgnored let presence: MacPresenceKeeper
     @ObservationIgnored let macAgents: MacAgentsRecorder
     @ObservationIgnored let library: AgentLibraryFiles
+    @ObservationIgnored let folders: FolderKeeper
     @ObservationIgnored lazy var executor = MacExecutor(
-        store: store, bridge: bridge, runtimes: runtimes, indexers: indexers, hostID: hostID, workspaces: workspaces, recorder: stateRecorder, library: library,
+        store: store, bridge: bridge, runtimes: runtimes, indexers: indexers, hostID: hostID, workspaces: workspaces, recorder: stateRecorder, library: library, folders: folders,
         brief: SessionBrief(cuepad: commandLineTool.helper), fetchFile: { [sync] key in try await sync.fetchFile(key) },
         refreshQuota: { [weak self] in await self?.refreshQuota(.manual) },
         reportIssue: { [weak self] in self?.reportIssue($0) })
@@ -199,6 +200,7 @@ final class AppServices {
         macAgents = MacAgentsRecorder(store: store, host: mac.hostID, agents: agents, runtimes: runtimes)
         let trash = location.touchesRealWorld ? nil : AgentLibraryFiles.trash(into: location.directory.appending(path: "Trash", directoryHint: .isDirectory))
         library = AgentLibraryFiles(store: store, host: mac.hostID, access: agents.integration.fileAccess, trash: trash)
+        folders = FolderKeeper(store: store, host: mac.hostID)
         commandLineTool = mac.commandLineTool
         updates = UpdateService(updater: mac.updater, bridge: mac.bridge, runtimes: runtimes, defaults: defaults)
         historyStore = HistoryPersistence(storage: store, host: mac.hostID)

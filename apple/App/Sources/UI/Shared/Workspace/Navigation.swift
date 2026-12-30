@@ -321,7 +321,7 @@ extension Workspace {
 
     var shownPane: NavigationPane? {
         switch pageRoute ?? mainRoute {
-        case .shelf, .project, .folder: .projects
+        case .shelf, .project, .folder, .projectFolder, .projectFile: .projects
         case .progress, .lane: .progress
         default: nil
         }
