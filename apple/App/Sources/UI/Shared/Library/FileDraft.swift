@@ -33,7 +33,7 @@ final class FileDraft {
     var retire: Set<InstructionSource.Origin> = []
     @ObservationIgnored private weak var workspace: Workspace?
     @ObservationIgnored private var autosave: Autosave?
-    /// 输入法还没上屏时那边来的新版：先不动编辑器，等上了屏再跟
+    /// 那边来的新版还没跟上的：输入法没上屏、或手上这一件还没办完
     @ObservationIgnored private var held: String??
 
     enum State: Equatable {
@@ -104,10 +104,10 @@ final class FileDraft {
 
     private func edited() {
         mark()
-        if let held, !handle.composing { follow(held) }
         // 撞着时接着改：照新的字再对一遍，对得上了自己就合好
-        if let clash { return follow(clash) }
-        autosave?.changed()
+        if held == nil { held = clash.map(Optional.some) }
+        catchUp()
+        if !conflicted { autosave?.changed() }
     }
 
     func send() async { try? await write() }
@@ -147,8 +147,22 @@ final class FileDraft {
 
     /// Mac 上此刻的那份
     func follow(_ file: String?) {
-        guard !handle.composing else { return held = .some(file) }
-        held = nil
+        held = .some(file)
+        catchUp()
+    }
+
+    private func catchUp() {
+        guard let held, !handle.composing else { return }
+        // 正有值在变，多半就是这份草稿自己的：这时插进去，那一件手里的就都过时了
+        if SettledRegistrar.isChanging {
+            Task { catchUp() }
+            return
+        }
+        self.held = nil
+        meet(held)
+    }
+
+    private func meet(_ file: String?) {
         let file = file ?? "", version = LibraryEdit.base(of: file), clashed = conflicted
         if sent.contains(version) { return landed(version, file) }
         clash = nil
