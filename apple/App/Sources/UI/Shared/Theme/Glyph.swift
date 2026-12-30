@@ -13,7 +13,6 @@ nonisolated enum Glyph {
     static let controlBold = Font.system(size: 15, weight: .semibold)
     static let largeSize: CGFloat = 20
     static let large = Font.system(size: largeSize)
-    static let projectIdentity: CGFloat = 24
     static let hero = Font.system(size: 56)
 
     /// 会话条里的记号跟着正文的大小走：Mac 正文 14、触屏 17，同一个数搬到触屏上图形都显小（手机侧栏被说"字号层级怪，没有 Mac 好看"）。

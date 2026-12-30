@@ -32,18 +32,18 @@ forbid "小东西冒出来、收回去用 Motion.pop（AppGroup/Motion.swift）�
   '(?:\.transition\(\s*|\bAnyTransition)\.scale\b'
 FORBID_IN=App/Sources forbid "从控件弹出的说明、明细与小表单用 bubble(_:)，不用系统 popover：Mac 上它另起一扇窗，第一次弹 85～113ms，开着时主窗口的快捷键不响应；两端的气泡同一个样子" \
   '\.popover\('
-forbid "色值只在色板（AppGroup/Palette.swift）：界面取 palette 的令牌，新颜色先进色板、定语义名与浅深两档，一样东西只有一份颜色" \
+forbid "色值只在色板（AppGroup/Palette*.swift）：界面取 palette 的令牌，新颜色先进色板、定语义名与浅深两档，一样东西只有一份颜色" \
   '\b(?:Color|UIColor|NSColor|CGColor)\(\s*(?:hex|red|white|hue|srgbRed|calibratedRed|displayP3Red|deviceRed|calibratedWhite)\s*:' \
-  'App/AppGroup/Palette.swift' 'App/Sources/UI/Debug/**' '**/Tests/**'
+  'App/AppGroup/Palette*.swift' 'App/Sources/UI/Debug/**' '**/Tests/**'
 forbid "按 0–255 拆通道写的颜色（r / 255、SIMD3(…) / 255）同样只在色板：换个写法也是又一份颜色" \
   '/\s*255(?:\.0)?\b' \
-  'App/AppGroup/Palette.swift' 'App/Sources/UI/Debug/**' '**/Tests/**'
+  'App/AppGroup/Palette*.swift' 'App/Sources/UI/Debug/**' '**/Tests/**'
 forbid "不用系统色与系统灰（.secondary、.gray、NSColor.labelColor…）：冷灰与系统蓝和纸墨并排是两套颜色；次要字用 palette.ink2、辅助字 ink3、浅底 fill" \
   '(?<![\w.])(?:Color\.|\.)(?:white|gray|grey|red|green|blue|orange|yellow|purple|pink|mint|teal|cyan|indigo|brown|accentColor)\b(?!\s*:)|\b(?:UIColor|NSColor)\.(?!clear\b)[a-z]\w*|(?:foregroundStyle|AnyShapeStyle|\.background|\.fill|\.tint)\(\s*\.(?:primary|secondary|tertiary|quaternary|quinary)\b|\.(?:secondary|tertiary|quaternary|quinary)\.opacity' \
-  'App/AppGroup/Palette.swift' 'App/Sources/UI/Debug/**' '**/Tests/**' '**/Components/Field.swift'
+  'App/AppGroup/Palette*.swift' 'App/Sources/UI/Debug/**' '**/Tests/**' '**/Components/Field.swift'
 forbid "不在界面里给颜色叠透明度：每处各写一个透明度就多出一档颜色。用色板里现成的档（ink2、ink3、hair、fill、track、selection、wash…），没有就进色板加一个；渐变的透明端写 .opacity(0)" \
   '(?:palette\.\w+|Color\.\w+|\.black|\.white)(?:\([^()]*\))?\.opacity\((?!0\))' \
-  'App/AppGroup/Palette.swift' 'App/Sources/UI/Debug/**'
+  'App/AppGroup/Palette*.swift' 'App/Sources/UI/Debug/**'
 forbid "图标只经 Icon（Theme/Icon.swift）按意思取自家墨块符号（design/tools/cue-symbols.py 生成），不用系统符号：哪个意思画成哪个符号只在那里写一处，缺哪个就在生成器里画、在 Icon 里加一个意思。用 Image(.名)、Label(_:icon:)、Button(_:icon:)、Menu(_:icon:)、Icon.platformImage；出错是 .failure、等你是 .waiting。扩展里没有 Icon，经 StateSymbol" \
   '\b(?:systemName|systemImage|systemSymbolName)\b|\b(?:Image|UIImage|NSImage)\((?:named:\s*|symbolName:\s*)?"cue\.'
 forbid "自己写的排版（Layout）量与摆用同一个宽：placeSubviews 里照 proposal 排，不照 bounds 的宽再排一遍。报出去的宽取整过、收窄过，照它再排可能多折一行：画到下面的东西上，能滑到的底也少一截（手机上带六张图的回答压住了他接着说的那句）" \

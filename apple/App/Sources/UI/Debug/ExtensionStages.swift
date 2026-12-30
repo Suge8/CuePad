@@ -14,7 +14,7 @@ struct DebugWidgetStage: View {
     private static let home = DefaultProjectSnapshot(
         name: Project.defaultName,
         cards: [String(localized: "周末带孩子去科技馆", table: "Demo"), String(localized: "重连用例补三个", table: "Demo"), String(localized: "首页标题换成新文案", table: "Demo")].map { DefaultProjectSnapshot.Card(id: UUID(), title: $0, modifiedAt: .now) },
-        total: 7, cover: "cat")
+        total: 7, color: Palette.neutralProject)
 
     private var cue: CueNow { DebugScene.extensionLibrary.flatMap { Snapshots.read(CueNow.self, from: $0.snapshotsDirectory) } ?? CueNowSamples.asks }
 

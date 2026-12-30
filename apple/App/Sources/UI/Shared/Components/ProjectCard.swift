@@ -1,71 +1,34 @@
 import CueStore
 import SwiftUI
 
+/// 项目页的一格：名字写在它的颜色上，底下一句此刻怎样，最要紧的那样先说
 struct ProjectCard: View {
     let project: Project
-    let ideaCount: Int
-    let openTasks: Int
-    let modifiedAt: Date
+    let waiting, running, openTasks: Int
     @Environment(\.palette) private var palette
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Color.clear.aspectRatio(2.2, contentMode: .fit).overlay { ProjectCoverImage(project) }.clipped().layoutPriority(1)
-            VStack(alignment: .leading, spacing: Spacing.tight) {
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.glyph) {
-                    ProjectGlyph(project: project, size: Glyph.projectIdentity)
-                    Text(verbatim: project.shownName)
-                        .font(Typography.bodyStrong)
-                        .foregroundStyle(palette.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if project.isPinned {
-                        Image(.pin).font(Glyph.small).foregroundStyle(palette.ink2).iconLabel("已置顶")
-                    }
+        VStack(alignment: .leading, spacing: Spacing.hair) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.glyph) {
+                Text(verbatim: project.shownName).font(Typography.heading).foregroundStyle(palette.ink).lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if project.isPinned {
+                    Image(.pin).font(Glyph.small).foregroundStyle(palette.ink2).iconLabel("已置顶")
                 }
-                metadata
             }
-            .padding(.horizontal, Spacing.group)
-            .padding(.vertical, Spacing.item)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            state.font(Typography.secondary).foregroundStyle(palette.ink2).lineLimit(1)
         }
-        .frame(maxHeight: .infinity, alignment: .top)
-        .background(palette.note)
-        .clipShape(.rect(cornerRadius: Radius.card))
-        .paper(wash: palette.note)
-        .contentShape(.rect(cornerRadius: Radius.card))
+        .padding(Spacing.block)
+        .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: .infinity, alignment: .topLeading)
+        .background { ProjectCoverImage(project) }
+        .clipShape(.rect(cornerRadius: Radius.sheet))
+        .contentShape(.rect(cornerRadius: Radius.sheet))
         .accessibilityElement(children: .combine)
     }
 
-    private var metadata: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: Spacing.item) { counts; updated }.fixedSize()
-            HStack(spacing: Spacing.item) { counts; ago { Text($0) } }.fixedSize()
-            VStack(alignment: .leading, spacing: Spacing.hair) {
-                HStack(spacing: Spacing.item) { counts }
-                updated
-            }
-            .fixedSize(horizontal: true, vertical: false)
-            VStack(alignment: .leading, spacing: Spacing.hair) { counts; updated }
-        }
-        .font(Typography.caption)
-        .foregroundStyle(palette.ink2)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .fixedSize(horizontal: false, vertical: true)
-    }
+    private static let height: CGFloat = 124
 
-    private var updated: some View { ago { Text("\($0)更新") } }
-
-    @ViewBuilder private func ago(_ words: @escaping (String) -> Text) -> some View {
-        if modifiedAt.timeIntervalSince1970 > 0 {
-            LiveText(style: SessionClock.ago(modifiedAt).live(.list), text: words).foregroundStyle(palette.ink3)
-        } else {
-            Text("尚未更新").foregroundStyle(palette.ink3)
-        }
-    }
-
-    @ViewBuilder private var counts: some View {
-        if ideaCount > 0 { Text("\(ideaCount) 灵感") }
-        if openTasks > 0 { Text("\(openTasks) 未完成").accessibilityLabel(Text("\(openTasks) 个任务未完成")) }
+    @ViewBuilder private var state: some View {
+        if waiting > 0 { Text("\(waiting) 件等你") } else if running > 0 { Text("\(running) 件进行中") } else if openTasks > 0 { Text("\(openTasks) 未完成") }
     }
 }
