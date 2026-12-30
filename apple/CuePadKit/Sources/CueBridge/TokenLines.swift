@@ -104,34 +104,31 @@ public actor TokenReader {
     private let paths: AgentPaths
     private let store: CueStore
     private let host: String
-    /// 读过的请求编号在哪个文件里。两家前后脚写，只留一天的
-    private var seen: [Substring: (path: String, at: Date)] = [:]
+    /// 读过的请求在哪个文件里，都只留哈希值：头一趟有几十万个。两家前后脚写，之后只留一天的
+    private var seen: [Int: (file: Int, at: Date)] = [:]
 
-    private static let most = 200, remembered: TimeInterval = 86_400
+    private static let remembered: TimeInterval = 86_400
 
     public init(paths: AgentPaths, store: CueStore, host: String) { (self.paths, self.store, self.host) = (paths, store, host) }
 
+    /// 一趟读出来的一起落账：读到一半退出就整趟重来。分几次落的话，重开后不记得前半趟读过哪些请求，两家都记的会算两遍。
     public func catchUp(_ agents: Set<AgentKind>) async throws {
         defer {
             let recent = Date.now - Self.remembered
             seen = seen.filter { $0.value.at > recent }
         }
+        var read: [TokenFile] = []
         for agent in agents {
             guard let format = agent.facts.sessionFiles else { continue }
             let known = try await store.tokenFiles(of: agent)
-            var batch: [TokenFile] = []
             for (file, size, born) in Self.files(under: format.directory(paths).realPath, format) {
                 try Task.checkCancellation()
                 let last = known[file.path]
-                guard size != last?.offset, let new = try? read(file, size: size, born: born, from: last, agent, format.tokens) else { continue }
-                batch.append(new)
-                if batch.count == Self.most {
-                    try await store.recordTokens(batch, host: host)
-                    batch = []
-                }
+                guard size != last?.offset, let new = try? self.read(file, size: size, born: born, from: last, agent, format.tokens) else { continue }
+                read.append(new)
             }
-            if !batch.isEmpty { try await store.recordTokens(batch, host: host) }
         }
+        if !read.isEmpty { try await store.recordTokens(read, host: host) }
     }
 
     private static func files(under root: URL, _ format: SessionFileFormat) -> [(url: URL, size: UInt64, born: Date?)] {
@@ -156,12 +153,13 @@ public actor TokenReader {
             cursor.born = born
         }
         var days: [TokenDay: TokenCount] = [:]
+        let here = file.path.hashValue
         let offset = try History.forEachLine(handle, from: start, size: size) { line in
             autoreleasepool {
                 guard let spent = lines.spent(line, &cursor) else { return }
-                if let id = spent.id {
-                    guard seen[id].map({ $0.path == file.path }) ?? true else { return }
-                    seen[id] = (file.path, spent.at)
+                if let id = spent.id?.hashValue {
+                    guard seen[id].map({ $0.file == here }) ?? true else { return }
+                    seen[id] = (here, spent.at)
                 }
                 days[TokenDay(spent.at), default: TokenCount()] += spent.count
             }
