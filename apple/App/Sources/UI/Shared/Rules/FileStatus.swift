@@ -20,6 +20,7 @@ nonisolated enum FileStatus {
         switch (syncing.fileTransfers[key], syncing.fileWait) {
         case (.waiting, .offline): String(localized: "离线")
         case (.waiting, .notSyncing): String(localized: "未在同步")
+        case (.failed(.cleaned), _): String(localized: "已清理")
         case (.failed, _): String(localized: "下载失败")
         case (.waiting, .turn), (.uploading, _), (.downloading, _), (nil, _): nil
         }

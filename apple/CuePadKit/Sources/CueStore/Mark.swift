@@ -25,6 +25,8 @@ public enum Mark: Hashable, Sendable {
   /// 这张空任务是自动收进回收站的（宿主收被盖住、多出来的，撤回、划掉时删没用上的；`dropEmptyTask`）：收的那一次写入里记下，时刻就是它
   /// 进回收站的时刻，随同步走，之后不再变。被恢复、又被人删掉的，删的时刻晚于它，不算（`collectedEmptyTask`）。
   case collected(UUID)
+  /// 发过的附件留多久（`AttachmentRetention`）：每一档一条，后写的算。
+  case attachmentRetention(AttachmentRetention)
 
   static let tierPrefix = "tier."
   static let remoteOn = "remote.on"
@@ -37,6 +39,7 @@ public enum Mark: Hashable, Sendable {
   static let stoppedKind = "sessionStopped"
   static let takenBackKind = "sessionTakenBack"
   static let collectedKind = "cardCollected"
+  static let attachmentRetentionPrefix = "attachments.keep."
 
   var kind: String {
     switch self {
@@ -51,6 +54,7 @@ public enum Mark: Hashable, Sendable {
     case .stopped: Self.stoppedKind
     case .takenBack: Self.takenBackKind
     case .collected: Self.collectedKind
+    case .attachmentRetention(let retention): Self.attachmentRetentionPrefix + String(retention.rawValue)
     }
   }
 
@@ -60,7 +64,7 @@ public enum Mark: Hashable, Sendable {
     case .sessionSeen(let session), .sessionUnread(let session), .tier(let session, _), .sessionLeft(let session, _), .spokenTo(let session), .takenBack(let session): session
     case .stopped(let session, let work): "\(work?.uuidString.lowercased() ?? ""):\(session)"
     case .remote(let host, _): host
-    case .pushAlerts: ""
+    case .pushAlerts, .attachmentRetention: ""
     case .collected(let card): card.uuidString.lowercased()
     }
   }

@@ -197,12 +197,15 @@ final class SyncDriver {
 
     var isCatchingUp: Bool { isSyncingNow || state.catchingUp }
 
-    var knowsSyncedFacts: Bool {
+    /// 这台不跟别的设备同步：本机的就是全部
+    var standsAlone: Bool {
         switch state.status {
         case .unavailable, .noAccount, .accountRestricted: true
-        default: state.reconciled
+        default: false
         }
     }
+
+    var knowsSyncedFacts: Bool { standsAlone || state.reconciled }
 
     func isCatchingUp(on host: String?) -> Bool {
         isCatchingUp && remote(host)
