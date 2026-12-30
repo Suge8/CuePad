@@ -7,6 +7,7 @@ nonisolated enum SendError: Error, Equatable {
     case unsupportedTarget(String)
     case unsupportedMode(String)
     case notDelivered(String)
+    case unconfirmed(String)
     case sessionFileMissing
     case stepGone
     case noCodeDirectory(String)
@@ -28,6 +29,7 @@ extension SendError: ShownError {
         case .unsupportedTarget(let name): "这台 Mac 不支持发送到「\(name)」"
         case .unsupportedMode(let raw): "这台 Mac 上的 CuePad 不支持这种发送方式（\(raw)），请更新"
         case .notDelivered(let reason): "未送达：\(reason)"
+        case .unconfirmed(let reason): "\(reason)"
         case .sessionFileMissing: "这台 Mac 上找不到这个会话（会话文件可能已被删除）"
         case .stepGone: "Mac 上已找不到这一步"
         case .noCodeDirectory(let project): "项目「\(project)」还没有绑定文件夹"

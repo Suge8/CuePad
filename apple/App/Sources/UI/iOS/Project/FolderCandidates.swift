@@ -2,10 +2,10 @@
 import CueStore
 import SwiftUI
 
+/// 给项目挑文件夹，一台 Mac 上挑一个；挑了先记在表单里，保存时才换。
 struct FolderCandidateList: View {
     let project: UUID?
-    var closesOnChoose = false
-    let choose: (ProjectFolders.Candidate) -> Void
+    @Binding var picks: ProjectFolders.Picks
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
@@ -13,107 +13,60 @@ struct FolderCandidateList: View {
     @State private var candidates: [ProjectFolders.Candidate]?
     @State private var query = ""
 
-    private var shown: [ProjectFolders.Candidate] {
-        let text = query.trimmingCharacters(in: .whitespaces)
-        return (candidates ?? []).filter { text.isEmpty || $0.folder.localizedStandardContains(text) }
-    }
-
-    private var groups: [ProjectFolders.CandidateGroup] { ProjectFolders.candidateGroups(shown) }
+    private var words: String { query.trimmingCharacters(in: .whitespaces) }
 
     var body: some View {
         List {
-            ForEach(groups) { group in
-                Section(group.name ?? "") {
-                    ForEach(group.items) { candidate in
-                        Button { pick(candidate) } label: {
-                            HStack(spacing: Spacing.item) {
-                                Image(.folder).foregroundStyle(palette.ink3)
-                                Text(candidate.folder).foregroundStyle(palette.ink).lineLimit(1)
-                                Spacer(minLength: Spacing.item)
-                                if let usedBy = candidate.usedBy { Text("已绑定「\(usedBy)」").font(Typography.meta).foregroundStyle(palette.ink3).lineLimit(1) }
-                            }
-                            .frame(minHeight: 44).contentShape(.rect)
+            Group {
+                ForEach(ProjectFolders.candidateGroups((candidates ?? []).filter { words.isEmpty || $0.folder.localizedStandardContains(words) })) { group in
+                    let folder = ProjectFolders.folder(on: group.id, picks, bound: workspace.bindings(of: project))
+                    Section(group.name ?? "") {
+                        if let bound = group.bound { row(bound.folder, chosen: folder == bound.folder) { pick(bound, in: group) } }
+                        if words.isEmpty { row(String(localized: "不绑定"), icon: .unbindFolder, chosen: folder == nil) { pick(nil, in: group) } }
+                        ForEach(group.others) { candidate in
+                            row(candidate.folder, usedBy: candidate.usedBy, chosen: folder == candidate.folder) { pick(candidate, in: group) }
                         }
                     }
                 }
+                Section {
+                    EmptyView()
+                } footer: {
+                    Text(verbatim: candidates?.isEmpty == true
+                        ? String(localized: "没有可选的文件夹。请先在 Mac 上给项目绑定，或在那个文件夹里运行一次 Agent。")
+                        : String(localized: "这里只列出在 Mac 上运行过 Agent 的文件夹，其他文件夹请在 Mac 上绑定。"))
+                }
             }
-            Section {
-                EmptyView()
-            } footer: {
-                Text(verbatim: candidates?.isEmpty == true
-                    ? String(localized: "没有可选的文件夹。请先在 Mac 上给项目绑定，或在那个文件夹里运行一次 Agent。")
-                    : String(localized: "这里只列出在 Mac 上运行过 Agent 的文件夹，其他文件夹请在 Mac 上绑定。"))
-            }
+            .listRowBackground(palette.paper)
         }
-        .listRowBackground(palette.paper)
         .deskBackground()
+        .navigationTitle("文件夹")
         .searchable(text: $query, prompt: "搜索文件夹")
         // 搜索框是系统的玻璃，垫不了纸色（`GlassSurface`）：底边用系统的硬边缘效果把滚到它后面的行压下去，候选的名字不与占位字叠着
         .scrollEdgeEffectStyle(.hard, for: .bottom)
         .observing(services.store, id: project, into: $candidates, onError: workspace.fail) {
             [project] store in
             ProjectFolders.candidates(
-                folders: try store.sessionFolders(), bindings: try store.directoryBindings(), projects: try store.projects(), excluding: project)
+                folders: try store.sessionFolders(), bindings: try store.directoryBindings(), projects: try store.projects(), for: project)
         }
     }
 
-    private func pick(_ candidate: ProjectFolders.Candidate) {
-        choose(candidate)
-        if closesOnChoose { dismiss() }
-    }
-}
-
-struct FolderPickerSheet: View {
-    let project: Project
-    @Environment(Workspace.self) private var workspace
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.palette) private var palette
-    @State private var phase = Phase.idle
-
-    private enum Phase: Equatable {
-        case idle
-        case binding(String)
-        case failed(String)
+    /// 挑回正绑着的，就是没动过
+    private func pick(_ candidate: ProjectFolders.Candidate?, in group: ProjectFolders.CandidateGroup) {
+        if candidate == group.bound { picks.removeValue(forKey: group.id) } else { picks.updateValue(candidate, forKey: group.id) }
+        dismiss()
     }
 
-    var body: some View {
-        NavigationStack {
-            FolderCandidateList(project: project.id, choose: bind)
-                .disabled({ if case .binding = phase { true } else { false } }())
-                .navigationTitle("\(project.shownName) 的文件夹")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("取消", role: .cancel) { dismiss() } } }
-                .safeAreaInset(edge: .bottom) { status }
-        }
-        .presentationDetents([.medium, .large])
-    }
-
-    @ViewBuilder private var status: some View {
-        switch phase {
-        case .idle: EmptyView()
-        case .binding(let folder):
+    private func row(_ name: String, icon: Icon = .folder, usedBy: String? = nil, chosen: Bool, pick: @escaping () -> Void) -> some View {
+        Button(action: pick) {
             HStack(spacing: Spacing.item) {
-                Spinner(.small)
-                Text("Mac 正在绑定「\(folder)」…").font(Typography.meta).foregroundStyle(palette.ink2)
+                Image(icon).foregroundStyle(palette.ink3)
+                Text(verbatim: name).foregroundStyle(palette.ink).lineLimit(1)
+                Spacer(minLength: Spacing.item)
+                if chosen { Image(.checked).foregroundStyle(palette.ink) } else if let usedBy { Text("已绑定「\(usedBy)」").font(Typography.meta).foregroundStyle(palette.ink3).lineLimit(1) }
             }
-            .frame(maxWidth: .infinity).padding(Spacing.group).background(.bar)
-        case .failed(let reason):
-            Text(reason).font(Typography.meta).foregroundStyle(palette.failure)
-                .frame(maxWidth: .infinity, alignment: .leading).padding(Spacing.group).background(.bar)
+            .contentShape(.rect)
         }
-    }
-
-    private func bind(_ candidate: ProjectFolders.Candidate) {
-        phase = .binding(candidate.folder)
-        let id = project.id, name = project.shownName
-        Task {
-            do {
-                try await workspace.requestFolder(BindRequest(project: id, folder: candidate.target), title: name, on: candidate.hostID)
-                dismiss()
-            } catch {
-                phase = .failed(error.localizedDescription)
-            }
-        }
+        .accessibilityAddTraits(chosen ? .isSelected : [])
     }
 }
 #endif

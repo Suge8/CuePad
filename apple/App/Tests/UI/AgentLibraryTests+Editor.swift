@@ -18,7 +18,7 @@ extension AgentLibraryTests {
             return try await self.text(.instruction(.global), in: try #require(workspace.library))
         }
         try await eventually("快照里有还没文件的全局规则") { workspace.library?.instruction(.global) != nil }
-        let draft = FileDraft(.instruction(.global), text: nil, workspace: workspace)
+        let draft = FileDraft(.instruction(.global), text: nil, on: services.hostID, workspace: workspace)
 
         draft.changed(body: "# 原则\n")
         await draft.leave()
@@ -68,7 +68,7 @@ extension AgentLibraryTests {
         try await eventually("快照读到这个技能") { workspace.library?.skill(at: directory.path) != nil }
         let skill = try #require(workspace.library?.skill(at: directory.path))
         #expect(skill.description == "写 PR 描述")
-        let draft = FileDraft(.skill(skill.path), text: try await text(.skill(skill.path), in: try #require(workspace.library)), workspace: workspace)
+        let draft = FileDraft(.skill(skill.path), text: try await text(.skill(skill.path), in: try #require(workspace.library)), on: services.hostID, workspace: workspace)
         #expect(draft.name == "pr" && draft.summary == "写 PR 描述" && draft.body == "旧的正文\n", "正文从第一行字起，frontmatter 后的空行写回时放回")
 
         draft.changed(summary: "用法: 先读模板")
@@ -96,7 +96,7 @@ extension AgentLibraryTests {
         let following = Task { await workspace.follow() }
         defer { await following.stop() }
         try await eventually("快照有全局规则") { workspace.library?.instruction(.global)?.hash == hash("# a\n") }
-        let draft = FileDraft(.instruction(.global), text: "# a\n", workspace: workspace)
+        let draft = FileDraft(.instruction(.global), text: "# a\n", on: services.hostID, workspace: workspace)
 
         draft.changed(body: "mine\n")
         let writing = Task { await draft.send() }
@@ -115,7 +115,7 @@ extension AgentLibraryTests {
         let workspace = Workspace(services: services)
         let following = Task { await workspace.follow() }
         try await eventually("快照") { workspace.library?.instruction(.global)?.hash == hash(text) }
-        return (FileDraft(.instruction(.global), text: text, workspace: workspace), keeping, following)
+        return (FileDraft(.instruction(.global), text: text, on: services.hostID, workspace: workspace), keeping, following)
     }
 
     @Test func 自己写入的回声先到_期间又打了字_不报冲突() async throws {

@@ -39,12 +39,14 @@ struct RealBrainTests {
         let sandbox: OpenCodeSandbox?
         let model: FakeModel?
         let chain = FakeGate()
-        let brain: any HostedSession
+        let config: CueBrainConfig
+        /// 只问一句的（`bare`）由 `CueBrainConfig.ask` 自己起、自己退，这里没有
+        private(set) var brain: (any HostedSession)!
         /// 这个大脑起时用的模型
         let configuredModel: String?
         private(set) var events: [TurnEvent] = []
 
-        init(_ runtime: AgentKind, executable: URL? = nil, model chosen: String? = nil, toolsDelay: Int = 0) async throws {
+        init(_ runtime: AgentKind, executable: URL? = nil, model chosen: String? = nil, toolsDelay: Int = 0, bare: Bool = false) async throws {
             self.runtime = runtime
             let root = try makeTempDirectory().resolvingSymlinksInPath()
             directory = root.appending(path: marker)
@@ -66,15 +68,16 @@ struct RealBrainTests {
             case .codex: ["HOME": root.appending(path: "user").path, "CODEX_HOME": root.appending(path: "codex").path, CodexHome.keyVariable: "fake"]
             default: [String: String]()
             }
-            let config = CueBrainConfig(
+            config = CueBrainConfig(
                 runtime: runtime, executable: executable ?? RealAgents.pinned(runtime).executable,
                 model: chosen ?? environment["CUEPAD_BRAIN_MODEL_\(runtime.rawValue.uppercased())"] ?? cheapModels[runtime], effort: effort,
                 systemPrompt: "\(Self.persona) Your codename is \(codename). Keep answers to one short sentence. When asked to echo something, call the echo tool.",
                 workingDirectory: directory,
-                mcp: [try #require(await ExecutableLocator.system.candidates("node").first).path, echoServer.path, marker],
+                mcp: bare ? [] : [try #require(await ExecutableLocator.system.candidates("node").first).path, echoServer.path, marker],
                 environment: ["MCP_ECHO_LOG": echoLog.path, "MCP_ECHO_DELAY": "\(toolsDelay)", "PI_CODING_AGENT_SESSION_DIR": sessions.path]
                     .merging(sandbox?.environment ?? agentHome) { $1 })
             configuredModel = config.model
+            guard !bare else { return }
             brain = try await config.startBrain()
             let events = brain.events
             Task { [weak self] in for await event in events { self?.events.append(event) } }
@@ -114,11 +117,11 @@ struct RealBrainTests {
         var echoed: [String] { ((try? String(contentsOf: echoLog, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init) }
     }
 
-    func withRig(_ runtime: AgentKind, executable: URL? = nil, toolsDelay: Int = 0, _ body: (Rig) async throws -> Void) async throws {
-        let rig = try await Rig(runtime, executable: executable, toolsDelay: toolsDelay)
+    func withRig(_ runtime: AgentKind, executable: URL? = nil, toolsDelay: Int = 0, bare: Bool = false, _ body: (Rig) async throws -> Void) async throws {
+        let rig = try await Rig(runtime, executable: executable, toolsDelay: toolsDelay, bare: bare)
         let outcome: Result<Void, any Error>
         do { try await body(rig); outcome = .success(()) } catch { outcome = .failure(error) }
-        await rig.brain.stop()()
+        await rig.brain?.stop()()
         try await rig.sandbox?.stop()
         try outcome.get()
     }
@@ -135,6 +138,18 @@ struct RealBrainTests {
         #expect(turn.first == .turnStarted && turn.last == .turnFinished, "\(rig.events)")
         #expect(rig.replies.count == 1 && rig.replies[0].contains(rig.codename))
         #expect(try #require(rig.contexts.last) > 0)
+        }
+    }
+
+    /// 只问一句的小会话：带着给它的说明问，读文件、跑命令的工具都没有，答完就退。
+    /// 关不掉的几样什么都碰不到：Codex 的沙箱只读，Grok 的配置目录是空的、没有 MCP 可调
+    @Test(.tags(.smoke), arguments: RealAgents.kinds) func askingOnceAnswersWithNoToolThatReadsOrRuns(_ runtime: AgentKind) async throws {
+        try RealAgents.require(runtime)
+        try await withRig(runtime, bare: true) { rig in
+            rig.model?.on("What is your codename?", .say("ANSWER"))
+            #expect(try await rig.config.ask("What is your codename?", within: .seconds(60)) == "ANSWER")
+            let tools = try #require(rig.request("What is your codename?")).tools
+            #expect(Set(tools).isSubset(of: ["apply_patch", "tool_search", "todo_write", "search_tool", "use_tool"]), "\(tools)")
         }
     }
 

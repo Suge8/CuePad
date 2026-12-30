@@ -135,9 +135,11 @@ public struct ModelOption: Sendable, Equatable, Identifiable, Codable {
   public var account: ModelAccount?
   public var supportsFast: Bool
   public var resolved: String?
+  /// 每百万 token 输入加输出的美元价，只拿来比哪个便宜；Agent 不报价的没有
+  public var price: Double?
   public var id: ModelKey { key }
 
-  public init(key: ModelKey, name: String, thinkingLevels: [ThinkingLevel], acceptsImages: Bool? = nil, account: ModelAccount? = nil, supportsFast: Bool = false, resolved: String? = nil) {
+  public init(key: ModelKey, name: String, thinkingLevels: [ThinkingLevel], acceptsImages: Bool? = nil, account: ModelAccount? = nil, supportsFast: Bool = false, resolved: String? = nil, price: Double? = nil) {
     self.key = key
     self.name = name
     self.thinkingLevels = thinkingLevels
@@ -145,11 +147,12 @@ public struct ModelOption: Sendable, Equatable, Identifiable, Codable {
     self.account = account
     self.supportsFast = supportsFast
     self.resolved = resolved
+    self.price = price
   }
 
   private enum CodingKeys: String, CodingKey {
     case provider, id, name
-    case thinking, images, account, supportsFast, resolved
+    case thinking, images, account, supportsFast, resolved, price
   }
 
   public init(from decoder: any Decoder) throws {
@@ -159,7 +162,8 @@ public struct ModelOption: Sendable, Equatable, Identifiable, Codable {
       name: try c.decode(String.self, forKey: .name),
       thinkingLevels: try c.decode([String].self, forKey: .thinking).compactMap(ThinkingLevel.init(rawValue:)),
       acceptsImages: try c.decodeIfPresent(Bool.self, forKey: .images), account: try c.decodeIfPresent(ModelAccount.self, forKey: .account),
-      supportsFast: try c.decodeIfPresent(Bool.self, forKey: .supportsFast) ?? false, resolved: try c.decodeIfPresent(String.self, forKey: .resolved))
+      supportsFast: try c.decodeIfPresent(Bool.self, forKey: .supportsFast) ?? false, resolved: try c.decodeIfPresent(String.self, forKey: .resolved),
+      price: try c.decodeIfPresent(Double.self, forKey: .price))
   }
 
   public func encode(to encoder: any Encoder) throws {
@@ -172,6 +176,7 @@ public struct ModelOption: Sendable, Equatable, Identifiable, Codable {
     try c.encodeIfPresent(account, forKey: .account)
     if supportsFast { try c.encode(true, forKey: .supportsFast) }
     try c.encodeIfPresent(resolved, forKey: .resolved)
+    try c.encodeIfPresent(price, forKey: .price)
   }
 }
 

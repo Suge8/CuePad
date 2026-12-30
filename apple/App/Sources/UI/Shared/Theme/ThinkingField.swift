@@ -2,14 +2,14 @@ import MetalKit
 import SwiftUI
 
 /// 思考强度轨道里填满的那一段（模型气泡，`ThinkingTrack`）：一块铺满轨道的 Metal 画布，调用方按钮的位置遮出左边一截。
-/// 画法同 Cue 页的天：格子一样大（`DitherGPU.cell`）、对齐设备像素，按同一张 8×8 阈值抖成网点（只抖明暗、不抖色相），整个 App 一种质感。
+/// 格子（`Halftone.grid`）对齐设备像素，按 8×8 阈值抖成网点（只抖明暗、不抖色相）。
 /// 色带从左端的钴蓝长到填满处（`fill`）正好是这一档的颜色；档越高（`energy` 0→1，`ThinkingMeter.energy`）流得越快、多一样东西，前面的都留着：
 /// 最低档星点明灭 → 低档往右漂 → 中档拉成流光 → 高档一阵阵风吹到钮（吹过处流光亮起来）、钮外亮一圈 → 很高档多一层更快的流、风加密 → 最高档整段翻涌、钮边冒金色火花。
 /// 每样东西按能量淡入，换档时在画布里连续地过去（`ThinkingRenderer`）；换档那一下整段亮一下、从钮荡开一圈，档越高越狠。
 /// 静止的样子（`LoopPlay.still`）是固定的一帧；关（`energy` 为 nil）、过渡走完也停，不空转。
-/// 着色器在运行时编（`ThinkingShaders`），不进构建：项目不另装 Metal 编译工具链（同 `FigureGPU`）；编好之前垫着同一套色的静止渐变。
+/// 着色器在运行时编（`ThinkingShaders`），不进构建：项目不另装 Metal 编译工具链（同 `SkyGPU`）；编好之前垫着同一套色的静止渐变。
 /// 否决过：Core Animation 的渐变层叠两团光——只能翻色，做不出一档一个样子的差别；SwiftUI 的网格渐变按帧走——气泡开着时 App 进程一直占约 5% CPU；
-/// 平滑的光带不抖网点——和 Cue 页的天、像素的小 Cue 是两种质感。
+/// 平滑的光带不抖网点——和 Cue 页的天是两种质感。
 struct ThinkingField: View {
     let energy: Double?
     let fill: Double
@@ -112,7 +112,7 @@ final class ThinkingRenderer: NSObject, MTKViewDelegate {
         var uniforms = ThinkingUniforms(
             a: SIMD4(Float(size.width), Float(size.height), time, Float(energy)),
             b: SIMD4(scale, off ? 1 : 0, Float(shownFill ?? fill), Float(min(now - changedAt, 10))),
-            c: SIMD4(Float(DitherGPU.cell) * max(1, scale.rounded()), Float(sweeps.truncatingRemainder(dividingBy: 1)), Float(streak), 0),
+            c: SIMD4(Float(Halftone.grid) * max(1, scale.rounded()), Float(sweeps.truncatingRemainder(dividingBy: 1)), Float(streak), 0),
             d: SIMD4(Float(flow.x), Float(flow.y), Float(stretch.x), Float(stretch.y)), low: ramp[0], mid: ramp[1], high: ramp[2], spark: ramp[3])
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)

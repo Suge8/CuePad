@@ -11,11 +11,14 @@ extension CueStore {
   public func requestDeliveryWithdrawal(_ id: UUID) throws -> DeliveryRequest? {
     try write {
       guard let original = try find(DeliveryRequest.self, id), original.status == .known(.preparing) else { return nil }
-      if let existing = try select(DeliveryRequest.self, where: "mode = 'withdraw' AND content = ? AND status IN (\(DeliveryStatus.openSQL))", [id.uuidString.lowercased()]).first {
-        return existing
-      }
-      return try insertDelivery(id.uuidString.lowercased(), to: original.target, on: original.hostID, mode: .withdraw, origin: nil)
+      return try insertWithdrawal(of: original)
     }
+  }
+
+  private func insertWithdrawal(of original: DeliveryRequest) throws -> DeliveryRequest {
+    let id = original.id.uuidString.lowercased()
+    if let existing = try select(DeliveryRequest.self, where: "mode = 'withdraw' AND content = ? AND status IN (\(DeliveryStatus.openSQL))", [id]).first { return existing }
+    return try insertDelivery(id, to: original.target, on: original.hostID, mode: .withdraw, origin: nil)
   }
 
   func insertDelivery(
@@ -96,8 +99,25 @@ extension CueStore {
     try requestDelivery(JSONColumn.encode(orders), to: SendTarget(kind: .mac, name: String(localized: "技能与规则"), ref: nil), on: host, mode: .tidy)
   }
 
+  /// 同一份字已经在路上的，就是那一次：App 重开后接着等也走这里。
   public func requestLibraryEdit(_ edit: LibraryEdit, title: String, on host: String) throws -> DeliveryRequest {
-    try requestDelivery(edit.stored, to: SendTarget(kind: .mac, name: title, ref: nil), on: host, mode: .libraryEdit)
+    try write {
+      if let going = try openLibraryEdits(of: edit.file, on: host).last, going.libraryEdit?.text == edit.text { return going }
+      return try insertDelivery(edit.stored, to: SendTarget(kind: .mac, name: title, ref: nil), on: host, mode: .libraryEdit, origin: nil)
+    }
+  }
+
+  /// 发过的改动又不要了：还没传出去的当场删，传出去的请那台 Mac 别写；它正在写的就写了，随后照文件送来。
+  public func withdrawLibraryEdits(of file: LibraryFile, on host: String) throws {
+    try write {
+      for edit in try openLibraryEdits(of: file, on: host) where try !removeUnstartedDelivery(edit.id, locallyOn: nil) { _ = try insertWithdrawal(of: edit) }
+    }
+  }
+
+  private func openLibraryEdits(of file: LibraryFile, on host: String) throws -> [DeliveryRequest] {
+    try select(
+      DeliveryRequest.self, where: "mode = '\(DeliveryMode.libraryEdit.rawValue)' AND hostID = ? AND status IN (\(DeliveryStatus.openSQL))", [host], orderBy: "createdAt, rowid"
+    ).filter { try $0.libraryEdit?.file == file && !isDeliveryAbandoned($0.id) }
   }
 
   /// 这条投送还是那张卡此刻的会话绑定：之后明说绑了别的或解了绑（`bindSession`、`unbindSession`）的，不再算这张卡交出去的会话。

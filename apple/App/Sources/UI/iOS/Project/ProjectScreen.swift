@@ -36,7 +36,7 @@ struct ProjectScreen: View {
         }
 
         @ViewBuilder private var tools: some View {
-            if let project { ProjectHeadTools(project: project, merged: panes != nil) }
+            if let project { ProjectHeadTools(project: project) }
         }
     }
 
@@ -56,6 +56,7 @@ struct ProjectScreen: View {
             try SessionListData.read(text: "", project: projectID, historyLimit: limit, at: moment, from: store)
         }
         .onDayChange { rearrange() }
+        .background { ForEach(workspace.folders(of: projectID)) { Color.clear.followingFolder($0, .visible) } }
     }
 
     private var sessionLimit: Int { ProjectSessions.cap + moreSessions }

@@ -85,9 +85,9 @@ struct NarrowRoot: View {
         .background {
             // 键盘占没占着屏幕在排版里量（同 `FloatingReply`）：不让键盘的这一块比让键盘的那几格长出来，就是占着
             Color.clear
-                .onGeometryChange(for: Bool.self) { room in
-                    room.bounds(of: .named(narrowTabsSpace)).map { $0.maxY < room.size.height } ?? false
-                } action: { bar.covered($0) }
+                .onGeometryChange(for: NarrowBar.Room.self) { room in
+                    NarrowBar.Room(covered: room.bounds(of: .named(narrowTabsSpace)).map { $0.maxY < room.size.height } ?? false, inset: room.safeAreaInsets.bottom)
+                } action: { bar.take($0) }
                 .ignoresSafeArea(.keyboard, edges: .bottom)
         }
         .coordinateSpace(.named(narrowTabsSpace))

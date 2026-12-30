@@ -35,9 +35,7 @@ struct CueLockScreen: View {
         }
         .background(alignment: .bottomTrailing) {
             // 待机全屏时底铺满整屏，浪只有这一块大，会露出一道直边
-            if !fullscreen, let art = LockSwell.asset(poster.tone) {
-                Image(art).resizable().interpolation(.none).frame(width: LockSwell.size.width, height: LockSwell.size.height)
-            }
+            if !fullscreen, let swell = signal.swell { LockSwell(color: swell) }
         }
         .overlay(alignment: .topTrailing) {
             if let task = poster.lead?.task { LaterButton(task: task, ink: signal.ink, wash: signal.wash).padding(18) }
@@ -62,19 +60,15 @@ struct CueLockScreen: View {
     }
 }
 
-/// 卡底上的浪：App 里等你的卡底下那一种（`WaveSea`），停在一刻，颜色比卡的底深。小组件里跑不了显卡，先烘成图（`widgetArtIfAsked`）。
+/// 卡底上的浪：App 里等你的卡底下那一种（`WaveSea`），停在一刻。小组件里跑不了显卡，先烘成一张只有浓淡的图（`widgetArtIfAsked`），颜色由卡给。
 /// 靠右下角摆，左边是空的：卡宽一点、窄一点都接得上。
-enum LockSwell {
+struct LockSwell: View {
+    static let asset = "lock-swell"
     static let size = CGSize(width: 374, height: CueLockScreen.height)
+    let color: Color
 
-    static func asset(_ tone: CueNow.Tone) -> String? {
-        switch tone {
-        case .asks: "lock-swell-asks"
-        case .reply, .done: "lock-swell-done"
-        case .failed: "lock-swell-failed"
-        case .moving: "lock-swell-moving"
-        case .quiet: nil
-        }
+    var body: some View {
+        Image(Self.asset).renderingMode(.template).resizable().interpolation(.none).frame(width: Self.size.width, height: Self.size.height).foregroundStyle(color)
     }
 }
 #endif

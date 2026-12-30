@@ -39,6 +39,9 @@ struct WideColumnHead: View {
                     CardActions(card: folder.card)
                 })
             }
+        #if os(iOS)
+        case .projectFolder(let place): ProjectFolderHead(place: place, handle: .page(page), close: close)
+        #endif
         case .shelf:
             PaneTitle(title: String(localized: "项目"), handle: .page(page), close: close, tools: {
                 NewProjectButton()

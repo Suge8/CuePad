@@ -23,7 +23,7 @@ extension CueStore {
         """
         UPDATE deliveryRequests AS r SET status = 'executing', handledBy = ?, deadlineAt = ?, failure = NULL,
           modifiedAt = MAX(modifiedAt + 1, ?) WHERE id = ? AND status IN (\(DeliveryStatus.waitingSQL))
-          AND \(DeliveryRequest.dispatchDeadlineSQL("r")) > ?
+          AND \(DeliveryRequest.dispatchableSQL("r"))
           AND NOT (\(Self.abandonedDelivery))
         """, [host, deadline, stamp, id, timing.now()])
       guard db.changes > 0, var claimed = try find(DeliveryRequest.self, id), try stillSleeps(claimed) else { return nil }

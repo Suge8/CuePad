@@ -206,7 +206,7 @@ public enum CueEnvelope {
     if duty.wait(of: session) == .cue { return "问了你，在等你回话" }
     var notes: [String] = []
     if session.waitsForYou(duty), !duty.owes(session, at: now) { notes.append(session.state == .known(.waitingForUser) ? "在问他" : "新回复") }
-    if let until = task.flatMap({ duty.laters[$0] }), session.waitsSince <= until { notes.append("他看过，先放着，不用提醒") }
+    if let task, duty.laters.covers(session, of: task) { notes.append("他看过，先放着，不用提醒") }
     if let wait = duty.waiting(session) { notes.append("你让它等会话（\(wait.on.prefix(8))）") }
     return notes.isEmpty ? nil : notes.joined(separator: " · ")
   }

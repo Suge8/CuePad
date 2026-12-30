@@ -167,15 +167,14 @@ public struct CueDuty: Equatable, Sendable {
   public var stops: [String: Set<UUID?>]
   /// Cue 最近一次收回留给他回的是什么时候（`Mark.takenBack`）
   public var takenBack: [String: Date]
-  /// 他先放着的几件，各放到哪一停为止（`Mark.later`）
-  public var laters: [UUID: Date]
+  public var laters: Laters
   /// 值班的那台 Mac
   public var host: String?
   public var shift: Shift
 
   public init(
     name: String, left: [CueLeft] = [], asks: [String: [CueHeard]] = [:], tiers: [String: TierChoice] = [:],
-    stops: [String: Set<UUID?>] = [:], takenBack: [String: Date] = [:], laters: [UUID: Date] = [:], host: String? = nil, shift: Shift = .on
+    stops: [String: Set<UUID?>] = [:], takenBack: [String: Date] = [:], laters: Laters = Laters(), host: String? = nil, shift: Shift = .on
   ) {
     self.name = name
     self.left = left

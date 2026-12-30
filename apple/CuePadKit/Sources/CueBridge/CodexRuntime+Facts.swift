@@ -10,7 +10,7 @@ extension CodexRuntime {
         sessionFiles: SessionFileFormat(ingest: CodexHistory.ingest, tokens: .codex, depth: 4, naming: .idSuffix, sidecar: CodexHistory.sidecar) {
             $0.home(of: .codex).appending(path: "sessions", directoryHint: .isDirectory)
         },
-        releasesIdleHosted: true, probe: askCodex, brain: { CodexBrain() }, projectFolder: ".codex", resume: { id, _ in ["resume", id] }, selfManagedSkills: ".system",
+        releasesIdleHosted: true, probe: askCodex, brain: { CodexBrain() }, smallModel: "luna", projectFolder: ".codex", resume: { id, _ in ["resume", id] }, selfManagedSkills: ".system",
         globalReads: ["AGENTS.override.md", "AGENTS.md"])
 
     /// `codex app-server` 不开线程（不落会话、不跑钩子）：`getAuthStatus` 没有登录方式且要 OpenAI 登录是没登录（只读本机的登录；

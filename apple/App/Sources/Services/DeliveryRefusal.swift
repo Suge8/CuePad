@@ -15,7 +15,8 @@ nonisolated enum DeliveryRefusal {
     }
 
     static func definitelyNotHanded(_ mode: Open<DeliveryMode>, _ error: any Error) -> Bool {
-        switch error {
+        if let mode = mode.known, DeliveryMode.byMac.contains(mode) { return true }
+        return switch error {
         case is SendError: true
         case let error as BridgeError: error.definitelyNotHanded
         case PiHostError.notConnected: mode != .known(.start)

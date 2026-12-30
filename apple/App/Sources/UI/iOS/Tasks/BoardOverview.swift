@@ -158,7 +158,7 @@ private struct BoardTile: View {
         let count = board.count(column), title = column == .done ? String(localized: "今天完成") : column.title
         let words = BoardTileWords(count: count, title: title, finished: column == .done)
         Button { workspace.push(.lane(column)) } label: {
-            Group { if column == .todo { words.skyShaded() } else { words } }
+            Group { if column == .todo { words.skyInked() } else { words } }
                 .frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
                 .background { GeometryReader { box in picture(box.size) } }
                 .overlay { if moves?.over == column { palette.selection.transition(.opacity) } }

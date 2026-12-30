@@ -3,7 +3,8 @@ public enum Table: String, Codable, Sendable, CaseIterable {
   case piSessionStates, agentCatalogs, deliveryRequests, directoryBindings, piMessages, previews, accountQuotas
   case cueMessages, cueLines, cueProfile, cueState, marks, macPresence, macAgents, sessionViewers, agentLibraries, agentLibraryFiles
   case activityDestinations
-  case thumbs, tokenDays
+  case thumbs
+  case folderCopies, tokenDays
   case writeCounter
   case syncRecords
 }
@@ -13,7 +14,7 @@ extension Table {
     .projects, .cards, .sendRecords, .attachments, .piSessionStates, .agentCatalogs, .deliveryRequests, .directoryBindings, .piMessages,
     .previews, .accountQuotas,
     .cueMessages, .cueLines, .cueProfile, .cueState, .marks, .macPresence, .macAgents, .sessionViewers, .agentLibraries,
-    .agentLibraryFiles, .activityDestinations, .thumbs, .tokenDays,
+    .agentLibraryFiles, .activityDestinations, .thumbs, .folderCopies, .tokenDays,
   ]
 
   package static let live: [Table: Urgency] = [
@@ -23,7 +24,7 @@ extension Table {
     // 会话停下的那一版走这条通道：叫停的标记不能比它晚到，否则别的 Mac 上的 Cue 先看到停下、认不出是他叫的
     .marks: .when("t.kind = '\(Mark.stoppedKind)'"),
     .cueMessages: .always, .cueLines: .always, .cueProfile: .always, .macPresence: .always, .sessionViewers: .always,
-    .activityDestinations: .always, .macAgents: .always, .agentLibraries: .always, .agentLibraryFiles: .always,
+    .activityDestinations: .always, .macAgents: .always, .agentLibraries: .always, .agentLibraryFiles: .always, .folderCopies: .always,
   ]
 
   package enum Urgency: Sendable {
@@ -65,6 +66,7 @@ extension Table {
     case .sessionViewers: Viewer.self
     case .activityDestinations: ActivityDestination.self
     case .thumbs: Thumb.self
+    case .folderCopies: FolderCopy.self
     case .tokenDays: TokenTally.self
     case .marks, .projectDirectories, .writeCounter, .syncRecords: nil
     }

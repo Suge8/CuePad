@@ -67,5 +67,8 @@ extension CueStore {
     return try macAgents(on: host).shownName
   }
 
+  /// 说过再见的几台（睡了、退出了）
+  public func macsSaidGoodbye() throws -> Set<String> { Set(try select(MacPresence.self).filter(\.saidGoodbye).map(\.hostID)) }
+
   public func macSaidGoodbye(_ host: String) throws -> Bool { try find(MacPresence.self, MacPresence.recordID(host: host))?.saidGoodbye == true }
 }

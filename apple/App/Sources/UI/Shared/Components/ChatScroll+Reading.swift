@@ -41,6 +41,8 @@ extension ChatScroll {
         // 滑多少、留多少只算正在读的往下长出、收走的。上面的（图晚一步显出来、离屏空白换成真的、钮在底边的折叠朝上长）眼前没动过：
         // 按总高算的话，上面矮了多少就在底下垫多高的空白，矮得多时整栏被顶出屏幕。两个数各自取整，差一点不算
         let tail = taller - moved, grown = abs(tail) <= 1 ? 0 : tail
+        // 长出来的那一截由上滑带着走（`ContentLift.follow`），这里只管收走的、不带着滑的
+        if follow.wrappedValue.following, grown <= 0 { lift.retarget(by: place.newest - last.newest) }
         // 滚起来的头一下，"他在滚"（`onScrollPhaseChange`）排在这次读数后面才报。只等它的话这一下先被当成系统挪走的、拽回最新处：
         // 滚轮拨得快、甩得急时一下就越过 `slack`，下下都被拽回来，往上怎么都滚不动
         let scrolling = follow.wrappedValue.scrolling || lift.scrolled, following = follow.wrappedValue.following && !scrolling

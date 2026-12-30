@@ -43,6 +43,7 @@ public struct AgentLibrary: Equatable, Sendable {
     switch file {
     case .instruction(let kind): instruction(kind).map { ($0.path, $0.hash) }
     case .skill(let path): skill(at: path).map { ($0.textPath, $0.hash) }
+    case .folder: nil
     }
   }
 
@@ -108,6 +109,8 @@ public struct LibrarySkill: Codable, Equatable, Sendable, Identifiable {
 public enum LibraryFile: Codable, Hashable, Sendable {
   case instruction(LibraryInstruction.Kind)
   case skill(String)
+  /// 项目文件夹里的一份（`FolderCopy`）
+  case folder(UUID, path: String)
 }
 
 public struct LibraryInstruction: Codable, Equatable, Sendable, Identifiable {
@@ -151,12 +154,21 @@ public struct SelfManagedSkills: Codable, Equatable, Sendable {
 public struct LibraryEdit: Codable, Equatable, Sendable, StoredJSON {
   public var file: LibraryFile
   public var base: String
+  /// 同一台设备先前发的几版（指纹）：文件已经是其中一版，也是它的底稿
+  public var earlier: [String]?
   public var text: String
 
-  public init(file: LibraryFile, base: String, text: String) {
+  public init(file: LibraryFile, base: String, earlier: [String] = [], text: String) {
     self.file = file
     self.base = base
+    self.earlier = earlier.isEmpty ? nil : earlier
     self.text = text
+  }
+
+  /// 文件此刻还是它的底稿，写上去不会盖掉别处的改动
+  public func grows(from current: String?) -> Bool {
+    let current = Self.base(of: current)
+    return current == base || earlier?.contains(current) == true
   }
 
   public static func base(of text: String?) -> String {

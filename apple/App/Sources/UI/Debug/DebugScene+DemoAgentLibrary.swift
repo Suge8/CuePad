@@ -112,12 +112,13 @@ struct DemoAgentLibrary {
         }
         if let edit = request.libraryEdit {
             guard let entry = library.file(edit.file) else { return .failed(ShownText(AgentLibraryError.gone)) }
-            guard LibraryEdit.base(of: entry.hash == nil ? nil : texts[entry.textPath]) == edit.base else {
+            guard edit.grows(from: entry.hash == nil ? nil : texts[entry.textPath]) else {
                 return .failed(ShownText(AgentLibraryError.changedOnMac))
             }
             texts[entry.textPath] = edit.text
             let hash = LibraryEdit.base(of: edit.text)
             switch edit.file {
+            case .folder: break
             case .instruction(let kind):
                 let index = library.instructions.firstIndex { $0.kind == kind }!
                 let old = library.instructions[index]

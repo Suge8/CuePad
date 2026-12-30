@@ -19,7 +19,7 @@ extension DshRuntime {
         sessionFiles: SessionFileFormat(ingest: DshHistory.ingest, tokens: .dsh, depth: 3, naming: .inDirectory(file: DshHistory.fileName)) {
             $0.home(of: .dsh).appending(path: sessions, directoryHint: .isDirectory)
         },
-        releasesIdleHosted: true, probe: askDsh, brain: { ACPSession(dialect: DshDialect()) }, sharedSkills: .topLevel, projectFolder: ".dsh", resume: nil)
+        releasesIdleHosted: true, probe: askDsh, brain: { ACPSession(dialect: DshDialect()) }, smallModel: "flash", sharedSkills: .topLevel, projectFolder: ".dsh", resume: nil)
 
     nonisolated static let storage = "cuepad"
     nonisolated static let sessions = storage + "/sessions"
@@ -48,6 +48,8 @@ extension DshRuntime {
 enum DshLaunch {
     enum Patch: String {
         case hosted, brain
+        /// 只问一句的小会话：同大脑，连读文件的工具也没有
+        case bare
     }
 
     static let plugin = Bundle.module.url(forResource: "dsh-cuepad", withExtension: "mjs")!
@@ -61,7 +63,11 @@ enum DshLaunch {
     static func arguments(_ patch: Patch) -> [String] { ["--profile", "acp", "--patch", file(patch).path] }
 
     static func prepare(_ patch: Patch) throws {
-        let text = patch == .hosted ? hosted : brain
+        let text = switch patch {
+        case .hosted: hosted
+        case .brain: brain("{ id: tool-fs, config: { write: false, edit: false } }")
+        case .bare: brain("{ id: tool-fs, disabled: true }") + "- { id: tool-fs-search, disabled: true }\n"
+        }
         guard (try? String(contentsOf: file(patch), encoding: .utf8)) != text else { return }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try Data(text.utf8).write(to: file(patch), options: .atomic)
@@ -83,7 +89,7 @@ enum DshLaunch {
         common(prompt: false, brief: true, storage: "dshHomePath('\(DshRuntime.storage)')", insert: "    - id: tool-ask-user\n      name: '@deepseek-ai/dsh-tool-ask-user'\n")
     }
 
-    private static var brain: String {
+    private static func brain(_ files: String) -> String {
         let off = [
             "tool-bash", "tool-pwsh", "tool-jobs", "tool-skill", "skill", "skill-filesystem", "agent-instructions", "plan-mode", "goal",
             "goal-round-driver", "command-goal", "tool-goal", "tool-todo", "tool-web", "tool-workflow", "workflow-ptc", "tool-subagent",
@@ -93,8 +99,7 @@ enum DshLaunch {
         return common(prompt: true, brief: false, storage: "process.env.CUEPAD_BRAIN_DIR", insert: "") + """
             - id: system-prompt
               config: { includeHarnessIdentity: false, includeRuntimeContext: false }
-            - id: tool-fs
-              config: { write: false, edit: false }
+            - \(files)
             - id: attachment-local
               config: { dshHome: !!js process.env.CUEPAD_BRAIN_DIR }
 

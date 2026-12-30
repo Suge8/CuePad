@@ -38,7 +38,7 @@ struct TodoSky: View {
         .modifier(SkyReport(room: room, empty: board.todo.isEmpty))
         .overlay(alignment: .top) {
             if room != nil {
-                LaneLine(lead: board.todo.isEmpty ? String(localized: "没有待办") : String(localized: "\(board.todo.count) 件待办"), tail: board.advancing.isEmpty ? nil : String(localized: "\(board.advancing.count) 件进行中")).skyShaded()
+                LaneLine(lead: board.todo.isEmpty ? String(localized: "没有待办") : String(localized: "\(board.todo.count) 件待办"), tail: board.advancing.isEmpty ? nil : String(localized: "\(board.advancing.count) 件进行中")).skyInked()
             }
         }
     }
