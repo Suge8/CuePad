@@ -105,6 +105,7 @@ enum OpenCodeHistory {
         var cursor: String?
         var position: Int64 = 0
         var history = HistoryCheckpoint()
+        var tokens: [TokenDay: TokenCount] = [:]
     }
 
     private static let pageSize = 100
@@ -140,6 +141,7 @@ enum OpenCodeHistory {
     private static func ingest(_ message: OpenCodeMessage, at checkpoint: inout Checkpoint, _ transcript: inout History.Transcript) throws {
         try ingest(message, seq: checkpoint.position, &checkpoint.history, &transcript)
         checkpoint.position += 1
+        if let tokens = message.tokens { checkpoint.tokens[TokenDay(message.at), default: TokenCount()] += tokens.spent }
     }
 
     static func ingest(_ message: OpenCodeMessage, seq: Int64, _ cp: inout HistoryCheckpoint, _ transcript: inout History.Transcript) throws {

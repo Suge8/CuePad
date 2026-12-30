@@ -50,6 +50,7 @@ import Testing
     let readme = (file: FolderFile(path: "README.md", kind: .text, bytes: 6), body: Data("你好".utf8))
     _ = try await store.recordFolder(FolderCopy(place, top: FolderPack.build([readme]), originals: [FolderOriginal(path: "a.png", stamp: 1, key: hash)]))
     try await store.noteFolder(place, failure: "文件夹「p」不存在")
+    try await store.recordTokens([TokenFile(path: "s1.jsonl", agent: .pi, days: [TokenDay(.now): TokenCount(fresh: 1, cached: 2, output: 3)], whole: true)], host: "mac")
     try await store.recordActivityDestination(device: "phone", activityID: "activity", token: "private-push-token", environment: "production", startedAt: .now)
     try await store.recordMacAgents(host: "mac", name: "工作室", [MacAgent(kind: .pi, model: nil, models: [])], problems: [MacAgentProblem(kind: .codex, reason: .notLoggedIn)])
     let skill = "---\nname: pr\ndescription: 写 PR\n---\n"

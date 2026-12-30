@@ -8,6 +8,8 @@ extension DebugScene {
         await running("两周里做完的演示任务") { try await doneDays(store, today: today) }
     }
 
+    /// 从今天往前数，每天用掉几百万 token
+    private static let tokens = [1300, 1740, 2180, 3200, 2670, 1800, 0, 107, 1140, 3440, 7, 0, 70, 172]
     /// 从昨天往前数，每天几件
     private static let counts = [8, 11, 10, 5, 0, 1, 2, 0, 0, 0, 0, 2, 0]
 
@@ -48,6 +50,8 @@ extension DebugScene {
             }
         }
         try await store.seedDone(times)
+        let used = tokens.enumerated().map { back, millions in (TokenDay(calendar.date(byAdding: .day, value: -back, to: today)!), TokenCount(cached: millions * 1_000_000)) }
+        try await store.recordTokens([TokenFile(path: "demo", agent: .pi, days: Dictionary(uniqueKeysWithValues: used), whole: true)], host: "demo-mac")
     }
 }
 #endif

@@ -395,6 +395,19 @@ DEFINE SCHEMA
         GRANT CREATE TO "_icloud"
     );
 
+    RECORD TYPE tokenDays (
+        "___recordID" REFERENCE QUERYABLE,
+        hostID        STRING,
+        agent         STRING,
+        day           INT64,
+        fresh         ENCRYPTED INT64,
+        cached        ENCRYPTED INT64,
+        output        ENCRYPTED INT64,
+        modifiedAt    INT64,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud"
+    );
+
     RECORD TYPE syncFloor (
         "___recordID" REFERENCE QUERYABLE,
         version       INT64,

@@ -99,6 +99,15 @@ struct Palette {
         case (true, true): Color(hex: 0xB3C4F0)
         }
     }
+    /// 做完的件数：与做完的那道浪（`grain(.done)`）同一种绿，深到字读得清
+    var finished: Color {
+        switch (dark, firm) {
+        case (false, false): Color(hex: 0x067565)
+        case (false, true): Color(hex: 0x03564A)
+        case (true, false): Color(hex: 0x5FD3A6)
+        case (true, true): Color(hex: 0x96E8C8)
+        }
+    }
     /// 流过正文的那道光：比 `signature` 亮，压在墨色的字里也看得出
     var glide: Color { grain(.moving)[2] }
     var signatureSoft: Color { signature.opacity(0.7) }

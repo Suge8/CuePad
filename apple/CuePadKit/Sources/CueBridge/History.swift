@@ -107,7 +107,7 @@ public enum History {
             renamed: state.name != resumed?.name, bytesRead: Int(consumed - start))
     }
 
-    private static func forEachLine(
+    static func forEachLine(
         _ handle: FileHandle, from start: UInt64, size: UInt64, _ body: (UnsafeRawBufferPointer) throws -> Void
     ) throws -> UInt64 {
         try handle.seek(toOffset: start)
@@ -149,9 +149,13 @@ public enum History {
     private static func isResumable(_ cp: HistoryCheckpoint, handle: FileHandle, size: UInt64) throws -> Bool {
         guard cp.offset <= size else { return false }
         if cp.offset == 0 { return true }
-        try handle.seek(toOffset: cp.offset - 1)
-        guard try handle.read(upToCount: 1) == Data([0x0A]) else { return false }
+        guard try endsLine(handle, at: cp.offset) else { return false }
         return try fingerprint(handle, length: cp.fingerprintLength) == cp.fingerprint
+    }
+
+    static func endsLine(_ handle: FileHandle, at offset: UInt64) throws -> Bool {
+        try handle.seek(toOffset: offset - 1)
+        return try handle.read(upToCount: 1) == Data([0x0A])
     }
 
     private static func refreshFingerprint(_ cp: inout HistoryCheckpoint, handle: FileHandle) throws {
