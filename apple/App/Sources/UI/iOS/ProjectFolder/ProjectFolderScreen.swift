@@ -112,7 +112,7 @@ struct ProjectFolderScreen: View {
     private func browse(_ tree: FolderTree, in folder: ProjectFolder) -> some View {
         // 改了还没写进 Mac 的排在最前，免得忘
         let unsent = workspace.unsentPaths(in: place), papers = unsent.map(Paper.mine) + folder.recent.filter { !unsent.contains($0.id) }.map(Paper.recent)
-        let branches = FolderRow.shown(folder.view?.branches ?? [], unfolded: folder.unfolded), rows = FolderRow.shown(tree, unfolded: folder.unfolded)
+        let branches = FolderRow.shown(folder.branches, unfolded: folder.unfolded), rows = FolderRow.shown(tree, unfolded: folder.unfolded)
         let order = mouth == nil ? [:] : Dictionary((branches + rows).prefix(20).enumerated().map { ($1.id, $0) }) { $1 }
         return LazyVStack(alignment: .leading, spacing: 0) {
             if !papers.isEmpty {
