@@ -80,6 +80,8 @@ nonisolated struct TaskBoard: Sendable, Equatable {
     private(set) var done: [Item]
     /// 做完的每一件，按项目、按做完那天（零点）数个数，置顶的、收进归档的都算；`DoneDays.span` 天以前的都算在 `.distantPast` 上。今天以前的列表另读（`earlierItems`）
     private(set) var finished: [UUID: [Date: Int]]
+    /// 最近两周每天用掉多少 token（`CueStore.tokens`）；只看一个项目时没有：它不按项目分
+    private(set) var tokens: [TokenDay: Int] = [:]
     /// 读这一份时的今天零点
     private(set) var today: Date
 
@@ -137,6 +139,9 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         }
     }
 
+    /// 今天做完的那几件：置顶留在列里的更早的不算
+    var fresh: [Item] { done.filter { ($0.task.completedAt ?? .distantPast) >= today } }
+
     /// 此刻要他回的，与他先放着的
     var ready: [Held] { held.filter { !$0.later } }
     var later: [Held] { held.filter(\.later) }
@@ -160,6 +165,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         board.held = held.filter { $0.project == project }
         board.done = done.filter(mine)
         board.finished = finished.filter { $0.key == project }
+        board.tokens = [:]
         return board
     }
 
@@ -234,7 +240,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
                 guard !away.contains(one.id) else { return }  // 做完了、却还在等你（`Column.of`）
                 days[one.project, default: [:]][one.at < first ? .distantPast : calendar.startOfDay(for: one.at), default: 0] += 1
             },
-            today: done.today)
+            tokens: try store.tokens(since: first), today: done.today)
     }
 
     /// 单独读一份（测试、调试场景）。

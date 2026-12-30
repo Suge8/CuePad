@@ -145,7 +145,7 @@ private struct WaitShelf: View {
     }
 }
 
-/// 总览底下收着的一列：几件、是什么，底是点开那一页顶上的那片（待办是天与纸飞机，做完的是最近一周的浪）。拖着的卡放到它上面就进那一列。
+/// 总览底下收着的一列：几件、是什么，底是点开那一页顶上的那片（待办是天与纸飞机），做完的是今天那几件的成果图（`DonePrints`）。拖着的卡放到它上面就进那一列。
 private struct BoardTile: View {
     let column: TaskBoard.Column
     let board: TaskBoard
@@ -156,7 +156,7 @@ private struct BoardTile: View {
 
     var body: some View {
         let count = board.count(column), title = column == .done ? String(localized: "今天完成") : column.title
-        let words = BoardTileWords(count: count, title: title)
+        let words = BoardTileWords(count: count, title: title, finished: column == .done)
         Button { workspace.push(.lane(column)) } label: {
             Group { if column == .todo { words.skyShaded() } else { words } }
                 .frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
@@ -178,22 +178,67 @@ private struct BoardTile: View {
             GrainSky(period: period, size: size, horizon: 0.62)
             PaperFleet(board: board, period: period, size: size, seats: Self.seats)
         } else {
-            let tide = CGSize(width: size.width, height: size.height * 0.6)
-            DoneTide.hills(board.doneDays.last(7), size: tide).offset(y: size.height - tide.height)
+            DonePrints(items: board.fresh, size: size)
         }
     }
 
     private static let seats = [Fleet.Seat(x: 0.24, y: 0.76, near: 0.7), Fleet.Seat(x: 0.76, y: 0.78, near: 0.7), Fleet.Seat(x: 0.5, y: 0.66, near: 0.5)]
 }
 
+/// 今天做完的，像洗出来的几张照片摊在桌上：有图的在前，没图的那张印着它项目的图标；一件都没有时是一张还没印的相纸。
+private struct DonePrints: View {
+    let items: [TaskBoard.Item]
+    let size: CGSize
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        let shown = Array((items.filter { $0.shot != nil } + items.filter { $0.shot == nil }).prefix(Self.seats.count))
+        ZStack {
+            if shown.isEmpty {
+                photo(nil, at: Self.seats[0])
+            }
+            ForEach(Array(shown.enumerated()).reversed(), id: \.element.id) { index, item in photo(item, at: Self.seats[index]) }
+        }
+        .frame(width: size.width, height: size.height)
+        .allowsHitTesting(false).readerHidden(true)
+    }
+
+    private func photo(_ item: TaskBoard.Item?, at seat: Seat) -> some View {
+        let width = size.width * 0.5
+        return Group {
+            if let shot = item?.shot {
+                BoardShot(shot: shot, group: "today", shape: .wall) { _ in }
+            } else {
+                palette.fill.aspectRatio(DeliverableTile.wall, contentMode: .fit).overlay {
+                    if let project = item?.project { Image(ProjectGlyph.icon(project)).font(Glyph.project(28)).foregroundStyle(palette.projectMark(project.color)) }
+                }
+            }
+        }
+        .frame(width: width)
+        .clipShape(.rect(cornerRadius: Radius.chip)).padding(Spacing.tight)
+        .paper(cornerRadius: Radius.chip + Spacing.tight)
+        .rotationEffect(.degrees(seat.turn))
+        .position(x: size.width * seat.x, y: size.height * seat.y)
+    }
+
+    private struct Seat {
+        let x, y: CGFloat
+        let turn: Double
+    }
+
+    /// 最前面的那张在中间，后面的往两边歪；底下出了卡的边
+    private static let seats = [Seat(x: 0.5, y: 0.78, turn: -3), Seat(x: 0.84, y: 0.84, turn: 9), Seat(x: 0.17, y: 0.88, turn: -11)]
+}
+
 private struct BoardTileWords: View {
     let count: Int
     let title: String
+    let finished: Bool
     @Environment(\.palette) private var palette
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-            Text(count, format: .number).counting(count).font(Typography.heading)
+            Text(count, format: .number).counting(count).font(Typography.heading).foregroundStyle(finished ? palette.finished : palette.ink)
             Text(title).font(Typography.body)
         }
         .foregroundStyle(palette.ink).lineLimit(1).minimumScaleFactor(0.8)

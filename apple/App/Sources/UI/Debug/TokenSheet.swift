@@ -128,7 +128,7 @@ struct TokenSheet: View {
             ("track", palette.track), ("backdrop", palette.backdrop), ("stale", palette.stale), ("shadow", palette.shadow), ("panelShadow", palette.panelShadow),
             ("onMedia", palette.onMedia), ("mediaScrim", palette.mediaScrim), ("mediaGround", palette.mediaGround),
             ("mediaEdge", palette.mediaEdge), ("mediaDim", palette.mediaDim),
-            ("signature", palette.signature), ("glide", palette.glide), ("signatureSoft", palette.signatureSoft), ("signatureFill", palette.signatureFill),
+            ("finished", palette.finished), ("signature", palette.signature), ("glide", palette.glide), ("signatureSoft", palette.signatureSoft), ("signatureFill", palette.signatureFill),
             ("selection", palette.selection), ("planeShade", Palette.planeShade), ("searchMatch", Palette.searchMatch), ("onFill", palette.onFill), ("action", palette.action), ("onAction", palette.onAction), ("onAction2", palette.onAction2),
             ("waiting", palette.waiting), ("waitingFill", palette.waitingFill), ("failure", palette.failure),
             ("failureFill", palette.failureFill), ("replied", palette.replied),

@@ -117,6 +117,8 @@ final class AppServices {
     @ObservationIgnored let runtimes: [AgentKind: any AgentRuntime]
     @ObservationIgnored let pasteboard: NSPasteboard
     @ObservationIgnored let historyStore: HistoryPersistence
+    /// 会话文件有新写的，该再记一次用量了
+    @ObservationIgnored let tokensDue = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
     @ObservationIgnored lazy var indexers: [AgentKind: HistoryIndexer] = Dictionary(uniqueKeysWithValues: AgentKind.allCases.compactMap { agent in
         HistoryIndexer(agent: agent, paths: paths, transcriptWindow: Chat.transcriptWindow, files: store.files) { [weak self] file in
             await self?.loadHistoryStart(for: file)

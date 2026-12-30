@@ -45,6 +45,7 @@ import Testing
     try await store.setCueState(.tool, detail: "建任务 · 修好登录页")
     try await store.mark(.cueRead)
     try await store.recordMacPresence(host: "mac") { true }
+    try await store.recordTokens([TokenFile(path: "s1.jsonl", agent: .pi, days: [TokenDay(.now): TokenCount(fresh: 1, cached: 2, output: 3)], whole: true)], host: "mac")
     try await store.recordViewing(device: "phone", sessionIDs: ["s1", "s2"], cue: false)
     try await store.recordActivityDestination(device: "phone", activityID: "activity", token: "private-push-token", environment: "production", startedAt: .now)
     try await store.recordMacAgents(host: "mac", name: "工作室", [MacAgent(kind: .pi, model: nil, models: [])], problems: [MacAgentProblem(kind: .codex, reason: .notLoggedIn)])

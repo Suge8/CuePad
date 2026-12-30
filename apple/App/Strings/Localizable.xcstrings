@@ -254,6 +254,17 @@
         }
       }
     },
+    "%@ token" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tokens"
+          }
+        }
+      },
+      "shouldTranslate" : false
+    },
     "%@ 上的 %@" : {
       "localizations" : {
         "en" : {
@@ -4772,6 +4783,22 @@
       },
       "shouldTranslate" : false
     },
+    "token 用量已停止统计" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token usage has stopped updating"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "token 用量已停止统计"
+          }
+        }
+      }
+    },
     "{{%@}}" : {
       "localizations" : {
 
@@ -5227,6 +5254,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "一台设备打开的页面"
+          }
+        }
+      }
+    },
+    "一天的 token 用量" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A day of token usage"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一天的 token 用量"
           }
         }
       }

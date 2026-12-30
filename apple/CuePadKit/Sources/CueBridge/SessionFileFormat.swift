@@ -24,6 +24,7 @@ struct SessionFileFormat: Sendable {
     }
 
     let ingest: Ingest
+    let tokens: TokenLines
 
     /// 一行一个 JSON 的会话文件：各家只写自己的行结构（`decode`、`time`）与读到一行记下什么（`read`）。
     /// 行号、读不懂的行与时刻只在这里：每行（空行也算）占一个行号（`seq`）；解不开的记一笔、在对话里留一句（`History.Transcript.unreadable`）；
