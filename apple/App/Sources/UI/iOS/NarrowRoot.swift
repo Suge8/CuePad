@@ -13,7 +13,7 @@ struct NarrowRoot: View {
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @State private var slide = NarrowSlide()
-    @State private var keyboardUp = false
+    @State private var bar = NarrowBar()
     @State private var visited: Set<NarrowTab> = []
 
     var body: some View {
@@ -75,11 +75,10 @@ struct NarrowRoot: View {
         }
         // 一直为真、不随换格翻：翻一次环境，两格里整页的文字、按钮、玻璃都跟着重算（换格从 44 涨到 60 毫秒，模拟器）
         .environment(\.pagePrefetch, true)
-        .environment(\.narrowBar, !keyboardUp)
+        .environment(\.narrowBar, bar)
         .overlay(alignment: .bottom) {
             NarrowTabBar(overPicture: workspace.pictures[workspace.mainRoute]?.contains(.floor) == true)
-                .opacity(keyboardUp ? 0 : 1)
-                .animation(Motion.fade, value: keyboardUp)
+                .modifier(Covered(bar: bar))
                 // 键盘起来时留在原处被它盖住，不跟着顶到键盘上方
                 .ignoresSafeArea(.keyboard, edges: .bottom)
         }
@@ -88,11 +87,17 @@ struct NarrowRoot: View {
             Color.clear
                 .onGeometryChange(for: Bool.self) { room in
                     room.bounds(of: .named(narrowTabsSpace)).map { $0.maxY < room.size.height } ?? false
-                } action: { keyboardUp = $0 }
+                } action: { bar.covered($0) }
                 .ignoresSafeArea(.keyboard, edges: .bottom)
         }
         .coordinateSpace(.named(narrowTabsSpace))
     }
+}
+
+private struct Covered: ViewModifier {
+    let bar: NarrowBar
+
+    func body(content: Content) -> some View { content.opacity(bar.up ? 1 : 0).animation(Motion.fade, value: bar.up) }
 }
 
 nonisolated private let narrowTabsSpace = "NarrowRoot.tabs"

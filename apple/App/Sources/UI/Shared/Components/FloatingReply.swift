@@ -20,7 +20,6 @@ struct FloatingReply<Chat: View, Reply: View>: View {
     /// 这一块的高。量到之前不排对话（同一次更新里的下一遍排版就量到了，第一帧照样有对话）：对话第一次排就按它让出底边，
     /// 不先按 0 排一遍再挪——那样滚动区的读数在打开的那一帧里多变一次，赶上推入页面时导航栏那一遍，系统丢掉第三次（`ChatScroll`）。
     @State private var seat: Seat?
-    @State private var visible: CGFloat = .infinity
     @State private var keyboardUp = false
     @State private var flight = SendFlight()
 
@@ -47,10 +46,7 @@ struct FloatingReply<Chat: View, Reply: View>: View {
                     .backgroundPreferenceValue(ReplyShrinkage.self) { shrinkage in
                         Color.clear.onGeometryChange(for: Seat.self) { Seat(height: $0.size.height, shrinkage: shrinkage) } action: { seat = $0 }
                     }
-                    .onChange(of: visible, initial: true) {
-                        self.visible = visible
-                        keyboardUp = keyboard > 0
-                    }
+                    .onChange(of: keyboard > 0, initial: true) { keyboardUp = $1 }
                     .padding(.bottom, keyboard)
                     .frame(width: room.size.width, height: room.size.height, alignment: .bottom)
             }
