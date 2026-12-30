@@ -1,4 +1,5 @@
 #if os(iOS) && DEBUG
+import CueStore
 import SwiftUI
 
 struct IconSheet: View {
@@ -27,10 +28,10 @@ struct IconSheet: View {
             HStack(alignment: .top, spacing: 16) {
                 ForEach(Array(stride(from: 0, to: ProjectIcon.allCases.count, by: Self.perGroup)), id: \.self) { start in
                     Grid(horizontalSpacing: 6, verticalSpacing: 6) {
-                        ForEach(Palette.projectColors, id: \.stored) { color in
+                        ForEach(ProjectColor.allCases, id: \.self) { color in
                             GridRow {
                                 ForEach(ProjectIcon.allCases[start ..< min(start + Self.perGroup, ProjectIcon.allCases.count)], id: \.self) {
-                                    Image(.project($0)).foregroundStyle(palette.project(color.stored))
+                                    Image(.project($0)).foregroundStyle(palette.project(color.rawValue))
                                 }
                             }
                         }

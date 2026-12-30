@@ -21,7 +21,7 @@ extension InteractionBench {
         let store = workspace.services.store
         let longest = try await store.sessionPage(SessionQuery(id: SessionState.recordID(sessionID: PerfLibrary.longestChat))).items.first
         let session = longest?.state.sessionID ?? sessions.first
-        let project = workspace.catalog?.summaries.max(by: { $0.value.cardCount < $1.value.cardCount })?.key
+        let project = try await store.projectSummaries().max { $0.cardCount < $1.cardCount }?.projectID
         let settings = workspace.services.settings
         settings.railExpanded = true
         settings.cueOpen = true

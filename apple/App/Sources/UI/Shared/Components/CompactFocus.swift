@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension View {
-    /// 项目页滚过封面以后，栏头里胶囊旁边一颗回到顶部，写着还有几件没做完（Mac 与 iPad 宽屏；手机窄屏的页头另排）。
+    /// 项目页滚过页顶以后，栏头里胶囊旁边一颗回到顶部，写着还有几件没做完（Mac 与 iPad 宽屏；手机窄屏的页头另排）。
     /// 页只交出这颗钮（`PageTop`），由栏头摆在胶囊后面：摆在栏头正中时长标题的胶囊会盖住它。
     func compactFocus(open: Int, shown: Bool, position: Binding<ScrollPosition>) -> some View {
         modifier(CompactFocusSlot(open: open, shown: shown, position: position))
