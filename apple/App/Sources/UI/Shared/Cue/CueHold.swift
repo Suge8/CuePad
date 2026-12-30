@@ -44,7 +44,6 @@ struct CueHold: View {
                                 CueDeck(held: held, most: most)
                                 Color.clear.anchorPreference(key: CueStandKey.self, value: .bounds) { CueStand(place: $0) }
                             }
-                            .cueStage()
                         }
                         .transition(.opacity)
                     }
