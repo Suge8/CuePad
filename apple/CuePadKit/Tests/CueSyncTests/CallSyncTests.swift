@@ -45,6 +45,7 @@ private struct BeforeCalls: ZoneChangeSource {
   }
 
   func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] { try await cloud.records(ids).map(Self.old) }
+  func records(of type: String, after cursor: Data?) async throws -> RecordPage { try await cloud.records(of: type, after: cursor) }
 
   private static func old(_ record: CKRecord) -> CKRecord {
     let copy = record.copy() as! CKRecord

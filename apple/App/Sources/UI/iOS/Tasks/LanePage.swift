@@ -9,10 +9,11 @@ struct LanePage: View {
     @State private var shown: TaskBoard?
 
     var body: some View {
+        let board = (shown ?? workspace.lineup.board).only(workspace.scopedProject)
         GeometryReader { page in
             let inset = page.safeAreaInsets
             BoardColumn(
-                column: column, board: (shown ?? workspace.lineup.board).only(workspace.scopedProject),
+                column: column, board: board,
                 room: LaneRoom(above: inset.top, whole: page.size.height + inset.top + inset.bottom))
         }
         .transaction(value: workspace.scopedProject) { $0.disablesAnimations = true }
@@ -20,7 +21,7 @@ struct LanePage: View {
         .showingBoard($shown)
         .floatingHeader(.verbatim(column.title)) {
             if column.light { ProjectScopeSlot() }
-            LaneTools(column: column)
+            LaneTools(column: column, board: board)
         }
     }
 }

@@ -11,8 +11,10 @@ actor SyncCoordinator {
   static let zoneBirthKey = "zoneBirth"
   static let pulledFieldsKey = "pulledFields"
   static let scanKey = "zoneScan"
+  static let fillKey = "tableFill"
   static let unappliedKey = "unapplied"
-  static let syncedFields = Table.synced.flatMap { table in table.syncedFields.map { "\(table.rawValue).\($0.name)" } }.sorted()
+  static let syncedFields = Table.synced.flatMap { table in table.columns.map { field($0, of: table) } }.sorted()
+  static func field(_ column: String, of table: Table) -> String { "\(table.rawValue).\(column)" }
   static func encode(_ fields: [String]) -> Data { Data(fields.joined(separator: "\n").utf8) }
 
   let store: CueStore
@@ -24,8 +26,8 @@ actor SyncCoordinator {
   nonisolated let retryDue = Broadcast<Void>(bufferingPolicy: .bufferingNewest(1))
   /// 请求说账号不可用（`SyncFault.accountDoubted`）：叫 `CloudSync` 再认一次账号。
   nonisolated let accountDoubts = Broadcast<Void>(bufferingPolicy: .bufferingNewest(1))
-  /// 全区扫描还欠着下一页（`ZonePuller` 每次拉取只走一页，交回时叫一声）。
-  nonisolated let scanOwed = Broadcast<Void>(bufferingPolicy: .bufferingNewest(1))
+  /// 还欠着下一页，全区扫描的或补列的（`ZonePuller` 每次拉取只走一页，交回时叫一声）。
+  nonisolated let pageOwed = Broadcast<Void>(bufferingPolicy: .bufferingNewest(1))
   var backoff = Backoff()
   var retryTimer: Task<Void, Never>?
   var unsendable: [String: Int64] = [:]
@@ -171,10 +173,10 @@ actor SyncCoordinator {
 
   func setCatchingUp(_ busy: Bool) { facts.catchingUp = busy }
 
-  /// 一次拉取交回时：还在不在追积压；全区扫描不再往下走的（扫完了、出错了）收起几成。
-  func pullEnded(catchingUp: Bool, scanning: Bool) {
+  /// 一次拉取交回时：全区扫描还没走完就还在追积压；不再往下走的（扫完了、出错了）收起几成。
+  func pullEnded(scanning: Bool) {
     var next = facts
-    next.catchingUp = catchingUp
+    next.catchingUp = scanning
     if !scanning { next.catchUpProgress = nil }
     facts = next
   }
@@ -190,25 +192,6 @@ actor SyncCoordinator {
   func setToken(_ token: Data?) async throws {
     try await store.setSyncState(token == nil ? [ZonePuller.tokenKey: nil, Self.scanKey: nil] : [ZonePuller.tokenKey: token])
     facts.reconciled = token != nil
-  }
-
-  /// 这一版同步、而上次扫完全区时（`finishScan`）还不认得的列，按表：新版加的列与表，旧版拉取时不要、不认，令牌照样往前走。
-  /// 有就要把全区再扫一遍（`ZonePuller.scan`）；扫完之前上传不替这些列发空值（`record(for:unpulled:)`），
-  /// 落库时本机为空的取服务器上的（`CueStore.applyRemote` 的 `filling`）：否则升级后一改，整条上传就把别台写的这几列清空。
-  func unpulledColumns() async throws -> [Table: Set<String>] {
-    let pulled: Set<String>
-    if let stored = try await store.syncState(Self.pulledFieldsKey) {
-      pulled = Set(String(decoding: stored, as: UTF8.self).split(separator: "\n").map(String.init))
-    } else {
-      // 没记过：从没拉过的不缺什么；拉过的是会记这份之前的版本拉的，不知道当时认得哪些，全当没拉到。
-      pulled = try await store.syncState(ZonePuller.tokenKey) == nil ? Set(Self.syncedFields) : []
-    }
-    var unpulled: [Table: Set<String>] = [:]
-    for table in Table.synced {
-      let missing = Set(table.syncedFields.map(\.name).filter { $0 != "id" && !pulled.contains("\(table.rawValue).\($0)") })
-      if !missing.isEmpty { unpulled[table] = missing }
-    }
-    return unpulled
   }
 
   /// 落库失败的记录（`applyFetched`），记录名 → 表：令牌照样往前走，之后每次拉取按记录名重取（`ZonePuller.retryUnapplied`），落进去了才划掉。

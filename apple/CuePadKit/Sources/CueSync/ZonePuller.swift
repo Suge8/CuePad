@@ -100,9 +100,9 @@ actor ZonePuller {
     retry?.timer.cancel()
     retry = nil
     await coordinator.succeeded()
-    // 扫描还有下一页：这一次先交回（等着它的推送回调、界面都有时限），叫一声让同步接着拉（`CloudSync` 听着）。出错、被按住的由 `due` 接着
-    if pulled.scanning != nil { coordinator.scanOwed.yield(()) }
-    if pulled.scanning == .backlog { return .catchingUp }
+    // 还有下一页：这一次先交回（等着它的推送回调、界面都有时限），叫一声让同步接着拉（`CloudSync` 听着）。出错、被按住的由 `due` 接着
+    if pulled.scanning || pulled.filling { coordinator.pageOwed.yield(()) }
+    if pulled.scanning { return .catchingUp }
     return pulled.changed ? .newData : .noData
   }
 
@@ -149,38 +149,33 @@ actor ZonePuller {
     if generation.isOver { throw CancellationError() }
   }
 
-  /// 一次拉取做了什么。`scanning`：全区扫描还没走完时它是哪一种（`drain`），走完了、不欠时为 nil。
+  /// 一次拉取做了什么。`scanning`：全区扫描还没走完；`filling`：升级后还有表没补完列。
   private struct Pulled {
     var changed = false
-    var scanning: Scan?
+    var scanning = false
+    var filling = false
   }
 
-  /// 全区扫描的两种。`backlog`：本机没有令牌（新设备、令牌作废），扫到的就是这台没见过的积压，扫完才算对上。
-  /// `refill`：令牌还在、升级后补上次没拉到的列，新变更照常从令牌来，扫描是后台的杂活，不算在追积压。
-  private enum Scan { case backlog, refill }
-
-  /// 一次拉取：先从令牌起把新变更拉到头，再把欠着的全区扫描往前走一页（`scanPage`），就交回。
-  /// 扫描一页就让一次，不一口气扫到头：扫完要几十上百个请求，占着这条路的话，别台刚写的（对方的回执、新消息）排在它后面到不了，
-  /// 等这次拉取的推送回调也拖过系统给的时限。
+  /// 一次拉取：有令牌的先从它起把新变更拉到头，再把欠着的补列往前走一页（`fillPage`）；没有令牌的（新设备、令牌作废）全区扫描往前走一页（`scanPage`）。
+  /// 一页就让一次，不一口气走到头：占着这条路的话，别台刚写的（对方的回执、新消息）排在它后面到不了，等这次拉取的推送回调也拖过系统给的时限。
   private func drain() async throws -> Pulled {
     var pulled = Pulled()
     do {
-      let token = try await coordinator.token()
-      if let token { pulled.changed = try await follow(token) }
-      let unpulled = try await coordinator.unpulledColumns()
-      if token == nil || !unpulled.isEmpty {
-        let scan: Scan = token == nil ? .backlog : .refill
-        if scan == .backlog { await coordinator.setCatchingUp(true) }
-        let page = try await scanPage()
-        pulled.changed = pulled.changed || page.changed
-        if page.more { pulled.scanning = scan }
+      if let token = try await coordinator.token() {
+        let followed = try await follow(token), filled = try await fillPage()
+        pulled.changed = followed || filled
+      } else {
+        await coordinator.setCatchingUp(true)
+        pulled.changed = try await scanPage()
       }
       pulled.changed = try await retryUnapplied() || pulled.changed
+      pulled.scanning = try await coordinator.token() == nil
+      pulled.filling = try await coordinator.fillInProgress() != nil
     } catch {
-      await coordinator.pullEnded(catchingUp: false, scanning: false)
+      await coordinator.pullEnded(scanning: false)
       throw error
     }
-    await coordinator.pullEnded(catchingUp: pulled.scanning == .backlog, scanning: pulled.scanning != nil)
+    await coordinator.pullEnded(scanning: pulled.scanning)
     return pulled
   }
 
@@ -222,6 +217,38 @@ actor ZonePuller {
     return changed
   }
 
+  /// 升级后补列往前走一页（`SyncCoordinator.fillInProgress`），交回落没落什么。
+  /// 本来就有的表，本机记着每条的名字，按名字取；整张表都是这一版才有的，本机一个名字也没有，按类型查。
+  /// 不都按类型查：查询的索引比写入晚（开发环境 2026-12-30 实测 1.3 到 2.6 秒，写完马上查 20 次漏 18 次；按名字取没有这一截），刚拉到的可能不在里面，
+  /// 漏了的那条新列一直空着，之后一改就把别台写的清掉。新表不怕这一截：旧版跳过它们之后退出、换上新版、重新连上，隔的比它久。
+  /// 否决从头扫一遍全区：删过的记录照样占着页，一个用了三个月的区扫了 22 分钟、7400 个请求、132 MB，要补的是 2 条。
+  private func fillPage() async throws -> Bool {
+    guard let fill = try await coordinator.fillInProgress() else { return false }
+    var next: Data?
+    var landed: [CKRecord] = []
+    if fill.isNew {
+      do {
+        landed = try await take {
+          let page = try await self.source.records(of: fill.table.rawValue, after: fill.after)
+          next = page.next
+          return page.records
+        }
+      } catch let error as CKError where fill.after != nil && SyncFault(error) == .rejected {
+        // 游标能放多久 Apple 没写：存下的那个不认了，这张表从头一页再来
+        try await coordinator.restartFill()
+        throw error
+      }
+    } else {
+      let names = try await store.recordNames(of: fill.table, after: fill.after.map { String(decoding: $0, as: UTF8.self) }, limit: CloudKitLimits.recordsPerRequest)
+      landed = try await fetch(names.map(coordinator.recordID))
+      if names.count == CloudKitLimits.recordsPerRequest { next = names.last.map { Data($0.utf8) } }
+    }
+    try live()
+    try await coordinator.filled(fill, next: next)
+    if next == nil { SyncCoordinator.syncLog.notice("升级后补列：\(fill.table.rawValue, privacy: .public) 补完") }
+    return !landed.isEmpty
+  }
+
   /// 取 `token` 之后的一页变更落库（平常拉取与全区扫描都走这里），交回这一页。
   /// `scanning`：认不出的记录类型跳过，不像平常拉取那样报成"更新的版本写的"（`applyFetched`）——全区里还留着早已下线的类型，从头扫每遍都会碰到。
   private func land(since token: Data?, scanning: Bool = false) async throws -> ZoneChangeBatch {
@@ -241,8 +268,8 @@ actor ZonePuller {
   /// 途中才重建的，存下的令牌换来 changeTokenExpired、从头再来时对上，可第一页还没落（令牌还空着，断网、被杀后能停很久）时重建的没有令牌可作废，
   /// 接着扫到的是新区，本机推过的在那里都没有，会被当成别处删的删光。
   /// 否决先列出全区的名字与版本、再按记录名取不一样的：列名字那一遍没法存进度（列到的名字定了哪些本机记录该删，隔一次启动就不作数），
-  /// 一万多条要连续几十个请求，手机上一次前台走不完就永远卡在那里。
-  private func scanPage() async throws -> (changed: Bool, more: Bool) {
+  /// 一万多条要连续几十个请求，手机上一次前台走不完就永远卡在那里。交回落没落什么。
+  private func scanPage() async throws -> Bool {
     var place: SyncCoordinator.ZoneScan
     if let reached = try await coordinator.scanInProgress() {
       place = reached
@@ -257,11 +284,11 @@ actor ZonePuller {
     place.landed += page.modifications.count
     try await coordinator.scanned(page, place)
     var changed = !page.modifications.isEmpty || !page.deletions.isEmpty
-    guard !page.moreComing else { return (changed, true) }
+    guard !page.moreComing else { return changed }
     try await confirmZone()
     changed = try await coordinator.finishScan(at: page.token) || changed
     SyncCoordinator.syncLog.notice("全区扫完：共 \(place.landed, privacy: .public) 条")
-    return (changed, false)
+    return changed
   }
 
   private func confirmZone() async throws {
@@ -293,13 +320,18 @@ actor ZonePuller {
     var fetched: [CKRecord] = []
     for start in stride(from: 0, to: wanted.count, by: CloudKitLimits.recordsPerRequest) {
       let ids = Array(wanted[start..<min(start + CloudKitLimits.recordsPerRequest, wanted.count)])
-      let since = await coordinator.beginPullRequest()
-      try await admitted()
-      let records = try await fresh(try await source.records(ids), since: since)
-      try live()
-      try await coordinator.pulled(records, [])
-      fetched += records
+      fetched += try await take { try await self.source.records(ids) }
     }
     return fetched
+  }
+
+  /// 发一个取记录的请求，取回的落库，交回落了的。
+  private func take(_ request: () async throws -> [CKRecord]) async throws -> [CKRecord] {
+    let since = await coordinator.beginPullRequest()
+    try await admitted()
+    let records = try await fresh(try await request(), since: since)
+    try live()
+    try await coordinator.pulled(records, [])
+    return records
   }
 }

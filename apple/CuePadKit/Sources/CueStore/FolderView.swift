@@ -29,7 +29,7 @@ public struct FolderView: Sendable {
   private let places: [String: (pack: Int, file: FolderFile)]
   /// 另开的几处在哪；一处开在另一处里面的，里面的排在前
   private let roots: [String]
-  /// 另开的几处：近的日子在前，同一天的按名字。Agent 正写着的时候也不来回换位置
+  /// 另开的几处，最近动过的在前
   public let branches: [FolderBranch]
 
   /// 先叠的在前
@@ -43,9 +43,7 @@ public struct FolderView: Sendable {
     let owned = roots.isEmpty ? [:] : Dictionary(grouping: self.places.values.map(\.file)) { file in roots.first(where: file.path.isInside) }
     branches = found.compactMap { pack, root in
       owned[root.path].map { FolderBranch(path: root.path, name: String(decoding: packs[pack].body(root), as: UTF8.self), files: $0) }
-    }.sorted { one, other in
-      Calendar.current.isDate(one.modified, inSameDayAs: other.modified) ? one.name.localizedStandardCompare(other.name) == .orderedAscending : one.modified > other.modified
-    }
+    }.sorted { $0.modified > $1.modified }
   }
 
   /// 送过来的每一份，连同另开的几处

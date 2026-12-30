@@ -54,6 +54,9 @@ public enum CloudOutage {
       try await timed("fetch") { try await now.changes(since: token, keys: keys) }
     }
     func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] { try await timed("records") { try await now.records(ids) } }
+    func records(of type: String, after cursor: Data?) async throws -> RecordPage {
+      try await timed("records") { try await now.records(of: type, after: cursor) }
+    }
     func upload(saving: [CKRecord], deleting: [CKRecord.ID]) async throws -> SentRecords {
       try await timed("upload") { try await now.upload(saving: saving, deleting: deleting) }
     }

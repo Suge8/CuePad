@@ -8,6 +8,8 @@ import Foundation
 ///
 /// 生产环境的结构只能增不能删，开发环境导入的结构也不能删掉生产里已有的字段与类型：已下线的（`retired`）照原样声明，
 /// 客户端不再读写它们。
+///
+/// 每一类的 `___recordID` 都带索引，CloudKit 才许按类型查：升级后新加的表靠它补拉（`ZonePuller.fillPage`）。
 enum CloudKitSchema {
   static let retiredFields: [String: [(name: String, declaration: String)]] = [
     "sessionViewers": [("sessionID", "STRING")],

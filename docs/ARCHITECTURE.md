@@ -107,6 +107,7 @@ flowchart LR
 | 定时 | schedule | Schedule; prompts sent at a set time |
 | 技能 / 全局规则 | skills / global rules | Skills, Global rules; shared across agents |
 | 额度 | usage / quota | Usage; the agent account's remaining quota |
+| token 用量 | token use | tokens spent per day. Each Mac keeps the ledger per session file (`tokenUse`) and syncs only daily totals (`tokenDays`) |
 | 门铃 | doorbell | relay message meaning "pull from iCloud now" (`Relay`) |
 | 中转 | relay | `relay/` |
 | 同步下界 | peer floor | oldest data shape a device must understand to keep syncing (`PeerFloor`) |

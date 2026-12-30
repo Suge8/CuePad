@@ -15,6 +15,8 @@ struct DoneShare: View {
         let file: URL
     }
 
+    private var poster: DonePoster { DonePoster(days: days) }
+
     var body: some View {
         VStack(spacing: Spacing.section) {
             ZStack {
@@ -26,9 +28,9 @@ struct DoneShare: View {
             }
             .aspectRatio(DonePoster.size.width / DonePoster.size.height, contentMode: .fit)
             .clipShape(.rect(cornerRadius: Radius.sheet))
-            .accessibilityElement().accessibilityLabel(Text(verbatim: DonePoster(days: days).spoken)).accessibilityAddTraits(.isImage)
+            .accessibilityElement().accessibilityLabel("两周做完 \(poster.done) 件").accessibilityValue(Text(verbatim: days.hasTokens ? poster.spent : "")).accessibilityAddTraits(.isImage)
             if case .success(let made) = made {
-                ShareLink(item: made.file, preview: SharePreview(DonePoster(days: days).range, image: Image(decorative: made.image, scale: 1))) { Label("分享", icon: .share) }
+                ShareLink(item: made.file, preview: SharePreview(poster.range, image: Image(decorative: made.image, scale: 1))) { Label("分享", icon: .share) }
                     .buttonStyle(ControlButtonStyle(kind: .primary))
             } else {
                 Button("分享", icon: .share) {}.buttonStyle(ControlButtonStyle(kind: .primary)).disabled(true)
@@ -38,7 +40,7 @@ struct DoneShare: View {
         .debugSettling(made == nil)
         .task {
             do {
-                let poster = DonePoster(days: days), image = try await poster.image()
+                let image = try await poster.image()
                 let file = FileManager.default.temporaryDirectory.appending(path: "CuePad \(poster.range).png")
                 try await Self.write(image, to: file)
                 withAnimation(Motion.fade) { made = .success(Made(image: image, file: file)) }
@@ -78,10 +80,9 @@ struct DonePoster {
         return (first..<last).formatted(.interval.month(.abbreviated).day())
     }
 
-    var spoken: String {
-        let done = String(localized: "两周做完 \(counts.reduce(0, +)) 件")
-        return days.hasTokens ? "\(done), \(String(localized: "\(DoneDays.short(tokens.reduce(0, +))) token"))" : done
-    }
+    var done: Int { counts.reduce(0, +) }
+    var spent: String { String(localized: "\(total) token") }
+    private var total: String { DoneDays.short(tokens.reduce(0, +)) }
 
     func image() async throws -> CGImage {
         let wide = Self.size.width
@@ -128,12 +129,12 @@ struct DonePoster {
             peak(top, left: left)
             VStack(alignment: left ? .leading : .trailing, spacing: 0) {
                 Text("两周做完").font(Typography.posterLead)
-                figure(counts.reduce(0, +).formatted(), Text("件"))
+                figure(done.formatted(), Text("件"))
             }
             .frame(maxWidth: .infinity, alignment: left ? .leading : .trailing).padding(.horizontal, Self.margin).padding(.top, Self.head)
             VStack(alignment: .leading, spacing: Spacing.item) {
                 if days.hasTokens {
-                    let total = DoneDays.short(tokens.reduce(0, +)), number = total.prefix { $0.isNumber || $0.isPunctuation }
+                    let number = total.prefix { $0.isNumber || $0.isPunctuation }
                     figure(String(number), Text("\(total.dropFirst(number.count).trimmingCharacters(in: .whitespaces)) token"))
                 }
                 HStack {

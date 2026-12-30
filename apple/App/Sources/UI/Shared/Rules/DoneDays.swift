@@ -30,7 +30,8 @@ nonisolated struct DoneDays: Equatable, Sendable, Identifiable {
     /// 今天以前的一共几件
     var past: Int { days.dropLast().reduce(0) { $0 + $1.count } }
     var hasTokens: Bool { days.contains { $0.tokens > 0 } }
-    var isEmpty: Bool { !hasTokens && days.allSatisfy { $0.count == 0 } }
+    var hasDone: Bool { days.contains { $0.count > 0 } }
+    var isEmpty: Bool { !hasTokens && !hasDone }
 
     /// 那天做完几件；两周以前的浪上没有，不知道
     func count(on day: Date) -> Int? { days.first { $0.date == day }?.count }
@@ -52,7 +53,4 @@ extension TaskBoard {
         let counts = finished.values.reduce(into: [Date: Int]()) { $0.merge($1, uniquingKeysWith: +) }
         return DoneDays(days: (0..<DoneDays.span).reversed().compactMap { Calendar.current.date(byAdding: .day, value: -$0, to: today) }.map { .init(date: $0, count: counts[$0] ?? 0, tokens: tokens[TokenDay($0)] ?? 0) })
     }
-
-    /// 能分享的那两周：一件都没做完时没有
-    var sharedDays: DoneDays? { doneDays.days.contains { $0.count > 0 } ? doneDays : nil }
 }

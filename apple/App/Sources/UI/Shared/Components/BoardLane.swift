@@ -18,13 +18,14 @@ struct LaneAct {
     let icon: AppIcon
     let action: () -> Void
 
-    static func of(_ column: TaskBoard.Column, in workspace: Workspace, sharing: Binding<DoneDays?>) -> LaneAct? {
+    static func of(_ column: TaskBoard.Column, on board: TaskBoard, in workspace: Workspace, sharing: Binding<DoneDays?>) -> LaneAct? {
         switch column {
-        case .todo: LaneAct(title: "添加任务", icon: .add) { workspace.openNewTask() }
-        case .advancing: LaneAct(title: "新会话", icon: .add) { workspace.openNewSession(in: workspace.scopedProject) }
-        case .waiting: nil
+        case .todo: return LaneAct(title: "添加任务", icon: .add) { workspace.openNewTask() }
+        case .advancing: return LaneAct(title: "新会话", icon: .add) { workspace.openNewSession(in: workspace.scopedProject) }
+        case .waiting: return nil
         case .done:
-            if let days = workspace.lineup.board.only(workspace.scopedProject).sharedDays { LaneAct(title: "分享", icon: .share) { sharing.wrappedValue = days } } else { nil }
+            let days = board.doneDays
+            return days.hasDone ? LaneAct(title: "分享", icon: .share) { sharing.wrappedValue = days } : nil
         }
     }
 }
@@ -32,11 +33,12 @@ struct LaneAct {
 /// 一列单独开成一页时（`LanePage`）页头上的钮，同列头上那一颗：待办记一件、进行中开新会话、已完成分享。
 struct LaneTools: View {
     let column: TaskBoard.Column
+    let board: TaskBoard
     @Environment(Workspace.self) private var workspace
     @State private var shared: DoneDays?
 
     var body: some View {
-        if let act = LaneAct.of(column, in: workspace, sharing: $shared) {
+        if let act = LaneAct.of(column, on: board, in: workspace, sharing: $shared) {
             Button(act.title, icon: act.icon, action: act.action).help(Text(act.title))
                 .panel(item: $shared) { DoneShare(days: $0) }
         }
@@ -95,7 +97,7 @@ struct BoardColumnHeader: View {
     private var count: Int { board.count(column) }
 
     var body: some View {
-        let act = LaneAct.of(column, in: workspace, sharing: $shared)
+        let act = LaneAct.of(column, on: board, in: workspace, sharing: $shared)
         let side = TaskMetrics.cardPadding, button = act == nil ? side : Self.edge + Self.act + Spacing.glyph
         return ViewThatFits(in: .horizontal) {
             row.padding(.horizontal, button)
