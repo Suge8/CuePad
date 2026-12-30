@@ -7,6 +7,8 @@ struct BoardNow: View {
     var lines = 2
     /// 进行中的卡与行上它是最要紧的一句，比名字大、比名字深
     var leads = false
+    /// 先放着的那几件：只写那一句，状态不着色
+    var calm = false
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -17,7 +19,7 @@ struct BoardNow: View {
                     HandoffLine(handoff: handoff).foregroundStyle(palette.ink2)
                 } else {
                     let line = Text(sentence).frame(maxWidth: .infinity, alignment: .leading)
-                    let ink = pulse.tier == .resting ? palette.ink3 : leads ? palette.ink : palette.ink2
+                    let ink = pulse.tier == .resting ? palette.ink3 : leads && !calm ? palette.ink : palette.ink2
                     if Motion.loops, pulse.isRunning, !pulse.speaks {
                         // 墨与光一起从字形里透出来：光盖在画好的字上时，字边叠两遍，流到哪哪就粗一圈，看着像抖
                         line.hidden().overlay { ZStack { ink; LoopLayer(kind: .glide, color: palette.glide) }.mask { line }.allowsHitTesting(false) }
@@ -43,6 +45,7 @@ struct BoardNow: View {
     /// 在跑时图标与卡沿的流光已经说了在跑，只写做到哪了；还没说到做到哪的写此刻的状态，同一种字：粗体带色只给要他留意的，平常的状态不比一句真进展抢眼。
     private var sentence: AttributedString {
         guard let shown = pulse.shown else { return AttributedString(said ?? "") }
+        if calm { return AttributedString(said ?? shown.label) }
         if !pulse.speaks, pulse.isRunning || shown.isOffline || said == nil { return AttributedString(said ?? shown.label) }
         return shown.sentence(said, tint: pulse.tint(palette), bold: bold)
     }

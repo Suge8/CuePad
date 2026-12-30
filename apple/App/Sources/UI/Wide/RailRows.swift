@@ -128,6 +128,7 @@ struct RailSessions: View, Equatable {
     @Environment(AppServices.self) private var services
     @Environment(\.afloat) private var afloat
     @State private var waitingUnfolded = false
+    @State private var laterOpen = false
     @State private var trips = RailTrips()
 
     nonisolated static func == (a: Self, b: Self) -> Bool {
@@ -158,7 +159,7 @@ struct RailSessions: View, Equatable {
         let motion = Motion.nudge
         ScrollView {
             VStack(spacing: Spacing.block) {
-                if !rows.waiting.isEmpty {
+                if !rows.waiting.isEmpty || !rows.laterCards.isEmpty {
                     // 浮着的那一条里卡没有投影，挨得近了连成一片
                     VStack(spacing: afloat ? Spacing.item : Spacing.tight) {
                         SectionHeader(Dotted(TaskBoard.Column.waiting.title), level: .rail, count: workspace.lineup.rail.waitingCount, countInk: TaskBoard.Column.waiting.countInk(palette))
@@ -168,6 +169,15 @@ struct RailSessions: View, Equatable {
                             RailFold(icon: waitingUnfolded ? .collapse : .expand, title: waitingUnfolded ? Text("收起") : Text("其他等你的"), count: waitingUnfolded ? nil : cards.count - cap, lead: Chrome.icon) {
                                 withAnimation(motion) { waitingUnfolded.toggle() }
                             }
+                        }
+                        if !rows.laterCards.isEmpty {
+                            VStack(spacing: Spacing.hair) {
+                                RailFold(icon: laterOpen ? .collapse : .expand, title: Text("稍后"), count: rows.laterCards.count, lead: Chrome.icon) { withAnimation(motion) { laterOpen.toggle() } }
+                                if laterOpen {
+                                    ForEach(rows.laterCards.flatMap(\.items)) { SessionRailCell(item: $0, selected: marked.contains($0.id), open: open) }
+                                }
+                            }
+                            .transition(Motion.appear)
                         }
                     }
                     .transition(Motion.appear)

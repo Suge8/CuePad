@@ -7,6 +7,7 @@ nonisolated struct SessionRailData: Equatable, Sendable {
         let work: UUID
         let deciding: Bool
         let cache: ChatMessage.Tools.Cache?
+        var later = false
     }
 
     /// 等你的会话，一件挨着一件（`CueTally.waitingWorks`）
@@ -14,10 +15,11 @@ nonisolated struct SessionRailData: Equatable, Sendable {
     var advancing: [SessionListItem]
 
     /// 等你的件数：会话条等你分组的标题、手机底栏的角标写它，同看板的列头、Cue 的页头
-    var waitingCount: Int { Set(waiting.map(\.work)).count }
+    var waitingCount: Int { Set(waiting.filter { !$0.later }.map(\.work)).count }
 
     static func read(from store: isolated CueStore, tally: CueTally) throws -> Self {
-        let waiting = tally.waitingWorks.flatMap { work in work.asking.map { (work.id, $0, true) } + work.replies.map { (work.id, $0, false) } }
+        let works = tally.waitingWorks, later = Set(works.filter(\.later).map(\.id))
+        let waiting = works.flatMap { work in work.asking.map { (work.id, $0, true) } + work.replies.map { (work.id, $0, false) } }
         var seen = Set(waiting.map(\.1.sessionID))
         let advancing = tally.works.flatMap(\.sessions)
             .sorted { ($0.stateSince, $0.sessionID) > ($1.stateSince, $1.sessionID) }
@@ -26,7 +28,7 @@ nonisolated struct SessionRailData: Equatable, Sendable {
         let caches = try store.latestCaches(in: waiting.map(\.1.sessionID))
         return Self(
             waiting: waiting.map { work, session, deciding in
-                Waiting(agent: items[session.sessionID]!, work: work, deciding: deciding, cache: caches[session.sessionID])
+                Waiting(agent: items[session.sessionID]!, work: work, deciding: deciding, cache: caches[session.sessionID], later: later.contains(work))
             },
             advancing: advancing.map { items[$0.sessionID]! })
     }
@@ -62,6 +64,8 @@ struct SessionRailRows {
     let advancing: [Item]
     /// 顶上等你的卡：一件一张（`CueTally.waitingWorks`），几步都在等你时同一张里各一行（`RailWaitCard`），按最先等你的那一步排。
     let waitCards: [WaitCard]
+    /// 他先放着的几件，排在最后
+    let laterCards: [WaitCard]
 
     struct WaitCard: Identifiable, Equatable {
         let id: UUID
@@ -77,11 +81,15 @@ struct SessionRailRows {
     }
 
     init(_ data: SessionRailData, pulse: (SessionListItem) -> BoardPulse, at moment: Speech.Moment) {
-        let waiting = data.waiting.map { Item($0.agent, pulse: pulse($0.agent), wait: $0.deciding ? .asks : .left, cache: $0.cache, at: moment) }
-        self.waiting = waiting
-        waitCards = zip(data.waiting.map(\.work), waiting).reduce(into: []) { cards, pair in
-            if cards.last?.id == pair.0 { cards[cards.count - 1].items.append(pair.1) } else { cards.append(WaitCard(id: pair.0, items: [pair.1])) }
+        func cards(_ waits: [SessionRailData.Waiting]) -> [WaitCard] {
+            waits.reduce(into: []) { cards, wait in
+                let item = Item(wait.agent, pulse: pulse(wait.agent), wait: wait.deciding ? .asks : .left, cache: wait.cache, at: moment)
+                if cards.last?.id == wait.work { cards[cards.count - 1].items.append(item) } else { cards.append(WaitCard(id: wait.work, items: [item])) }
+            }
         }
+        waitCards = cards(data.waiting.filter { !$0.later })
+        laterCards = cards(data.waiting.filter(\.later))
+        waiting = waitCards.flatMap(\.items)
         advancing = data.advancing.map { Item($0, pulse: pulse($0), wait: nil, at: moment) }.enumerated().sorted {
             let left = $0.element.pulse, right = $1.element.pulse
             return (left.tier, left.shown?.rank ?? 0, $0.offset) < (right.tier, right.shown?.rank ?? 0, $1.offset)

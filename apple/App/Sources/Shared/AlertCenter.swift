@@ -157,10 +157,12 @@ final class AlertCenter: NSObject, UNUserNotificationCenterDelegate {
         let notes = delivered.map { (id: $0.id, route: AlertRoute(userInfo: $0.userInfo), at: $0.at) }
         let marks = try await store.sessionMarks()
         let seen = Dictionary(marks.compactMap { id, marks in marks.seen.map { (SessionState.recordID(sessionID: id), $0) } }) { first, _ in first }
+        // 先放着的：通知说的那一停他看过了
+        let later = Set(try await store.cueTally().waitingWorks.filter(\.later).flatMap(\.sessions).map(\.id))
         let read = try await store.cueRead(among: notes.compactMap { if case .cue(let message)? = $0.route { message } else { nil } })
         return notes.filter { note in
             switch note.route {
-            case .session(let tap): seen[tap.sessionState].map { $0 >= note.at } == true
+            case .session(let tap): later.contains(tap.sessionState) || seen[tap.sessionState].map { $0 >= note.at } == true
             case .cue(let message): message.map(read.contains) == true
             case .quota, nil: false
             }

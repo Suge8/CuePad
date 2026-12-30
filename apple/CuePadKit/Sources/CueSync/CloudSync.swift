@@ -245,12 +245,13 @@ public actor CloudSync {
     return await sender.send(recordNames)
   }
 
+  /// 交还系统前把待推送的传完：之后可能当场挂起。系统为一颗钮（岛上的「稍后」）把 App 冷启动到后台时同步还没起来，先等它起来、连上；连不上的当场返回，留到下次。
   public func push() async {
-    await renewIfLapsed()
+    guard await started(), await connectNow() else { return }
     await parts?.sender.flush()
   }
 
-  /// 认下的账号过期了（`AccountGate`）就先等认完再传：后台被叫醒后的头一次传（实时活动的推送地址、进后台前的收尾）不当场报没传成。
+  /// 认下的账号过期了（`AccountGate`）就先等认完再传：后台被叫醒后的头一次传（实时活动的推送地址）不当场报没传成。
   /// 别的原因在认（账号变了的通知）照旧：传的当场 false，认好后照常重试。
   private func renewIfLapsed() async {
     if running?.gate.current == .lapsed { _ = await connectNow() }

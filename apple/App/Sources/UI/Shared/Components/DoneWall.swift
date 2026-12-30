@@ -39,21 +39,13 @@ struct DoneWall<Tile: View>: View {
 
     var body: some View {
         // 一格里收紧、格与格拉开，近的才读成一组；一天的标题离上一天远、离自己那天近
-        LazyVStack(alignment: .leading, spacing: 0) {
-            ForEach(rows) { row in
-                switch row.content {
-                case .day(let count): if case .day(let day) = row.id { head(day, count: count) }
-                case .spread(let item): tile(item, .spread).padding(.bottom, Self.apart)
-                case .tiles(let items):
-                    HStack(alignment: .top, spacing: Spacing.item) {
-                        ForEach(items) { tile($0, .tile(alone: across == 1)).frame(maxWidth: .infinity) }
-                        ForEach(items.count..<across, id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 0) }
-                    }
-                    .padding(.bottom, Self.apart)
-                }
+        ForEach(rows) { row in
+            switch row.content {
+            case .day(let count): if case .day(let day) = row.id { head(day, count: count) }
+            case .spread(let item): tile(item, .spread).padding(.bottom, Self.apart)
+            case .tiles(let items): TileRow(items: items, across: across) { tile($0, .tile(alone: across == 1)) }.padding(.bottom, Self.apart)
             }
         }
-        .scrollTargetLayout()
     }
 
     private static var apart: CGFloat { Spacing.part }
@@ -65,6 +57,20 @@ struct DoneWall<Tile: View>: View {
         }
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
         .padding(.horizontal, Spacing.tight).padding(.top, Spacing.item).padding(.bottom, Spacing.group)
+    }
+}
+
+/// 墙上的一行：几张一样宽，不够一行的空着。墙按行排进页面那一个懒加载栈（`BoardColumn.cards`），不用懒加载的网格套在里面。
+struct TileRow<Item: Identifiable, Tile: View>: View {
+    let items: [Item]
+    let across: Int
+    @ViewBuilder let tile: (Item) -> Tile
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Spacing.item) {
+            ForEach(items) { tile($0).frame(maxWidth: .infinity) }
+            ForEach(items.count..<across, id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 0) }
+        }
     }
 }
 

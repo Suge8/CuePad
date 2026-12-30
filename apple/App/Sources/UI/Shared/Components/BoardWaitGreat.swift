@@ -8,6 +8,7 @@ struct BoardWaitGreat: View {
     let ask: TaskBoard.Held.Ask
     let since: Date
     let project: Project?
+    var ebbs = false
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @Environment(\.skyPage) private var sky
@@ -29,7 +30,7 @@ struct BoardWaitGreat: View {
                     .background { Color.clear.paper(cornerRadius: Radius.field, lifted: true).stacked(.sheet) }
             } else {
                 words(shown).padding(.horizontal, Spacing.panel)
-                    .waves(shown, of: ask.session.id, radius: Radius.field).paper(cornerRadius: Radius.field)
+                    .waves(shown, of: ask.session.id, radius: Radius.field, ebbs: ebbs).paper(cornerRadius: Radius.field)
             }
         }
         .contentShape(.rect(cornerRadius: Radius.field))

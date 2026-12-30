@@ -131,7 +131,6 @@ extension Motion {
     }
 
     nonisolated enum Write {
-        static let delay: Duration = .milliseconds(300)
         static let stroke = Animation.easeOut(duration: 0.45)
     }
 

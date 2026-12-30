@@ -59,6 +59,8 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
             case unconfirmed
             case done
 
+            /// 算在"几件等你"里（`Tally.needsYou`）
+            var isWaiting: Bool { self == .asks || self == .reply }
             /// 算在"几件工作中"里（`Tally.moving`）
             var isMoving: Bool { self == .running || self == .delegating }
         }
@@ -99,9 +101,13 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
         }
 
         /// 进行中的一行说的是哪件任务；等你的、做完的另有自己的叫法，不是
-        var task: UUID? { id.hasPrefix(Self.working) ? UUID(uuidString: String(id.dropFirst(Self.working.count))) : nil }
+        var task: UUID? { uuid(after: Self.working) }
+        /// 等你的一行说的是哪件任务
+        var waitingTask: UUID? { uuid(after: Self.waiting) }
         static func id(task: UUID) -> String { working + task.uuidString }
-        private static let working = "task/"
+        static func id(waiting task: UUID) -> String { waiting + task.uuidString }
+        private static let working = "task/", waiting = "wait/"
+        private func uuid(after prefix: String) -> UUID? { id.hasPrefix(prefix) ? UUID(uuidString: String(id.dropFirst(prefix.count))) : nil }
 
         var expiry: Date? { kind == .done ? since.addingTimeInterval(CueNow.doneWindow) : nil }
 

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 要他写一句：给文件夹起名、批注一段。
 struct LineAsk: Identifiable {
-    let id = UUID()
+    var id = UUID()
     let icon: Icon
     let prompt: LocalizedStringResource
     /// 问的是哪张卡：Mac 上就在它身上写。
@@ -138,15 +138,13 @@ private struct YieldsToLine: ViewModifier {
 
 extension Workspace {
     func askLine(_ icon: Icon, _ prompt: LocalizedStringResource, on card: UUID? = nil, quote: String? = nil, text: String = "", lines: Int = 1, done: @escaping @MainActor (String) -> Void) {
-        var id: UUID?
-        let ask = LineAsk(icon: icon, prompt: prompt, card: card, quote: quote, text: text, lines: lines) { [weak self] text in
-            if self?.line.ask?.id == id { self?.line.ask = nil }
-            done(text)
-        }
-        id = ask.id
+        let id = UUID()
         #if os(macOS)
         line.card = nil
         #endif
-        line.ask = ask
+        line.ask = LineAsk(id: id, icon: icon, prompt: prompt, card: card, quote: quote, text: text, lines: lines) { [line] text in
+            if line.ask?.id == id { line.ask = nil }
+            done(text)
+        }
     }
 }

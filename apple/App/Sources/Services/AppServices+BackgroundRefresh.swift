@@ -27,5 +27,12 @@ extension AppServices {
         }
         return result
     }
+
+    /// 岛、锁屏上点了「稍后」：记下来，换成下一件，不等 Mac 收到再推回来。App 多半在后台，交还后系统会挂起它，等标记传上去再交还。
+    func setAside(_ task: UUID) async throws {
+        guard try await store.setLater(task, true) else { return }
+        await CueLiveActivity.skip(task)
+        await sync?.push()
+    }
 }
 #endif

@@ -17,7 +17,7 @@ extension DebugScene {
         #else
         if scene == "more" {
             if let task = try await workspace.services.store.tasks(.inProgress, .todo).flatMap(\.tasks).first {
-                workspace.moreCard = CardMoreRequest(card: task, opens: false, source: .unanchored)
+                workspace.moreCard = CardMoreRequest(card: task, source: .unanchored)
             }
         } else {
             await openTask(workspace) { !$0.body.isEmpty }

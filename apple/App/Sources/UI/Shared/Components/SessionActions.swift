@@ -22,6 +22,7 @@ struct SessionActions: View {
                 MarkUnreadButton(session: session)
             }
             Section {
+                if let later = Self.later(task, in: workspace) { RowActionButtons(actions: [later], place: .menu) }
                 if let complete = Self.complete(session, task: task, in: workspace) { RowActionButtons(actions: [complete], place: .menu) }
                 if let sleep = Self.sleep(session, task: task, ending: ending, in: workspace) { RowActionButtons(actions: [sleep], place: .menu) }
             }
@@ -44,6 +45,13 @@ struct SessionActions: View {
         guard session.canEnd || owned(task) else { return nil }
         let agent = SessionListItem(state: session, task: task)
         return RowAction(CardMenu.Item.complete.title, menu: CardMenu.Item.complete.menuTitle, icon: CardMenu.Item.complete.icon) { workspace.attempt { try await workspace.finish(agent) } }
+    }
+
+    /// 它那件事在等你时：放到稍后，或拿回来
+    static func later(_ task: SessionTask?, in workspace: Workspace) -> RowAction? {
+        guard let task, let held = workspace.held(task.id) else { return nil }
+        let item: CardMenu.Item = held.later ? .ready : .later
+        return RowAction(item.title, menu: item.menuTitle, icon: item.icon) { workspace.setLater(task.id, !held.later) }
     }
 
     static func sleep(_ session: SessionState, task: SessionTask? = nil, ending: Bool, recovering: Bool = false, in workspace: Workspace) -> RowAction? {

@@ -17,7 +17,7 @@ struct InspirationEditorActions: View {
                 }
             }.disabled(editing.text.isEmpty || sharing.isBusy)
             Divider()
-            CardActions(card: card, more: true).labelStyle(.titleAndIcon)
+            CardActions(card: card, adding: .copy).labelStyle(.titleAndIcon)
         }
     }
 

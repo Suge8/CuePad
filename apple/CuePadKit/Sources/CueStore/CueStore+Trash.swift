@@ -109,6 +109,11 @@ extension CueStore {
       }
       try restoreRow(idea)
     case .folder(let id): _ = try purgeCards(where: "id = ?", [id])
+    case .shelve(let id, let started):
+      guard let card = try find(Card.self, id), card.status == .todo, card.archivedAt == nil, card.deletedAt == nil else { throw CueStoreError.changedSinceUndo }
+      for (task, time) in started {
+        try db.run("UPDATE cards SET startedAt = ?, modifiedAt = ? WHERE id = ? AND startedAt IS NULL AND completedAt IS NULL AND deletedAt IS NULL", [time, stamp, task])
+      }
     }
   }
 

@@ -1,6 +1,5 @@
 #if os(macOS)
 import AppKit
-import QuartzCore
 
 final class StatusItemController: NSObject {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -22,15 +21,6 @@ final class StatusItemController: NSObject {
     func show(_ tally: CueNow.Tally) {
         guard let button = item.button else { return }
         let count = tally.needsYou
-        let shown = tally.asks > 0 ? Self.asks : tally.reply > 0 ? Self.reply : Self.cue
-        if button.image !== shown {
-            let fade = CATransition()
-            fade.type = .fade
-            fade.duration = Motion.Fade.duration
-            fade.timingFunction = Motion.Fade.timing
-            button.layer?.add(fade, forKey: "image")
-            button.image = shown
-        }
         button.imagePosition = count > 0 ? .imageLeading : .imageOnly
         button.attributedTitle = count > 0
             ? NSAttributedString(string: "\(count)", attributes: [.font: Typography.menuBarCount])
@@ -38,18 +28,13 @@ final class StatusItemController: NSObject {
         button.setAccessibilityValue(count > 0 ? String(localized: "\(count) 件等你") : nil)
     }
 
-    private static let cue = image(.cue)
-    private static let asks = image(.waiting)
-    private static let reply = image(.replied)
-
     /// 20pt 的符号实高约 17pt（同系统菜单栏图标），在 22pt 高的菜单栏里上下各留一点；模板图随菜单栏明暗着色。
-    private static func image(_ icon: Icon) -> NSImage {
-        guard let image = icon.platformImage?.withSymbolConfiguration(.init(pointSize: Glyph.largeSize, weight: .regular)) else {
-            preconditionFailure("缺少符号 \(icon)")
-        }
+    /// 一直是 Cue，几件等你写成后面的数：有等你的时换成问号的那版被说丑。
+    private static let cue: NSImage = {
+        guard let image = Icon.cue.platformImage?.withSymbolConfiguration(.init(pointSize: Glyph.largeSize, weight: .regular)) else { preconditionFailure("缺少符号 \(Icon.cue)") }
         image.isTemplate = true
         return image
-    }
+    }()
 
     func remove() {
         NSStatusBar.system.removeStatusItem(item)

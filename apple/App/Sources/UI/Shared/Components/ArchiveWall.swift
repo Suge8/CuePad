@@ -10,71 +10,70 @@ struct ArchiveWall: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var archive: Archive?
     @State private var opened: PreviewOpening?
+    @State private var width: CGFloat?
 
     var body: some View {
         ScrollView {
-            if let archive {
+            if let archive, let width {
                 if archive.isEmpty {
                     EmptyState(mascot: .clean, title: "没有归档内容", message: "归档的灵感与任务会显示在这里")
                         #if os(iOS)
                         .padding(.horizontal, Spacing.block)
                         #endif
                 } else {
-                    LazyVStack(alignment: .leading, spacing: Spacing.section) {
-                        tasks("已完成", archive.done)
-                        tasks("未完成", archive.open)
-                        ideas(archive.ideas)
+                    let across = taskAcross(width)
+                    LazyVStack(alignment: .leading, spacing: 0) {
+                        wall("已完成", archive.done, across: across, tile: task)
+                        wall("未完成", archive.open, across: across, tile: task)
+                        wall("灵感", archive.ideas, across: ideaAcross(width), tile: idea)
                     }
-                    .padding(.horizontal, Spacing.page).padding(.top, Spacing.item).padding(.bottom, Spacing.section)
+                    .padding(.horizontal, Spacing.page).padding(.top, Spacing.item)
                 }
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width - 2 * Spacing.page } action: { width = $0 }
         .animation(Motion.travel, value: archive)
         .previewPresenter($opened, reply: .cue)
         .observing(services.store, into: $archive, onError: workspace.fail) { try Archive.read(from: $0) }
     }
 
-    @ViewBuilder private func tasks(_ title: LocalizedStringResource, _ items: [TaskBoard.Item]) -> some View {
+    /// 按第几张起认，不按头一张是谁认：恢复一件时后面的往前补一格，不是每行都换掉。同一个懒加载栈里不能有两行认成同一个，所以带上是哪一段。
+    private struct Line: Hashable {
+        let part: String
+        let start: Int
+    }
+
+    @ViewBuilder private func wall<Item: Identifiable>(
+        _ title: LocalizedStringResource, _ items: [Item], across: Int, @ViewBuilder tile: @escaping (Item) -> some View
+    ) -> some View {
         if !items.isEmpty {
-            section(title, count: items.count) {
-                LazyVGrid(columns: taskColumns, spacing: Spacing.part) {
-                    ForEach(items) { BoardTaskCard(item: $0, look: .tile(alone: false), opened: $opened).transition(.opacity) }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder private func ideas(_ tiles: [WallTile]) -> some View {
-        if !tiles.isEmpty {
-            section("灵感", count: tiles.count) {
-                LazyVGrid(columns: [column(typeSize.isAccessibilitySize ? .flexible() : .adaptive(minimum: wide ? IdeaGrid.wide : IdeaGrid.narrow))], spacing: Spacing.part) {
-                    ForEach(tiles) { tile in
-                        VStack(alignment: .leading, spacing: Spacing.glyph) {
-                            if tile.card.isFolder { FolderTile(tile: tile) } else { IdeaTile(entry: tile.entry) }
-                            if let project = workspace.catalog?.project(tile.card.projectID) { BoardProjectTag(project: project, marked: true) }
-                        }
-                        .transition(.opacity)
-                    }
-                }
-            }
-        }
-    }
-
-    private func section(_ title: LocalizedStringResource, count: Int, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.group) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                 Text(title).font(Typography.sectionTitle).foregroundStyle(palette.ink)
-                Text(count, format: .number).font(Typography.secondary).foregroundStyle(palette.ink3).counting(count)
+                Text(items.count, format: .number).font(Typography.secondary).foregroundStyle(palette.ink3).counting(items.count)
             }
             .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-            .padding(.horizontal, Spacing.tight)
-            content()
+            .padding(.horizontal, Spacing.tight).padding(.bottom, Spacing.group)
+            ForEach(stride(from: 0, to: items.count, by: across).map { Line(part: title.key, start: $0) }, id: \.self) { line in
+                let end = min(line.start + across, items.count)
+                TileRow(items: Array(items[line.start..<end]), across: across) { tile($0).transition(.opacity) }
+                    .padding(.bottom, end == items.count ? Spacing.section : Spacing.part)
+            }
+        }
+    }
+
+    private func task(_ item: TaskBoard.Item) -> some View { BoardTaskCard(item: item, look: .tile(alone: false), opened: $opened) }
+
+    private func idea(_ tile: WallTile) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.glyph) {
+            if tile.card.isFolder { FolderTile(tile: tile) } else { IdeaTile(entry: tile.entry) }
+            if let project = workspace.catalog?.project(tile.card.projectID) { BoardProjectTag(project: project, marked: true) }
         }
     }
 
     private var wide: Bool { workspace.layout == .wide }
-    private var taskColumns: [GridItem] { wide ? [column(.adaptive(minimum: Self.tile))] : Array(repeating: column(.flexible()), count: typeSize.isAccessibilitySize ? 2 : 3) }
-    private func column(_ size: GridItem.Size) -> GridItem { GridItem(size, spacing: Spacing.item, alignment: .top) }
+    private func taskAcross(_ width: CGFloat) -> Int { wide ? Self.fitting(Self.tile, in: width) : typeSize.isAccessibilitySize ? 2 : 3 }
+    private func ideaAcross(_ width: CGFloat) -> Int { typeSize.isAccessibilitySize ? 1 : Self.fitting(wide ? IdeaGrid.wide : IdeaGrid.narrow, in: width) }
+    private static func fitting(_ least: CGFloat, in width: CGFloat) -> Int { max(1, Int((width + Spacing.item) / (least + Spacing.item))) }
 
     private static let tile: CGFloat = 172
 }

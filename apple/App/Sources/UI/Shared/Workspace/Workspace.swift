@@ -5,56 +5,6 @@ import SwiftUI
 
 @Observable
 final class Workspace {
-    struct Notice: Identifiable, Equatable {
-        let id = UUID()
-        let text: Dotted
-        var tone = Tone.done
-        var next: Next?
-        var sound: Sound?
-        /// 声与触感已经在别处给过了：状态的变化照轻重表给（`StateMark`）
-        var quiet = false
-        /// 他点了上面的钮，结果还没回来：提示在原处等着，结果接着写在它身上
-        var acted: ContinuousClock.Instant?
-
-        var isError: Bool { tone == .failure }
-        var takesHits: Bool { next != nil || isError }
-        var link: Route? { if case .go(let route) = next { route } else { nil } }
-        var alert: SessionAlert? { if case .session(let alert) = tone { alert } else { nil } }
-        var action: NoticeAction? { if case .act(let action) = next { action } else { nil } }
-
-        /// 一条提示至多一个去处：点整条过去，或者点行尾的钮做一件事。
-        enum Next: Equatable {
-            case go(Route)
-            case act(NoticeAction)
-
-            static func undo(_ what: LocalizedStringResource, _ run: @escaping Undo) -> Self {
-                .act(NoticeAction(title: String(localized: "撤销"), icon: .undo, undoes: String(localized: what)) { _ in try await run() })
-            }
-        }
-
-        /// 这一条说的是哪一类事，前面的图形与它的颜色都由此定；字一律是墨色。
-        enum Tone: Equatable {
-            case done
-            /// 只是告诉他一声，或东西收走了
-            case plain(Icon)
-            /// 等他处理
-            case needsYou(Icon)
-            case failure
-            case session(SessionAlert)
-            case pick
-        }
-    }
-
-    struct NoticeAction: Equatable {
-        let token = NSObject()
-        let title: String
-        /// 没有认得出的图形时钮上写字
-        var icon: Icon?
-        var undoes: String?
-        let run: @MainActor (Workspace) async throws -> Void
-        static func == (lhs: NoticeAction, rhs: NoticeAction) -> Bool { lhs.token === rhs.token }
-    }
-
     let services: AppServices
     var navigation: Navigation {
         didSet {
@@ -81,6 +31,7 @@ final class Workspace {
     var chatStep: ChatStepRequest?
     let cue: CueWatch
     let lineup = Lineup()
+    var parking: Parking?
     private(set) var catalog: ProjectCatalog?
     var isLibraryReady: Bool { catalog != nil }
     /// 预热开始了（`Prewarm` 置真，之后不回）：各容器把藏着的页挂上、读好，第一次打开不现建。

@@ -42,7 +42,7 @@ struct IdeaTile: View {
         .onHover { hovering = $0 }
         .presetHover($hovering)
         .animation(Motion.fade, value: hovering)
-        .contextMenu { CardActions(card: card, selectable: true) }
+        .contextMenu { CardActions(card: card, adding: .select) }
         .accessibilityElement(children: .combine)
     }
 

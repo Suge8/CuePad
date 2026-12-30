@@ -8,7 +8,7 @@ enum CueNowSamples {
     private static func ago(_ minutes: Double) -> Date { .now.addingTimeInterval(-minutes * 60) }
 
     private static func item(_ id: String, _ kind: CueNow.Item.Kind, _ name: String, _ minutes: Double, subagents: Int = 0) -> CueNow.Item {
-        CueNow.Item(id: id, kind: kind, name: name, since: ago(minutes), subagents: subagents)
+        CueNow.Item(id: kind.isWaiting ? CueNow.Item.id(waiting: UUID()) : id, kind: kind, name: name, since: ago(minutes), subagents: subagents)
     }
 
     private static let push = CueNow.Wait(

@@ -38,6 +38,7 @@ extension DebugScene {
         presetColumns(services.settings)
         await presetRail(workspace)
         if let prepare = entry?.prepare { await running("摆画面") { try await prepare(workspace, project) } }
+        await setAsideIfAsked(services.store)
         #if os(macOS)
         await seedCrowd(services)
         #endif

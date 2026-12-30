@@ -86,11 +86,6 @@ extension Workspace {
         }
     }
 
-    func showProgress(of project: UUID) {
-        projectScope = project
-        selectPane(.progress)
-    }
-
     func open(_ target: CueWakeHeader.Target) {
         switch target {
         case .session(let id, let sessionID): openSession(id, sessionID: sessionID)

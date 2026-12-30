@@ -14,14 +14,12 @@ from tempfile import TemporaryDirectory
 from ink.geometry import *
 from ink.mascot import mascot
 from ink.rounded import BUILDERS, draw
-from ink.state_geometry import swift_geometry
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "apple/App/Sources/Assets.xcassets/Symbols"
 NAMES_SWIFT = ROOT / "apple/App/Sources/UI/Debug/InkSymbols.swift"
 WIDGET_OUT = ROOT / "apple/App/Widget/Symbols.xcassets"
 ICON_MONO = ROOT / "apple/App/Sources/AppIcon.icon/Assets/cue-mono.svg"
-STATE_SWIFT = ROOT / "apple/App/Sources/UI/Shared/Theme/InkStateGeometry.swift"
 LANDING_MARK = ROOT / "landing/static/assets/mark.svg"
 ICON_GRID_PX = 36  # 剪影在 1024 画布上一格多少像素：全身约 810 × 780，四周留足图标蒙版的边
 STATE_SYMBOLS = (ROOT / "apple/App/AppGroup/StateSymbol.swift").read_text()  # 里面写到的符号，小组件也要一份
@@ -170,7 +168,7 @@ def symbol_names():
 
 def generate():
     """在触碰资源前完成全部几何、模板与跨语言输出；失败保留原来的整套文件。"""
-    return symbol_files() | silhouette_files() | {NAMES_SWIFT: symbol_names(), STATE_SWIFT: swift_geometry()}
+    return symbol_files() | silhouette_files() | {NAMES_SWIFT: symbol_names()}
 
 
 def write(files):
