@@ -139,11 +139,10 @@ extension UpgradePreparationTests {
         try await app.services.executor.start()
         try await eventually("收到拒绝，不等待升级") {
             guard let current = try await app.services.store.deliveryRequest(request.id) else { return false }
-            return [.known(.failed), .known(.confirming), .known(.unconfirmed)].contains(current.status)
+            return !current.isOpen
         }
-        if error == "bad_request" { clock.advance(.seconds(Speech.receiptLimit + 1)) }
         let result = try await app.services.store.outcome(of: request)
-        #expect(result.status == (error == "no_auth" ? .known(.failed) : .known(.unconfirmed)))
+        #expect(result.status == .known(.failed), "扩展回了拒绝，就是没交给 Pi")
         #expect(ext.messages.count == 1)
         app.bridge.update(ext.id) { $0.upgrading = false }
         #expect(try await app.services.store.deliveryRequests().filter { $0.mode == .known(.send) }.map(\.id) == [request.id])

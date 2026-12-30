@@ -228,7 +228,7 @@ import Testing
     let back = try #require(try await phone.store.deliveryRequest(request.id))
     let heard = try #require(try await phone.store.cueMessages().first { $0.id == message.id })
     #expect(Speech.trip(back, at: .always()) == .delivered)
-    #expect(Speech.trip(said: heard.createdAt, delivered: heard.deliveredAt, reachedServer: heard.reachedServer, host: "mac", at: .always()) == .delivered)
+    #expect(Speech.trip(delivered: heard.deliveredAt, reachedServer: heard.reachedServer, host: "mac", at: .always()) == .delivered)
     #expect(await phone.coordinator.status == .idle)
     await executor.stop()
   }

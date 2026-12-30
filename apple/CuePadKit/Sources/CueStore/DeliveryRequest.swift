@@ -191,6 +191,10 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
 
   public static var interruptedReason: ShownText { ShownText("Mac 上的 CuePad 在处理时退出，未确认是否送达，不会自动重发") }
 
+  public static let lostReason = ShownText("会话里没有这句，没有送到，可以重发")
+
+  public static let passedReason = ShownText("这句没有送到，后面说的已经送到了，可以重发")
+
   public static var unexplainedFailure: String { String(localized: "Mac 没有说明原因") }
 
   public var launch: LaunchRequest? { mode == .known(.start) ? LaunchRequest(stored: content) : nil }

@@ -10,9 +10,8 @@ nonisolated extension CueNow {
     /// rows：最多列几行。出这台机器的（岛、小组件）照 `itemLimit`
     init(_ digest: CueDigest, at moment: Speech.Moment, local: Local, rows: Int = itemLimit) {
         let presence = CuePresence.derive(digest, at: moment)
-        let unconfirmed = digest.lastYou.map {
-            Speech.trip(said: $0.said, delivered: $0.delivered, reachedServer: $0.reachedServer, host: digest.hostID, at: moment).unconfirmedReason != nil
-        } ?? false
+        // 他对 Cue 说的还没交到、那台又睡着或连不上：活动留着，等它回来
+        let held = digest.lastYou.map { $0.delivered == nil } == true && !presence.isSending
         var runtime = RuntimeTimeline(digest, at: moment)
         let items = Self.limited(Self.items(digest, waiting: runtime.waiting, works: runtime.items, at: moment.now), to: rows).enumerated().map { index, item in
             var item = item
@@ -27,7 +26,7 @@ nonisolated extension CueNow {
             tally: runtime.tally, advancing: runtime.advancing, subagents: runtime.subagents, items: items,
             first: runtime.first, at: moment.now,
             elsewhere: digest.enabled && local.here != nil && digest.hostID != local.here ? String(localized: "在「\(host)」上运行") : nil,
-            decay: runtime.decay(visible: items), unconfirmed: runtime.unconfirmed || presence.isUnconfirmed || unconfirmed || (!digest.hostOnline && digest.state?.state.isWorking == true), cueUntil: digest.hostUntil, agentCount: agentCount,
+            decay: runtime.decay(visible: items), unconfirmed: runtime.unconfirmed || presence.isUnconfirmed || held || (!digest.hostOnline && digest.state?.state.isWorking == true), cueUntil: digest.hostUntil, agentCount: agentCount,
             lingersUntil: finished.max().map { $0.addingTimeInterval(Self.doneWindow) })
     }
 

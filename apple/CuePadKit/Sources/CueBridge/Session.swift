@@ -42,6 +42,8 @@ public struct Session: Identifiable, Sendable, Equatable {
     public internal(set) var launchToken: String? = nil
     public internal(set) var subagents: [SubagentState] = []
     public var confirmsFromHistory: Bool { agent.confirmsFromHistory }
+    /// 同一个投送编号再交一次，它认得出、不会再开一轮
+    public internal(set) var takesAgain = false
     public internal(set) var model: ModelOption? = nil
     public internal(set) var thinking: Open<ThinkingLevel>? = nil
     public internal(set) var fast: Bool? = nil
@@ -279,6 +281,12 @@ extension BridgeError {
 extension BridgeError: ShownError {
     private static let failedPrefix = "failed: "
 
+    /// Agent 回的拒绝原因，去掉协议里的前缀
+    var plain: String {
+        guard case .rejected(let reason) = self else { return "\(self)" }
+        return reason.hasPrefix(Self.failedPrefix) ? String(reason.dropFirst(Self.failedPrefix.count)) : reason
+    }
+
     public var shown: String.LocalizationValue {
         switch self {
         case .insecureSocketDirectory(let path): "Agent 连接目录 \(path) 不安全：必须属于当前用户且权限为 0700"
@@ -295,7 +303,7 @@ extension BridgeError: ShownError {
         case .notSwitched(let reason): "更换模型设置失败，消息未发出：\(reason.embedded)"
         case .rejected(let reason):
             if let shown = RejectReason(rawValue: reason)?.shown { shown }
-            else if reason.hasPrefix(Self.failedPrefix) { ShownText.verbatim(String(reason.dropFirst(Self.failedPrefix.count))).value }
+            else if reason.hasPrefix(Self.failedPrefix) { ShownText.verbatim(plain).value }
             else { "Agent 没有接受：\(reason)" }
         }
     }

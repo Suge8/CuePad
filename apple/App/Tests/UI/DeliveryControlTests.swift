@@ -35,7 +35,6 @@ struct DeliveryControlTests {
             "UPDATE deliveryRequests SET status = '\(status)', handledBy = '\(host)', deadlineAt = createdAt - 1000 WHERE id = '\(request.id.uuidString.lowercased())'")
         let occupied = try #require(try await store.handoffRequests(for: [task.id])[task.id])
         #expect(occupied.map(\.id) == [request.id])
-        #expect(occupied.allSatisfy { !Speech.trip($0, at: .always()).inTransit })
         let args: [String: Any] = ["action": "start", "task": task.id.uuidString, "fresh": fresh]
         let result = try #require(await CueTools(store: store, wait: 0).call("task", args))
         #expect(result.isError)
