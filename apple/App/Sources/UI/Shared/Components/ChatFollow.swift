@@ -7,25 +7,22 @@ nonisolated struct ChatFollow: Equatable {
     private(set) var atNewest = true
     private(set) var nearOldest = false
     private(set) var prepending = false
-    /// 要回最新处、还没动身（`ChatScroll.slide`）：这时他还在原处，底下长出来的不跟
+    /// 要回最新处、还没动身（`ChatScroll.toNewest`）：这时他还在原处，底下长出来的不跟
     private(set) var toNewest: ToNewest?
     private(set) var jump: Jump?
     private(set) var seeking: Target?
     private(set) var arrival = Arrival.owed
     /// 看过去了的那条：不再从它的头一行停
     private var passed: UUID?
-    /// 在滚：手还在滚、按着半路停住的画面，或惯性没走完
-    var scrolling = false
+    /// 正停在它的头一行上、末尾还在下面的那条：他没动之前一直停在那里，上面的变了、底下又来了都不挪
+    private var stands: UUID?
     private var opened: Set<UUID> = []
-    private var withinSlack = true
     private var revealed = false
     private(set) var deferred = false
     private var unheld = false
     static let slack: CGFloat = 24
 
     var wantsEarlier: Bool { nearOldest && !prepending }
-
-    var away: Bool { !atNewest && !withinSlack }
 
     /// 没自己翻开：在最新处，或还在来时停的那一处
     var rests: Bool { opened.isEmpty && (atNewest || arrival != .steered) }
@@ -63,7 +60,8 @@ nonisolated struct ChatFollow: Equatable {
     enum Landing { case flash, step }
 
     struct ToNewest: Equatable {
-        enum Cause { case sent, asked, reopened }
+        /// `caught`：和 iCloud 对着时来的先没跟（`deferred`），对完了
+        enum Cause { case sent, asked, caught, reopened }
 
         let cause: Cause
         /// 从头看的那条不用再停：正停在它的头一行上，或他自己又说了一句
@@ -72,31 +70,31 @@ nonisolated struct ChatFollow: Equatable {
     }
 
     /// 跟着最新时从哪条看起
-    func start(_ start: UUID?) -> UUID? {
-        (atNewest || arrival == .owed) && start != passed && toNewest?.passes != true ? start : nil
+    func start(_ latest: UUID?) -> UUID? {
+        stands ?? ((atNewest || arrival == .owed) && latest != passed && toNewest?.passes != true ? latest : nil)
     }
 
     /// `start` 看过去了
     mutating func pass(_ start: UUID?) { passed = start }
 
-    mutating func land() { if arrival == .owed { arrival = .landed } }
+    /// `start`：停在它的头一行上，末尾还没露出来；停在末尾的没有
+    mutating func land(on start: UUID?) { if arrival == .owed { (arrival, stands) = (.landed, start) } }
 
     /// 他走开了：没翻开别处的，再来时重新停
-    mutating func leave() { if rests { arrival = .owed } }
+    mutating func leave() { if rests { (arrival, stands) = (.owed, nil) } }
 
-    /// `near`：在该停的那一处；`below`：那是从头看的那一条的头一行，末尾还没露出来
-    mutating func scrolled(atNewest near: Bool, below: Bool = false, nearOldest: Bool, byUser: Bool) {
+    /// `near`：在该停的那一处；`start`：那是它的头一行，末尾还没露出来
+    mutating func scrolled(atNewest near: Bool, on start: UUID? = nil, nearOldest: Bool, byUser: Bool) {
         self.nearOldest = nearOldest
-        withinSlack = near && !below
         if near, !flying, opened.isEmpty {
             settle()
-            guard below else { return }
+            guard let start else { return }
             atNewest = false
-            if arrival == .steered { arrival = .landed }
+            if arrival != .owed { (arrival, stands) = (.landed, start) }
         } else if byUser, toNewest == nil {
             atNewest = false
             revealed = false
-            arrival = .steered
+            (arrival, stands) = (.steered, nil)
         }
     }
 
@@ -110,41 +108,38 @@ nonisolated struct ChatFollow: Equatable {
             revealed = true
         }
         opened.insert(key)
+        (stands, toNewest) = (nil, nil)
     }
 
-    /// 他动手滚起来了：正要去哪都不去了。`start`：他从那条的头一行滚开了
-    mutating func steer(past start: UUID?) {
+    /// 他动手滚起来了：正要去哪都不去了。`start`：他从那条的头一行滚开了。`leaves`：已经不在最新处，或这一下一定离开（点状态栏回顶、翻页）；贴着最新刚搭上手的，滚远了才算
+    mutating func steer(past start: UUID?, leaves: Bool) {
         pass(start)
-        scrolling = true
         jump = nil
         toNewest = nil
         opened = []
-        arrival = .steered
-        guard !withinSlack else { return }
+        (arrival, stands) = (.steered, nil)
+        guard leaves else { return }
         atNewest = false
         revealed = false
     }
 
-    /// 停在最新处跟着走
-    var following: Bool { (atNewest || arrival == .owed) && !scrolling && toNewest == nil }
+    /// 停在该停的那一处，内容怎么变都由规则定
+    var following: Bool { (atNewest || stands != nil || arrival == .owed) && toNewest == nil }
 
-    func pinned(holding: Bool) -> Bool { following && (!holding || unheld) && !deferred }
+    /// 归最新处的规则管：底下没有攒着的
+    var pinned: Bool { following && (stands != nil || !deferred) }
 
-    mutating func deferGrowth(holding: Bool) -> Bool {
-        guard holding, !unheld else { return false }
-        deferred = true
-        return true
-    }
+    mutating func deferGrowth(holding: Bool) { if holding, !unheld, stands == nil { deferred = true } }
 
-    mutating func holdingChanged(_ holding: Bool, sliding: Bool) -> Bool {
+    /// 开始和 iCloud 对、对完了。攒着没跟的，对完一次过去；还没动身又对上了，并进下一次。他自己要去的（发出、点 ↓）照去
+    mutating func holdingChanged(_ holding: Bool) {
         unheld = false
-        if holding, sliding {
-            deferred = true
-            toNewest = nil
+        if holding, toNewest?.cause == .caught {
+            (deferred, toNewest) = (true, nil)
+        } else if !holding, deferred {
+            deferred = false
+            if following { toNewest = ToNewest(cause: .caught, passes: false) }
         }
-        guard !holding, deferred else { return false }
-        deferred = false
-        return true
     }
 
     mutating func reveal() {
@@ -190,24 +185,23 @@ nonisolated struct ChatFollow: Equatable {
 
     /// 去看一份作品的（从作品页点回来），页头留着：接着还要回去看下一份
     mutating func jump(to target: Target) {
-        atNewest = false
+        (atNewest, stands) = (false, nil)
         revealed = target.work != nil
         toNewest = nil
         jump = .flying(target)
     }
 
-    /// `near`：滚动区此刻离最新处够不够近，不按最后一次读数（`withinSlack`）——跳的那一帧里读数接连变好几次时系统会丢掉后面的，
+    /// `near`：滚动区此刻离最新处够不够近，不按最后一次读数——跳的那一帧里读数接连变好几次时系统会丢掉后面的，
     /// 按旧的认成"还贴着最新"，人停在上面却又跟着最新走。
     mutating func arrived(at target: Target, atNewest near: Bool) {
         guard jump == .flying(target) else { return }
-        withinSlack = near
         if near, opened.isEmpty { settle() } else { jump = .landed(target) }
     }
 
     var flying: Bool { if case .flying = jump { true } else { false } }
 
     private mutating func settle() {
-        atNewest = true
+        (atNewest, stands) = (true, nil)
         revealed = false
         jump = nil
     }

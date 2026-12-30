@@ -20,6 +20,8 @@ nonisolated final class ChatOffset: Sendable {
         var shift: CGFloat = 0
         /// 从头看的那一条的头一行在哪（`ChatFollow.start`）
         var start: CGFloat?
+        /// 没跟着最新，停在他翻到的地方
+        var keeping = false
         var wrap = Wrap()
         var height: CGFloat { (total - floating).rounded() }
         /// 末尾贴着底时露着的从哪起
@@ -38,8 +40,8 @@ nonisolated final class ChatOffset: Sendable {
 
         /// 跟过去之后离最新处够不够近，算贴着最新。只在这里判，只在最后取整一次
         var near: Bool { (newest - seen.minY - shift).rounded() <= ChatFollow.slack }
-        /// 越过了最新处，底下空着一截。两个数各自取整，差一点不算
-        var past: Bool { read - end > 1 }
+        /// 底下还有没露出来的
+        var away: Bool { below || !near }
     }
 
     /// 只在它变了时交给 `ChatScroll`，滚动时每帧不碰页面的状态；所以可见区自己的尺寸与位置（每帧都变）只记在 `Place`，不进这里。
@@ -47,21 +49,15 @@ nonisolated final class ChatOffset: Sendable {
     struct Reading: Equatable {
         var nearNewest: Bool
         var below: Bool
-        /// 可见区的边分几趟才定下来（刚打开时），系统按前一趟放的位置就越过了：越过不多仍算贴着，不单报的话没人知道
-        var past: Bool
         /// 真停在那里了：由它报这一趟停好了（`ChatScroll.land`），差得不多、`nearNewest` 一直没变的也报得到
         var placed: Bool
         var nearOldest: Bool
         var height: CGFloat
         var floating: CGFloat
         var anchor: ChatAnchor.Tracked
-        /// 可见区横着偏开了多少（对话只竖着滚，应当总是 0）
-        var sideways: CGFloat
     }
 
     private let place = Mutex(Place())
-    /// 带着动画变的那次，系统还在一帧帧挪
-    @MainActor var easing = false
     /// 不用 action 给的旧值：那是上一次求值，中间几次变化（打开时排开更早的一段）可能求了值却没调 action，拿它比内容变没变高会漏掉。
     @MainActor private var delivered: Place?
 
@@ -69,25 +65,35 @@ nonisolated final class ChatOffset: Sendable {
     /// 从头看的那一条刚出现，头一行却早已走过顶上：他看着它一路答出来的
     @MainActor var passes: Bool { now.start.map { now.seen.minY - $0 > 1 } == true && delivered.map { $0.start == nil } == true }
     func pass() { place.withLock { $0.start = nil } }
+    /// 不跟了
+    func keeps() { place.withLock { $0.keeping = true } }
 
-    var starts: Bool { now.start != nil }
+    /// 去最新处是去内容的哪：从头看的那一条的头一行，没有的到底（`.infinity`）。底在哪不报数：读数里的比滚动视图真用上的早一步，到时问它自己
+    var goal: CGFloat { now.start ?? .infinity }
+    /// 滚动视图自己变了要放回的那一处；没跟着最新的没有
+    var rest: CGFloat? { now.keeping ? nil : goal }
     var placed: Bool { now.placed }
+    var below: Bool { now.below }
     var read: CGFloat { now.read }
     var end: CGFloat { now.end }
     var newest: CGFloat { now.newest }
+    var bottom: CGFloat { now.bottom }
+    /// 滚动视图里的内容排完该有多高：不满一屏的排满一屏
+    var full: CGFloat { max(now.total, now.seen.height) }
     var near: Bool { now.near }
+    var away: Bool { now.away }
     var container: CGFloat { now.container }
 
     /// 露着 `seen` 这一片、内容高 `total`（其中浮着的那块占 `floating`），从 `start` 那一条看起：记下来，报出读数
     func reading(_ seen: CGRect, of total: CGFloat, floating: CGFloat, wrap: Wrap, anchor: ChatAnchor, keeping: Bool, start: UUID?) -> Reading {
         var now = Place(seen: seen, total: total, floating: floating, wrap: wrap)
-        now.start = start.flatMap(anchor.start)
+        (now.start, now.keeping) = (start.flatMap(anchor.start), keeping)
         let tracked = anchor.track(read: seen.minY, height: seen.height, bottom: now.bottom, newest: now.newest, keeping: keeping)
         now.shift = tracked.shift
         place.withLock { $0 = now }
         return Reading(
-            nearNewest: now.near, below: now.below, past: now.past, placed: now.placed, nearOldest: seen.minY + now.shift < seen.height, height: now.height, floating: floating,
-            anchor: tracked, sideways: seen.minX.rounded())
+            nearNewest: now.near, below: now.below, placed: now.placed, nearOldest: seen.minY + now.shift < seen.height, height: now.height, floating: floating,
+            anchor: tracked)
     }
 
     /// 此刻露着哪一片，与上一次交出去的。变了多少只拿这两份比，不看那次读数报的：一帧里连着交两次时，头一次的读数是旧的，这里与 `ChatAnchor.take` 已是最新的，

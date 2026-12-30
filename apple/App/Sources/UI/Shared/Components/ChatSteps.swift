@@ -19,10 +19,10 @@ struct ChatSteps<Key: Equatable>: View {
         return ids[...at].last(where: mine.contains)
     }
 
-    private var unseen: Bool { leftAt.map { $0 != followKey } ?? false }
+    private var unseen: Bool { follow.deferred || leftAt.map { $0 != followKey } ?? false }
 
     var body: some View {
-        let previous = previous, away = follow.away, down = away || below != nil
+        let previous = previous, away = reading.away, down = away || below != nil
         ZStack {
             if previous != nil || down {
                 VStack(spacing: 0) {
@@ -43,7 +43,7 @@ struct ChatSteps<Key: Equatable>: View {
         switch step {
         case .previous: if let previous { follow.seek(previous, landing: .step) }
         // 刚点了 ↑、还没动身就改主意的也算
-        case .latest: if follow.away || follow.flying { follow.jumpToNewest() } else { below?() }
+        case .latest: if reading.away || follow.flying { follow.jumpToNewest() } else { below?() }
         }
     }
 
@@ -124,10 +124,12 @@ private struct KeyedStep: ViewModifier {
     }
 }
 
-/// 滚动区写、只有 `ChatSteps` 读：对话不跟着重算。
+/// 画面此刻真停在哪。滚动区写、只有 `ChatSteps` 读：对话不跟着重算。
 @Observable final class ChatReading {
     /// 在可见区上沿以上起头的最后一条
     var above: UUID?
+    /// 离开最新处了，底下还有没露出来的
+    var away = false
 }
 
 nonisolated enum ChatPlace: Hashable {
