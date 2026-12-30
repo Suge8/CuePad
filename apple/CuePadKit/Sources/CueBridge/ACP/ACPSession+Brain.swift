@@ -72,7 +72,8 @@ extension ACPSession: HostedSession {
 
     func stop() -> @concurrent @Sendable () async -> Void {
         let process = connection?.process
-        return { await process?.stop() }
+        guard let brain else { return { await process?.stop() } }
+        return brain.closing(process)
     }
 }
 
