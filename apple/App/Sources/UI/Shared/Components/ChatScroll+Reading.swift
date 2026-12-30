@@ -8,6 +8,7 @@ extension ChatScroll {
 
     /// 内容变了，排版已经定下来、这一帧还没画出去：画面停在哪，怎么从此刻看到的地方过去。
     func take(_ reading: ChatOffset.Reading) {
+        defer { lift.tells() }
         if follow.wrappedValue.arrival != .owed, offset.passes {
             follow.wrappedValue.pass(start)
             offset.pass()

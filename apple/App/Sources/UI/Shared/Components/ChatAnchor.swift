@@ -21,6 +21,8 @@ nonisolated final class ChatAnchor: Sendable {
         var shift: CGFloat = 0
         var layout = 0
         var onScreen: Set<UUID> = []
+        /// 只为它变了时也报一次读数，箭头好再认一遍（`ContentLift.tells`）：离屏的空白换成真的，总高没变，滚动视图那边一点动静没有
+        var above: UUID?
     }
 
     private struct Mark {
@@ -262,7 +264,8 @@ nonisolated final class ChatAnchor: Sendable {
             Self.mark(&state)
             // 不到一点的是平台对齐到像素差的
             let top = state.top, shift = keeping ? (top - read).rounded(.toNearestOrEven) : 0
-            return Tracked(shift: shift, layout: shift == 0 ? 0 : state.layout, onScreen: Self.onScreen(top, height, state))
+            return Tracked(
+                shift: shift, layout: shift == 0 ? 0 : state.layout, onScreen: Self.onScreen(top, height, state), above: Self.begun(above: top - begins, in: state))
         }
     }
 

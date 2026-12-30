@@ -160,9 +160,9 @@ import SwiftUI
     /// 滚到了哪，拉过了头的只算到头：不满一屏的往下拉不算滚开
     private func reached(_ shown: CGRect) -> CGFloat { bounded(shown.minY + top) }
 
-    /// 箭头照滚动视图此刻真停在哪显示：放好、他滚过、内容变高变矮，都在这里认一次。不看他要去哪，还没动身的不算到了；
-    /// 也不等读数：系统一帧里第三次起的不送，正好是最后那次的话，到了底 ↓ 还一直留着。
-    private func tells() {
+    /// 箭头照滚动视图此刻真停在哪显示：放好、他滚过、内容变高变矮、重新排过，都在这里认一次。不看他要去哪，还没动身的不算到了；
+    /// 也不只靠读数：系统一帧里第三次起的不送，正好是最后那次的话，到了底 ↓ 还一直留着。
+    func tells() {
         guard let shown else { return }
         let away = bounded(.infinity) - reached(shown) > ChatFollow.slack, above = anchor.above(inside(shown.minY))
         if reading.away != away { reading.away = away }
