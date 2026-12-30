@@ -1368,6 +1368,34 @@
       },
       "shouldTranslate" : false
     },
+    "%lld 个任务" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld task"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tasks"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个任务"
+          }
+        }
+      }
+    },
     "%lld 个任务未完成" : {
       "localizations" : {
         "en" : {
@@ -6031,29 +6059,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In two weeks"
+            "value" : "Done in two weeks"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "两周做完"
-          }
-        }
-      }
-    },
-    "两周做完 %lld 件" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld done in two weeks"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "两周做完 %lld 件"
           }
         }
       }
@@ -6594,22 +6606,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "以后推代码前先问我"
-          }
-        }
-      }
-    },
-    "件" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "done"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "件"
           }
         }
       }
@@ -21449,6 +21445,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "消息送达未确认"
+          }
+        }
+      }
+    },
+    "消耗" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "消耗"
+          }
+        }
+      }
+    },
+    "消耗 %@ token" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tokens used"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "消耗 %@ token"
           }
         }
       }
