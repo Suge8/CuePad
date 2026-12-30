@@ -140,8 +140,8 @@ private struct ConfigRow: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let row = arrange(in: bounds.width, subviews)
-        let frames = frames(row, in: bounds.width, subviews)
+        let row = arrange(in: proposal.width, subviews)
+        let frames = frames(row, in: proposal.width, subviews)
         for index in subviews.indices {
             let frame = frames[index]
             subviews[index].place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.midY), anchor: .leading,

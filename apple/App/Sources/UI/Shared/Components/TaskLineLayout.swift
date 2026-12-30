@@ -61,7 +61,7 @@ struct TaskLineLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard !subviews.isEmpty else { return }
-        let plan = plan(bounds.width, subviews)
+        let plan = plan(proposal.width, subviews)
         subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY + plan.tops[0]), proposal: plan.title)
         var x = trailing ? bounds.maxX - plan.side : bounds.minX + plan.titleWidth
         for (index, note) in subviews.dropFirst().enumerated() {
@@ -77,7 +77,7 @@ struct TaskLineLayout: Layout {
 
     func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGFloat? {
         guard guide == .firstTextBaseline, !subviews.isEmpty else { return nil }
-        let plan = plan(bounds.width, subviews)
+        let plan = plan(proposal.width, subviews)
         return bounds.minY + plan.tops[0] + subviews[0].dimensions(in: plan.title)[.firstTextBaseline]
     }
 }

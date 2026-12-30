@@ -49,19 +49,20 @@ private struct InlineFlow: Layout {
     struct Placement { let point: CGPoint; let size: CGSize }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let positions = arrange(width: proposal.width ?? .infinity, subviews: subviews)
+        let positions = arrange(proposal, subviews)
         return CGSize(width: positions.map { $0.point.x + $0.size.width }.max() ?? 0,
                       height: positions.map { $0.point.y + $0.size.height }.max() ?? 0)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for (view, placement) in zip(subviews, arrange(width: bounds.width, subviews: subviews)) {
+        for (view, placement) in zip(subviews, arrange(proposal, subviews)) {
             view.place(at: CGPoint(x: bounds.minX + placement.point.x, y: bounds.minY + placement.point.y),
                        proposal: ProposedViewSize(placement.size))
         }
     }
 
-    private func arrange(width: CGFloat, subviews: Subviews) -> [Placement] {
+    private func arrange(_ proposal: ProposedViewSize, _ subviews: Subviews) -> [Placement] {
+        let width = proposal.width ?? .infinity
         var result: [Placement] = []
         var x: CGFloat = 0, y: CGFloat = 0, height: CGFloat = 0, baseline: CGFloat = 0
         var start = 0

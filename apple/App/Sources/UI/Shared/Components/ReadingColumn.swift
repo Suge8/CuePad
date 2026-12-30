@@ -33,7 +33,7 @@ struct BubbleWidth: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Measured) {
         guard let child = subviews.first else { return }
-        let size = self.child(subviews, width: bounds.width, cache: &cache)
+        let size = self.child(subviews, width: proposal.width, cache: &cache)
         if edge == .trailing {
             child.place(at: CGPoint(x: bounds.maxX, y: bounds.minY), anchor: .topTrailing, proposal: ProposedViewSize(size))
         } else {

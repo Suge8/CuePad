@@ -27,16 +27,16 @@ struct ProjectColumns: Layout {
     private static let gutter: CGFloat = 40
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? Self.sideBySide
-        let frames = frames(subviews, width: width)
-        return CGSize(width: width, height: frames.map(\.maxY).max() ?? 0)
+        CGSize(width: width(proposal), height: frames(subviews, width: width(proposal)).map(\.maxY).max() ?? 0)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for (subview, frame) in zip(subviews, frames(subviews, width: bounds.width)) {
+        for (subview, frame) in zip(subviews, frames(subviews, width: width(proposal))) {
             subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(width: frame.width, height: nil))
         }
     }
+
+    private func width(_ proposal: ProposedViewSize) -> CGFloat { proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? Self.sideBySide }
 
     private func frames(_ subviews: Subviews, width: CGFloat) -> [CGRect] {
         if subviews.count == 2, side ?? (width >= Self.sideBySide) {
