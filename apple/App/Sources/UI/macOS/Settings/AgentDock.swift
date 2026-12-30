@@ -208,8 +208,9 @@ private struct NameBox: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let width = width(proposal, subviews)
         for subview in subviews {
-            subview.place(at: CGPoint(x: bounds.midX, y: bounds.minY), anchor: .top, proposal: ProposedViewSize(width: bounds.width, height: nil))
+            subview.place(at: CGPoint(x: bounds.midX, y: bounds.minY), anchor: .top, proposal: ProposedViewSize(width: width, height: nil))
         }
     }
 }
@@ -246,6 +247,10 @@ private struct DiscRow: Layout {
         }
     }
 
+    private func width(_ proposal: ProposedViewSize, _ subviews: Subviews) -> CGFloat {
+        proposal.width ?? subviews.map { $0.sizeThatFits(.unspecified).width }.reduce(0, +) + gap * CGFloat(max(subviews.count - 1, 0))
+    }
+
     private func layout(_ width: CGFloat, _ subviews: Subviews) -> (grid: Grid, heights: [CGFloat]) {
         let grid = grid(width, subviews.map { $0.sizeThatFits(ProposedViewSize(width: 0, height: nil)).width })
         let heights = stride(from: 0, to: subviews.count, by: grid.columns).map { start in
@@ -257,13 +262,12 @@ private struct DiscRow: Layout {
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? subviews.map { $0.sizeThatFits(.unspecified).width }.reduce(0, +) + gap * CGFloat(max(subviews.count - 1, 0))
-        let heights = layout(width, subviews).heights
+        let width = width(proposal, subviews), heights = layout(width, subviews).heights
         return CGSize(width: width, height: heights.reduce(0, +) + lineSpacing * CGFloat(max(heights.count - 1, 0)))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let (grid, heights) = layout(bounds.width, subviews)
+        let (grid, heights) = layout(width(proposal, subviews), subviews)
         var y = bounds.minY
         for (row, height) in heights.enumerated() {
             for column in 0..<grid.columns {

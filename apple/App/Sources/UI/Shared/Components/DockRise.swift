@@ -114,7 +114,7 @@ private struct HeightLayout: Layout {
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(whole(bounds.width, subviews[1])))
+        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(whole(proposal.width, subviews[1])))
         subviews[1].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }

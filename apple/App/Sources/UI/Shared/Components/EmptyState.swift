@@ -132,13 +132,13 @@ private struct PhraseLines: View {
         func makeCache(subviews: Subviews) -> Cache { Cache() }
 
         func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
-            let rows = rows(width: proposal.width ?? .infinity, subviews, cache: &cache)
+            let rows = rows(proposal, subviews, cache: &cache)
             return CGSize(width: rows.map(\.width).max() ?? 0, height: height(rows))
         }
 
         func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
             var y = bounds.minY
-            for row in rows(width: bounds.width, subviews, cache: &cache) {
+            for row in rows(proposal, subviews, cache: &cache) {
                 var x = bounds.midX - row.width / 2
                 for (index, size) in row.items {
                     subviews[index].place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
@@ -154,7 +154,8 @@ private struct PhraseLines: View {
             var height: CGFloat = 0
         }
 
-        private func rows(width: CGFloat, _ subviews: Subviews, cache: inout Cache) -> [Row] {
+        private func rows(_ proposal: ProposedViewSize, _ subviews: Subviews, cache: inout Cache) -> [Row] {
+            let width = proposal.width ?? .infinity
             if cache.width != width {
                 cache.rows = rows(width: width, subviews)
                 cache.width = width

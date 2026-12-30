@@ -6,14 +6,16 @@ import SwiftUI
 struct CappedWidth: Layout {
     let cap: CGFloat
 
+    private func offer(_ proposal: ProposedViewSize, _ child: LayoutSubview) -> ProposedViewSize {
+        ProposedViewSize(width: min(child.sizeThatFits(.unspecified).width, proposal.width ?? .infinity, cap), height: nil)
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard let child = subviews.first else { return .zero }
-        let width = min(child.sizeThatFits(.unspecified).width, proposal.width ?? .infinity, cap)
-        return child.sizeThatFits(ProposedViewSize(width: width, height: nil))
+        subviews.first.map { $0.sizeThatFits(offer(proposal, $0)) } ?? .zero
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
+        for child in subviews { child.place(at: bounds.origin, proposal: offer(proposal, child)) }
     }
 }
 
@@ -22,13 +24,15 @@ struct CappedWidth: Layout {
 struct FlooredWidth: Layout {
     private static let floor: CGFloat = 80
 
+    private func offer(_ proposal: ProposedViewSize, _ child: LayoutSubview) -> ProposedViewSize {
+        ProposedViewSize(width: min(child.sizeThatFits(.unspecified).width, max(Self.floor, proposal.width ?? .infinity)), height: nil)
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard let child = subviews.first else { return .zero }
-        let width = min(child.sizeThatFits(.unspecified).width, max(Self.floor, proposal.width ?? .infinity))
-        return child.sizeThatFits(ProposedViewSize(width: width, height: nil))
+        subviews.first.map { $0.sizeThatFits(offer(proposal, $0)) } ?? .zero
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: nil))
+        for child in subviews { child.place(at: bounds.origin, proposal: offer(proposal, child)) }
     }
 }

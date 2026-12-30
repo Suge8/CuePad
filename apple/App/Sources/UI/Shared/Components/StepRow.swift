@@ -282,7 +282,7 @@ private struct Capped: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard let pin else { return subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(bounds.size)) }
-        let full = subviews[0].sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
-        subviews[0].place(at: CGPoint(x: bounds.minX, y: pin == .top ? bounds.minY : bounds.maxY - full.height), proposal: ProposedViewSize(width: bounds.width, height: full.height))
+        let full = subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: pin == .top ? bounds.minY : bounds.maxY - full.height), proposal: ProposedViewSize(width: proposal.width, height: full.height))
     }
 }

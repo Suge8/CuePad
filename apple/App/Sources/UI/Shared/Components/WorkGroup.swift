@@ -155,17 +155,16 @@ struct WorkRows: Layout {
         row.map { $0.view.sizeThatFits(ProposedViewSize(width: $0.width, height: nil)).height }.max() ?? 0
     }
 
-    /// 给多宽就报多宽：报排出来的宽，摆的时候照那个（取整过，窄一点）再分一次行，可能多分一行，画到下面的字上。
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = rows(proposal, subviews), given = proposal.width.flatMap { $0.isFinite ? $0 : nil }
+        let rows = rows(proposal, subviews)
         return CGSize(
-            width: given ?? rows.map { $0.reduce(-Self.gap) { $0 + $1.width + Self.gap } }.max() ?? 0,
+            width: rows.map { $0.reduce(-Self.gap) { $0 + $1.width + Self.gap } }.max() ?? 0,
             height: rows.reduce(-Self.gap) { $0 + height($1) + Self.gap })
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var y = bounds.minY
-        for row in rows(ProposedViewSize(width: bounds.width, height: nil), subviews) {
+        for row in rows(proposal, subviews) {
             var x = bounds.minX
             for (view, width) in row {
                 view.place(at: CGPoint(x: x, y: y), anchor: .topLeading, proposal: ProposedViewSize(width: width, height: nil))

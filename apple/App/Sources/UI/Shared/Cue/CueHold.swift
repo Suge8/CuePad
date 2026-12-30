@@ -101,10 +101,10 @@ private struct CueOnCard: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions() }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let card = subviews[0].sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height
+        let card = subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width, height: nil)).height
         let free = bounds.height - card - lift, fits = min(Self.widest, free / Self.tall(1)), side = fits < Self.least ? 0 : fits
         let spare = max(0, free - Self.tall(side)), top = bounds.maxY - min(max(spare * Self.share, min(spare, Self.steps)), Self.most) - card
-        subviews[0].place(at: CGPoint(x: bounds.minX, y: top), proposal: ProposedViewSize(width: bounds.width, height: card))
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: top), proposal: ProposedViewSize(width: proposal.width, height: card))
         subviews[1].place(at: CGPoint(x: bounds.midX, y: top + side * (1 - Self.ground - Self.soles)), anchor: .bottom, proposal: ProposedViewSize(width: side, height: side))
     }
 }
