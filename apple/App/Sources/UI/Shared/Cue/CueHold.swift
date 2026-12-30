@@ -34,8 +34,8 @@ struct CueHold: View {
                             .transition(.asymmetric(insertion: .opacity.animation(Motion.fade.delay(0.25)), removal: .opacity))
                     } else {
                         VStack(spacing: 0) {
-                            let log = ground == .page ? [] : log(in: space - Self.lift - most - CueDeck.edge - Spacing.section - CueOnCard.tall(CueSky.side))
-                            if !log.isEmpty { CueNoteLog(rounds: log, settled: false).padding(.horizontal, Spacing.panel).padding(.top, Spacing.group) }
+                            let log = ground == .page ? nil : log(in: space - Self.lift - most - CueDeck.edge - Spacing.section - CueOnCard.tall(CueSky.side))
+                            if let log { CueNoteLog(notes: log, settled: false).padding(.horizontal, Spacing.panel).padding(.top, Spacing.group) }
                             if let off = board.unreachable(at: services.speech) {
                                 OnSky { palette in DottedLines(off, alignment: .center).font(Typography.secondary).foregroundStyle(palette.ink) }
                                     .padding(.horizontal, Spacing.panel).padding(.top, Self.lift).transition(.opacity)
@@ -66,11 +66,13 @@ struct CueHold: View {
         }
     }
 
-    /// 最近那一段动静的末几条：放得下几条写几条，只剩一条的地方不写。
-    private func log(in free: CGFloat) -> [CueNoteRound] {
-        let room = min(Self.lines, Int(free / Rail.row))
-        guard room > 1, case .notes(let rounds)? = thread.rows.last(where: { if case .notes = $0 { true } else { false } }) else { return [] }
-        return rounds.suffix(room)
+    /// 最近那一段动静的末几件，等他的那几件底下举着、不写：放得下几件写几件，只剩一件的地方不写。
+    private func log(in free: CGFloat) -> CueNotes? {
+        let room = min(Self.lines, Int(free / CueMatterRow.height))
+        guard room > 1, case .notes(let notes)? = thread.rows.last(where: { if case .notes = $0 { true } else { false } }) else { return nil }
+        let waiting = workspace.lineup.board.waiting(notes.matters)
+        let shown = Set(notes.matters.map(\.id).filter { !waiting.contains($0) }.suffix(room))
+        return notes.only { shown.contains($0.id) }
     }
 
     private static let lines = 5

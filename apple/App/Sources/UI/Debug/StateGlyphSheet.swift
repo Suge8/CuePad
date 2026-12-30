@@ -8,15 +8,6 @@ struct StateGlyphSheet: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 4) {
-                section("Cue 页经过（平时 / 还没处理）")
-                ForEach(CueChange.Kind.allCases, id: \.self) { kind in
-                    row(Self.change(kind)) {
-                        Image(kind.icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(palette.ink3)
-                        if kind != .settled, kind != .done {
-                            Image(kind.icon).font(.system(size: 13, weight: .semibold)).foregroundStyle(kind.openTint(palette))
-                        }
-                    }
-                }
                 section("Cue 自己（64 / 48 / 32 / 16）")
                 ForEach(CueBeat.allCases, id: \.self) { beat in
                     row(Self.beat(beat), height: 70) {
@@ -44,19 +35,6 @@ struct StateGlyphSheet: View {
             HStack(spacing: 12, content: marks)
         }
         .frame(minHeight: height)
-    }
-
-    private static func change(_ kind: CueChange.Kind) -> String {
-        switch kind {
-        case .settled: "停下了"
-        case .waitingForUser: "等你"
-        case .failed: "出错"
-        case .undelivered: "没送到"
-        case .done: "做完"
-        case .stalled: "子代理卡住了"
-        case .asked: "问 Cue"
-        case .told: "告诉 Cue"
-        }
     }
 
     private static func beat(_ beat: CueBeat) -> String {

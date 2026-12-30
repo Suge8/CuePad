@@ -86,7 +86,7 @@ extension Workspace {
         }
     }
 
-    func open(_ target: CueWakeHeader.Target) {
+    func open(_ target: CueTarget) {
         switch target {
         case .session(let id, let sessionID): openSession(id, sessionID: sessionID)
         case .task(let id): enter(task: id)

@@ -173,10 +173,12 @@ extension ChatMessage {
       public var record: UUID? = nil
       /// 一步用了多久（秒），并成一行的几次加在一起；还没有结果的没有
       public var took: TimeInterval? = nil
+      /// Cue 对这一处动手时写给他看的一句：这件事到了哪（`CueNotes`）
+      public var note: String? = nil
 
       public init(
         kind: Kind, target: String, failed: Bool = false, added: Int? = nil, removed: Int? = nil, task: UUID? = nil, name: String? = nil,
-        session: UUID? = nil, memory: UUID? = nil, images: [String]? = nil
+        session: UUID? = nil, memory: UUID? = nil, images: [String]? = nil, note: String? = nil
       ) {
         self.kind = kind
         self.target = target
@@ -188,6 +190,7 @@ extension ChatMessage {
         self.session = session
         self.memory = memory
         self.images = images
+        self.note = note
       }
 
       /// 还在等结果的一步从什么时候开始跑
@@ -261,7 +264,7 @@ extension ChatMessage {
     public mutating func record(_ item: Item) {
       guard item.kind != .said else { return items.append(item) }
       steps += 1
-      if item.kind.acts || item.images != nil || items.reversed().prefix(while: { $0.kind != .said }).count < Self.itemLimit { items.append(item) }
+      if item.kind.acts || item.note != nil || item.images != nil || items.reversed().prefix(while: { $0.kind != .said }).count < Self.itemLimit { items.append(item) }
     }
 
     public var lastSaid: Item? { items.last { $0.kind == .said } }

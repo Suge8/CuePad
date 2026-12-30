@@ -67,9 +67,9 @@ struct CueTrace: View {
 extension CueActivity.Touch {
     var icon: Icon { memory == nil ? CueTrace.icon(kind) : .memory }
 
-    nonisolated var target: CueWakeHeader.Target? {
+    nonisolated var target: CueTarget? {
         if let session { return .session(session, sessionID: nil) }
-        return memory.map(CueWakeHeader.Target.memory) ?? task.map(CueWakeHeader.Target.task)
+        return memory.map(CueTarget.memory) ?? task.map(CueTarget.task)
     }
 }
 

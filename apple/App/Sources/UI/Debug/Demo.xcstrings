@@ -321,6 +321,22 @@
         }
       }
     },
+    "5 人以上乱序复现了，在改排序" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproduced with 5+ people, fixing the order"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "5 人以上乱序复现了，在改排序"
+          }
+        }
+      }
+    },
     "6 人 · 按首次加入时间排" : {
       "localizations" : {
         "en" : {
@@ -871,6 +887,22 @@
         }
       }
     },
+    "三件都开工了，有进展写在下面。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All three are underway. Progress shows up below."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三件都开工了，有进展写在下面。"
+          }
+        }
+      }
+    },
     "三处登录已换好，还有一条测试没过" : {
       "localizations" : {
         "en" : {
@@ -995,6 +1027,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "两处要改：\n\n1. 队列按首次加入时间排序，重连不再插到最前。\n2. 登录回调换成统一网关，超时后重试一次。\n\n改完再跑一遍 `scheduler` 的测试。"
+          }
+        }
+      }
+    },
+    "两种写法都行，要挑一种" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Both wordings work, pick one"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "两种写法都行，要挑一种"
           }
         }
       }
@@ -1655,6 +1703,22 @@
         }
       }
     },
+    "停手多久算一次拖拽？" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How long a pause ends a drag?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停手多久算一次拖拽？"
+          }
+        }
+      }
+    },
     "先出一张方案稿，首屏三档并排：" : {
       "localizations" : {
         "en" : {
@@ -2263,6 +2327,22 @@
         }
       }
     },
+    "又卡在同一处，得换个读法" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stuck at the same spot, needs another way to read it"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "又卡在同一处，得换个读法"
+          }
+        }
+      }
+    },
     "发版 1.5" : {
       "localizations" : {
         "en" : {
@@ -2631,6 +2711,22 @@
         }
       }
     },
+    "回声那件今晚能好。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The echo fix will be ready tonight."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回声那件今晚能好。"
+          }
+        }
+      }
+    },
     "回复要短，先说结论" : {
       "localizations" : {
         "en" : {
@@ -2915,6 +3011,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "多 Agent 调度本月可上线"
+          }
+        }
+      }
+    },
+    "多人同时说话有回声" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Echo when several people talk"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多人同时说话有回声"
           }
         }
       }
@@ -3555,6 +3667,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "对「登录回调超时」说：先复现回调等 token 刷新时一直挂着"
+          }
+        }
+      }
+    },
+    "导入到一半报错，要不要重来" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import failed halfway, start over?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入到一半报错，要不要重来"
           }
         }
       }
@@ -4295,6 +4423,22 @@
         }
       }
     },
+    "房间链接过期后给提示" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notice for expired room links"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "房间链接过期后给提示"
+          }
+        }
+      }
+    },
     "手机上" : {
       "localizations" : {
         "en" : {
@@ -4371,6 +4515,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "找一手资料调查问题"
+          }
+        }
+      }
+    },
+    "找到了：麦克风开了两路" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Found it: the mic was opened twice"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找到了：麦克风开了两路"
           }
         }
       }
@@ -5015,6 +5175,22 @@
         }
       }
     },
+    "排序改好了，在补重连用例" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Order fixed, adding reconnect tests"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "排序改好了，在补重连用例"
+          }
+        }
+      }
+    },
     "排序改完后把 scheduler 的测试全跑一遍，结果贴给我" : {
       "localizations" : {
         "en" : {
@@ -5203,6 +5379,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "提交信息用中文，一个提交只做一件事"
+          }
+        }
+      }
+    },
+    "提示做好了，在补英文" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notice is done, adding English"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提示做好了，在补英文"
           }
         }
       }
@@ -5523,6 +5715,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "改成按首次加入时间排序"
+          }
+        }
+      }
+    },
+    "改成按首次加入时间排序，在跑测试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now sorted by first join, tests running"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改成按首次加入时间排序，在跑测试"
           }
         }
       }
@@ -6259,6 +6467,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "浅色"
+          }
+        }
+      }
+    },
+    "浅色截图换好了，深色照哪张拍" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Light shot is done, which one to follow for dark?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "浅色截图换好了，深色照哪张拍"
           }
         }
       }
@@ -7559,6 +7783,38 @@
         }
       }
     },
+    "能合并了，停手多久算一次" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ready to merge, how long a pause counts?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "能合并了，停手多久算一次"
+          }
+        }
+      }
+    },
+    "能推了，要不要部署到正式环境" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ready to push, deploy to production?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "能推了，要不要部署到正式环境"
+          }
+        }
+      }
+    },
     "节点吸附到网格" : {
       "localizations" : {
         "en" : {
@@ -8739,6 +8995,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "连服务器执行命令、传文件"
+          }
+        }
+      }
+    },
+    "连着拖拽只撤销一次" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One undo for a run of drags"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连着拖拽只撤销一次"
           }
         }
       }
