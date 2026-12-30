@@ -2,21 +2,25 @@ import CueStore
 import Foundation
 
 /// 最近两周每天做完几件、用掉多少 token（`TaskBoard.doneDays`），早的在前，最后一天是今天。
-nonisolated struct DoneDays: Equatable, Sendable {
+nonisolated struct DoneDays: Equatable, Sendable, Identifiable {
     struct Day: Equatable, Sendable {
         let date: Date
         let count: Int
         let tokens: Int
 
         /// 与“3 件”并排写的：“13 亿 token”
-        var spent: String {
-            let short = tokens.formatted(.number.notation(.compactName).precision(.significantDigits(1...3)))
-            let unit = short.firstIndex { !$0.isASCII } ?? short.endIndex
-            return String(localized: "\(unit == short.endIndex ? short : "\(short[..<unit].trimmingCharacters(in: .whitespaces)) \(short[unit...])") token")
-        }
+        var spent: String { String(localized: "\(DoneDays.short(tokens)) token") }
+    }
+
+    /// “13 亿”、“1.3B”
+    static func short(_ tokens: Int) -> String {
+        let short = tokens.formatted(.number.notation(.compactName).precision(.significantDigits(1...3)))
+        guard let unit = short.firstIndex(where: { !$0.isASCII }) else { return short }
+        return "\(short[..<unit].trimmingCharacters(in: .whitespaces)) \(short[unit...])"
     }
 
     let days: [Day]
+    var id: Date? { days.last?.date }
 
     static let span = 14
 
@@ -48,4 +52,7 @@ extension TaskBoard {
         let counts = finished.values.reduce(into: [Date: Int]()) { $0.merge($1, uniquingKeysWith: +) }
         return DoneDays(days: (0..<DoneDays.span).reversed().compactMap { Calendar.current.date(byAdding: .day, value: -$0, to: today) }.map { .init(date: $0, count: counts[$0] ?? 0, tokens: tokens[TokenDay($0)] ?? 0) })
     }
+
+    /// 能分享的那两周：一件都没做完时没有
+    var sharedDays: DoneDays? { doneDays.days.contains { $0.count > 0 } ? doneDays : nil }
 }

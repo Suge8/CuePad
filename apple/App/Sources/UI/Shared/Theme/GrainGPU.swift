@@ -36,6 +36,8 @@ import SwiftUI
         /// 从左到右：在哪、多高（点）
         let crest: [SIMD2<Float>]
         let ramp: [SIMD4<Float>]
+        /// 画成几重山：最后一重的山脊是数，前两重矮下来
+        var ridged = false
     }
 
     private struct HillsUniforms {
@@ -56,6 +58,7 @@ import SwiftUI
     @ObservationIgnored private lazy var library = Task { [device] in try! await device.makeLibrary(source: Self.shader, options: nil) }
     @ObservationIgnored private lazy var icon = Task { [device] in try! await device.makeComputePipelineState(function: library.value.makeFunction(name: "mark")!) }
     @ObservationIgnored private lazy var hills = Task { [device] in try! await device.makeComputePipelineState(function: library.value.makeFunction(name: "hills")!) }
+    @ObservationIgnored private lazy var ridges = Task { [device] in try! await device.makeComputePipelineState(function: library.value.makeFunction(name: "ridges")!) }
     /// 浪的那一条，编好之前是 nil（`warm`）
     private(set) var wave: MTLComputePipelineState?
 
@@ -84,7 +87,7 @@ import SwiftUI
     }
 
     func render(_ job: Hills) async throws -> CGImage {
-        let pipeline = await hills.value
+        let pipeline = await (job.ridged ? ridges : hills).value
         let sheet = device.makeBuffer(length: job.width * job.height * 4, options: .storageModeShared)!
         var uniforms = HillsUniforms(width: UInt32(job.width), height: UInt32(job.height), count: UInt32(job.crest.count), grain: job.grain, deep: job.deep)
         try await queue.compute(pipeline, width: job.width, height: job.height) { encoder in
@@ -247,6 +250,33 @@ kernel void hills(constant Hills &t [[buffer(0)]], device uchar4 *out [[buffer(1
     if ((high < 1.2 && front < 0.0) || cover < hash(cell + 5.3) * 0.98 + 0.02) { out[index] = uchar4(0); return; }
     float tone = (front > 0.0 ? 0.55 + min(1.0, front / t.deep) * 2.4 : 0.35) + speck(cell) * 0.55;
     out[index] = uchar4(round(float4(shade(ramp, clamp(tone, 0.0, 2.9999)), 1.0) * 255.0));
+}
+
+// 左边来光，山脚化进雾里
+kernel void ridges(constant Hills &t [[buffer(0)]], device uchar4 *out [[buffer(1)]], constant float2 *at [[buffer(2)]], constant float4 *ramp [[buffer(3)]],
+                   uint2 gid [[thread_position_in_grid]]) {
+    float2 cell = float2(gid), p = (cell + 0.5) / t.grain;
+    float ground = float(t.height) / t.grain, tone = -1.0;
+    for (int k = 0; k < 3; k++) {
+        float share = k == 0 ? 1.0 : k == 1 ? 0.66 : 0.36, shift = k == 0 ? 0.0 : k == 1 ? 17.0 : -13.0, rough = 1.6 + 2.2 * float(k);
+        // 山坡上的明暗随高低歪着走，不成一道道竖纹；前几重不高过真的那道
+        float sway = 15.0 * (noise(p / 15.0 + 11.0 * float(k)) - 0.5) + 7.0 * (noise(p / 6.0 + 5.0 * float(k)) - 0.5);
+        float h[2], face[2];
+        for (int e = 0; e < 2; e++) {
+            float x = p.x + (e == 0 ? -3.0 : 3.0), own = crest(at, t.count, x), c = k == 0 ? own : min(crest(at, t.count, x + shift), own * 1.12);
+            float sx = x + sway;
+            face[e] = crest(at, t.count, sx + shift) * share + 5.0 * noise(float2(sx / 11.0, 7.0 + 13.0 * float(k)));
+            h[e] = c * share + min(1.0, c / 14.0) * rough * (2.0 * noise(float2(x / 9.0, 7.0 + 13.0 * float(k))) + noise(float2(x / 3.6, 3.0 + 9.0 * float(k))) - 1.5);
+        }
+        float top = (h[0] + h[1]) * 0.5, off = p.y - (ground - top);
+        if (top < 1.2 || off < -9.0) continue;
+        float down = saturate(off / max(top, 1.0));
+        float cover = off < 0.0 ? 0.5 * exp(off / 2.2) : mix(1.0, 0.65, smoothstep(0.25, 1.0, down));
+        if (cover < hash(cell + 5.3 + 17.0 * float(k)) * 0.98 + 0.02) continue;
+        float lit = clamp((face[1] - face[0]) / 6.0, -0.9, 0.9);
+        tone = 0.75 + 0.72 * float(k) - 0.85 * lit + 0.75 * exp(-max(off, 0.0) / (0.4 * t.deep)) - 0.9 * smoothstep(0.35, 1.0, down) + speck(cell) * 0.42;
+    }
+    out[gid.y * t.width + gid.x] = tone < -0.99 ? uchar4(0) : uchar4(round(float4(shade(ramp, clamp(tone, 0.0, 2.9999)), 1.0) * 255.0));
 }
 """#
 }

@@ -92,14 +92,12 @@ struct DoneTide: View {
     private var deep: CGFloat { !days.hasTokens ? 0 : paged ? 84 : Self.lowDeep + Self.noted }
 
     /// 一件两件、几百万 token 不顶到头：最高的那天不到这么多时，照这么多算
-    private static let full = 4, fullTokens = 10_000_000
+    static let full = 4, fullTokens = 10_000_000
     private static let edge = Spacing.item
     private static let axis: CGFloat = 16, noted: CGFloat = 18
 
     private static func hills(_ values: [Int], full: Int, tone: CueNow.Tone, size: CGSize) -> GrainHills {
-        let cell = (size.width - 2 * edge) / CGFloat(values.count), most = CGFloat(max(full, values.max() ?? 0))
-        let tops = values.enumerated().map { CGPoint(x: edge + cell * (CGFloat($0) + 0.5), y: CGFloat($1) / most * (size.height - Spacing.item)) }
-        let crest = [CGPoint(x: 0, y: tops.first?.y ?? 0)] + tops + [CGPoint(x: size.width, y: tops.last?.y ?? 0)]
+        let crest = GrainHills.crest(values, full: max(full, values.max() ?? 0), size: size, edge: edge)
         return GrainHills(size: size, crest: crest, deep: size.height * 0.63, tone: tone)
     }
 }

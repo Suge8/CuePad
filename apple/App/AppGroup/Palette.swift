@@ -128,6 +128,14 @@ struct Palette {
     /// 墨底上次一档的字（选中的选项的说明）
     var onAction2: Color { paper.opacity(highContrast ? 0.9 : 0.72) }
 
+    /// 两周的那张分享图（`DonePoster`）：不分深浅，固定一套
+    enum Poster {
+        static let land = [0xD3F1DF, 0x84D7B0, 0x23A183, 0x04625E].map { Color(hex: $0) }
+        static let sea = [0x070C22, 0x0B1440, 0x142A78, 0x2350C4].map { Color(hex: $0) }
+        static let ice = [0x2A4BB8, 0x4E74EA, 0x9DB8FF, 0xF1F6FF].map { Color(hex: $0) }
+        static let water = Color(hex: 0x1B3FA6)
+    }
+
     struct Signal {
         let fill: Color
         let ink: Color

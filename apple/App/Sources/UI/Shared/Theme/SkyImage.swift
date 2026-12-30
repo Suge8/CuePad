@@ -39,9 +39,14 @@ struct SkyImage: View {
     }
 
     /// 一粒、或糊开的那份一格，几个设备像素
-    private var cell: CGFloat { haze == nil ? SkyGPU.grain(scale) : SkyGPU.hazeCell * scale }
+    private func cell(at scale: CGFloat) -> CGFloat { haze == nil ? SkyGPU.grain(scale) : SkyGPU.hazeCell * scale }
 
-    private var job: SkyGPU.Job {
+    private var cell: CGFloat { cell(at: scale) }
+
+    private var job: SkyGPU.Job { job(scale) }
+
+    func job(_ scale: CGFloat) -> SkyGPU.Job {
+        let cell = self.cell(at: scale)
         let px = { (v: CGFloat) in Float(v * scale) }
         let cells = { (v: CGFloat) in UInt32(max(1, (v * scale / cell).rounded(.up))) }
         return SkyGPU.Job(

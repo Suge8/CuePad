@@ -10,10 +10,15 @@ struct GrainSky: View {
     var fade: CGFloat = 0
 
     var body: some View {
-        SkyImage(asset: period.asset(wide: true), placement: placement, size: size, horizon: size.height * horizon, fade: (0, fade))
+        sky
             .allowsHitTesting(false)
             .readerHidden(true)
     }
+
+    private var sky: SkyImage { SkyImage(asset: period.asset(wide: true), placement: placement, size: size, horizon: size.height * horizon, fade: (0, fade)) }
+
+    /// 不上屏、画成一张图时用
+    func image(scale: CGFloat) async throws -> CGImage { try await SkyGPU.shared.render(sky.job(scale)) }
 
     /// 图放得比这一块宽一倍多：云才够大。横着取偏右的那一截，竖着地平线对上、上下都盖满。
     private var placement: CGRect {
