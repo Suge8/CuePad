@@ -69,6 +69,15 @@ final class CueWatch {
         }
     }
 
+    /// 还没有对话：它一直站在云上
+    var untalked = false
+    /// 它正在对话末尾干活，看得见（`LiveFigure`）
+    var working = false
+    /// 它站在页上：举着等你的、没有等你的事、还没有对话
+    var perched: Bool { untalked || face != .talk }
+    /// 它在名牌里。一处 Cue 页只有一个它：站在页上、在对话里干活时名牌里空着
+    var home: Bool { !perched && !working }
+
     var visiting: Bool { if case .here = stand { true } else { false } }
 
     /// 他正拉着换面（滚到头还往外拉，`PullPast`）：从哪面往哪面、走了几成。没在拉是 nil，停在 `face`。

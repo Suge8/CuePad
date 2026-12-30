@@ -37,11 +37,13 @@ struct CuePlate: View {
         let cue = workspace.cue
         let full = CueAvatar.Size.card.side
         let side = card ? full : style.face
-        PlateLayout(progress: card ? 1 : 0, style: style, reserve: reserve) {
+        let home = card || cue.home
+        PlateLayout(progress: card ? 1 : 0, home: home ? 1 : 0, style: style, reserve: reserve) {
             CueAvatar(cue.beat, size: .card, plate: false, cue: cue)
                 .scaleEffect(side / full)
                 .frame(width: side, height: side)
-                .relaySpot(cue: .header)
+                .relaySpot(cue: home ? .header : nil)
+                .scaleEffect(home || Motion.reduced ? 1 : 0.4, anchor: .bottom).opacity(home ? 1 : 0)
             HStack(spacing: Spacing.glyph) {
                 Text(cue.name).font(style.name).foregroundStyle(palette.ink).lineLimit(1)
                 if let opens { DisclosureChevron(open: opens) }
@@ -56,20 +58,27 @@ struct CuePlate: View {
         .dynamicTypeSize(...style.largestType)
         .contentShape(.rect)
         .animation(Motion.nudge, value: cue.now)
+        .animation(Motion.travel ?? Motion.fade, value: home)
         .accessibilityElement(children: .combine)
     }
 }
 
+/// 它不在名牌里时（`CueWatch.home`）名牌收成刚好包住字的一颗，还在正中：留着它那么宽的话左边空一截。
 private struct PlateLayout: Layout {
-    var progress: CGFloat
+    /// 长开成板几成、它在名牌里几成
+    var progress, home: CGFloat
     let style: PlateStyle
     let reserve: CGFloat
 
-    var animatableData: CGFloat {
-        get { progress }
-        set { progress = newValue }
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { .init(progress, home) }
+        set { (progress, home) = (newValue.first, newValue.second) }
     }
 
+    /// 给字的宽正好等于它要的宽时，差一点小数就冒省略号
+    private static let slack: CGFloat = 1
+    /// 收短时字两边各留多少
+    private static let hug: CGFloat = 24
     private static let trailing: CGFloat = 16
     private static let cardGap = Spacing.item
     private static let cardTop: CGFloat = 18
@@ -88,16 +97,22 @@ private struct PlateLayout: Layout {
     private func collapsed(_ width: CGFloat?) -> CGFloat { style.width ?? width ?? 0 }
 
     private func column(_ width: CGFloat?) -> ProposedViewSize {
-        ProposedViewSize(width: max(collapsed(width) - style.inset - Self.trailing - reserve - style.face - style.nameGap, 0), height: nil)
+        let full = collapsed(width), beside = style.inset + Self.trailing + reserve + style.face + style.nameGap
+        return ProposedViewSize(width: max(full - Self.lerp(2 * (Self.hug + reserve), beside, home), 0), height: nil)
+    }
+
+    /// 收短、撑开的半路上宽由外面几层各量一遍，越量越窄：这时字照自己要的宽，不冒省略号
+    private func lines(_ width: CGFloat?, _ text: LayoutSubview) -> ProposedViewSize {
+        let column = column(width)
+        return home == 0 || home == 1 ? column : ProposedViewSize(width: max(column.width ?? 0, text.sizeThatFits(.unspecified).width), height: nil)
     }
 
     private func frame(width: CGFloat?, _ subviews: Subviews) -> Frame {
         let p = min(max(progress, 0), 1)
-        let lines = column(width)
-        let name = subviews[1].sizeThatFits(lines), line = subviews[2].sizeThatFits(lines)
+        let name = subviews[1].sizeThatFits(lines(width, subviews[1])), line = subviews[2].sizeThatFits(lines(width, subviews[2]))
         let words = name.height + style.lineGap + line.height
         let small = style.face / 2, large = CueAvatar.Size.card.side / 2
-        let start = collapsed(width)
+        let start = Self.lerp(min(max(name.width, line.width).rounded(.up) + Self.slack + 2 * (Self.hug + reserve), collapsed(width)), collapsed(width), home)
         let full = max(width ?? start, start)
         let w = Self.lerp(start, full, p)
         let radius = Self.lerp(small, large, p)
@@ -106,7 +121,7 @@ private struct PlateLayout: Layout {
             y: Self.lerp(style.height / 2, Self.cardTop + large, p))
         let down = Self.ease(p / Self.turn), across = Self.ease((p - Self.turn) / (1 - Self.turn))
         let top = Self.lerp(center.y - words / 2, center.y + radius + Self.cardGap, down)
-        let clear = style.inset + style.face + style.nameGap
+        let clear = Self.lerp(0, style.inset + style.face + style.nameGap, home)
         func rest(_ width: CGFloat) -> CGFloat {
             max(clear, min((start - width) / 2, start - reserve - Self.trailing - width))
         }
@@ -125,8 +140,7 @@ private struct PlateLayout: Layout {
         let f = frame(width: proposal.width, subviews)
         let origin = CGPoint(x: bounds.midX - f.size.width / 2, y: bounds.minY)
         subviews[0].place(at: CGPoint(x: origin.x + f.avatar.x, y: origin.y + f.avatar.y), anchor: .center, proposal: .unspecified)
-        let lines = column(proposal.width)
-        subviews[1].place(at: CGPoint(x: origin.x + f.name.x, y: origin.y + f.name.y), anchor: .topLeading, proposal: lines)
-        subviews[2].place(at: CGPoint(x: origin.x + f.line.x, y: origin.y + f.line.y), anchor: .topLeading, proposal: lines)
+        subviews[1].place(at: CGPoint(x: origin.x + f.name.x, y: origin.y + f.name.y), anchor: .topLeading, proposal: lines(proposal.width, subviews[1]))
+        subviews[2].place(at: CGPoint(x: origin.x + f.line.x, y: origin.y + f.line.y), anchor: .topLeading, proposal: lines(proposal.width, subviews[2]))
     }
 }

@@ -143,7 +143,7 @@ struct CueLineRigView {
             if act == .blink, let blink, blink.beat == beat, blink.tier == tier { return blink.take }
             var course = CueLineCourse(beat, since: 0)
             _ = course.react(.act(act), at: 0)
-            let take = await CueLineOverlay.of(course, from: 0, tier: tier)
+            let take = await CueLineOverlay.of(course, from: 0, tier: tier, rate: 30)
             guard view?.beat == beat else { return nil }
             if act == .blink { blink = (beat, tier, take) }
             return take

@@ -4,7 +4,7 @@ import SwiftUI
 
 /// 底栏：几格图形横着铺开、裸放，不装进一条栏里，也不各垫一块玻璃；页的内容在它身后慢慢淡掉（`NarrowFloor`），图形压在那上面。
 /// 选中的那格垫一块玻璃（`lens`），换格时它滑过去；按住横着拖，它跟着手指走，松手落在最近的一格。
-/// Cue 那一格是它的头像（接力的光点落在这里），右上角是等你的会话数；进展那一格右上角是工作中的数，同 Mac 会话条顶上那两格。
+/// Cue 那一格是它静止的图形（会动的它只在页上有一只；接力的光点落在这里），右上角是等你的会话数；进展那一格右上角是工作中的数，同 Mac 会话条顶上那两格。
 struct NarrowTabBar: View {
     /// 眼前这一页把自己的画铺到了底栏后面（空看板的云海、没有待办的那一页天，`PagePicture`）。
     let overPicture: Bool
@@ -17,7 +17,7 @@ struct NarrowTabBar: View {
     @GestureState private var pressed = false
 
     private static let lens = CGSize(width: 72, height: 40)
-    private static let face = CueAvatar.Size.row.side
+    private static let face: CGFloat = 32
     /// 这一排的下沿探进安全区这么多：贴着安全区上沿摆的话离屏幕底边太远，像悬着（系统的底栏也探进去）
     private static let sink: CGFloat = 10
     static let clearance = lens.height + Spacing.tight * 2 - sink
@@ -75,7 +75,7 @@ struct NarrowTabBar: View {
         switch tab {
         case .cue:
             cell(tab, title: Text(verbatim: workspace.cue.name), count: waiting, column: .waiting, value: waiting > 0 ? Text("\(waiting) 等你") : nil) {
-                CueAvatar(workspace.cue.beat, size: .row, plate: false).relaySpot(cue: workspace.mainRoute == .cue ? nil : .entry)
+                Image(.cue).relaySpot(cue: workspace.mainRoute == .cue ? nil : .entry)
             }
         case .progress:
             cell(tab, title: Text("进展"), count: moving, column: .advancing, value: moving > 0 ? Text("\(moving) 工作中") : nil) { Image(.task) }

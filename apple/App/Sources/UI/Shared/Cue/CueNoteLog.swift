@@ -17,7 +17,7 @@ struct CueNoteLog: View {
             if settled, folds.count > 1 {
                 Fold(open: $unfolded, press: .row) {
                     CueNoteRow(time: folds.last?.last.date, rail: Rail(above: stamp != nil, below: unfolded)) {
-                        Text(verbatim: "\(folds.count)").emphasis(.bold).accessibilityLabel(Text("\(folds.count) 条更新"))
+                        Text(verbatim: "\(folds.count)").emphasis(.bold).fixedSize().accessibilityLabel(Text("\(folds.count) 条更新"))
                     } title: {
                         HStack(spacing: Spacing.tight) {
                             Text(Self.names(folds).formatted(.list(type: .and)))
