@@ -1,11 +1,14 @@
 import CoreGraphics
 import Foundation
 
-/// 对事的反应（`Stir`：发出一句那一扑、欸？、打字时凑过去看）；换拍时的表演在 `CueLine+Moves`。
+/// 对事的反应（`Stir`：发出一句那一扑、欸？、打字时凑过去看），与没人叫它时自己演的一段（`Act`）；换拍时的表演在 `CueLine+Moves`。
 /// 都是叠在此刻参数上的改动，s 是从开始起的秒数；会动的那只按时间采样（`CueLineCourse`）。
 nonisolated extension CueLine {
-    enum Stir: CaseIterable, Sendable {
+    enum Stir: Hashable, Sendable {
+        /// 你对它说了一句、有事找你、你在打字
         case said, needed, typed
+        /// 没人叫它时自己演的一段
+        case act(Act)
     }
 
     static func length(_ stir: Stir) -> Double {
@@ -13,6 +16,7 @@ nonisolated extension CueLine {
         case .said: 0.9
         case .needed: 1.9
         case .typed: Typing.ease + Typing.hold + Typing.release
+        case .act(let act): length(act)
         }
     }
 
@@ -21,7 +25,7 @@ nonisolated extension CueLine {
         switch stir {
         case .said: 0.9
         case .needed: 0.7
-        case .typed: 0
+        case .typed, .act: 0
         }
     }
 
@@ -66,6 +70,7 @@ nonisolated extension CueLine {
             p[.sx] *= 1 + 0.03 * lean
             p[.rot] -= 4 * lean
             p[.earLift] += 0.5 * lean
+        case .act(let act): perform(act, s, &p)
         }
     }
 

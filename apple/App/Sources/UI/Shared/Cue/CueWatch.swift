@@ -253,7 +253,7 @@ final class CueWatch {
 }
 
 struct CueMoments: Equatable {
-    private var at: [CueLine.Stir: Date] = [:]
+    private(set) var at: [CueLine.Stir: Date] = [:]
 
     subscript(event: CueLine.Stir) -> Date? { at[event] }
 

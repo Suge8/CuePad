@@ -63,7 +63,7 @@ nonisolated struct CueLineOverlay: @unchecked Sendable {
                 return last
             }
             // 两帧的路径点数不同（环在断口开合时一段的点数跟着变）渲染服务插不出中间那条，会画出一道穿过画面的线：这笔逐帧跳
-            let shape = Self.keyframes("path", paths, over: duration, discrete: Set(paths.map(Self.elements)).count > 1)
+            let shape = paths.allSatisfy { $0 == paths[0] } ? nil : Self.keyframes("path", paths, over: duration, discrete: Set(paths.map(Self.elements)).count > 1)
             let opacities = zip(pieces, frames).map { piece, frame in piece.map { frame.opacity($0.chain) } ?? 0 }
             let trims = pieces.map { $0?.trim ?? template.trim }
             let shapes = CueLineBake.strokes(template).enumerated().flatMap { s, stroke -> [Shape] in
@@ -82,11 +82,11 @@ nonisolated struct CueLineOverlay: @unchecked Sendable {
         }
     }
 
-    /// 换掉上一段，从 `start` 那一刻放起
-    @MainActor func play(_ paints: CueLineRigView.Paints, in host: CueLineRigView.Host) {
+    /// 换掉上一段，从 `begin` 那一刻放起
+    @MainActor func play(_ paints: CueLineRigView.Paints, in host: CueLineRigView.Host, from begin: Double) {
         let overlay = host.overlay
         func add(_ animation: CAKeyframeAnimation, _ key: String, to layer: CALayer) {
-            animation.beginTime = start
+            animation.beginTime = begin
             layer.add(animation, forKey: key)
         }
         overlay.sublayers = nil
@@ -105,7 +105,7 @@ nonisolated struct CueLineOverlay: @unchecked Sendable {
                 let ends = centers.map { CueLineRigView.Paints.center(gradient, at: $0) }
                 add(Self.keyframes("startPoint", ends.map(\.start), over: duration), "start", to: gradient)
                 add(Self.keyframes("endPoint", ends.map(\.end), over: duration), "end", to: gradient)
-                paints.flow(gradient, shape.beat, since: course.leg.since(of: shape.beat) ?? start)
+                paints.flow(gradient, shape.beat, since: (course.leg.since(of: shape.beat) ?? start) + begin - start)
             }
         }
         overlay.opacity = 0

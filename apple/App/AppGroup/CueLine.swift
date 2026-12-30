@@ -27,6 +27,8 @@ nonisolated enum CueLine {
             case mouth
             /// 环：环心、两个半径、倾角，出错时断口的半宽与吊着那截垂下多少，露出几圈、从哪起（工作中的缺口），跟着身体挪多少
             case ringX, ringY, ringRadiusX, ringRadiusY, ringTilt, ringBreak, ringHang, ringArc, ringStart, ringFollow
+            /// 环上那道高光：露出多少、在环上哪一处（弧度，π/2 是前中点）。环自己转起来只有它看得出
+            case ringShine, ringShineAt
             /// 腿：露出多少、长、间距的一半、左右各抬多少、往外撇多少
             case leg, legLength, legGap, legLiftL, legLiftR, legSplay
             /// 小记号各自露出多少、走到哪：z（休眠）、欢呼线（做完）、声波（在听）、回波（等你）
@@ -46,7 +48,7 @@ nonisolated enum CueLine {
                 (.sx, 1), (.sy, 1), (.earLift, -0.65),
                 (.eyeGap, 13), (.eyeY, -30), (.eyeLength, 9), (.eyeScaleL, 1), (.eyeScaleR, 1),
                 (.browY, -47), (.browLength, 11), (.browAngle, -12), (.browBend, 2),
-                (.ringX, 50), (.ringY, 57), (.ringRadiusX, 41), (.ringRadiusY, 10), (.ringTilt, -10), (.ringArc, 1), (.ringFollow, 1),
+                (.ringX, 50), (.ringY, 57), (.ringRadiusX, 41), (.ringRadiusY, 10), (.ringTilt, -10), (.ringArc, 1), (.ringFollow, 1), (.ringShineAt, 0.66 * .pi),
                 (.leg, 1), (.legLength, 8), (.legGap, 11),
             ]
             for (key, value) in pairs { p[key] = value }
@@ -58,13 +60,13 @@ nonisolated enum CueLine {
     static func pose(_ beat: CueBeat) -> Params {
         var p = Params.base
         let pairs: [(Params.Key, Double)] = switch beat {
-        case .resting: [(.eyeY, -32), (.rot, -1.2), (.ringY, 58), (.ringRadiusY, 12.5), (.ringTilt, -6)]
+        case .resting: [(.eyeY, -33), (.eyeGap, 12), (.gazeX, -2.5), (.rot, -3), (.ty, -3), (.legLength, 11), (.ringY, 71), (.ringRadiusX, 45), (.ringRadiusY, 10.5), (.ringTilt, -6), (.ringShine, 1)]
         case .hearing: [(.rot, 8), (.tx, -6), (.earLift, 1.5), (.earTwist, -18), (.gazeX, 3.5), (.gazeY, -1), (.eyeLength, 11), (.ringTilt, 1), (.ringY, 65), (.waves, 1)]
         case .thinking: [(.sy, 0.97), (.earLift, -0.4), (.gazeX, -2.5), (.gazeY, -3.5), (.eyeLength, 8), (.eyeScaleL, 0.85), (.browShown, 1), (.browY, -45), (.browLength, 12), (.browAngle, -6), (.browBend, 1),
                          (.ringX, 50), (.ringY, 15), (.ringRadiusX, 27), (.ringRadiusY, 6.5), (.ringTilt, -6), (.ringFollow, 1)]
         case .delegating: [(.sx, 1.05), (.sy, 0.95), (.gazeY, 1), (.eyeLength, 4), (.ringRadiusX, 47), (.ringRadiusY, 9), (.ringTilt, 0), (.ringY, 65), (.ringArc, 0.7), (.ringStart, 0.3)]
-        case .waiting: [(.rot, -9), (.tx, 4), (.ty, -3), (.legLength, 11), (.eyeLength, 12), (.gazeX, -2), (.ringTilt, 10),
-                        (.ringY, 64), (.earLift, -0.2), (.echo, 1)]
+        case .waiting: [(.rot, 3), (.ty, -4), (.legLength, 13), (.eyeY, -33), (.eyeLength, 11.5), (.eyeGap, 12), (.gazeX, -3), (.ringY, 71), (.ringRadiusX, 45), (.ringRadiusY, 10.5), (.ringTilt, 6),
+                        (.earLift, -0.55), (.ringShine, 1)]
         case .done: [(.ty, -7), (.eyeAngle, 90), (.eyeLength, 13), (.eyeBend, 5.5), (.eyeSharp, 0.6), (.legLength, 8), (.ringY, 89), (.ringRadiusX, 38), (.ringRadiusY, 5.5), (.ringTilt, 0), (.ringFollow, 0), (.burst, 1), (.earLift, 1)]
         case .failed: [(.rot, 6), (.skew, -5), (.sy, 0.95), (.eyeLength, 10), (.eyeBend, 4.2), (.eyeSharp, 1), (.eyeGap, 13.5), (.ringBreak, 0.13), (.ringHang, 14), (.ringY, 66),
                        (.ringTilt, 2), (.earLift, -1.3), (.earTwist, 24), (.legSplay, 3)]
@@ -82,7 +84,7 @@ nonisolated enum CueLine {
         case .hearing: 0.3
         case .thinking: 0.4
         case .delegating: 0.12
-        case .waiting: 0.55
+        case .waiting: 0
         case .away: 0.6
         }
     }
