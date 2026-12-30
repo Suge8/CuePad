@@ -865,22 +865,6 @@
         }
       }
     },
-    "%@ 的模型" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ model"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 的模型"
-          }
-        }
-      }
-    },
     "%@ 的记忆" : {
       "localizations" : {
         "en" : {
@@ -21882,6 +21866,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "由 %@ 触发"
+          }
+        }
+      }
+    },
+    "由谁写" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Written by"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由谁写"
           }
         }
       }

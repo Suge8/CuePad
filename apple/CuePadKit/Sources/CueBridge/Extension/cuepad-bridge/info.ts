@@ -94,7 +94,7 @@ function thinkingLevels(model: Model): ThinkingLevel[] {
 }
 
 function describeModel(model: Model, account: Account | null) {
-	return { account, provider: model.provider, id: model.id, name: model.name ?? model.id, thinking: thinkingLevels(model), images: model.input.includes("image"), supportsFast: supportsFast(model) };
+	return { account, provider: model.provider, id: model.id, name: model.name ?? model.id, thinking: thinkingLevels(model), images: model.input.includes("image"), supportsFast: supportsFast(model), price: model.cost.input + model.cost.output };
 }
 
 /** 与 Pi 的 /model 同一份候选。 */
