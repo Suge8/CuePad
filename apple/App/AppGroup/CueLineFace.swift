@@ -5,9 +5,11 @@ import SwiftUI
 struct CueLineFace: View {
     let beat: CueBeat
     let pose: CueLine.Params
+    let ring: Color?
     @Environment(\.palette) private var palette
 
-    init(_ beat: CueBeat, pose: CueLine.Params? = nil) { (self.beat, self.pose) = (beat, pose ?? CueLine.still(of: beat)) }
+    /// ring：环不用这一拍自己的颜色（站在同色的底上时）
+    init(_ beat: CueBeat, pose: CueLine.Params? = nil, ring: Color? = nil) { (self.beat, self.pose, self.ring) = (beat, pose ?? CueLine.still(of: beat), ring) }
 
     /// 小记号（回波、欢呼线、z）会伸到方框外面：画布四边各放出这么多（占边长），不被方框裁掉
     static let bleed = 0.2
@@ -17,7 +19,7 @@ struct CueLineFace: View {
             let size = geometry.size, side = min(size.width, size.height), bleed = side * Self.bleed
             Canvas { context, _ in
                 context.translateBy(x: bleed + (size.width - side) / 2, y: bleed + (size.height - side) / 2)
-                CueLine.draw(pose, beat, at: CueLine.still(beat), in: &context, side: side, palette: palette)
+                CueLine.draw(pose, beat, at: CueLine.still(beat), in: &context, side: side, palette: palette, ring: ring)
             }
             .frame(width: size.width + 2 * bleed, height: size.height + 2 * bleed)
             .offset(x: -bleed, y: -bleed)
@@ -27,7 +29,7 @@ struct CueLineFace: View {
 
 extension CueLine {
     /// p 照这组参数画；beat 取颜色，t 是环上流动的颜色走到哪
-    static func draw(_ p: Params, _ beat: CueBeat, at t: Double, in context: inout GraphicsContext, side: CGFloat, palette: Palette) {
+    static func draw(_ p: Params, _ beat: CueBeat, at t: Double, in context: inout GraphicsContext, side: CGFloat, palette: Palette, ring tint: Color? = nil) {
         let tier = Tier(side: side), drawing = drawing(p, base: p, tier: tier)
         context.scaleBy(x: side / tier.view.width, y: side / tier.view.width)
         context.translateBy(x: -tier.view.minX, y: -tier.view.minY)
@@ -42,7 +44,7 @@ extension CueLine {
                 if let fill = piece.fill { c.fill(path, with: .color(palette.cue(fill, beat))) }
                 for stroke in piece.strokes {
                     let style = StrokeStyle(lineWidth: stroke.width, lineCap: .round, lineJoin: .round)
-                    if stroke.paint == .ring, let lap = ringLap(beat), let ring = piece.ring {
+                    if stroke.paint == .ring, tint == nil, let lap = ringLap(beat), let ring = piece.ring {
                         // 颜色沿环流动的那几拍：一段一段取色
                         let n = ring.count - 1
                         for i in 0..<n {
@@ -52,7 +54,7 @@ extension CueLine {
                             c.stroke(whole.trimmedPath(from: from, to: to), with: .color(color), style: style)
                         }
                     } else {
-                        c.stroke(path, with: .color(palette.cue(stroke.paint, beat)), style: style)
+                        c.stroke(path, with: .color(stroke.paint == .ring ? tint ?? palette.cue(.ring, beat) : palette.cue(stroke.paint, beat)), style: style)
                     }
                 }
             }

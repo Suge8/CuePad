@@ -125,24 +125,31 @@ struct Palette {
         let soft: Color
         /// 压在实色上的钮
         let wash: Color
+        /// Cue 站在这块实色上时的环：它自己的环与底同色时只剩两道边、中间是空的，换成同一个色相里拉得开的一档
+        let ring: Color?
 
-        fileprivate init(fill: Color, ink: Color) {
+        fileprivate init(fill: Color, ink: Color, ring: Color? = nil) {
             self.fill = fill
             self.ink = ink
+            self.ring = ring
             soft = ink.opacity(0.82)
             wash = ink.opacity(0.14)
         }
     }
 
+    /// 锁屏卡的底也是它：换了底色，卡上那道浪要照着重挑、重烘（`widgetArtIfAsked`）
     func signal(_ tone: CueNow.Tone) -> Signal {
         switch tone {
-        case .asks: Signal(fill: Color(hex: 0xFF7A33), ink: Color(hex: 0x2B1104))
-        case .reply, .done: Signal(fill: Color(hex: 0x55B988), ink: Color(hex: 0x0C2619))
-        case .failed: Signal(fill: failureFill, ink: onFill)
+        case .asks: Signal(fill: Color(hex: 0xFF7A33), ink: Color(hex: 0x2B1104), ring: Color(hex: 0xD6430A))
+        case .reply, .done: Signal(fill: Color(hex: 0x55B988), ink: Color(hex: 0x0C2619), ring: Color(hex: 0x0B7A5C))
+        case .failed: Signal(fill: failureFill, ink: onFill, ring: Color(hex: 0xFFB3C6))
         case .moving: Signal(fill: Color(hex: 0x3852A8), ink: onFill)
         case .quiet: Signal(fill: paper, ink: ink)
         }
     }
+
+    /// 黑岛上的钮：状态色淡淡一层底，字亮一档，和标题前那颗圆、Cue 的环是一组
+    func lit(_ tone: CueNow.Tone) -> (ink: Color, wash: Color) { tone == .quiet ? (ink, track) : (grain(tone)[2], signal(tone).fill.opacity(0.28)) }
 
     /// 细颗粒从纸色往里的四档，由淡到浓。深色底上反过来：越浓越亮。
     func grain(_ tone: CueNow.Tone) -> [Color] {

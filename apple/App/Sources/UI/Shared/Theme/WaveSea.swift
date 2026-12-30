@@ -34,7 +34,7 @@ final class WaveSea {
     /// 浪走得慢，再多几帧看不出更顺
     private static let frame = 1.0 / 20
 
-    private struct Sheet {
+    struct Sheet {
         let surface: IOSurface
         let texture: MTLTexture
 
@@ -48,7 +48,7 @@ final class WaveSea {
         func holds(_ width: Int, _ height: Int) -> Bool { texture.width >= width && texture.height >= height }
     }
 
-    private struct Uniforms {
+    struct Uniforms {
         var origin: SIMD2<UInt32>
         var rise: UInt32
         var depth, grain, moment: Float
