@@ -4,6 +4,8 @@ import Foundation
 
 enum PiWire {
     static let oldestExtension = 70
+    /// 从这一版起，同一个投送编号再交一次不会再开一轮（README「协议」）
+    static let takesAgain = 94
 
     static func reads(extensionVersion version: Int) -> Bool { (oldestExtension...PiExtensionBundle.version).contains(version) }
 

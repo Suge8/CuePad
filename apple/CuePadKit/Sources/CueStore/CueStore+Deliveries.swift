@@ -189,8 +189,9 @@ extension CueStore {
       orderBy: "createdAt, rowid")
   }
 
+  /// 收走没送到的一条，或对会话说的、说不准送到没有的一句，交回是不是这一次收走的：重发先收走再写新的，连点两下第二下收不到、不会再发。
   public func withdrawFailedDelivery(_ id: UUID) throws -> Bool {
-    try write { try removeFailedDelivery(id, withdrawn: true) }
+    try write { try removeDeliveries(where: "id = ? AND (status = '\(DeliveryStatus.failed.rawValue)' OR (status = '\(DeliveryStatus.unconfirmed.rawValue)' AND mode = '\(DeliveryMode.send.rawValue)'))", [id], withdrawn: true) }
   }
 
   func removeFailedDelivery(_ id: UUID, withdrawn: Bool = false) throws -> Bool {

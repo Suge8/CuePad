@@ -79,11 +79,6 @@ extension Workspace {
         }
     }
 
-    @discardableResult
-    func sayAgain(_ said: Said, restoringInto box: Binding<ComposerDraft>) -> Task<Void, Never> {
-        write(said.content, to: said.listener) { box.wrappedValue.append(stored: said.text) }
-    }
-
     func remove(_ said: Said) {
         let services = services
         attempt { try await services.withdraw(said) }

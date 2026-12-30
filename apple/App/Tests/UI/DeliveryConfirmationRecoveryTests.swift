@@ -8,42 +8,19 @@ import Testing
 @testable import CueStore
 
 extension DeliveryConfirmationTests {
-    private func expectPortableReason(_ stored: ShownText?) throws {
-        let reason = try #require(stored)
-        let key = "送达尚未确认，可能已经执行，不会自动重发"
-        #expect(reason == ShownText(String.LocalizationValue(stringLiteral: key)))
-        let directory = try #require(Bundle.main.url(forResource: "en", withExtension: "lproj"))
-        let english = try #require(Bundle(url: directory))
-        let expected = english.localizedString(forKey: key, value: nil, table: nil)
-        #expect(expected != key)
-        #expect(String(localized: reason.value, bundle: english) == expected)
-    }
-
     @Test(arguments: [false, true])
-    func ACK后真断线先核对最后历史_有证据则送达_没证据才静态未知(hasMessage: Bool) async throws {
-        let clock = ManualTiming()
-        let app = TestApp(timing: clock.timing)
+    func ACK后真断线_记录里有就是送到_没有就叫醒它再交一次(hasMessage: Bool) async throws {
+        let app = TestApp()
         let (target, ext, file) = try await session(app)
-        defer { ext.close(bye: "quit") }
+        defer { app.host.extensions[target.sessionID]?.close(bye: "quit") }
         let request = try await say("最后检查这句话", to: target, in: app)
         try await app.services.executor.start()
-        let phase = try await settledDispatch(request, in: app)
-        #expect(phase.status == .known(.confirming))
+        #expect(try await settledDispatch(request, in: app).status == .known(.confirming))
         if hasMessage { try Self.write(ext.messages, session: target.sessionID, cwd: app.directory.path, to: file) }
-        ext.crash()
-        let result = try await app.services.store.outcome(of: request)
-        #expect(result.status == (hasMessage ? .known(.succeeded) : .known(.unconfirmed)))
-        #expect(result.failure == nil)
-        if !hasMessage {
-            let phone = TestApp(host: "phone")
-            let row = try #require(try await app.services.store.syncRow(recordName: request.id.uuidString.lowercased()))
-            #expect(try await phone.services.store.applyRemote([.save(row, systemFields: Data())]).isEmpty)
-            let received = try #require(try await phone.services.store.deliveryRequest(request.id))
-            try expectPortableReason(received.reason)
-        }
-        #expect(ext.messages.count == 1)
-        let due = try #require(phase.deadlineAt)
-        #expect(clock.now < due)
+        ext.close(bye: "quit")
+        #expect(try await app.services.store.outcome(of: request).status == .known(.succeeded))
+        #expect(try await app.services.store.chatMessages(of: target.sessionID).map(\.text) == ["最后检查这句话"])
+        #expect(app.host.calls.count == (hasMessage ? 0 : 1))
         await app.services.executor.beginStop()()
     }
 
@@ -80,50 +57,7 @@ extension DeliveryConfirmationTests {
         await services.executor.beginStop()()
     }
 
-    @Test(arguments: [false, true])
-    func 发送端只收到执行阶段_确认阶段未同步就崩溃_仍能到期且允许新控制(ackAfterDeadline: Bool) async throws {
-        let clock = ManualTiming()
-        let mac = TestApp(timing: clock.timing)
-        let phone = TestApp(timing: clock.timing, host: "phone")
-        let (target, ext, _) = try await session(mac)
-        ext.onCommand = { _, command in command["t"] as? String == "send" ? nil : ["ok": true] }
-        defer { ext.close(bye: "quit") }
-        let request = try await say("确认状态丢在路上", to: target, in: mac)
-        try await mac.services.executor.start()
-        try await eventually("外部 Agent 已收到但尚未回 ACK") { ext.messages.count == 1 }
-        let executing = try #require(try await mac.services.store.deliveryRequest(request.id))
-        #expect(executing.status == .known(.executing))
-        let due = try #require(executing.deadlineAt)
-        let row = try #require(try await mac.services.store.syncRow(recordName: request.id.uuidString.lowercased()))
-        let command = try #require(ext.commands.first { $0.json["t"] as? String == "send" })
-        let ackID = try #require(command.json["id"] as? String)
-        if ackAfterDeadline { clock.advance(.seconds(due.timeIntervalSince(clock.now) + 1)) }
-        ext.sendRaw("{\"t\":\"ack\",\"id\":\"\(ackID)\",\"ok\":true}")
-        let resolved = try await settledDispatch(request, in: mac)
-        if ackAfterDeadline {
-            #expect(resolved.status == .known(.unconfirmed) && resolved.deadlineAt == due)
-            try expectPortableReason(resolved.reason)
-        }
-        await mac.services.executor.beginStop()()
-        mac.bridge.stop()
-        #expect(try await phone.services.store.applyRemote([.save(row, systemFields: Data())]).isEmpty)
-        phone.services.startSpeechClock()
-        if !ackAfterDeadline {
-            try await clock.waitForSleeper()
-            clock.advance(.seconds(due.timeIntervalSince(clock.now) + 1))
-        }
-        try await eventually("发送端不再把执行快照当作在跑") { phone.services.speech.now >= due }
-        let stillExecuting = try #require(try await phone.services.store.deliveryRequest(request.id))
-        #expect(stillExecuting.status == .known(.executing))
-        let expired = try #require(try await phone.services.store.latest(of: request))
-        try expectPortableReason(expired.reason)
-        #expect(Speech.trip(stillExecuting, at: phone.services.speech).unconfirmedReason != nil)
-        #expect(!phone.services.hasOpenDeliveries)
-        #expect(ext.messages.count == 1)
-    }
-
-    @Test(arguments: [false, true])
-    func 确认超时静态结束_晚到历史自动纠正_不抢后来绑定且保留Cue来源(disconnected: Bool) async throws {
+    @Test func 收下了却一直没落进会话_说没送到_晚到的记录自动改判_不抢后来绑定且保留Cue来源() async throws {
         let clock = ManualTiming()
         let app = TestApp(timing: clock.timing)
         let (target, ext, file) = try await session(app)
@@ -138,17 +72,8 @@ extension DeliveryConfirmationTests {
         let before = try await settledDispatch(request, in: app)
         #expect(before.status == .known(.confirming))
         let due = try #require(before.deadlineAt)
-        if disconnected { ext.crash() }
-        else { clock.advance(.seconds(due.timeIntervalSince(clock.now) + 1)) }
-        let uncertain = try await store.outcome(of: request)
-        #expect(uncertain.status == .known(.unconfirmed))
-        try await eventually("确认任务已把到期结果落盘") { try await store.deliveryRequest(request.id)?.status == .known(.unconfirmed) }
+        #expect(try await clock.outlast(request, in: store).reason == DeliveryRequest.lostReason)
         let workspace = Workspace(services: app.services), taskID = task.id
-        if disconnected {
-            let other = try await app.host.connect("receipt-barrier", cwd: app.directory.path)
-            await workspace.speak("继续处理另一处", to: .session(SendTarget(kind: .piSession, name: "另一处", ref: other.sessionID), host: host, mode: .send, card: nil)).value
-            try await eventually("正常历史已处理断线之后的文件事件") { try await store.checkpoint(of: other.sessionID) != nil }
-        }
         try await StateRecorder(store: store, hostID: host).update(sessionID: "later-session", state: .thinking)
         workspace.perform { try await $0.bindSession("later-session", to: taskID) }
         try await eventually("用户后来手动绑定完成") { try await store.leafSession(taskID) == "later-session" }

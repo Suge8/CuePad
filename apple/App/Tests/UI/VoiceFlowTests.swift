@@ -155,7 +155,6 @@ struct VoiceFlowTests {
         } else {
             _ = try await fixture.handoff(originalText, id: "write-failed")
             clock.advance(.seconds(Speech.receiptLimit + 1))
-            try await eventually("A 未确认") { fixture.trip()?.unconfirmedReason != nil }
         }
         #expect(fixture.voiceRecord.requests.first?.text == originalText)
         let later = try await fixture.handoff("后来的请求已接走")
@@ -163,7 +162,7 @@ struct VoiceFlowTests {
         try await eventually("B 已接走而恢复仍指向 A") {
             try fixture.trip(later) == .delivered && (kind == "failed"
                 ? fixture.details().issues.first?.recovery == fixture.recovery(of: "write-failed")
-                : fixture.trip()?.unconfirmedReason != nil)
+                : fixture.trip()?.inTransit == true)
         }
         let recovery = try fixture.details().issues.first?.recovery
         if kind == "failed" {
@@ -173,7 +172,7 @@ struct VoiceFlowTests {
         } else {
             #expect(recovery == nil)
             let original = try #require(fixture.voiceRecord.requests.first?.message)
-            #expect(fixture.trip(original)?.unconfirmedReason?.contains("可能已经执行") == true)
+            #expect(fixture.trip(original)?.inTransit == true, "没交到之前一直在路上")
         }
         let originalMessage = fixture.voiceRecord.requests.first?.message
         try await fixture.hangUp()
@@ -185,11 +184,8 @@ struct VoiceFlowTests {
             try await eventually("恢复 A 不移除另一件失败") {
                 try fixture.details().issues.map(\.recovery) == [fixture.recovery(of: "other-failed")]
             }
-            clock.advance(.seconds(Speech.receiptLimit + 1))
-            try await eventually("重试后的 A 等不到确认") { fixture.trip()?.unconfirmedReason != nil }
             let original = try #require(fixture.voiceRecord.requests.first?.message)
             #expect(try await fixture.workspace.performVoice(recovery) == .rejected(reason: .originalMissing), "旧按钮指的未落库那行已不在")
-            #expect(try await fixture.workspace.performVoice(.recover(.recorded(message: original))) == .rejected(reason: .unconfirmed))
             try await store.markCueMessagesDelivered([original])
             try await fixture.connect()
             #expect(try fixture.details().issues.isEmpty, "新的一通不带上一通没交出的请求")
@@ -205,7 +201,7 @@ struct VoiceFlowTests {
         } else {
             try await fixture.connect()
             let original = try #require(originalMessage)
-            #expect(try await fixture.workspace.performVoice(.recover(.recorded(message: original))) == .rejected(reason: .unconfirmed))
+            #expect(try await fixture.workspace.performVoice(.recover(.recorded(message: original))) == .recorded(message: original), "还是原来那一句")
         }
         #expect(try await store.cueMessages().filter { $0.author == .known(.you) }.count == 2)
         let stored = try #require(try await store.cueMessages([later]).first)

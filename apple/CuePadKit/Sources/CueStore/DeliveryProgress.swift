@@ -11,7 +11,7 @@ extension DeliveryRequest {
       case .failed(let reason): (.failed, reason)
       case .unconfirmed(let reason): (.unconfirmed, reason)
       }
-    let deadline = status == .confirming && !resuming ? completed.addingTimeInterval(Speech.receiptLimit) : deadlineAt
+    let deadline = status == .confirming && !resuming ? completed.addingTimeInterval(Self.phaseLimit) : deadlineAt
     return (status, reason, deadline)
   }
 
@@ -19,8 +19,8 @@ extension DeliveryRequest {
     func progress(_ row: SyncRow) -> Int {
       switch row.text("status").flatMap(DeliveryStatus.init(rawValue:)) {
       case .succeeded: 6
-      case .unconfirmed: 5
-      case .failed: 4
+      // 说不准的，那台 Mac 对过账后还会改判成没送到：同一级，以后写的为准
+      case .unconfirmed, .failed: 4
       case .confirming: 3
       case .executing: 2
       case .preparing: 1
@@ -46,7 +46,30 @@ extension DeliveryRequest {
   }
 }
 
+/// 会话记录里，对它说的一句怎么样了。
+public enum DeliveryTrace: Sendable {
+  case landed
+  case absent
+  /// 没有它，后来说的别的已经落进去了：会话按先后收话，它不会再落进去
+  case passed
+  /// 没有它，后来又说了一模一样的一句、送到了：他自己重发过
+  case saidAgain
+}
+
 extension CueStore {
+  public func trace(of request: DeliveryRequest, in session: String) throws -> DeliveryTrace {
+    if try deliveryRequest(request.id)?.status == .known(.succeeded) { return .landed }
+    if try db.first("SELECT 1 FROM piMessages WHERE deliveryID = ?", [request.id], { _ in true }) != nil { return .landed }
+    let later = try db.query(
+      """
+      SELECT s.content FROM sendRecords s WHERE s.targetRef = ?1 AND s.sentAt > ?2 AND s.origin IS ?3
+        AND EXISTS (SELECT 1 FROM piMessages m WHERE m.deliveryID = s.deliveryID)
+      """,
+      [session, request.createdAt, request.origin?.rawValue]) { $0.text(0) }
+    let said = AgentNote.removed(from: request.launch?.prompt ?? request.content)
+    return later.contains(said) ? .saidAgain : later.isEmpty ? .absent : .passed
+  }
+
   func confirmDeliveries(among ids: Set<UUID>, session: String) throws {
     guard !ids.isEmpty else { return }
     try db.run("""

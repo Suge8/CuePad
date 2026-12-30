@@ -116,7 +116,7 @@ extension DeliveryConfirmationTests {
             #expect(confirming.status == .known(.confirming))
             clock.advance(.seconds(41))
             #expect(Speech.trip(confirming, at: .always(at: clock.now, localHost: TestApp.hostID)).inTransit)
-            clock.advance(.seconds(20))
+            _ = try await clock.outlast(request, in: app.services.store)
             #expect(try await app.services.store.outcome(of: request).status == .known(.unconfirmed))
             #expect(app.host.calls.count == 1)
         }

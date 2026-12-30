@@ -6,6 +6,7 @@ nonisolated enum DeliveryRefusal {
     static func afterStarting(_ outcome: DeliveryOutcome) -> DeliveryOutcome {
         switch outcome {
         case .failed(let reason): .unconfirmed(reason)
+        case .confirming(let verify): .confirming { afterStarting(await verify($0)) }
         default: outcome
         }
     }

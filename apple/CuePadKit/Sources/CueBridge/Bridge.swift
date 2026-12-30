@@ -89,6 +89,9 @@ public final class Bridge {
         subscribers = [:]
     }
 
+    /// 桥上没有、进程还在的 Pi 会话：等它连回来（`PiConnections.returning`）
+    func returning(_ sessionID: String) async -> Session.ID? { await connections.returning(sessionID) }
+
     /// 还不算醒的会话不在内：换好设置那一刻才出现。
     public func changes() -> AsyncStream<SessionChange> { subscribe(waking: false) }
 

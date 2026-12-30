@@ -29,7 +29,7 @@ nonisolated struct VoiceCommandResult: Equatable, Codable, Sendable {
     }
 
     enum Rejection: String, Codable, Sendable {
-        case originalMissing, alreadyHandled, unconfirmed, sourceMismatch, unavailable, failed
+        case originalMissing, alreadyHandled, sourceMismatch, unavailable, failed
     }
 
     let command: VoiceCommand.ID

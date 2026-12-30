@@ -3,9 +3,8 @@ import Foundation
 
 extension AppServices {
     func withdraw(_ said: Said) async throws {
-        guard said.trip(at: speech).unconfirmedReason == nil else { throw SendError.alreadyHanded }
         switch said {
-        case .request(let request) where request.status == .known(.failed):
+        case .request(let request) where [.known(.failed), .known(.unconfirmed)].contains(request.status):
             guard try await store.withdrawFailedDelivery(request.id) else { throw SendError.alreadyHanded }
         case .request(let request):
             if try await !store.withdrawDelivery(request.id, locallyOn: speech.localHost) {

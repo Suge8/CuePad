@@ -52,7 +52,7 @@ public enum Speech {
     /// 收得到别的设备写的。和上一条是两件事：iCloud 空间满时传不出去，拉取照常
     public var hearsOthers: Bool
     public var localHost: String?
-    /// Cue 值班的那台 Mac 说过再见（睡了、退出了，`MacPresence.saidGoodbye`）：对 Cue 说的话停在 iCloud 里等它，一定还没执行，不计回执的时限。
+    /// Cue 值班的那台 Mac 说过再见（睡了、退出了，`MacPresence.saidGoodbye`）：对 Cue 说的话停在 iCloud 里等它
     public var asleep: String?
 
     public init(now: Date, reachableSince: Date?, hearsOthers: Bool, localHost: String? = nil) {
@@ -87,8 +87,10 @@ public enum Speech {
     public func knowsAsleep(_ host: String) -> Bool { seesPresence(of: host) && host == asleep }
   }
 
-  public static func trip(said: Date, delivered: Date?, reachedServer: Bool, host: String?, at moment: Moment) -> Trip {
-    delivered != nil ? .delivered : waiting(since: said, reachedServer: reachedServer, host: host, at: moment)
+  /// 对 Cue 说的：交到它手上之前一直在路上，值班的那台什么时候回来都会来取，没有说不准的时候。
+  public static func trip(delivered: Date?, reachedServer: Bool, host: String?, at moment: Moment) -> Trip {
+    if delivered != nil { return .delivered }
+    return reachedServer && !moment.isLocal(host) ? .sent : .sending
   }
 
   public static func trip(_ request: DeliveryRequest, at moment: Moment) -> Trip {
@@ -110,14 +112,11 @@ public enum Speech {
     request.status.known.map(DeliveryStatus.waiting.contains) == true
   }
 
-  public static func deadline(said: Date, delivered: Date?, reachedServer: Bool, host: String?, at moment: Moment) -> Date? {
-    guard delivered == nil else { return nil }
-    return due(said: said, reachedServer: reachedServer, host: host, at: moment)
-  }
-
-  /// 到点没有结论就说没确认的时刻。对会话说的话等 Mac 来取时没有：送没送成只听 Mac 的；开新会话的有，到点放开输入框，让他确认后另开。
+  /// 到点没有结论就说没确认的时刻。对会话说的话没有：送没送到只听那台 Mac 的，它断线、重开之后会自己对账。作答与重试只在等 Mac 来取时没有；
+  /// 开新会话的一直有，到点放开输入框，让他确认后另开。
   public static func deadline(_ request: DeliveryRequest) -> Date? {
-    request.awaitsMac && request.mode != .known(.start) ? nil : lapse(request)
+    if request.mode == .known(.send), request.status != .known(.preparing) { return nil }
+    return request.awaitsMac && request.mode != .known(.start) ? nil : lapse(request)
   }
 
   /// 过了这一刻还没结论，不再算在跑（岛、进行中的件数）。
@@ -152,18 +151,7 @@ public enum Speech {
   }
 
   private static func phase(_ request: DeliveryRequest, at moment: Moment) -> Trip {
-    guard let deadline = deadline(request, at: moment), moment.now < deadline else { return .unconfirmed(unconfirmedReason.text) }
+    if let deadline = deadline(request, at: moment), moment.now >= deadline { return .unconfirmed(unconfirmedReason.text) }
     return moment.isLocal(request.hostID) ? .sending : .sent
-  }
-
-  private static func waiting(since said: Date, reachedServer: Bool, host: String?, at moment: Moment) -> Trip {
-    if let due = due(said: said, reachedServer: reachedServer, host: host, at: moment), moment.now >= due { return .unconfirmed(unconfirmedReason.text) }
-    return reachedServer && !moment.isLocal(host) ? .sent : .sending
-  }
-
-  private static func due(said: Date, reachedServer: Bool, host: String?, at moment: Moment) -> Date? {
-    moment.reachableSince(host).map { since in
-      max(said, since).addingTimeInterval(reachedServer || moment.isLocal(host) ? receiptLimit : sendLimit)
-    }
   }
 }
