@@ -10,6 +10,9 @@ public enum Table: String, Codable, Sendable, CaseIterable {
 }
 
 extension Table {
+  /// iCloud 一条记录连字段不超过 1 MB（文件不算），留出名字与加密的余量。
+  public static let recordLimit = 900_000
+
   package static let synced: [Table] = [
     .projects, .cards, .sendRecords, .attachments, .piSessionStates, .agentCatalogs, .deliveryRequests, .directoryBindings, .piMessages,
     .previews, .accountQuotas,

@@ -107,7 +107,7 @@ actor DiagnosticOutbox {
 
     private func diagnostic(_ name: String) -> DeviceDiagnostic? {
         guard let content = try? Data(contentsOf: archive.url(name)) else { return nil }
-        guard content.count <= DeviceDiagnostic.maxBytes else {
+        guard content.count <= Table.recordLimit else {
             Self.log.error("诊断 \(name, privacy: .public) 有 \(content.count) 字节，超过一条记录的上限，不传")
             return nil
         }

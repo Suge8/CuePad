@@ -112,6 +112,8 @@ public actor FolderKeeper {
         if changed.values.reduce(0, { $0 + $1.size }) > Self.ahead {
             var first = now.copy
             first.top = try FolderPack.build(Array(await Self.glance(changed, in: root).reduce(into: before) { $0[$1.file.path] = $1 }.values))
+            // 几万份的光名字就过了一条记录的上限
+            if first.top.count > Table.recordLimit { (first.packs, first.top) = (first.packs + [try attach(first.top)], Data()) }
             _ = try await store.recordFolder(first)
         }
         for (file, body) in await Self.read(changed, in: root, all: found, over: view) {
@@ -156,14 +158,18 @@ public actor FolderKeeper {
         let next = whole ? try await FolderPack.build(Self.read(found, in: root, all: found, over: FolderView(now.packs + above.suffix(1))))
             : above.count == 1 ? now.copy.top : try FolderPack.build(Array(above.reduce(into: [:]) { $0.merge($1.byPath) { $1 } }.values))
         let kept = whole ? 0 : min(1, now.packs.count)
-        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).\(FolderPack.format)")
-        defer { try? FileManager.default.removeItem(at: file) }
-        try next.write(to: file)
-        let key = try store.files.store(fileAt: file)
+        let key = try attach(next)
         now.copy.packs = now.copy.packs.prefix(kept) + [key]
         // 从落下的附件读，正文不占着内存
         now.packs = try now.packs.prefix(kept) + [store.files.fileURL(for: key).map(FolderPack.init(contentsOf:)) ?? FolderPack(next)]
         now.copy.top = Data()
+    }
+
+    private func attach(_ pack: Data) throws -> String {
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).\(FolderPack.format)")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try pack.write(to: file)
+        return try store.files.store(fileAt: file)
     }
 
     /// 手机等着原件的一份：登记成附件；送不了的记原因。留最近要过的几份。
