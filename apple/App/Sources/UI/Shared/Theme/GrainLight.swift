@@ -57,7 +57,7 @@ final class GrainLight {
         return try! await device.makeRenderPipelineState(descriptor: look)
     }
 
-    /// 着色器在运行时编（同 `DitherGPU`），赶在头一道光之前编好；没编好之前的那几帧不画
+    /// 着色器在运行时编（同 `SkyGPU`），赶在头一道光之前编好；没编好之前的那几帧不画
     func ready() async { pipeline = await building.value }
 
     private static let shader = #"""

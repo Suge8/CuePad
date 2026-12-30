@@ -35,7 +35,7 @@ case "$cmd" in
     "$APPLE_DIR/scripts/lint.sh"
     shaders="$APPLE_DIR/.derived/shaders" shader_sources=()
     if [ ! -x "$shaders" ] || [ "$APPLE_DIR/scripts/shaders.swift" -nt "$shaders" ]; then mkdir -p "$APPLE_DIR/.derived"; xcrun swiftc -O "$APPLE_DIR/scripts/shaders.swift" -o "$shaders"; fi
-    while IFS= read -r source; do shader_sources+=("$source"); done < <(rg -l --type swift metal_stdlib "$APPLE_DIR/App")
+    while IFS= read -r source; do shader_sources+=("$source"); done < <(rg -l --type swift '^kernel |metal_stdlib' "$APPLE_DIR/App")
     exec "$shaders" "${shader_sources[@]}" ;;
   sheet)
     sheet="$APPLE_DIR/.derived/sheet"

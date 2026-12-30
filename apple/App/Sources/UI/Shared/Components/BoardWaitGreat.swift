@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 等你的一件占住一大块时的样子：上面一行左边是哪件事，右边是哪家 Agent、等了多久；底下要你定的那一句写得最大。整张卡点进去，不另画按钮。
 /// 总览里横着翻的平放在页上，底下是状态色的浪，细颗粒画的（`StateGrain`），让开卡上的字；Cue 在天上举着的叠成一摞（`CueDeck`），没有颗粒：
-/// 天自己就是一片网点，压在上面分不出，状态填在名字前面的 Agent 图标里。
+/// 天自己就是一片颗粒，压在上面分不出，状态填在名字前面的 Agent 图标里。
 struct BoardWaitGreat: View {
     let ask: TaskBoard.Held.Ask
     let since: Date

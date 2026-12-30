@@ -144,23 +144,25 @@ struct Palette {
         let wash: Color
         /// Cue 站在这块实色上时的环：它自己的环与底同色时只剩两道边、中间是空的，换成同一个色相里拉得开的一档
         let ring: Color?
+        /// 锁屏卡底上那道浪最深处的颜色（`LockSwell`）
+        let swell: Color?
 
-        fileprivate init(fill: Color, ink: Color, ring: Color? = nil) {
+        fileprivate init(fill: Color, ink: Color, ring: Color? = nil, swell: Color? = nil) {
             self.fill = fill
             self.ink = ink
             self.ring = ring
+            self.swell = swell
             soft = ink.opacity(0.82)
             wash = ink.opacity(0.14)
         }
     }
 
-    /// 锁屏卡的底也是它：换了底色，卡上那道浪要照着重挑、重烘（`widgetArtIfAsked`）
     func signal(_ tone: CueNow.Tone) -> Signal {
         switch tone {
-        case .asks: Signal(fill: Color(hex: 0xFF7A33), ink: Color(hex: 0x2B1104), ring: Color(hex: 0xD6430A))
-        case .reply, .done: Signal(fill: Color(hex: 0x55B988), ink: Color(hex: 0x0C2619), ring: Color(hex: 0x0B7A5C))
-        case .failed: Signal(fill: failureFill, ink: onFill, ring: Color(hex: 0xFFB3C6))
-        case .moving: Signal(fill: Color(hex: 0x3852A8), ink: onFill)
+        case .asks: Signal(fill: Color(hex: 0xFF7A33), ink: Color(hex: 0x2B1104), ring: Color(hex: 0xD6430A), swell: Color(hex: 0xCE2700))
+        case .reply, .done: Signal(fill: Color(hex: 0x55B988), ink: Color(hex: 0x0C2619), ring: Color(hex: 0x0B7A5C), swell: Color(hex: 0x0F794C))
+        case .failed: Signal(fill: failureFill, ink: onFill, ring: Color(hex: 0xFFB3C6), swell: Color(hex: 0x6A092B))
+        case .moving: Signal(fill: Color(hex: 0x3852A8), ink: onFill, swell: Color(hex: 0x16266E))
         case .quiet: Signal(fill: paper, ink: ink)
         }
     }

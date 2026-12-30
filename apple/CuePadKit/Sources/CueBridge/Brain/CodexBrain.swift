@@ -20,6 +20,9 @@ final class CodexBrain: HostedSession {
         "include_collaboration_mode_instructions=false", "include_permissions_instructions=false",
     ]
 
+    /// 只问一句的小会话还停用的：跑命令与看图，读文件也就没有了
+    static let handsFeatures = ["shell_tool", "unified_exec", "view_image", "goals", "sleep_tool", "tool_suggest"]
+
     private let outlet = BrainSession(agent: .codex)
     private let driver = CodexDriver()
     private var threadParams: JSONValue = [:]
@@ -37,16 +40,16 @@ final class CodexBrain: HostedSession {
         }
         do {
             let rpc = try await driver.launch(
-                config.executable, arguments: Self.overrides.flatMap { ["-c", $0] } + Self.disabledFeatures.flatMap { ["--disable", $0] },
+                config.executable, arguments: Self.overrides.flatMap { ["-c", $0] } + (Self.disabledFeatures + (config.mcp.isEmpty ? Self.handsFeatures : [])).flatMap { ["--disable", $0] },
                 environment: config.launchEnvironment(), directory: config.workingDirectory, timing: config.timing)
             let effective = try await rpc.call("config/read", [:])
             let userServers = effective["config"]?["mcp_servers"]?.object?.keys ?? [:].keys
             var overrides: [String: JSONValue] = Dictionary(uniqueKeysWithValues: userServers.map { ("mcp_servers.\($0).enabled", false) })
-            overrides["mcp_servers.\(CueMCPServer.name)"] = [
+            if !config.mcp.isEmpty { overrides["mcp_servers.\(CueMCPServer.name)"] = [
                 "command": .string(config.mcp[0]), "args": .array(config.mcp.dropFirst().map(JSONValue.string)),
                 "env": .object(config.environment.mapValues(JSONValue.string)), "default_tools_approval_mode": "approve",
                 "required": true, "startup_timeout_sec": .number(AgentTimeouts.launch.seconds),
-            ]
+            ] }
             var params: [String: JSONValue] = [
                 "cwd": .string(config.workingDirectory.path), "approvalPolicy": "never", "sandbox": "read-only", "ephemeral": true,
                 "baseInstructions": .string(config.systemPrompt), "config": .object(overrides),

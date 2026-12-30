@@ -1,6 +1,3 @@
-#if os(macOS)
-import CueBridge
-#endif
 import CueStore
 import Foundation
 import Observation
@@ -31,12 +28,12 @@ nonisolated struct ProgressPreference: Codable, Equatable, Sendable {
     /// 关着时不请模型写，用 AI 最近说的那句：不花钱，固定一分钟一换
     var asksModel = true
     var minutes = 5
-    var models: [AgentKind: ModelKey] = [:]
+    /// 由谁写（`LineWriter`）：空着是会话自己那家；`model` 是那一家的，空着是便宜的
+    var writer: AgentKind? { didSet { if writer != oldValue { model = nil } } }
+    var model: ModelKey?
     var thinking = ThinkingLevel.low
 
     var pace: Pace { Pace(asksModel: asksModel, interval: .seconds(asksModel ? minutes * 60 : 60)) }
-
-    func writer(for agent: AgentKind) -> LineWriter { LineWriter(model: models[agent], thinking: thinking) }
 }
 #endif
 
@@ -57,6 +54,7 @@ final class AppSettings {
         static let progress = "progress"
         #endif
         static let replyDrafts = "replyDrafts"
+        static let unsentFiles = "unsentFiles"
         static let launchDefault = "launchDefault"
         static let projectLaunches = "projectLaunches"
         static let navigationPane = "navigationPane"
@@ -74,6 +72,8 @@ final class AppSettings {
 
     @ObservationIgnored let defaults: UserDefaults
     @ObservationIgnored private var replyDrafts: [UUID: ReplyDraftSlot] = [:]
+    /// 改了还没写进 Mac 的：多一份少一份才是它变，打字只变里面那一份
+    private var unsentFiles: [FileDraftKey: UnsentSlot] = [:]
     @ObservationIgnored private var draftTimer: Task<Void, Never>?
 
     var theme: Theme { didSet { defaults.set(theme.rawValue, forKey: Key.theme) } }
@@ -168,6 +168,16 @@ final class AppSettings {
         saveDraftsSoon()
     }
 
+    var unsentKeys: some Sequence<FileDraftKey> { unsentFiles.keys }
+
+    func unsentFile(_ key: FileDraftKey) -> UnsentFile? { unsentFiles[key]?.file }
+
+    func keepUnsent(_ file: UnsentFile?, for key: FileDraftKey) {
+        guard unsentFile(key) != file else { return }
+        if let slot = unsentFiles[key], let file { slot.file = file } else { unsentFiles[key] = file.map(UnsentSlot.init) }
+        saveDraftsSoon()
+    }
+
     private func saveDraftsSoon() {
         draftTimer?.cancel()
         draftTimer = Task { [weak self] in
@@ -236,6 +246,7 @@ final class AppSettings {
         timer.cancel()
         draftTimer = nil
         defaults.set(try? JSONEncoder().encode(replyDrafts.compactMapValues(\.saved)), forKey: Key.replyDrafts)
+        defaults.set(try? JSONEncoder().encode(unsentFiles.mapValues(\.file)), forKey: Key.unsentFiles)
     }
 
     var draftTexts: [String] { replyDrafts.values.map(\.draft.text) }
@@ -244,8 +255,9 @@ final class AppSettings {
     func forgetDrafts() {
         draftTimer?.cancel()
         draftTimer = nil
-        replyDrafts = [:]
+        (replyDrafts, unsentFiles) = ([:], [:])
         defaults.removeObject(forKey: Key.replyDrafts)
+        defaults.removeObject(forKey: Key.unsentFiles)
     }
 
     func draftPreview(for session: UUID) -> String? { replyDraft(for: session).preview }
@@ -286,6 +298,7 @@ final class AppSettings {
         remoteBinding = RemoteBinding(stored: defaults.dictionary(forKey: Key.remoteBinding))
         remoteViewing = defaults.dictionary(forKey: Key.remoteViewing) as? [String: String] ?? [:]
         replyDrafts = (Self.decoded([UUID: SavedDraft].self, Key.replyDrafts, in: defaults) ?? [:]).mapValues(ReplyDraftSlot.init)
+        unsentFiles = (Self.decoded([FileDraftKey: UnsentFile].self, Key.unsentFiles, in: defaults) ?? [:]).mapValues(UnsentSlot.init)
         for name in Self.savePoints {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.flush() }
@@ -299,6 +312,20 @@ final class AppSettings {
     #else
     static let savePoints = [NSApplication.willResignActiveNotification, NSApplication.willTerminateNotification]
     #endif
+}
+
+/// 手机上改了、还没写进 Mac 的一份文件：从哪一版改起的，和发过的几版（`FileDraft`）
+struct UnsentFile: Codable, Equatable {
+    let base: String
+    let text: String
+    let sent: [String]
+}
+
+@Observable
+private final class UnsentSlot {
+    var file: UnsentFile
+
+    init(_ file: UnsentFile) { self.file = file }
 }
 
 @Observable

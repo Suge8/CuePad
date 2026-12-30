@@ -90,6 +90,8 @@ public struct AgentFacts: Sendable {
     var releasesIdleHosted = false
     let probe: @Sendable (_ executable: URL, AgentProbe) async throws -> MacAgent?
     let brain: @MainActor @Sendable () -> any HostedSession
+    /// 便宜那一档模型的名字里带的词，清单里头一个带它的就是；报价的几家（`ModelOption.price`）按价挑，没有这一项
+    public var smallModel: String?
     var sharedSkills = SharedSkills.recursive
     /// CuePad 替它整理技能与全局规则（链共享的那份、并进它原生读的几份）
     var sharesLibrary = true

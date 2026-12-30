@@ -1,7 +1,7 @@
 import MetalKit
 import SwiftUI
 
-/// 细颗粒的画法，全 App 一份：等你的卡底下的浪（`WaveSea`）、图标里那一道（`AgentGrain`、`StateSign`）、停着的一道浪（`GrainHills`）。着色器第一次用时在运行时编（同 `DitherGPU`）。
+/// 细颗粒的画法，全 App 一份：等你的卡底下的浪（`WaveSea`）、图标里那一道（`AgentGrain`、`StateSign`）、停着的一道浪（`GrainHills`）。着色器第一次用时在运行时编（同 `SkyGPU`）。
 @Observable final class GrainGPU {
     static let shared = GrainGPU()
     nonisolated static let mostWords = 8
@@ -69,16 +69,9 @@ import SwiftUI
     }
 
     /// 画好的图标，一列里同一家、同一种状态的共用
-    private(set) var marks: [Mark: CGImage] = [:]
-    @ObservationIgnored private var asked: Set<Mark> = []
+    @ObservationIgnored private(set) lazy var marks = GrainPrints<Mark> { [unowned self] in try await render($0) }
 
-    /// 一种只画一次：几行同时要的，后来的等先来的那一次画好；要它的那一行走了也照画完，留给别的行
-    func want(_ mark: Mark) {
-        guard asked.insert(mark).inserted else { return }
-        Task { try? await render(mark) }
-    }
-
-    private func render(_ mark: Mark) async throws {
+    private func render(_ mark: Mark) async throws -> CGImage {
         let pipeline = await icon.value
         let width = mark.side * mark.columns, height = mark.side * mark.rows
         let stencil = Self.stencil(mark), sheet = device.makeBuffer(length: width * height * 4, options: .storageModeShared)!
@@ -90,7 +83,7 @@ import SwiftUI
             encoder.setBuffer(device.makeBuffer(bytes: stencil, length: stencil.count)!, offset: 0, index: 2)
             encoder.setBytes(mark.ramp, length: mark.ramp.count * MemoryLayout<SIMD4<Float>>.stride, index: 3)
         }
-        marks[mark] = sheet.image(width: width, height: height)
+        return sheet.image(width: width, height: height)
     }
 
     func render(_ job: Hills) async throws -> CGImage {
@@ -118,7 +111,8 @@ import SwiftUI
         return cover
     }
 
-    private static let shader = #"""
+    /// `FolderGrain` 的接在它后面编：颗粒与颜色的算法只在这里
+    static let shader = #"""
 #include <metal_stdlib>
 using namespace metal;
 

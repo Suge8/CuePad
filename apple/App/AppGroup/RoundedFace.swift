@@ -28,13 +28,9 @@ enum RoundedFace {
     static let ready: Bool = {
         guard AppLanguage.isChinese else { return false }
         if installed { return true }
-        // 以前记在 App 自己的偏好里：不接着认，更新后头一次启动整屏的字会变一次样
-        if let path = defaults.string(forKey: fileKey) ?? UserDefaults.standard.string(forKey: fileKey) {
+        if let path = defaults.string(forKey: fileKey) {
             CTFontManagerRegisterFontsForURL(URL(fileURLWithPath: path) as CFURL, .process, nil)
-            if installed {
-                defaults.set(path, forKey: fileKey)
-                return true
-            }
+            if installed { return true }
         }
         // 要字体可能堵住调用的线程（见 `installed`），不在主线程上要
         DispatchQueue.global(qos: .utility).async { fetch() }

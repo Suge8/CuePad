@@ -175,12 +175,17 @@ private struct FloatingHeader<Center: View, Trailing: View>: ViewModifier {
 }
 
 /// 系统导航栏里自己画的玻璃圆钮（页头右边那一排、预览的关闭），不要系统给这一项的玻璃：它垫不进衬色（`glassCircle`）。
+/// 没有钮时也占着一颗的位置：iOS 26 按这一项头一次排版的大小定能点的范围，那时是空的，后来才出来的钮看得见、点不到（26.5 实测，27.0 没有）。
 struct BarGlass<Buttons: View>: ToolbarContent {
     let placement: ToolbarItemPlacement
     @ViewBuilder let buttons: Buttons
 
     var body: some ToolbarContent {
-        ToolbarItem(placement: placement) { HStack(spacing: Spacing.item) { buttons }.glassCircle().padding(.horizontal, Self.outset) }
+        ToolbarItem(placement: placement) {
+            HStack(spacing: Spacing.item) { buttons }.glassCircle()
+                .frame(minWidth: FloatingHeaderLayout.height, minHeight: FloatingHeaderLayout.height)
+                .padding(.horizontal, Self.outset)
+        }
             .sharedBackgroundVisibility(.hidden)
     }
 

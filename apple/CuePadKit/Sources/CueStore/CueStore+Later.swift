@@ -1,15 +1,24 @@
 import Foundation
 
+/// 他先放着的几件，各放到哪一停为止（`Mark.later`）。之后又停一次的不算：那是新的一问、新的回答。
+public struct Laters: Equatable, Sendable {
+  private let until: [UUID: Date]
+
+  public init(_ until: [UUID: Date] = [:]) { self.until = until }
+
+  public func covers(_ session: SessionState, of task: UUID) -> Bool { until[task].map { session.waitsSince <= $0 } ?? false }
+}
+
 extension CueStore {
-  /// 先放着的几件，各放到哪一停为止。每件只看最近一次选的：`MAX` 所在的那一行给出 `kind`（SQLite 的规矩）。
-  func laters() throws -> [UUID: Date] {
+  /// 每件只看最近一次选的：`MAX` 所在的那一行给出 `kind`（SQLite 的规矩）。
+  func laters() throws -> Laters {
     let kinds = "kind IN ('\(Mark.later(on: true))', '\(Mark.later(on: false))')"
     let latest = try narrow(.marks, column: "kind", candidates: kinds, to: { _ in true }) { _ in
       try db.query("SELECT subject, kind, MAX(modifiedAt) FROM marks WHERE \(kinds) GROUP BY subject") { (UUID(uuidString: $0.text(0)), $0.text(1), $0.date(2)) }
     }
-    return latest.reduce(into: [:]) { laters, choice in
-      if let task = choice.0, choice.1 == Mark.later(on: true) { laters[task] = choice.2 }
-    }
+    return Laters(latest.reduce(into: [:]) { until, choice in
+      if let task = choice.0, choice.1 == Mark.later(on: true) { until[task] = choice.2 }
+    })
   }
 
   /// 把等你的这一件放到稍后，或拿回来。已经不在等你的不记，交回 false。

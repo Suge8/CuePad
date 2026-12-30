@@ -41,6 +41,8 @@ protocol ACPTurnReporter: ACPDialect {
 }
 
 struct ACPBrainSetup {
+    /// 与开会话的（`ACPDialect.arguments`）不同时才有
+    var arguments: [String]?
     var environment: [String: String]
     var meta: JSONValue?
 }

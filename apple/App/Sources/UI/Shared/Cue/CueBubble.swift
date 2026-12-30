@@ -95,8 +95,9 @@ private struct CueSaysSurface: ViewModifier {
     func body(content: Content) -> some View {
         if card {
             content.padding(CueBubble.padding).frame(maxWidth: .infinity, alignment: .leading).paper(cornerRadius: Radius.sheet)
+                .overlay { FreshRim(outline: RoundedRectangle(cornerRadius: Radius.sheet)) }
         } else {
-            content.cueBubble(joined: joined)
+            content.cueBubble(joined: joined).overlay { FreshRim(outline: CueBubble.shape(.leading, joined: joined)) }
         }
     }
 }

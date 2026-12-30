@@ -20,6 +20,10 @@ extension Typography {
     static var editorHeadingFont: UIFont { baseFont(.title3, weight: .semibold) }
     static var editorCodeFont: UIFont { baseFont(.footnote, monospaced: true) }
     static var editorCaptionFont: UIFont { baseFont(.caption1) }
+    /// 手机上看代码：一行放得下近五十个字符
+    static var sourceFont: UIFont { baseFont(.caption1, monospaced: true) }
+    static var lineNumberFont: UIFont { baseFont(.caption2, monospaced: true) }
+    static var sourceLineHeight: CGFloat { (sourceFont.lineHeight + 4).rounded() }
     static var taskBodyFont: UIFont { baseFont(.callout) }
     static var taskTitleFont: UIFont { baseFont(.title3, weight: .semibold) }
     static let taskBody = Font.callout

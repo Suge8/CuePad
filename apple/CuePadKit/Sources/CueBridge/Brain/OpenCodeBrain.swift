@@ -62,8 +62,10 @@ final class OpenCodeBrain: HostedSession {
             }
             try await follow(client)
             try await sweep(client)
-            try await withDeadline(AgentTimeouts.launch, orThrow: HostedSessionError.rejected(String(localized: "CuePad 的工具连接超时"))) {
-                try await self.mcpReady(client)
+            if !config.mcp.isEmpty {
+                try await withDeadline(AgentTimeouts.launch, orThrow: HostedSessionError.rejected(String(localized: "CuePad 的工具连接超时"))) {
+                    try await self.mcpReady(client)
+                }
             }
             models = try await client.loadedModels(directory: directory, timing: config.timing)
             // 模型表没读到（`loadedModels` 到时给空表）不算它不认这个模型
@@ -89,7 +91,7 @@ final class OpenCodeBrain: HostedSession {
     }
 
     private static func inlineConfig(_ config: CueBrainConfig) -> [String: Any] {
-        let allowed = ["read", "external_directory", "\(CueMCPServer.toolPrefix(on: .opencode))*"]
+        let allowed = config.mcp.isEmpty ? [] : ["read", "external_directory", "\(CueMCPServer.toolPrefix(on: .opencode))*"]
         let permissions = [["action": "*", "resource": "*", "effect": "deny"]] + allowed.map { ["action": $0, "resource": "*", "effect": "allow"] }
         return [
             "default_agent": agent, "snapshots": false,
@@ -98,7 +100,7 @@ final class OpenCodeBrain: HostedSession {
                 ["action": "integration.use", "resource": "mcp:*", "effect": "deny"],
                 ["action": "integration.use", "resource": "mcp:\(CueMCPServer.name)", "effect": "allow"],
             ],
-            "mcp": ["servers": [CueMCPServer.name: ["type": "local", "command": config.mcp, "codemode": false, "environment": config.environment]]],
+            "mcp": ["servers": config.mcp.isEmpty ? [:] : [CueMCPServer.name: ["type": "local", "command": config.mcp, "codemode": false, "environment": config.environment]]],
         ]
     }
 

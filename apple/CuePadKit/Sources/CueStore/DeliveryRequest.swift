@@ -49,6 +49,12 @@ public enum DeliveryMode: String, Sendable, CaseIterable {
   /// 在路上时会话算在用的：说的话与斜杠命令。命令不一定开一轮，开了才算说话（`CueStore.commandOpened`）；改设置都不算。
   public static let occupying: Set<DeliveryMode> = toSession.union([.command])
 
+  /// 那台 Mac 自己办、不经 Agent 的：出错就是没办成，没有说不准的。
+  public static let byMac: Set<DeliveryMode> = [.bind, .tidy, .libraryEdit]
+
+  /// 不按时间作废的：改文件认的是底稿，撤回认的是那一条还在不在，那台 Mac 睡多久、回来再办都对。
+  static let timeless: Set<DeliveryMode> = [.libraryEdit, .withdraw]
+
   public var landsAsMessage: Bool {
     switch self {
     case .send, .start: true
@@ -155,10 +161,13 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
 
   public static let phaseLimit: TimeInterval = 600
 
-  public var dispatchDeadline: Date? { serverAt.map { $0.addingTimeInterval(Self.phaseLimit) } }
+  public var dispatchDeadline: Date? {
+    mode.known.map(DeliveryMode.timeless.contains) == true ? nil : serverAt.map { $0.addingTimeInterval(Self.phaseLimit) }
+  }
 
-  static func dispatchDeadlineSQL(_ alias: String) -> String {
-    "(\(alias).serverAt + \(Int(phaseLimit * 1000)))"
+  /// 此刻（下一个参数）还没过派发期限
+  static func dispatchableSQL(_ alias: String) -> String {
+    "(\(alias).mode IN (\(sqlList(DeliveryMode.timeless.sorted { $0.rawValue < $1.rawValue }))) OR \(alias).serverAt + \(Int(phaseLimit * 1000)) > ?)"
   }
 
   public var expiry: ShownText {
@@ -184,6 +193,7 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
   public var tidyOrders: [TidyOrder]? { mode == .known(.tidy) ? JSONColumn.decode([TidyOrder].self, from: content) : nil }
 
   public var libraryEdit: LibraryEdit? { mode == .known(.libraryEdit) ? LibraryEdit(stored: content) : nil }
+
 
   public var answer: Answer? { mode == .known(.answer) ? Answer(stored: content) : nil }
 

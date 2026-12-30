@@ -11,6 +11,7 @@ public struct CueBrainConfig: Sendable {
     public let fast: Bool
     public let systemPrompt: String
     public let workingDirectory: URL
+    /// 起 CuePad 工具服务的命令行；空着就一样工具都没有，读文件也不行（只问一句的小会话，`ask`）
     public let mcp: [String]
     public let environment: [String: String]
     public let timing: Timing
@@ -98,6 +99,34 @@ extension HostedSessionError: LocalizedError {
 extension CueBrainConfig {
     func launchEnvironment(adding extra: [String: String] = [:]) -> [String: String] {
         ExecutableLocator(searchDirectories: []).environment(launching: executable, overrides: environment.merging(extra) { $1 })
+    }
+
+    /// 问一句就走：起一个不留记录的会话，拿到回答就退。一轮里分几段说的取最后一段。
+    @MainActor public func ask(_ text: String, within limit: Duration) async throws -> String {
+        let brain = try await startBrain(), timing = timing
+        let answer: Result<String, any Error>
+        do {
+            answer = .success(try await withDeadline(limit, timing: timing, orThrow: HostedSessionError.timedOut) { @MainActor in
+                try await brain.send(text, images: [], id: UUID())
+                return try await Self.answer(from: brain.events)
+            })
+        } catch { answer = .failure(error) }
+        await brain.stop()()
+        return try answer.get()
+    }
+
+    private static func answer(from events: AsyncStream<TurnEvent>) async throws -> String {
+        var said: String?
+        for await event in events {
+            switch event {
+            case .speaking(let draft?): said = draft.text
+            case .failed(let reason): throw HostedSessionError.rejected(reason)
+            case .turnFinished: if let said { return said }
+            case .exited(let reason): throw reason.map(HostedSessionError.exited) ?? .notRunning
+            default: break
+            }
+        }
+        throw HostedSessionError.notRunning
     }
 
     @MainActor public func startBrain() async throws -> any HostedSession {

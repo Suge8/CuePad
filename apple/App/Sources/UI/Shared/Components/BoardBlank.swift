@@ -25,7 +25,7 @@ extension View {
 /// 进展页在整个库一件都还没有时的那一幅：同一片天的云海铺在底下，上面一句"还没有"、一句"怎么开始"。
 /// 引导在右栏的 Cue 身上（它会说话、会醒），这里不放第二只吉祥物、第二个输入框。
 /// 第一张卡来的那一下：字淡掉、云海沉下去，卡在看板上出现（同一个动画事务，`showingBoard`）。
-/// 云海的上沿是网点散开（`DitherImage.fade`），不是渐变遮罩。
+/// 云海的上沿是颗粒散开（`SkyImage.fade`），不是渐变遮罩。
 private struct BoardBlank: View {
     let blank: Bool
     @Environment(\.palette) private var palette
@@ -53,13 +53,13 @@ private struct BoardBlank: View {
 
     private static func band(_ size: CGSize) -> CGFloat { (size.height * 0.36).rounded() }
 
-    /// 横屏那张天（`SkyPeriod`，与 Cue 栏同一个时段）只取地平线以下：云面在图里约六成高，取景从它稍上起，散开的那截落在云顶上（落在地平线那道亮带上时，夜里的网点散成一条条横纹）。
+    /// 横屏那张天（`SkyPeriod`，与 Cue 栏同一个时段）只取地平线以下：云面在图里约六成高，取景从它稍上起，散开的那截落在云顶上（落在地平线那道亮带上时，夜里散成一条条横纹）。
     private func clouds(_ size: CGSize, band: CGFloat) -> some View {
         let aspect = CueSky.Sky.wideAspect, top: CGFloat = 0.54
         let height = max(band / (1 - top), size.width * aspect), width = height / aspect
         let placement = CGRect(x: (size.width - width) / 2, y: -height * top, width: width, height: height)
-        return DitherImage(asset: CueSky.period(dark: palette.dark).asset(wide: true), placement: placement,
-                           size: CGSize(width: size.width, height: band), fade: band * 0.55)
+        return SkyImage(asset: CueSky.period(dark: palette.dark).asset(wide: true), placement: placement,
+                        size: CGSize(width: size.width, height: band), horizon: 0, fade: (band * 0.55, 0))
             .readerHidden(true)
     }
 }

@@ -46,9 +46,10 @@ final class PiBrain: HostedSession {
             let prompt = directory.appending(path: "system-prompt.md")
             try config.systemPrompt.write(to: prompt, atomically: true, encoding: .utf8)
             var arguments = [
-                "--mode", "rpc", "--no-session", "--offline", "-ne", "-na", "-e", Self.tools.path,
-                "-ns", "-nc", "-np", "--no-themes", "--system-prompt", prompt.path, "--append-system-prompt", "", "-nbt", "--tools", "+read",
+                "--mode", "rpc", "--no-session", "--offline", "-ne", "-na",
+                "-ns", "-nc", "-np", "--no-themes", "--system-prompt", prompt.path, "--append-system-prompt", "",
             ]
+            arguments += config.mcp.isEmpty ? ["-nt"] : ["-e", Self.tools.path, "-nbt", "--tools", "+read"]
             if config.fast { arguments += ["-e", PiExtensionBundle.url.appending(path: "cue-fast.ts").path] }
             if let model = config.model { arguments += ["--model", model] }
             if let effort = config.effort { arguments += ["--thinking", effort.rawValue] }
