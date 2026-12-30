@@ -85,7 +85,7 @@ struct CueSky: View {
     private func figure(_ sky: Sky, at place: CGRect?) -> some View {
         // 取景底在云面以下多少
         let side = Self.side * sky.scale, below = Self.sink + side * (1 - Self.feet), bottom = sky.perch + below
-        let spot = Spot(ground: stand == nil ? .cloud : stand?.orbit == nil ? .card : .rest, foot: place?.maxY ?? bottom)
+        let stance = Stance(ground: stand == nil ? .cloud : stand?.orbit == nil ? .card : .rest, foot: place?.maxY ?? bottom)
         return ZStack {
             // 沉下去也留着：每次翻回来都新建一只，那一下的主线程有六分之一花在它身上
             if cue.perched || workspace.prewarmed {
@@ -99,7 +99,7 @@ struct CueSky: View {
                     .overlay { ring(front: true) }
                     .relaySpot(cue: cue.perched ? .perch : nil)
                     .pageActive(cue.perched)
-                    .modifier(Sinking(cue: cue, ducks: ducks, depth: side, cloud: bottom, spot: spot, size: (place?.width ?? side) / side))
+                    .modifier(Sinking(cue: cue, ducks: ducks, depth: side, cloud: bottom, stance: stance, size: (place?.width ?? side) / side))
             }
         }
         .frame(width: side, height: side)
@@ -110,7 +110,7 @@ struct CueSky: View {
 }
 
 /// 它站在哪、取景底落在哪。读到的是那一格此刻画在哪（卡正动着就逐帧报来），照着画就同卡一起走；再给它一条动画，它就追着卡跑，脚陷进卡里。
-private struct Spot: Equatable {
+private struct Stance: Equatable {
     /// 云上、卡上、没有等你的事时正中那朵云上
     enum Ground { case cloud, card, rest }
 
@@ -125,18 +125,18 @@ private struct Sinking: ViewModifier {
     let depth: CGFloat
     /// 站在云上时取景底在哪
     let cloud: CGFloat
-    let spot: Spot
+    let stance: Stance
     let size: CGFloat
     @State private var walk = Walk(steps: 0, way: 0)
 
     func body(content: Content) -> some View {
         let up = ducks ? 0 : cue.untalked ? 1 : 1 - cue.shown(.talk), away = cue.shown(.hold)
         content.scaleEffect(1 + (size - 1) * away, anchor: .bottom)
-            .offset(y: cloud + (spot.foot - cloud) * away + (Motion.reduced ? 0 : depth * (1 - up)))
+            .offset(y: cloud + (stance.foot - cloud) * away + (Motion.reduced ? 0 : depth * (1 - up)))
             .opacity(Motion.reduced ? up : 1).turning(with: cue)
             .animation(Motion.travel ?? Motion.fade, value: ducks)
             .modifier(Walking(done: walk.steps, walk: walk)).animation(away > 0 ? Motion.travel : nil, value: walk)
-            .onChange(of: spot) { old, new in
+            .onChange(of: stance) { old, new in
                 if old.ground != new.ground { walk = Walk(steps: walk.steps + 1, way: away * (old.foot - new.foot)) }
             }
     }
