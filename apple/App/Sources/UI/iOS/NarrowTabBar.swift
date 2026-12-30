@@ -84,7 +84,7 @@ struct NarrowTabBar: View {
         }
     }
 
-    /// 图形的墨色跟着它压着的底：Cue 的根页是天空、空看板与没有待办时是云海，按压着的那一截的明暗取、不再降一档（上面有网点，淡了读不清）；别的页是页底，用界面的。
+    /// 图形的墨色跟着它压着的底：Cue 的根页是天空、空看板与没有待办时是云海，按压着的那一截的明暗取、不再降一档（上面有颗粒，淡了读不清）；别的页是页底，用界面的。
     private var sky: Palette? {
         let period = CueSky.period(dark: palette.dark)
         let dim: Bool? = workspace.mainRoute == .cue ? period.dim : overPicture ? period.cloudsDim : nil

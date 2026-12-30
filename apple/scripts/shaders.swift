@@ -1,4 +1,4 @@
-// App 运行时才编的着色器源码（Swift 文件里那一段 #"""…"""#，如 FigureShaders）在这里用本机的 Metal 编一遍：写错在 xc.sh check 就红，不等 App 跑起来才崩。
+// App 运行时才编的着色器源码（Swift 文件里那一段 #"""…"""#，如 ThinkingShaders）在这里用本机的 Metal 编一遍：写错在 xc.sh check 就红，不等 App 跑起来才崩。
 // 不走 .metal 文件：那要另装 Metal 编译工具链，本机与 CI 都多一份依赖。
 // 接着别的文件那段往下写的（GrainGPU.shader + #"""），连着那一段一起编。
 // 用法：shaders <Swift 文件…>（xc.sh lint 编好这个脚本、把含着色器的 Swift 文件都交给它）。

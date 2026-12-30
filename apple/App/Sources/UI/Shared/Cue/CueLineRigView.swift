@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 会动的那只头像 Cue，填满给它的方框。两组层叠在 stage 里（stage 把画布缩放到方框那么大）：
 /// - steady：常驻的那组，每笔一层，挂这一拍烘好的一圈关键帧（`CueLineBake`），渲染服务循环放，App 进程不逐帧算；
-/// - overlay：换拍、对事反应那几秒，按 60 帧/秒在后台采样一路的样子放路径关键帧（`CueLineOverlay`），放着时 steady 藏起来，放完再露出来。
+/// - overlay：换拍、对事反应、自己演一小段（`CueRhythm`）那几秒，在后台采样一路的样子放路径关键帧（`CueLineOverlay`），放着时 steady 藏起来，放完再露出来。
 /// 停着（`LoopPlay.paused`）时停的是 stage 的钟，再放时从停下的那一刻接着走；静止的样子（`.still`）与 `CueLineFace` 画的一样，换拍直接换。
 /// stir：Cue 本人那几件事各自最近一次的时刻（只给 48pt 以上的，调用方按 `Size.lively` 给），变了就反应一下。
 struct CueLineRigView {

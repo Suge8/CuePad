@@ -186,7 +186,6 @@ struct Palette {
         case (true, _): Color(hex: 0xFF9D5C)
         }
     }
-    var waitingFill: Color { Color(hex: 0xBE420B) }
     var thinkingLow: Color { dark ? Color(hex: 0x4566D6) : Color(hex: 0x2F4FB8) }
     var thinkingMid: Color { dark ? Color(hex: 0x8A55D2) : Color(hex: 0x7A45C6) }
     var thinkingHigh: Color { dark ? Color(hex: 0xC8457C) : Color(hex: 0xC8396F) }
