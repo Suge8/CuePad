@@ -30,6 +30,9 @@ public struct OneLiner: Sendable {
             """,
         limit: 80, budget: .seconds(60))
 
+    /// 没有单独一处放说明的那几家：说明与材料写在一句里
+    func prompt(_ text: String) -> String { "\(instructions)\n\nUser prompt:\n\(text)" }
+
     func cleaned(_ reply: String) throws -> String {
         let line = reply.split(whereSeparator: \.isNewline).first.map { String($0.trimmingCharacters(in: .whitespaces).prefix(limit)) } ?? ""
         guard !line.isEmpty else { throw BridgeError.rejected("failed: empty line") }

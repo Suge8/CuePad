@@ -3,7 +3,7 @@ import CueStore
 import Foundation
 
 extension OpenCodeRuntime {
-    private func live(_ id: Session.ID) async throws -> (Connection, Tracked, String) {
+    func live(_ id: Session.ID) async throws -> (Connection, Tracked, String) {
         guard let current = connection else { throw BridgeError.sessionEnded }
         if !current.ready { _ = try await ensureService() }
         guard let connection, connection === current, let sessionID = bridge.session(id: id)?.sessionID, let tracked = sessions[sessionID], tracked.online else {
@@ -164,7 +164,7 @@ extension OpenCodeRuntime {
 
     /// 不给 `key` 是这个目录的默认模型：没指定过模型的会话 `model` 是空的，发话时服务用的就是它。
     /// 开会话紧接着配模型时这个目录的模型表可能还在加载（`OpenCodeClient.loadedModels`）。
-    private func model(_ key: ModelKey?, in directory: String, _ client: OpenCodeClient) async throws -> OpenCodeModel? {
+    func model(_ key: ModelKey?, in directory: String, _ client: OpenCodeClient) async throws -> OpenCodeModel? {
         if let key, let known = try await catalog(directory, client).models.first(where: { $0.key == key }) { return known }
         let loaded = try await client.loadedModels(directory: directory, timing: timing)
         guard let key else { return try await client.defaultModel(directory: directory) }

@@ -26413,22 +26413,6 @@
         }
       }
     },
-    "进行中的任务卡上写什么" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "What active task cards say"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "进行中的任务卡上写什么"
-          }
-        }
-      }
-    },
     "连接到" : {
       "localizations" : {
         "en" : {

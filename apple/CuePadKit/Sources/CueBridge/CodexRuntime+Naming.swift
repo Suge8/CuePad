@@ -39,9 +39,8 @@ extension CodexRuntime {
                 session.naming[thread] = nil
                 Task { _ = try? await rpc.call("thread/unsubscribe", ["threadId": .string(thread)]) }
             }
-            let prompt = "\(line.instructions)\n\nUser prompt:\n\(text)"
             var params: [String: JSONValue] = [
-                "threadId": .string(thread), "input": .array(CodexRPC.input(text: prompt, images: [])),
+                "threadId": .string(thread), "input": .array(CodexRPC.input(text: line.prompt(text), images: [])),
                 "outputSchema": [
                     "type": "object", "required": ["line"], "additionalProperties": false,
                     "properties": ["line": ["type": "string", "minLength": 1, "maxLength": .number(Double(line.limit))]],

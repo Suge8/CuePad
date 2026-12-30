@@ -14,15 +14,15 @@ struct ProgressRows: View {
         let progress = services.settings.progress
         let writers = (mac?.agents ?? []).filter { AgentCapabilities.of($0.kind, model: nil).contains(.lines) && !$0.models.isEmpty }
         Group {
-            VStack(alignment: .leading, spacing: Spacing.group) {
-                Text("进行中的任务卡上写什么").font(Typography.secondary).foregroundStyle(palette.ink2)
-                HStack(alignment: .top, spacing: Spacing.group) {
-                    LineChoice(title: "AI 总结", line: "原因找到了，正在跑测试", chosen: progress.asksModel) { services.settings.progress.asksModel = true }
-                    LineChoice(title: "Agent 原话", line: "好，我先看 redirect.ts 里跳转那段", chosen: !progress.asksModel) { services.settings.progress.asksModel = false }
-                }
-                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .top, spacing: Spacing.group) {
+                LineChoice(title: "AI 总结", line: "原因找到了，正在跑测试", chosen: progress.asksModel) { services.settings.progress.asksModel = true }
+                LineChoice(title: "Agent 原话", line: "好，我先看 redirect.ts 里跳转那段", chosen: !progress.asksModel) { services.settings.progress.asksModel = false }
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .settingPicture()
             .padding(.bottom, Spacing.tight)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("进展")
             if progress.asksModel { SettingRow(title: "更新间隔") { interval(progress) } }
             if progress.asksModel, !writers.isEmpty {
                 ForEach(writers) { agent in

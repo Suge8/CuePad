@@ -329,6 +329,7 @@ struct OpenCodeModel: Decodable, Sendable {
     var variants: [Variant]?
     var limit: Limit?
     var capabilities: Capabilities?
+    var cost: [Cost]?
 
     struct Variant: Decodable, Sendable { var id: String }
     struct Limit: Decodable, Sendable {
@@ -336,6 +337,13 @@ struct OpenCodeModel: Decodable, Sendable {
         var input: Int?
     }
     struct Capabilities: Decodable, Sendable { var input: [String]? }
+    /// 每百万 token 的美元价，按上下文长短分几档，头一档是平常的；没有价的是免费的或自己配的
+    struct Cost: Decodable, Sendable {
+        var input: Double
+        var output: Double
+    }
+
+    var price: Double { cost?.first.map { $0.input + $0.output } ?? 0 }
 
     var key: ModelKey { ModelKey(provider: providerID, id: id) }
 
