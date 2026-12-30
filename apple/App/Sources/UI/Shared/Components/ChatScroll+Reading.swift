@@ -6,9 +6,6 @@ extension ChatScroll {
     /// 他在看、和 iCloud 也对完了，又量到真停在该停的那一处，这一趟才算停好。只凭放过一次不行：放完头一次读数常还是放之前的
     func land() { if looked, !holding, offset.placed { follow.wrappedValue.land(on: offset.below ? follow.wrappedValue.start(start) : nil) } }
 
-    /// 箭头照画面真停在哪显示（`ChatSteps`），不看他要去哪：还没动身的不算到了
-    func point(away: Bool) { if reading.away != away { reading.away = away } }
-
     /// 内容变了，排版已经定下来、这一帧还没画出去：画面停在哪，怎么从此刻看到的地方过去。
     func take(_ reading: ChatOffset.Reading) {
         if follow.wrappedValue.arrival != .owed, offset.passes {
@@ -16,21 +13,23 @@ extension ChatScroll {
             offset.pass()
         }
         let (place, before) = offset.deliver(), last = before ?? place
+        // 滚动视图刚建好时在顶上，哪也没去过：不管之后跟不跟，先停在最新处
+        if before == nil { lift.stays() }
+        if before?.start != nil, place.start == nil { follow.wrappedValue.unstand() }
         // 之前离满一屏还差多少（满了是负的）：整段贴着底，顶上空着这么多。长出来的先填它，整段自己往上挪；填满了才滚得动
         let short = place.container - last.height - last.floating, spare = max(0, short), taller = place.height - last.height
         let glides = last.wrap == place.wrap
         // 正滑过去时出发的那一处还露着，不换成空白
         let onScreen = lift.travels ? self.onScreen.union(reading.anchor.onScreen) : reading.anchor.onScreen
         if onScreen != self.onScreen { self.onScreen = onScreen }
-        if self.reading.above != reading.anchor.above { self.reading.above = reading.anchor.above }
         // 他正滚着的不拽回最新处。问滚动视图自己，不等 `onScrollPhaseChange` 报：滚起来的头一下它排在这次读数后面，
         // 滚轮拨得快、甩得急时一下就越过 `slack`，下下都被拽回来，往上怎么都滚不动
-        let scrolling = lift.scrolled, following = follow.wrappedValue.following && !scrolling
+        let scrolling = lift.scrolled, following = follow.wrappedValue.pinned && !scrolling
         let (moved, keeps, gone) = anchor.take()
         if follow.wrappedValue.prepending, taller > 0 {
             // 上面排开的一批到了。离最早那头还近不近当场定，再排哪一批不看之后的读数来得早晚：没贴着最新时按跟过正在读的那一条之后的位置
             // （读数已按它算）；贴着最新时正在读的就是最新处，停回新的最新处（打开时顶栏边距刚生效、系统把偏移放回了顶上，读数也不在最新处）
-            if follow.wrappedValue.pinned {
+            if following {
                 lift.stays()
                 follow.wrappedValue.prepended(nearOldest: place.end < place.container)
                 return
@@ -44,13 +43,13 @@ extension ChatScroll {
         // 长出来的那一截由上滑带着走（`ContentLift.follow`），这里只管收走的、不带着滑的
         if following, grown <= 0 { lift.retarget(by: place.newest - last.newest) }
         var next = follow.wrappedValue
-        // 算用户滚走的只有偏移真的挪了的那次：手指按着、甩着的期间可见区变高矮（键盘）、内容边距变了（草稿、卡片变高），离最新处也会越线，那不是用户滚的
-        next.scrolled(atNewest: reading.nearNewest || following, on: place.near && place.below ? follow.wrappedValue.start(start) : nil, nearOldest: reading.nearOldest, byUser: scrolling && before?.scrolled != place.scrolled)
+        // 算用户滚走的只有偏移真的挪了的那次：手指按着、甩着的期间可见区变高矮（键盘）、内容边距变了（草稿、卡片变高），离最新处也会越线，那不是用户滚的。跟着最新的他走没走由 `ContentLift.shifted` 认
+        next.scrolled(
+            atNewest: reading.nearNewest || following, on: place.near && place.below ? follow.wrappedValue.start(start) : nil, nearOldest: reading.nearOldest,
+            byUser: scrolling && !follow.wrappedValue.pinned && before?.scrolled != place.scrolled)
         // 带着动画长的是这一页自己的，不是对来的
         if next.following, grown > 0, !eased { next.deferGrowth(holding: holding) }
         if next != follow.wrappedValue { follow.wrappedValue = next }
-        // 跟着的这就放到最新处，不等下一次读数：不然每来一句 ↓ 都闪一下
-        point(away: place.below || !place.near && (!following || next.deferred))
         // 不归最新处的规则管的，正在读的挪了多少就跟过去多少。刚不归它管的那一次也是：排版还是照归它管时记的（`keeps` 是假），滚动视图的高却这就要变，等不到下一次排版
         let holds = keeps || !following || !next.pinned
         if !next.pinned { offset.keeps() }

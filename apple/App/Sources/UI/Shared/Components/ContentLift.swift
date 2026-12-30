@@ -7,15 +7,19 @@ import SwiftUI
     let offset = ChatOffset()
     /// 没跟着时他该在哪问它
     let anchor = ChatAnchor()
+    /// 箭头照它显示
+    let reading = ChatReading()
     /// 滚动视图正由这里挪着；上一次知道它停在哪
     private var moving = false
     private var stood: CGFloat?
+    /// 贴着最新时最靠下停过哪（我们放的，或他自己滚到的），他往上滚开多远从这里算
+    private var lowest: CGFloat = 0
     /// 带着动画变的那一下（`eases`）起步时滚动视图多高、停在哪
     private var ease: (height: CGFloat, y: CGFloat)?
     let still = NSHashTable<PlatformView>.weakObjects()
     var trailed = 0
-    /// 手按住了正滑着的画面。只有触屏
-    var grabbed: () -> Void = {}
+    /// 他接过去了：手按住了正滑着的画面（只有触屏，`false`），或离开最新处了（`true`）
+    var taken: (_ leaves: Bool) -> Void = { _ in }
 
     /// 跟着最新：内容变了，滚动位置当场放到内容里的 `newest`，画面从屏上此刻画着的地方滑过去。`above`：正在读的在滚动视图里自己往下挪了多少——上面长出来的；顶上空着的填掉了，是负的。
     /// 滑多少按屏上画着的算，不按长高了多少（`rising`）：系统会漏报读数，漏掉的那一截已经画在新位置上，照长高的滑就是整段沉下去又上来。
@@ -60,7 +64,9 @@ import SwiftUI
     /// 离最早那头仍不到一屏、不再排开更早的，停在"更早的 N 条"上。
     func scroll(by height: CGFloat) {
         mark.told += height
+        let strayed = lowest - (stood ?? lowest)
         move(to: bounded(anchor.place))
+        lowest += strayed
     }
 
     /// 平台的滚动视图变了（内容长高收矮、可见区变高变矮）：不在该停的那一处就放回去。滚动位置只归这里和上面几处放，SwiftUI 的锚定一样都不用。
@@ -68,7 +74,10 @@ import SwiftUI
     func keep() {
         let rest = offset.rest, place = rest ?? anchor.place
         // 他正滚着：要走的不拽回去，拉过了头的不按住
-        if scrolled, rest != nil || place > offset.bottom + 1 || place < min(0, offset.bottom) - 1 { return }
+        if scrolled, rest != nil || place > offset.bottom + 1 || place < min(0, offset.bottom) - 1 {
+            rebase()
+            return tells()
+        }
         move(to: eased(to: place) ?? bounded(place))
     }
 
@@ -84,20 +93,41 @@ import SwiftUI
         return to + (ease.y - to) * min(1, left)
     }
 
+    /// 跟着最新、动画还在半路，他却伸手了：剩下的从他手底下此刻这一处接着走
+    private func rebase() {
+        guard ease != nil, offset.rest != nil, let height, let shown else { return }
+        ease = (height, shown.minY)
+    }
+
     /// 滚动视图露着的那一片变了，不是这里挪的。位置没动的是可见区变高变矮、边距变了，照 `keep`；其余是他自己滚的。
     /// 平台自己裁到头尾的、跟着收短的底往回退的（`cut`）不算他滚的，内容长回来还回原处：有辅助功能客户端连着时它抢在这里前头裁，算成他滚的话开合一块画面先退到底、再滑回来。
+    /// 跟着最新的只由他自己往上滚开多远认他走了，不看读数：内容正长着时读数早就越了线，他拖出去再远也没有下一次，松手被拽回底；
+    /// 反过来，甩到了底、还在回弹时又来一截，读数一越线就当他走了，之后都不跟。
     func shifted() {
         guard !moving, let shown else { return }
-        let way = shown.minY - (stood ?? 0), cut = abs(shown.minY - bounded(anchor.place)) < 1 || way < 0 && abs(shown.minY - bounded(.infinity)) < 1
+        let way = shown.minY - (stood ?? 0), ends = way < 0 && abs(shown.minY - bounded(.infinity)) < 1, cut = ends || abs(shown.minY - bounded(anchor.place)) < 1
         stood = shown.minY
         guard scrolled || way != 0 && !cut else { return keep() }
-        if let ease {
+        let at = reached(shown)
+        lowest = ends || offset.rest == nil ? at : max(lowest, at)
+        rebase()
+        if scrolled { strays(by: lowest - at) }
+        if let ease, offset.rest == nil {
             // 眼前的还在半路，他滚了多少就算多少
             self.ease = (ease.height, ease.y + way)
             anchor.scrolled(to: anchor.place + way)
         } else {
             anchor.scrolled(to: inside(shown.minY))
         }
+        tells()
+    }
+
+    /// 他停在离最新处 `far` 远的地方了：够远就是走了，之后守着他停的地方
+    func strays(by far: CGFloat) {
+        guard offset.rest != nil, far > ChatFollow.slack else { return }
+        offset.keeps()
+        ease = nil
+        taken(true)
     }
 
     /// 他去了滚动视图的 `y`
@@ -120,6 +150,20 @@ import SwiftUI
         moving = true
         set(y)
         (moving, stood) = (false, shown?.minY)
+        lowest = stood ?? 0
+        tells()
+    }
+
+    /// 滚到了哪，拉过了头的只算到头：不满一屏的往下拉不算滚开
+    private func reached(_ shown: CGRect) -> CGFloat { bounded(shown.minY + top) }
+
+    /// 箭头照滚动视图此刻真停在哪显示：放好、他滚过、内容变高变矮，都在这里认一次。不看他要去哪，还没动身的不算到了；
+    /// 也不等读数：系统一帧里第三次起的不送，正好是最后那次的话，到了底 ↓ 还一直留着。
+    private func tells() {
+        guard let shown else { return }
+        let away = bounded(.infinity) - reached(shown) > ChatFollow.slack, above = anchor.above
+        if reading.away != away { reading.away = away }
+        if reading.above != above { reading.above = above }
     }
 
     #if os(iOS)

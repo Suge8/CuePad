@@ -38,10 +38,8 @@ nonisolated final class ChatOffset: Sendable {
         /// 滚动视图滚了多远：顶上空着的那截不是滚出来的
         var scrolled: CGFloat { read - min(0, end) }
 
-        /// 跟过去之后离最新处够不够近，算贴着最新。只在这里判，只在最后取整一次
-        var near: Bool { (newest - seen.minY - shift).rounded() <= ChatFollow.slack }
-        /// 底下还有没露出来的
-        var away: Bool { below || !near }
+        /// 跟过去之后离最新处够不够近，算贴着最新；不满一屏的往下拉，拉过了头的不算离开。只在这里判，只在最后取整一次
+        var near: Bool { (newest - max(seen.minY + shift, min(0, bottom))).rounded() <= ChatFollow.slack }
     }
 
     /// 只在它变了时交给 `ChatScroll`，滚动时每帧不碰页面的状态；所以可见区自己的尺寸与位置（每帧都变）只记在 `Place`，不进这里。
@@ -81,7 +79,6 @@ nonisolated final class ChatOffset: Sendable {
     /// 滚动视图里的内容排完该有多高：不满一屏的排满一屏
     var full: CGFloat { max(now.total, now.seen.height) }
     var near: Bool { now.near }
-    var away: Bool { now.away }
     var container: CGFloat { now.container }
 
     /// 露着 `seen` 这一片、内容高 `total`（其中浮着的那块占 `floating`），从 `start` 那一条看起：记下来，报出读数

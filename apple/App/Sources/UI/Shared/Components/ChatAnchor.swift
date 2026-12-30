@@ -21,7 +21,6 @@ nonisolated final class ChatAnchor: Sendable {
         var shift: CGFloat = 0
         var layout = 0
         var onScreen: Set<UUID> = []
-        var above: UUID?
     }
 
     private struct Mark {
@@ -133,11 +132,11 @@ nonisolated final class ChatAnchor: Sendable {
 
     func speaks(_ spoken: UUID, at top: CGFloat) { state.withLock { $0.spoken = (spoken, top) } }
 
-    /// 那一条从内容的哪看起；在跑的那一轮里最新说的那段也算
+    /// 那一条从内容的哪看起；在跑的那一轮里最新说的那段也算，它落成回答以后就是单独的一条了
     func start(of row: UUID) -> CGFloat? {
         state.withLock { state in
-            if let spoken = state.spoken, spoken.id == row { return state.live + spoken.top }
-            return Self.span(of: row, in: state).map { $0.top + (state.leads[row] ?? 0) }
+            if let row = Self.span(of: row, in: state).map({ $0.top + (state.leads[row] ?? 0) }) { return row }
+            return state.spoken.flatMap { $0.id == row ? state.live + $0.top : nil }
         }
     }
 
@@ -213,6 +212,9 @@ nonisolated final class ChatAnchor: Sendable {
 
     var place: CGFloat { state.withLock(\.place) }
 
+    /// 在可见区上沿以上起头的最后一条
+    var above: UUID? { state.withLock { Self.begun(above: $0.top - begins, in: $0) } }
+
     /// 他去了内容的 `y`，按最近一次排版算的：在这之前攒着的挪动不再算他的。`row`：冲着哪条去的
     func put(_ y: CGFloat, for row: UUID? = nil) {
         state.withLock { state in
@@ -254,8 +256,7 @@ nonisolated final class ChatAnchor: Sendable {
             Self.mark(&state)
             // 不到一点的是平台对齐到像素差的
             let top = state.top, shift = keeping ? (top - read).rounded(.toNearestOrEven) : 0
-            return Tracked(
-                shift: shift, layout: shift == 0 ? 0 : state.layout, onScreen: Self.onScreen(top, height, state), above: Self.begun(above: top - begins, in: state))
+            return Tracked(shift: shift, layout: shift == 0 ? 0 : state.layout, onScreen: Self.onScreen(top, height, state))
         }
     }
 

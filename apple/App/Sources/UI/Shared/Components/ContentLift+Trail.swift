@@ -79,9 +79,11 @@ extension ContentLift {
     /// 留在原处的那几块（`Unlifted`）反着的那段照走完：跟着停的话它一下掉到末尾。
     func halt() {
         guard let shown, !trails().isEmpty else { return }
-        let y = shown.minY - behind(ahead: frame)
+        let y = shown.minY - behind(ahead: frame), travelled = travels
         arrive()
         goes(to: y)
+        // 去最新处的半路上按住的是想停在这里。末尾长出来的那种滑不算：他只是搭了一下手
+        if travelled { strays(by: shown.minY - y) }
     }
 
     private var frame: TimeInterval { (probe?.window?.screen).map { 1 / Double($0.maximumFramesPerSecond) } ?? 0 }

@@ -23,7 +23,7 @@ extension ContentLift {
                 other.isEnabled = false
                 other.isEnabled = true
             }
-            lift.grabbed()
+            lift.taken(false)
             lift.halt()
         }
 

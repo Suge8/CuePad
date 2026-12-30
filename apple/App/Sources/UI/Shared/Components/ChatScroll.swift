@@ -22,7 +22,7 @@ struct ChatScroll<Content: View>: View {
     let follow: Binding<ChatFollow>
     let holding: Bool
     let below: Beyond?
-    let reading: ChatReading
+    let lift: ContentLift
     /// 从哪条看起：它的头一行最多走到顶上（`ChatFollow`）
     let start: UUID?
     @ViewBuilder let content: Content
@@ -33,7 +33,6 @@ struct ChatScroll<Content: View>: View {
     @Environment(\.chatLooked) var looked
     @State var onScreen: Set<UUID> = []
     @State var held: Held?
-    @State var lift = ContentLift()
 
     var body: some View {
         GeometryReader { proxy in
@@ -67,17 +66,18 @@ struct ChatScroll<Content: View>: View {
                 .onScrollPhaseChange { was, phase in
                     // 带动画的滚动只有系统的（点状态栏回顶、旁白翻页），也是他要滚的
                     if phase == .interacting || phase == .animating {
-                        follow.wrappedValue.steer(past: self.start, leaves: phase == .animating || self.reading.away)
+                        follow.wrappedValue.steer(past: self.start, away: lift.reading.away, leaves: phase == .animating)
                         lift.halt()
                     } else if phase == .idle, was != .idle {
                         lift.catchUp()
                     }
                 }
                 .onChange(of: self.start, initial: true) {
-                    lift.grabbed = { [follow, reading, start = self.start] in follow.wrappedValue.steer(past: start, leaves: reading.away) }
+                    lift.taken = { [follow, reading = lift.reading, start = self.start] in follow.wrappedValue.steer(past: start, away: reading.away, leaves: $0) }
                 }
                 .onChange(of: holding) { follow.wrappedValue.holdingChanged(holding) }
-                .onChange(of: follow.wrappedValue.toNewest) { _, request in if let request { toNewest(request) } }
+                // 对话还没挂上就要去的（对 Cue 说第一句时还是欢迎语）也接：没人接的话它一直挂着，之后来的都不跟
+                .onChange(of: follow.wrappedValue.toNewest, initial: true) { _, request in if let request { toNewest(request) } }
                 .onChange(of: looked) { if !looked { follow.wrappedValue.leave() } }
                 .onChange(of: [looked, holding, follow.wrappedValue.arrival == .owed], initial: true) {
                     guard looked else { return }
@@ -88,7 +88,7 @@ struct ChatScroll<Content: View>: View {
                     }
                 }
                 // 等的时候上面多排开的几段由正在读的那一条补着，画面不动
-                .onChange(of: follow.wrappedValue.target) { _, target in
+                .onChange(of: follow.wrappedValue.target, initial: true) { _, target in
                     guard let target else { return }
                     Task {
                         await settled()
@@ -97,7 +97,6 @@ struct ChatScroll<Content: View>: View {
                         go(to: target)
                         await NextFrame.drawn()
                         follow.wrappedValue.arrived(at: target, atNewest: offset.near)
-                        point(away: offset.away)
                     }
                 }
                 #if os(iOS)

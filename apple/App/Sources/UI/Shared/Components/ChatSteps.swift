@@ -11,7 +11,8 @@ struct ChatSteps<Key: Equatable>: View {
     let reading: ChatReading
     let below: (() -> Void)?
     @Binding var follow: ChatFollow
-    @State private var leftAt: Key?
+    /// 离开最新处那一刻：到了哪，底下是不是已经攒着没看的
+    @State private var left: (at: Key, missed: Bool)?
     @Environment(\.replyHeight) private var replyHeight
 
     private var previous: UUID? {
@@ -19,7 +20,7 @@ struct ChatSteps<Key: Equatable>: View {
         return ids[...at].last(where: mine.contains)
     }
 
-    private var unseen: Bool { follow.deferred || leftAt.map { $0 != followKey } ?? false }
+    private var unseen: Bool { follow.deferred || left.map { $0.missed || $0.at != followKey } ?? false }
 
     var body: some View {
         let previous = previous, away = reading.away, down = away || below != nil
@@ -35,7 +36,7 @@ struct ChatSteps<Key: Equatable>: View {
         }
         .animation(Motion.glide, value: Shown(up: previous != nil, down: down))
         .animation(Motion.fade, value: unseen)
-        .onChange(of: Left(atNewest: follow.atNewest, landed: follow.arrival == .landed)) { leftAt = follow.atNewest ? nil : followKey }
+        .onChange(of: Left(atNewest: follow.atNewest, landed: follow.arrival == .landed)) { left = follow.atNewest ? nil : (followKey, follow.deferred) }
         .onChatStep(at: place, take)
     }
 
@@ -124,7 +125,7 @@ private struct KeyedStep: ViewModifier {
     }
 }
 
-/// 画面此刻真停在哪。滚动区写、只有 `ChatSteps` 读：对话不跟着重算。
+/// 画面此刻真停在哪。只由 `ContentLift` 写；`ChatSteps` 照它显示，对话不跟着重算。
 @Observable final class ChatReading {
     /// 在可见区上沿以上起头的最后一条
     var above: UUID?

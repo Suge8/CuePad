@@ -80,6 +80,9 @@ nonisolated struct ChatFollow: Equatable {
     /// `start`：停在它的头一行上，末尾还没露出来；停在末尾的没有
     mutating func land(on start: UUID?) { if arrival == .owed { (arrival, stands) = (.landed, start) } }
 
+    /// 停着的那一句认不出来了（在跑的那一轮又说了下一段）：他还在读，留在原处
+    mutating func unstand() { stands = nil }
+
     /// 他走开了：没翻开别处的，再来时重新停
     mutating func leave() { if rests { (arrival, stands) = (.owed, nil) } }
 
@@ -88,7 +91,11 @@ nonisolated struct ChatFollow: Equatable {
         self.nearOldest = nearOldest
         if near, !flying, opened.isEmpty {
             settle()
-            guard let start else { return }
+            guard let start else {
+                // 他自己滚到了底，攒着的都看到了
+                if byUser { deferred = false }
+                return
+            }
             atNewest = false
             if arrival != .owed { (arrival, stands) = (.landed, start) }
         } else if byUser, toNewest == nil {
@@ -107,12 +114,15 @@ nonisolated struct ChatFollow: Equatable {
             atNewest = false
             revealed = true
         }
+        // 他已经在看了，这一趟不再替他停：和 iCloud 对着时点开一块，画面留在原处
+        if arrival == .owed { arrival = .landed }
         opened.insert(key)
         (stands, toNewest) = (nil, nil)
     }
 
-    /// 他动手滚起来了：正要去哪都不去了。`start`：他从那条的头一行滚开了。`leaves`：已经不在最新处，或这一下一定离开（点状态栏回顶、翻页）；贴着最新刚搭上手的，滚远了才算
-    mutating func steer(past start: UUID?, leaves: Bool) {
+    /// 他动手滚起来了：正要去哪都不去了。`start`：他从那条的头一行滚开了。`away`：底下还有没露出来的。跟着最新的滚远了（`ContentLift.strays`）、点状态栏回顶、翻页才算离开（`leaves`）
+    mutating func steer(past start: UUID?, away: Bool, leaves: Bool) {
+        let leaves = leaves || away && !pinned
         pass(start)
         jump = nil
         toNewest = nil
