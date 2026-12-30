@@ -21,6 +21,8 @@ public struct NotSyncing: LocalizedError {
 public enum FileFetchFailure: Error, Equatable, Sendable {
   case damaged
   case gone
+  /// 发过的附件到期清掉了（`AttachmentRetention`）
+  case cleaned
   case refused(String)
 }
 
@@ -29,6 +31,7 @@ extension FileFetchFailure: LocalizedError {
     switch self {
     case .damaged: String(localized: "iCloud 里的文件已损坏，无法下载")
     case .gone: String(localized: "iCloud 里已没有这个文件")
+    case .cleaned: String(localized: "附件已到期清理")
     case .refused(let reason): String(localized: "iCloud 拒绝了下载：\(reason)")
     }
   }

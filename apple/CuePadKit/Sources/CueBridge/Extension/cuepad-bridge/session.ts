@@ -11,8 +11,8 @@ import { QuotaFetcher, type Quota, type QuotaWindow } from "./quota.ts";
 
 type UserContent = Parameters<ExtensionAPI["sendUserMessage"]>[0];
 export type Ack = (fields: object) => void;
-/** 一句要开新一轮的话。`text` 是认它的文字：会话里落成的那条用户消息据此认出（`landed`）。 */
-type Said = { content: UserContent; expand: boolean; text: string; id?: string; ack?: Ack; cue: boolean };
+/** 一句要开新一轮的话。`text` 是认它的文字：会话里落成的那条用户消息据此认出（`landed`）。`note` 紧跟着它交，只给 Agent 看，对话里不摆。 */
+type Said = { content: UserContent; expand: boolean; text: string; note?: string; id?: string; ack?: Ack; cue: boolean };
 /** 开这一轮的那句：CuePad 交的话落成消息时记下（`landed`），扩展命令在它开出第一轮时记下（`commanding`）；之后不经 CuePad 开的轮（FireCode 交回、重试）沿用，
  * 并进来的（`joining`）不换它。 */
 export type Opener = { delivery: string; cue: boolean };
@@ -298,6 +298,7 @@ export class Session {
 		const joins = waiting === this.joining;
 		waiting.push(said);
 		try {
+			if (said.note) this.pi.sendMessage({ customType: "cuepad-note", content: said.note, display: false }, { deliverAs: joins ? "steer" : "nextTurn" });
 			this.pi.sendUserMessage(said.content, { deliverAs: joins ? "steer" : undefined, expandPromptTemplates: said.expand });
 		} catch (error) {
 			waiting.splice(waiting.indexOf(said), 1);

@@ -11,7 +11,7 @@ extension AnyTransition {
     static let arrival = AnyTransition.opacity.animation(Motion.fade.delay(Motion.Glide.duration))
 }
 
-enum BubbleLook: Equatable {
+enum BubbleLook: Hashable {
     case session
     case cue(joined: Bool)
 

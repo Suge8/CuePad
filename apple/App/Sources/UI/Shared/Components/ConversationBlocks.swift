@@ -64,7 +64,7 @@ struct ReplyBlock: View {
                 .roundMenu(actions)
                 .padding(.top, entry.spoken && tools?.lastSaid != nil ? RoundProcess.apart : 0)
                 .layoutValue(key: ChatSpoken.self, value: entry.id)
-            if !entry.sent.isEmpty { ChatWorks(works: entry.sent.map(Work.init), among: entry.sent.map(Work.init), entry: entry.id) }
+            UnwrittenWorks(reply: entry.id)
         }
         .environment(\.revealEntry, entry.id)
         .roundBar(actions, bar, newest: newest)

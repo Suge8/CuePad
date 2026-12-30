@@ -6,9 +6,8 @@ import UIKit
 extension AppServices {
     func start() {
         startCaptureIngest()
-        startStrayFileCleanup()
         startThumbs()
-        startDeliveryCleanup()
+        startDailyCleanup()
         startSnapshots()
         startSync()
         startRelay()

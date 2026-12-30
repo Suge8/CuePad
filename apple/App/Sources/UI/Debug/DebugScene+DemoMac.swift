@@ -116,7 +116,7 @@ extension DebugScene {
         let context = try await store.cueState()?.context
         try await store.setDemoCueState(.thinking, context: context)
         try await Task.sleep(for: .seconds(4))
-        _ = try await store.addCueMessage(.cue, text: String(localized: "收到，我这就去看。", table: "Demo"))
+        _ = try await store.addCueMessage(.cue, text: String(localized: "收到，我这就去看。", table: "Demo"), answeredRequests: try await store.cueMessagesUnanswered())
         try await store.setDemoCueState(.settled, context: context)
     }
 

@@ -16,6 +16,7 @@ public struct WorkReference: Hashable, Sendable {
     /// 一组组文件，各连着上面说到它的那一行；上面没有字的算进上一组。
     public static func told(in source: String) -> [(said: String?, works: [Self])] {
         var told: [(said: String?, works: [Self])] = [], said: String?
+        guard source.contains("![") else { return told }
         for block in MarkdownBlock.parse(source) {
             switch block.content {
             case .paragraph(let text), .heading(_, let text), .quote(let text):

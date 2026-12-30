@@ -71,7 +71,7 @@ extension DebugScene {
             try await store.recordCueRound(nil, startedAt: .now, answersYou: true, tools: process(
                 step(.read, String(localized: "看「README 截图」的近况", table: "Demo"), panel), step(.talk, String(localized: "对「README 截图」说：换成 Swift 版的样子，按你给的参考图拍", table: "Demo"), panel),
                 step(.read, String(localized: "看「导入旧数据」的近况", table: "Demo"), importing), step(.read, String(localized: "看「发言轮次乱序」的近况", table: "Demo"), order)))
-            _ = try await store.addCueMessage(.cue, text: String(localized: "交给 notes 会话按参考图重拍了。", table: "Demo"))
+            _ = try await store.addCueMessage(.cue, text: String(localized: "交给 notes 会话按参考图重拍了。", table: "Demo"), answeredRequests: try await store.cueMessagesUnanswered())
             if let panel {
                 _ = try await store.finishTask(
                     panel.id, evidence: [String(localized: "浅色深色各一张，都按你给的参考图", table: "Demo"), String(localized: "README 里的旧截图都换掉了", table: "Demo")],

@@ -14,7 +14,7 @@ struct RealSlashTests {
         let skill = resources.appending(path: "skills/careful")
         try FileManager.default.createDirectory(at: prompts, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: skill, withIntermediateDirectories: true)
-        try "---\ndescription: Greet someone\n---\nSay hello to $1.\n".write(to: prompts.appending(path: "greet.md"), atomically: true, encoding: .utf8)
+        try "---\ndescription: Greet someone\n---\nSay hello to $ARGUMENTS.\n".write(to: prompts.appending(path: "greet.md"), atomically: true, encoding: .utf8)
         try "---\nname: careful\ndescription: Work carefully\n---\nCAREFUL-BODY-MARKER\n".write(
             to: skill.appending(path: "SKILL.md"), atomically: true, encoding: .utf8)
         let pi = try await PiProcess(
@@ -76,14 +76,16 @@ struct RealSlashTests {
             #expect(fileTexts("user", in: s.sessionFile).isEmpty, "扩展命令不产生发给模型的消息")
 
             let greet = UUID(), careful = UUID()
-            try await bridge.send(SessionMessage(text: "/greet world", deliveryID: greet.uuidString), to: s.id)
-            try await eventually("模板展开后进了模型上下文") { fileTexts("user", in: s.sessionFile) == ["Say hello to world."] }
+            let note = AgentNote.mark + "只给 Agent 看的"
+            try await bridge.send(SessionMessage(text: "/greet world\n" + note, deliveryID: greet.uuidString), to: s.id)
+            try await eventually("模板展开后进了模型上下文，末尾给 Agent 的那行没混进去") { fileTexts("user", in: s.sessionFile) == ["Say hello to world."] }
+            try await eventually("那一行另交给了 Agent") { try String(contentsOf: #require(s.sessionFile), encoding: .utf8).contains(note) }
             try await bridge.send(SessionMessage(text: "/skill:careful 小心点\n\n卡片：登录页改版", deliveryID: careful.uuidString), to: s.id)
             try await eventually("skill 展开后进了模型上下文") {
                 fileTexts("user", in: s.sessionFile).last.map { $0.contains("CAREFUL-BODY-MARKER") && $0.hasSuffix("小心点\n\n卡片：登录页改版") } == true
             }
             let said = try History.index(file: #require(s.sessionFile), from: nil).messages.filter { $0.role == .known(.user) }
-            #expect(said.map(\.deliveryID) == [greet, careful])
+            #expect(said.map(\.deliveryID) == [greet, careful] && !said.contains { $0.text.contains(note) })
         }
     }
 

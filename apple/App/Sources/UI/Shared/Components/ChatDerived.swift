@@ -15,7 +15,6 @@ final class ChatDerived {
 
     private struct Key: Equatable {
         let messages: [ChatMessage]
-        let previews: [PreviewItem]
         let origins: [UUID: DeliveryOrigin]
         let callers: [String: String]
         let calls: [HelperCall]
@@ -41,13 +40,13 @@ final class ChatDerived {
         guard let digest else { return Facts() }
         defer { if let tools = digest.session?.pendingTools { running = Chat.keys(tools) } }
         let key = Key(
-            messages: digest.messages, previews: digest.previews, origins: digest.origins, callers: digest.callers, calls: digest.calls, deliveries: digest.deliveries, moment: moment,
+            messages: digest.messages, origins: digest.origins, callers: digest.callers, calls: digest.calls, deliveries: digest.deliveries, moment: moment,
             noted: noted, sought: sought, away: away)
         guard key != self.key else { return facts }
         self.key = key
         let outgoing = Chat.outgoing(digest.deliveries, messages: digest.messages)
         let entries = Chat.entries(
-            digest.messages, previews: digest.previews, outgoing: outgoing, origins: key.origins, callers: key.callers, calls: key.calls, at: moment)
+            digest.messages, outgoing: outgoing, origins: key.origins, callers: key.callers, calls: key.calls, at: moment)
         var (items, folded) = Chat.folded(entries, keeping: (away || shown.isEmpty ? noted : shown).union(sought.map { [$0] } ?? []))
         let tidied = facts.tidied + (shown.isDisjoint(with: folded) && (spoken.isEmpty || !away) ? 0 : 1)
         if away {

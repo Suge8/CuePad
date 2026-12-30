@@ -37,7 +37,7 @@ struct WorkGroup: View {
 
     /// 只有一份时，旁边那句话就是它的说明；几份并着才各写名字，好说「第二张」是哪张
     private func tile(_ work: Work) -> some View {
-        DeliverableTile(preview: work.shown, label: work.name, shape: .work(tallest: tallest), captioned: works.count > 1, zoom: key(work), open: open)
+        DeliverableTile(preview: work.shown, label: work.name, shape: .work(tallest: tallest * WorkRows.give), captioned: works.count > 1, zoom: key(work), open: open)
             .modifier(Replies(work: work, reply: reply))
     }
 
@@ -85,6 +85,16 @@ struct WrittenWorks: View {
     }
 }
 
+/// 没写在话里的那几份，排在那条回答末尾。
+struct UnwrittenWorks: View {
+    let reply: UUID
+    @Environment(\.works) private var session
+
+    var body: some View {
+        if let works = session?.unwritten(in: reply), !works.isEmpty { ChatWorks(works: works, among: works, entry: reply) }
+    }
+}
+
 /// 对话里的几份作品：点开全屏看，引用、批注到 `entry` 那一条上。
 struct ChatWorks: View {
     let works: [Work]
@@ -114,11 +124,12 @@ struct ChatWorks: View {
     }
 }
 
-/// 几张画面排成行，排满一栏：一行里一样高、各照自己的比例，最高 `tallest`。哪张的短边会小于 `smallest` 就多分一行，张数少、画面大的在上面。
+/// 几张画面排成行，排满一栏：一行里一样高、各照自己的比例，最高 `tallest`；再高一点（`give`）就满一栏的也撑满，不在右边差一小截。
+/// 哪张的短边会小于 `smallest` 就多分一行，张数少、画面大的在上面。
 struct WorkRows: Layout {
     let tallest: CGFloat
 
-    nonisolated static let gap = Spacing.item
+    nonisolated static let gap = Spacing.item, give: CGFloat = 1.15
     #if os(macOS)
     nonisolated private static let smallest: CGFloat = 110
     #else
@@ -130,7 +141,7 @@ struct WorkRows: Layout {
         func split(into rows: Int) -> [[(view: LayoutSubview, width: CGFloat)]] {
             (0..<rows).map { row in
                 let views = subviews[row * count / rows..<(row + 1) * count / rows], aspects = views.map { $0[PreviewAspect.self] }
-                let height = min(tallest, (room - Self.gap * CGFloat(views.count - 1)) / aspects.reduce(0, +))
+                let full = (room - Self.gap * CGFloat(views.count - 1)) / aspects.reduce(0, +), height = full <= tallest * Self.give ? full : tallest
                 return zip(views, aspects).map { ($0, ($1 * height).rounded(.down)) }
             }
         }
@@ -144,10 +155,11 @@ struct WorkRows: Layout {
         row.map { $0.view.sizeThatFits(ProposedViewSize(width: $0.width, height: nil)).height }.max() ?? 0
     }
 
+    /// 给多宽就报多宽：报排出来的宽，摆的时候照那个（取整过，窄一点）再分一次行，可能多分一行，画到下面的字上。
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let rows = rows(proposal, subviews)
+        let rows = rows(proposal, subviews), given = proposal.width.flatMap { $0.isFinite ? $0 : nil }
         return CGSize(
-            width: rows.map { $0.reduce(-Self.gap) { $0 + $1.width + Self.gap } }.max() ?? 0,
+            width: given ?? rows.map { $0.reduce(-Self.gap) { $0 + $1.width + Self.gap } }.max() ?? 0,
             height: rows.reduce(-Self.gap) { $0 + height($1) + Self.gap })
     }
 

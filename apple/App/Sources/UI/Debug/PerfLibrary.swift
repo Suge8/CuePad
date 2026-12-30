@@ -84,7 +84,7 @@ enum PerfLibrary {
             let you = try await store.addCueMessage(.you, text: sentence(&random, chinese: round % 3 != 0, words: 6...30))
             try await store.markCueMessagesDelivered([you.id])
             _ = try await store.recordCueRound(nil, startedAt: .now, answersYou: true, tools: tools(&random))
-            _ = try await store.addCueMessage(.cue, text: answer(&random, round: round))
+            _ = try await store.addCueMessage(.cue, text: answer(&random, round: round), answeredRequests: [you.id])
             if round % 4 == 1 {
                 _ = try await store.recordCueRound(nil, startedAt: .now, answersYou: false, tools: tools(&random), wake: .idle)
             }

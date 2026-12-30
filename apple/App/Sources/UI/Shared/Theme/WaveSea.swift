@@ -50,6 +50,7 @@ final class WaveSea {
 
     private struct Uniforms {
         var origin: SIMD2<UInt32>
+        var rise: UInt32
         var depth, grain, moment: Float
         var words: UInt32
         var width: Float
@@ -109,9 +110,9 @@ final class WaveSea {
         let placed = hosts.compactMap { host -> (host: WaveView.Host, part: CGRect)? in
             guard let wave = host.wave, let size = host.size else { return nil }
             defer { top += size.height }
-            let words = host.words, padded = words + Array(repeating: .zero, count: GrainGPU.mostWords - words.count)
+            let deep = Int((host.depth(of: wave) * wave.grain).rounded()), words = host.words, padded = words + Array(repeating: .zero, count: GrainGPU.mostWords - words.count)
             var uniforms = Uniforms(
-                origin: SIMD2(0, UInt32(top)), depth: Float(CGFloat(size.height) / wave.grain), grain: Float(wave.grain), moment: Float(wave.start + clock), words: UInt32(words.count), width: Float(CGFloat(size.width) / wave.grain), surges: wave.surges)
+                origin: SIMD2(0, UInt32(top)), rise: UInt32(size.height - deep), depth: Float(CGFloat(deep) / wave.grain), grain: Float(wave.grain), moment: Float(wave.start + clock), words: UInt32(words.count), width: Float(CGFloat(size.width) / wave.grain), surges: wave.surges)
             encoder.setBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
             encoder.setBytes(padded, length: padded.count * MemoryLayout<SIMD4<Float>>.stride, index: 1)
             encoder.setBytes(wave.ramp, length: wave.ramp.count * MemoryLayout<SIMD4<Float>>.stride, index: 2)
@@ -141,23 +142,29 @@ struct WaveView {
         override init(in activity: PageActivity?) {
             super.init(in: activity)
             sheet.magnificationFilter = .nearest
-            sheet.cornerCurve = .continuous
-            sheet.masksToBounds = true
+            root.cornerCurve = .continuous
+            root.masksToBounds = true
             root.addSublayer(sheet)
         }
 
         required init?(coder: NSCoder) { fatalError() }
 
+        /// 浪多高；卡更矮时就是卡高
+        func depth(of wave: Wave) -> CGFloat { min(bounds.height, wave.depth) }
+
+        /// 要画的那一块多高：涌上来的浪头会越过浪高，画到卡顶才不会切出一条直线；铺满底的越不过去，只画浪那一截
+        private func canvas(of wave: Wave) -> CGFloat { wave.surges ? bounds.height : depth(of: wave) }
+
         /// 要画的那一块几个像素；还没排版是 nil
         var size: (width: Int, height: Int)? {
             guard let wave, bounds.width >= 1, bounds.height >= 1 else { return nil }
-            return (Int((bounds.width * wave.grain).rounded()), Int((min(bounds.height, wave.depth) * wave.grain).rounded()))
+            return (Int((bounds.width * wave.grain).rounded()), Int((canvas(of: wave) * wave.grain).rounded()))
         }
 
         /// 浪够得着的几行字，按浪那一块的坐标：中心与半宽高
         var words: [SIMD4<Float>] {
             guard let wave else { return [] }
-            let top = bounds.height - min(bounds.height, wave.depth)
+            let top = bounds.height - depth(of: wave)
             return wave.words.filter { $0.maxY > top - 40 }.suffix(GrainGPU.mostWords).map {
                 SIMD4(Float($0.midX), Float($0.midY - top), Float($0.width / 2), Float($0.height / 2))
             }
@@ -179,11 +186,9 @@ struct WaveView {
             guard let wave else { return }
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            let depth = min(bounds.height, wave.depth)
-            sheet.frame = CGRect(x: 0, y: bounds.height - depth, width: bounds.width, height: depth)
-            sheet.cornerRadius = wave.radius
-            // 浪矮过卡时上沿是平的，只裁底下两个角
-            sheet.maskedCorners = depth < bounds.height ? [.layerMinXMaxYCorner, .layerMaxXMaxYCorner] : [.layerMinXMinYCorner, .layerMaxXMinYCorner, .layerMinXMaxYCorner, .layerMaxXMaxYCorner]
+            let canvas = canvas(of: wave)
+            sheet.frame = CGRect(x: 0, y: bounds.height - canvas, width: bounds.width, height: canvas)
+            root.cornerRadius = wave.radius
             CATransaction.commit()
             if !rides { WaveSea.shared.still(self) }
         }

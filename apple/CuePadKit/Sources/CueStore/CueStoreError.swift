@@ -71,7 +71,7 @@ extension CueStoreError: LocalizedError {
     case .deliveryAlreadyHanded: String(localized: "消息可能已经送达，无法撤回")
     case .blankDeliveryContent: String(localized: "发送内容不能为空")
     case .attachmentFilesNotRemoved(let keys): String(localized: "已永久删除，但有 \(keys.count) 个附件文件删除失败")
-    case .strayFilesNotRemoved(let removed, let failed): "启动清理删掉了 \(removed) 个附件文件，\(failed.count) 处没能删：\(failed.joined(separator: "；"))"
+    case .strayFilesNotRemoved(let removed, let failed): "清理删掉了 \(removed) 个附件文件，\(failed.count) 处没能删：\(failed.joined(separator: "；"))"
     case .unsupportedSchemaVersion(let version): String(localized: "资料库由更新版本的 CuePad 创建（版本 \(version)），当前版本无法打开")
     case .schemaTooOld(let version): String(localized: "资料库由更早版本的 CuePad 创建（版本 \(version)），当前版本无法升级")
     case .invalidParent: String(localized: "只能挂到任务下，不能挂到自己或自己的下级下")

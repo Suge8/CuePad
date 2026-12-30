@@ -91,6 +91,37 @@ import Testing
     #expect(try await phone.store.thumb(preview.hash) == nil)
   }
 
+  @Test func sentAttachmentsGoEverywhereOnceTheChosenTimeIsUpAndTheOnesInCardsStay() async throws {
+    let mac = try Rig(timing: clock.timing), directory = TestLibraries.makeDirectory()
+    let sender = try CueStore(location: .isolated(directory), timing: clock.timing)
+    let keys = try [0.2, 0.5, 0.8].map { try sender.files.store(pngData(width: 9, height: 9, shade: $0)) }
+    let (sent, inCard, sentAgain) = (keys[0], keys[1], keys[2])
+    try await sender.addCueMessage(.you, text: keys.map { "![](cuepad://file/\($0))" }.joined(separator: "\n"))
+    _ = try await sender.createCard(body: "![](cuepad://file/\(inCard))")
+    sender.files.endRun()
+    let phone = try Rig(timing: clock.timing, directory: directory, host: nil)
+    let cloud = Loopback(a: mac, b: phone)
+    try await cloud.exchange()
+
+    clock.advance(.seconds(20 * 86_400))
+    try await phone.store.recordSend("![](cuepad://file/\(sentAgain))", to: SendTarget(kind: .piSession, name: "s1", ref: "s1"))
+    try await phone.store.setAttachmentRetention(.quarter)
+    try await cloud.exchange()
+    clock.advance(.seconds(20 * 86_400))
+    _ = try await mac.store.removeStrayFiles(drafts: [])
+    for key in keys { #expect(mac.store.files.fileURL(for: key) != nil) }
+
+    try await phone.store.setAttachmentRetention(.month)
+    try await cloud.exchange()
+    _ = try await mac.store.removeStrayFiles(drafts: [])
+    try await cloud.exchange()
+    for rig in [mac, phone] {
+      #expect(try await !rig.store.hasAttachment(sent) && rig.store.files.fileURL(for: sent) == nil)
+      for key in [inCard, sentAgain] { #expect(try await rig.store.hasAttachment(key) && rig.store.files.fileURL(for: key) != nil) }
+      #expect(try await [rig.store.isCleanedAttachment(sent), rig.store.isCleanedAttachment(sentAgain)] == [true, false])
+    }
+  }
+
   @Test func modelChoicesTravelToThePhoneAndTheConfigRequestTravelsBackToTheMac() async throws {
     let recorder = StateRecorder(store: mac.store, hostID: "mac", timing: clock.timing)
     let sonnet = ModelOption(key: ModelKey(provider: "anthropic", id: "sonnet"), name: "Sonnet", thinkingLevels: [.off, .low, .medium])

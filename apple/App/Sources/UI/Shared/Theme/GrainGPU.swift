@@ -121,7 +121,8 @@ using namespace metal;
 
 struct Wave {
     uint2 origin;    // 画在共用的那张图里哪一块
-    float depth;     // 浪多高（点），也就是这一块多高
+    uint rise;       // 浪的上头还留几粒：涌得最高时，散开的颗粒越过浪高
+    float depth;     // 浪多高（点）
     float grain;     // 一点几粒
     float moment;    // 秒
     uint words;
@@ -185,7 +186,7 @@ static float glow(float y, float ridge, float reach, float rest) {
 kernel void wave(texture2d<float, access::write> out [[texture(0)]], constant Wave &w [[buffer(0)]], constant float4 *words [[buffer(1)]], constant float4 *ramp [[buffer(2)]],
                  uint2 gid [[thread_position_in_grid]]) {
     // 颗粒待在原地，动的是照在上面的光
-    float2 cell = float2(gid), p = (cell + 0.5) / w.grain;
+    float2 cell = float2(gid) - float2(0, w.rise), p = (cell + 0.5) / w.grain;
     // 浪矮下来时，脊的粗细与散开的那一截收得慢些：按比例收就细成一条线
     float t = w.moment, fine = sqrt(w.depth / 150.0);
     float y = p.y + 9.0 * fine * (noise(p / 38.0 + float2(-t * 0.25, t * 0.12)) - 0.5);

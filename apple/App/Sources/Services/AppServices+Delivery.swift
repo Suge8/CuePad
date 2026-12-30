@@ -36,29 +36,6 @@ extension AppServices {
         guard result.status == .known(.succeeded) else { throw SendError.alreadyHanded }
     }
 
-    func startDeliveryCleanup() {
-        follow { [store, syncing, timing] in
-            while !Task.isCancelled {
-                let started = timing.now()
-                let pulled = (try? await syncing.engine?.syncNow())?.caughtUp ?? false
-                var wake = started.addingTimeInterval(pulled ? 86_400 : 3_600)
-                if pulled {
-                    do {
-                        if let next = try await store.deleteExpiredDeliveries(pulledAt: started) { wake = min(wake, next) }
-                    } catch {
-                        Self.log.error("到期的投送请求没能清掉：\(error.localizedDescription, privacy: .public)")
-                    }
-                    do {
-                        try await store.purgeCollectedEmptyTasks()
-                    } catch {
-                        Self.log.error("回收站里到期的空任务没能清掉：\(error.localizedDescription, privacy: .public)")
-                    }
-                }
-                guard (try? await timing.sleepUntil(wake)) != nil else { return }
-            }
-        }
-    }
-
     func awaitOutcome(onTimeout: SendError, _ write: () async throws -> DeliveryRequest) async throws -> DeliveryRequest {
         let deadline = timing.now().addingTimeInterval(Speech.receiptLimit)
         let request = try await write()

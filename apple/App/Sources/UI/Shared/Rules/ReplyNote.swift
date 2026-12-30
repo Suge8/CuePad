@@ -76,11 +76,17 @@ nonisolated struct ReplyNote: Identifiable, Equatable, Codable, Sendable {
     }
 
     static func message(_ notes: [ReplyNote], said text: String) -> String {
-        let passages = notes.filter(\.marksPassage), previews = notes.filter { $0.preview != nil }
-        let noted = previews.filter { !$0.note.isEmpty }.map { String(localized: "\(String(localized: "作品「\($0.quote)」"))：\($0.note)") }.joined(separator: "\n")
-        let quoted = previews.filter(\.note.isEmpty).map { String(localized: "作品「\($0.quote)」") }.formatted(.list(type: .and))
+        let passages = notes.filter(\.marksPassage), works = works(notes)
+        let noted = works.filter { !$0.note.isEmpty }.map { String(localized: "\(String(localized: "作品「\($0.quote)」"))：\($0.note)") }.joined(separator: "\n")
+        let quoted = works.filter(\.note.isEmpty).map { String(localized: "作品「\($0.quote)」") }.formatted(.list(type: .and))
         let said = quoted.isEmpty ? text : text.allSatisfy(\.isWhitespace) ? quoted : String(localized: "\(quoted)：\(text)")
         return [comments(passages), picked(notes.compactMap(\.element)), noted, said].filter { !$0.isEmpty }.joined(separator: "\n\n")
+    }
+
+    /// 说到的作品，照说出来的先后：批注过的各占一行，只引着的跟在后面领起他写的话
+    static func works(_ notes: [ReplyNote]) -> [ReplyNote] {
+        let works = notes.filter { $0.preview != nil }
+        return works.filter { !$0.note.isEmpty } + works.filter(\.note.isEmpty)
     }
 
     private static func picked(_ elements: [Element]) -> String {
