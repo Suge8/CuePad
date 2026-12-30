@@ -26,7 +26,7 @@ extension EnvironmentValues {
 
 /// Cue 页一直铺着的底：按时段的天空，Cue 本人（会动的那只头像放大，`CueAvatar.Size.stage`）歇在回复框上方那朵云上。它是背景，对话从它上面滑过，不接点击、读屏不读。
 /// 有对话时它沉进云里、停住（不在看不见的地方接着动），拉着换面时跟着手沉下去、升上来：对话贴着回复框往上排（`ChatScroll` 的底部对齐），一条就压在它身上；对话空了再冒出来。
-/// 云与小人按页的大小定位，不跟回复框的高：回复框长高或卡升起时盖住它，不挪云——天空换一次位置就要整张重新抖动一遍（`DitherImage`）。
+/// 云与小人按页的大小定位，不跟回复框的高：回复框长高或卡升起时盖住它，不挪云——天空换一次位置就要整张重画一遍（`SkyImage`）。
 struct CueSky: View {
     let cue: CueWatch
     /// 还没有对话
@@ -43,28 +43,28 @@ struct CueSky: View {
     @Environment(\.narrowBar) private var bar
     /// 举着记忆、手机的键盘上来了：纸占满键盘以上，它沉进云里（不沉的话头顶从纸和键盘的缝里露出一截），键盘下去再钻出来把纸顶住
     private var ducks: Bool { cue.face == .memory && bar?.up == false }
-    /// 举着记忆时手机上的天不跟键盘走，一直照键盘不在时的底边：挪了看不见，收键盘时却要整张重画、换一次景。
-    /// 问窗口要，不从排版里量：排版里的那一截连键盘也算了进去。
-    private var rest: CGFloat? {
-        guard cue.face == .memory, bar != nil else { return nil }
-        return UIApplication.shared.connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first.map { $0.safeAreaInsets.bottom + NarrowTabBar.clearance }
-    }
+    /// 手机上键盘不在时底边那一截安全区
+    private var keyless: CGFloat? { bar?.floor }
     #else
-    private let ducks = false, rest: CGFloat? = nil
+    private let ducks = false, keyless: CGFloat? = nil
     #endif
 
     var body: some View {
         GeometryReader { room in
             let inset = room.safeAreaInsets
             let size = CGSize(width: room.size.width + inset.leading + inset.trailing, height: room.size.height + inset.top + inset.bottom)
-            let sky = Sky(size, floor: ground.floor(rest ?? inset.bottom), period: CueSky.period(dark: palette.dark))
+            let period = CueSky.period(dark: palette.dark), still = Sky(size, floor: ground.floor(keyless ?? inset.bottom), period: period)
+            // 举着记忆时纸占满键盘以上，它站着的那朵云不跟键盘走
+            let sky = cue.face == .memory ? still : Sky(size, floor: ground.floor(inset.bottom), period: period)
             ZStack(alignment: .topLeading) {
                 switch ground {
                 case .page:
-                    DitherImage(asset: sky.asset, placement: sky.placement, size: size, clouds: sky.perch) { image in
-                        CueCloud.Cut.shared.take(from: image, surface: CGPoint(x: size.width / 2, y: sky.perch))
+                    // 只照键盘不在时画一张，底下多画出键盘那么高一截；键盘来去整张跟着走，不重画、不换景
+                    SkyImage(asset: still.asset, placement: still.placement, size: CGSize(width: size.width, height: size.height * (keyless == nil ? 1 : 1.42)), horizon: still.perch) { image, grain in
+                        CueCloud.Cut.shared.take(from: image, grain: grain, surface: CGPoint(x: size.width / 2, y: still.perch))
                         CueOpening.shared.drewSky()
                     }
+                    .offset(y: sky.perch - still.perch)
                 case .drawer:
                     // 与窗口那张对着同一个右下角：抽屉自己四边各让了一截（`CuePanel.float`）
                     WindowSky(window: CGSize(width: size.width + 2 * CuePanel.float, height: size.height + 2 * CuePanel.float)).offset(x: -CuePanel.float, y: -CuePanel.float)
@@ -151,7 +151,7 @@ extension CueSky {
     /// 脚踩的线在取景里的高度（占边长）：脚落在云面上
     private static let feet = tier.ground
     private static let tier = CueLine.Tier(side: side)
-    /// 脚陷进云面多少：站在云里，不是浮在云顶那排松散的网点上
+    /// 脚陷进云面多少：站在云里，不是浮在云顶那排松散的颗粒上
     private static let sink: CGFloat = 6
 
     struct Sky {

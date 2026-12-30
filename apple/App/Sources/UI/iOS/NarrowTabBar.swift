@@ -123,13 +123,24 @@ struct NarrowTabBar: View {
     }
 }
 
-/// 手机底栏露没露着（键盘起来时盖住了）。环境里放的是这一份、一直不换，露没露着由读它的几处自己跟：
+/// 手机底栏露没露着（键盘起来时盖住了），它连同屏幕底边占多高。环境里放的是这一份、一直不换，露没露着由读它的几处自己跟：
 /// 直接把真假放进环境的话，收一次键盘整棵树的文字、按钮、玻璃都要重查一遍。
 @Observable final class NarrowBar {
     private(set) var up = true
+    /// 键盘不在时，页底那一截安全区（`NarrowBarRoom` 加上屏幕自己的）；没量到是 nil
+    private(set) var floor: CGFloat?
 
-    /// 键盘占没占着
-    func covered(_ covered: Bool) { if up == covered { up = !covered } }
+    nonisolated struct Room: Equatable {
+        /// 键盘占没占着
+        let covered: Bool
+        let inset: CGFloat
+    }
+
+    func take(_ room: Room) {
+        if up == room.covered { up = !room.covered }
+        let floor = room.inset + NarrowTabBar.clearance
+        if self.floor != floor { self.floor = floor }
+    }
 }
 
 extension EnvironmentValues {

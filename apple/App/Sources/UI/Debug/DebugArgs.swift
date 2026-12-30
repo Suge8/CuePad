@@ -77,7 +77,7 @@ nonisolated struct DebugArgs: Decodable {
     let launch: Bool
     /// `-CuePadLaunchArt <目录>`：把 iOS 启动图（Cue 连字标，开门前那一幕）按 2x、3x 写成 launch-stage@2x.png、@3x.png 放进目录，拷进 `LaunchStage` 换掉
     let launchArt: String?
-    /// `-CuePadWidgetArt <目录>`（iOS）：把小组件的天（Cue 页那张天，四个时段 × 方、扁两种）按网点抖好、一格一像素写成 widget-sky-<时段>-<square|wide>.png 放进目录，拷进 `WidgetArt` 换掉
+    /// `-CuePadWidgetArt <目录>`（iOS）：把小组件的天（Cue 页那张天，四个时段 × 方、扁两种）画成细颗粒、一粒一像素写成 widget-sky-<时段>-<square|wide>.png 放进目录，拷进 `WidgetArt` 换掉
     let widgetArt: String?
     /// `-CuePadLibraryTab skills`：技能与规则页一打开在技能那一段
     let libraryTab: String?
