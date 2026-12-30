@@ -54,7 +54,10 @@ final class SyncDriver {
         guard let engine else { return }
         connectSync()
         tasks.add {
-            for await state in engine.stateUpdates { self.apply(state) }
+            for await state in engine.stateUpdates {
+                if state.hearsOthers != self.state.hearsOthers { await self.store.reachMacs(state.hearsOthers) }
+                self.apply(state)
+            }
         }
         tasks.add {
             for await transfers in engine.fileTransfers { self.show(transfers) }

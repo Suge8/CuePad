@@ -4003,6 +4003,22 @@
         }
       }
     },
+    "Mac 的在线状态已停止更新，可能不准" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Macs’ online status stopped updating and may be wrong"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 的在线状态已停止更新，可能不准"
+          }
+        }
+      }
+    },
     "Mac 离线" : {
       "localizations" : {
         "en" : {

@@ -50,6 +50,9 @@ public actor CloudSync {
     store: CueStore, accountChanges: NotificationCenter = .default, foreground: Foreground = Foreground(away: false),
     connect: @escaping @Sendable () -> any SyncCloud
   ) {
+    #if os(iOS)
+    store.hearing.follow(since: store.timing.now())
+    #endif
     coordinator = SyncCoordinator(store: store, zoneID: Self.zoneID)
     fileFetcher = FileFetcher(coordinator: coordinator, board: transfers)
     self.accountChanges = accountChanges

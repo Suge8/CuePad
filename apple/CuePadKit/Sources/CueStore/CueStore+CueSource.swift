@@ -19,7 +19,7 @@ extension CueStore {
 
   func requireRuntime(_ state: SessionState) throws {
     if state.state == .known(.ended) || state.state == .known(.interrupted) { return }
-    guard state.state.known != nil, try runtimeIsConfirmed(state, at: timing.now()) else {
+    guard state.state.known != nil, try runtimeIsConfirmed(state) else {
       if let mac = state.offlineMac { throw CueStoreError.macOffline(state.title, mac) }
       throw CueStoreError.sessionUnconfirmed(state.title)
     }
