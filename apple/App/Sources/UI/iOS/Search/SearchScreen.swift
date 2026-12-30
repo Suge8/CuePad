@@ -9,7 +9,6 @@ struct SearchScreen: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
-    @Environment(\.horizontalSizeClass) private var sizeClass
     /// 页宽：导航栏中间那一格不会自己铺满，搜索框按页宽给定宽度（让出左边的返回、右边的筛选与两侧页边）。
     @State private var width: CGFloat = 0
     private static let maxField: CGFloat = 560
@@ -60,10 +59,6 @@ struct SearchScreen: View {
         return min(Self.maxField, max(0, width - sides))
     }
 
-    private var columns: [GridItem] {
-        sizeClass == .regular ? [GridItem(.adaptive(minimum: 320), spacing: Spacing.block, alignment: .top)] : [GridItem(.flexible())]
-    }
-
     // MARK: 会话
 
     @ViewBuilder private func sessionSection(_ list: SessionListData) -> some View {
@@ -108,9 +103,7 @@ struct SearchScreen: View {
             let project = workspace.catalog?.project(group.id)
             ProjectRunHeader(project: project, count: group.cards.count)
                 .padding(.top, Spacing.block).padding(.bottom, Spacing.tight)
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 0) {
-                ForEach(group.cards) { CardRow(entry: $0, highlight: query.text) }
-            }
+            ForEach(group.cards) { CardRow(entry: $0, highlight: query.text) }
         }
         if cards.total > cards.shown {
             more(Text(CountCopy.more(cards.total - cards.shown))) { query.pages += 1 }
