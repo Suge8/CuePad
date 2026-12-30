@@ -2441,6 +2441,22 @@
         }
       }
     },
+    "12 分钟" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "12 min"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "12 分钟"
+          }
+        }
+      }
+    },
     "3D 模型" : {
       "localizations" : {
         "en" : {
@@ -5951,6 +5967,22 @@
         }
       }
     },
+    "个人网站" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personal site"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人网站"
+          }
+        }
+      }
+    },
     "中" : {
       "localizations" : {
         "en" : {
@@ -7477,6 +7509,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "修复"
+          }
+        }
+      }
+    },
+    "修复登录页白屏" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fix blank login page"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修复登录页白屏"
           }
         }
       }
@@ -11384,7 +11432,7 @@
         }
       }
     },
-    "好，先看 redirect.ts 里跳转那段" : {
+    "好，我先看 redirect.ts 里跳转那段" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11395,7 +11443,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "好，先看 redirect.ts 里跳转那段"
+            "value" : "好，我先看 redirect.ts 里跳转那段"
           }
         }
       }
@@ -26361,6 +26409,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "进行中"
+          }
+        }
+      }
+    },
+    "进行中的任务卡上写什么" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What active task cards say"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "进行中的任务卡上写什么"
           }
         }
       }

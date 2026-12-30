@@ -152,29 +152,6 @@ struct SettingDetails: View {
     }
 }
 
-/// 几张并排、挑一张的卡：差在哪直接画在卡上，点哪张就是哪张，选中的描墨色粗边。
-struct ChoiceCard<Content: View>: View {
-    let chosen: Bool
-    let choose: () -> Void
-    @ViewBuilder var content: Content
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Radius.block)
-        Button(action: choose) {
-            content
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(Spacing.group)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .background(chosen ? palette.signatureWash : palette.paper, in: shape)
-                .overlay { shape.strokeBorder(chosen ? palette.ink : palette.hair, lineWidth: chosen ? 2 : 1) }
-                .contentShape(.rect)
-        }
-        .buttonStyle(PressStyle(.card))
-        .accessibilityAddTraits(chosen ? .isSelected : [])
-    }
-}
-
 /// 行尾选择菜单的样子：现在选的那个加展开箭头，同旁边的小按钮一样大。
 struct SettingPick: View {
     let value: String

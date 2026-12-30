@@ -14,15 +14,16 @@ struct ProgressRows: View {
         let progress = services.settings.progress
         let writers = (mac?.agents ?? []).filter { AgentCapabilities.of($0.kind, model: nil).contains(.lines) && !$0.models.isEmpty }
         Group {
-            HStack(spacing: Spacing.group) {
-                source("AI 总结", sample: "原因找到了，正在跑测试", asks: true)
-                source("Agent 原话", sample: "好，先看 redirect.ts 里跳转那段", asks: false)
+            VStack(alignment: .leading, spacing: Spacing.group) {
+                Text("进行中的任务卡上写什么").font(Typography.secondary).foregroundStyle(palette.ink2)
+                HStack(alignment: .top, spacing: Spacing.group) {
+                    LineChoice(title: "AI 总结", line: "原因找到了，正在跑测试", chosen: progress.asksModel) { services.settings.progress.asksModel = true }
+                    LineChoice(title: "Agent 原话", line: "好，我先看 redirect.ts 里跳转那段", chosen: !progress.asksModel) { services.settings.progress.asksModel = false }
+                }
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .settingPicture()
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("进展")
-            SettingRow(title: "更新间隔") { interval(progress) }
+            .padding(.bottom, Spacing.tight)
+            if progress.asksModel { SettingRow(title: "更新间隔") { interval(progress) } }
             if progress.asksModel, !writers.isEmpty {
                 ForEach(writers) { agent in
                     let title: LocalizedStringResource = writers.count > 1 ? "\(agent.kind.name) 的模型" : "模型"
@@ -32,18 +33,6 @@ struct ProgressRows: View {
             }
         }
         .observing(services.store, into: $mac, onError: workspace.fail) { [host = services.hostID] in try $0.macAgents(on: host) }
-    }
-
-    /// 卡上那句是它在进展里真会显示的样子，用同一种字
-    private func source(_ title: LocalizedStringResource, sample: LocalizedStringResource, asks: Bool) -> some View {
-        let chosen = services.settings.progress.asksModel == asks
-        return ChoiceCard(chosen: chosen) { services.settings.progress.asksModel = asks } content: {
-            VStack(alignment: .leading, spacing: Spacing.item) {
-                Text(verbatim: String(localized: title)).font(Typography.meta).foregroundStyle(palette.ink2)
-                Text(verbatim: String(localized: sample).textGlyphs).font(Typography.doing).foregroundStyle(chosen ? palette.ink : palette.ink2)
-                    .lineLimit(2, reservesSpace: true)
-            }
-        }
     }
 
     private func interval(_ progress: ProgressPreference) -> some View {
@@ -70,6 +59,51 @@ struct ProgressRows: View {
             services.settings.progress.models[agent.kind] = $0.key
         }
         return MenuButton(sections: [auto] + models.sections(quotas: services.accountQuotas.items, at: .now), accessibilityLabel: title, value: shown) { SettingPick(value: shown) }
+    }
+}
+
+/// 一张缩小的进行中的卡（`BoardTaskCard`）：两张只差中间那一句，名字写在卡下面，同「外观」那三张。
+private struct LineChoice: View {
+    let title: LocalizedStringResource
+    let line: LocalizedStringResource
+    let chosen: Bool
+    let choose: () -> Void
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Button(action: choose) {
+            VStack(spacing: Spacing.glyph) {
+                card.overlay {
+                    RoundedRectangle(cornerRadius: Radius.card).strokeBorder(chosen ? palette.ink : palette.hair, lineWidth: chosen ? 2 : 1)
+                }
+                Text(verbatim: String(localized: title)).font(chosen ? Typography.metaBold : Typography.meta).foregroundStyle(chosen ? palette.ink : palette.ink3)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(PressStyle(.card))
+        .accessibilityLabel(Text(title))
+        .accessibilityValue(Text(line))
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: BoardCardMetrics.footGap) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
+                AgentGrain(agent: .known(.pi), shown: SessionShown(status: .working(.thinking)))
+                Text("修复登录页白屏").font(Typography.doingName).foregroundStyle(palette.ink2).lineLimit(1)
+            }
+            Text(verbatim: String(localized: line).textGlyphs).font(Typography.doing).foregroundStyle(palette.ink)
+                .lineLimit(2).multilineTextAlignment(.leading)
+                .frame(maxHeight: .infinity, alignment: .top)
+            HStack {
+                Text("个人网站")
+                Spacer(minLength: Spacing.item)
+                Text("12 分钟")
+            }
+            .font(TaskMetrics.caption).foregroundStyle(palette.ink3).lineLimit(1)
+        }
+        .padding(.vertical, BoardCardMetrics.pad)
+        .boardCard()
     }
 }
 #endif

@@ -98,7 +98,8 @@ private struct CallChoice: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        ChoiceCard(chosen: chosen, choose: choose) {
+        let shape = RoundedRectangle(cornerRadius: Radius.block)
+        Button(action: choose) {
             VStack(alignment: .leading, spacing: Spacing.item) {
                 VoiceWave(bars: wave, playing: playing, color: chosen ? palette.signature : palette.ink3)
                 Text(verbatim: String(localized: title)).font(Typography.secondaryBold).foregroundStyle(blocked == nil ? palette.ink : palette.ink3)
@@ -112,8 +113,16 @@ private struct CallChoice: View {
                 .font(Typography.meta)
                 .foregroundStyle(palette.ink2)
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(Spacing.group)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(chosen ? palette.signatureWash : palette.paper, in: shape)
+            .overlay { shape.strokeBorder(chosen ? palette.ink : palette.hair, lineWidth: chosen ? 2 : 1) }
+            .contentShape(.rect)
         }
+        .buttonStyle(PressStyle(.card))
         .disabled(blocked != nil)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
         .overlay(alignment: .topTrailing) {
             Button(playing ? "停止试听" : "试听", icon: playing ? .stop : .play, action: preview)
                 .labelStyle(.iconOnly)

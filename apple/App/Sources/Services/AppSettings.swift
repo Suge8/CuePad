@@ -23,11 +23,18 @@ nonisolated struct ProgressPreference: Codable, Equatable, Sendable {
     static let intervals = [2, 5, 10, 30]
     static let efforts: [ThinkingLevel] = [.low, .medium, .high]
 
-    /// 关着时不请模型写，用 AI 最近说的那句
+    struct Pace: Equatable {
+        let asksModel: Bool
+        let interval: Duration
+    }
+
+    /// 关着时不请模型写，用 AI 最近说的那句：不花钱，固定一分钟一换
     var asksModel = true
     var minutes = 5
     var models: [AgentKind: ModelKey] = [:]
     var thinking = ThinkingLevel.low
+
+    var pace: Pace { Pace(asksModel: asksModel, interval: .seconds(asksModel ? minutes * 60 : 60)) }
 
     func writer(for agent: AgentKind) -> LineWriter { LineWriter(model: models[agent], thinking: thinking) }
 }

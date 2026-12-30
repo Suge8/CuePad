@@ -5,7 +5,7 @@ import CueText
 import Foundation
 import OSLog
 
-/// 在跑的会话做到哪了（`SessionState.progress`）：一轮忙满一分钟写第一句，之后还有动静时隔 `ProgressPreference.minutes` 写一句，材料没变就不写。
+/// 在跑的会话做到哪了（`SessionState.progress`）：一轮忙满一分钟写第一句，之后还有动静时隔 `ProgressPreference.pace` 写一句，材料没变就不写。
 /// 有动静就排一次、到点写那时的样子，不在有动静的那一刻看到没到点：跑一条十分钟的命令时中间没有动静。
 /// 由会话自己的进程请模型写；关掉了、写不了的那几家、没写成的那一次，写 AI 最近说的那句。
 @MainActor
@@ -14,7 +14,6 @@ final class ProgressWriter {
     private static let first: Duration = .seconds(60)
 
     private struct Queued {
-        let session: CueBridge.Session.ID
         let began: Date
         let wait: Task<Void, Never>
     }
@@ -23,6 +22,7 @@ final class ProgressWriter {
         let began: Date
         let at: Date
         let material: String
+        let asksModel: Bool
     }
 
     private let bridge: Bridge
@@ -37,7 +37,7 @@ final class ProgressWriter {
         self.store = store
         self.settings = settings
         Task { [weak self] in
-            for await _ in Observations({ settings.progress.minutes }) {
+            for await _ in Observations({ settings.progress.pace }) {
                 guard let self else { return }
                 requeue()
             }
@@ -45,19 +45,21 @@ final class ProgressWriter {
     }
 
     func consider(_ session: CueBridge.Session) {
-        guard session.state.isWorking, let began = session.busySince, queued[session.sessionID]?.began != began else { return }
-        queue(session.id, sessionID: session.sessionID, began: began)
+        guard queued[session.sessionID]?.began != session.busySince else { return }
+        queue(session)
     }
 
-    /// 改了间隔，排着的按新的重新算
+    /// 换了写法或间隔：在跑的都按新的重新排，换了写法的马上换
     private func requeue() {
-        for (sessionID, item) in queued { queue(item.session, sessionID: sessionID, began: item.began) }
+        for session in bridge.sessions { queue(session) }
     }
 
-    private func queue(_ id: CueBridge.Session.ID, sessionID: String, began: Date) {
+    private func queue(_ session: CueBridge.Session) {
+        guard session.state.isWorking, let began = session.busySince else { return }
+        let id = session.id, sessionID = session.sessionID, pace = settings.progress.pace
         queued[sessionID]?.wait.cancel()
-        let due = if let last = asked[sessionID], last.began == began { last.at + Double(settings.progress.minutes * 60) } else { began + Self.first.seconds }
-        queued[sessionID] = Queued(session: id, began: began, wait: Task {
+        let due = if let last = asked[sessionID], last.began == began { last.asksModel == pace.asksModel ? last.at + pace.interval.seconds : last.at } else { began + Self.first.seconds }
+        queued[sessionID] = Queued(began: began, wait: Task {
             guard (try? await store.timing.sleepUntil(due)) != nil, !Task.isCancelled else { return }
             queued[sessionID] = nil
             await write(id, sessionID: sessionID, began: began)
@@ -69,10 +71,11 @@ final class ProgressWriter {
             guard let session = try await store.sessionState(sessionID), session.state.isWorking, session.calledBy == nil,
                   let material = OneLiner.material(session, language: AppLanguage.name) else { return }
             let last = asked[sessionID].flatMap { $0.began == began ? $0 : nil }
-            asked[sessionID] = Asked(began: began, at: store.timing.now(), material: material)
+            let asksModel = settings.progress.asksModel
+            asked[sessionID] = Asked(began: began, at: store.timing.now(), material: material, asksModel: asksModel)
             // 应用重开前写过这一轮：记不得是几时写的，当刚写过
-            guard session.progress == nil || last.map({ $0.material != material }) == true else { return }
-            guard let line = await line(from: material, in: id) ?? said(in: session) else { return }
+            guard session.progress == nil || last.map({ $0.material != material || $0.asksModel != asksModel }) == true else { return }
+            guard let line = await line(from: material, in: id) ?? said(in: session), settings.progress.asksModel == asksModel else { return }
             try await store.writeProgress(line, of: sessionID, began: began)
         } catch {
             Self.log.error("没记下会话做到哪了：\(String(describing: error))")
