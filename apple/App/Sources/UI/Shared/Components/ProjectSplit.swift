@@ -9,7 +9,7 @@ struct ProjectSplit<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.part) {
-            if let project { ProjectBanner(project: project) }
+            if let project { ProjectCoverImage(project).frame(height: 96).clipShape(.rect(cornerRadius: Radius.sheet)) }
             ProjectColumns(gap: gap, side: side) { content }
         }
             .onGeometryChange(for: Bool.self) { $0.size.width >= ProjectColumns.sideBySide } action: { side = $0 }

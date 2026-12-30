@@ -7,8 +7,8 @@
 import glob, os, re
 member = r"^    (?:nonisolated )?static (?:let|var) (\w+)\b(?!: CGFloat)"
 tokens = [
-    ("App/AppGroup/Palette.swift", r"^    var (\w+): Color\??\s*\{", "palette"),
-    ("App/AppGroup/Palette.swift", r"^    static let (\w+)\b", "Palette"),
+    *((path, pattern, owner) for path in sorted(glob.glob("App/AppGroup/Palette*.swift"))
+      for pattern, owner in [(r"^    var (\w+): Color\??\s*\{", "palette"), (r"^    static let (\w+)\b", "Palette")]),
     ("App/AppGroup/Motion.swift", member, "Motion"),
     ("App/AppGroup/Radius.swift", r"^    static (?:let|var) (\w+)\b", "Radius"),
     ("App/Sources/UI/Shared/Theme/Spacing.swift", r"^    static let (\w+)\b", "Spacing"),

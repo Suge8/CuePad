@@ -41,8 +41,12 @@ struct ProjectScreen: View {
     }
 
     var body: some View {
+        GeometryReader { page in scroll(above: page.safeAreaInsets.top) }
+    }
+
+    private func scroll(above: CGFloat) -> some View {
         ScrollView {
-            if let data, let arrangement { content(data, arrangement) }
+            if let data, let arrangement { content(data, arrangement, above: above) }
         }
         .scrollPosition($position)
         .taskFoldScroll(anchor)
@@ -62,13 +66,13 @@ struct ProjectScreen: View {
     private var sessionLimit: Int { ProjectSessions.cap + moreSessions }
 
     @ViewBuilder
-    private func content(_ data: ProjectPageData, _ arrangement: WallArrangement) -> some View {
+    private func content(_ data: ProjectPageData, _ arrangement: WallArrangement, above: CGFloat) -> some View {
         // 任务区不进懒加载栈：在懒加载栈的一格里时，收起后按 id 滚回"收起"那一行会偏出一屏（`TaskFoldAnchor`）
         let paned = sizeClass == .compact && data.project != nil
         VStack(alignment: .leading, spacing: Spacing.part) {
             if paned, let project = data.project {
-                ProjectBanner(project: project)
-                name(project)
+                name(project).frame(maxWidth: .infinity, minHeight: LaneRoom.crown, alignment: .topLeading)
+                    .background { ProjectCrown(project: project, above: above).padding(.horizontal, -Spacing.page) }
             }
             TurnStack {
                 if paned, pane == .sessions {
@@ -101,15 +105,13 @@ struct ProjectScreen: View {
     private func name(_ project: Project) -> some View {
         Menu { ProjectActions(project: project, folders: false) } label: {
             HStack(spacing: Spacing.item) {
-                ProjectGlyph(project: project, size: Glyph.projectIdentity)
-                Text(verbatim: project.shownName).font(Typography.title).foregroundStyle(palette.ink).lineLimit(1)
-                Chevron(.expand).foregroundStyle(palette.ink3)
+                Text(verbatim: project.shownName).font(Typography.heading).foregroundStyle(palette.ink).lineLimit(1)
+                Chevron(.expand).foregroundStyle(palette.ink2)
             }
-            .contentShape(.rect)
+            .padding(.horizontal, Spacing.tight).contentShape(.rect)
         }
         .accessibilityAddTraits(.isHeader)
     }
-
 
     /// 名称、目录与计数取自项目目录，推入的第一帧就是最终值：导航栏标题在推入时定下，之后再换会让整页跳一下。
     private var project: Project? { workspace.catalog?.project(projectID) }
@@ -120,6 +122,23 @@ struct ProjectScreen: View {
 
     private func rearrange() {
         if let data { WallArrangement.rearrange($arrangement, with: data.wall) }
+    }
+}
+
+/// 手机上项目页的顶：它的颜色铺到屏幕顶，下沿散成细沙落进页里，同待办那一页的天（`TodoSky`）
+private struct ProjectCrown: View {
+    let project: Project
+    /// 页头底下起往上还有多少（状态栏与页头）
+    let above: CGFloat
+
+    var body: some View {
+        GeometryReader { box in
+            ProjectCoverImage(project, fade: 46)
+                .frame(width: box.size.width, height: box.size.height + above).offset(y: -above)
+                // 往下拉过头时颜色停在屏幕顶上，不露出它上面的页底
+                .visualEffect { effect, proxy in effect.offset(y: -max(0, proxy.frame(in: .global).minY - above)) }
+        }
+        .allowsHitTesting(false)
     }
 }
 #endif

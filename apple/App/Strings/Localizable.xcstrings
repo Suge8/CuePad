@@ -2244,34 +2244,6 @@
         }
       }
     },
-    "%lld 灵感" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld idea"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld ideas"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 灵感"
-          }
-        }
-      }
-    },
     "%lld 状态未确认" : {
       "localizations" : {
         "en" : {
@@ -12460,22 +12432,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "尚未收到 Agent 的确认；操作可能已经执行，不会自动重试"
-          }
-        }
-      }
-    },
-    "尚未更新" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not updated"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "尚未更新"
           }
         }
       }

@@ -1,4 +1,5 @@
 #if DEBUG
+import CueStore
 import ImageIO
 import SwiftUI
 import UniformTypeIdentifiers
@@ -35,9 +36,9 @@ extension DebugScene {
 #if os(iOS)
 extension DebugScene {
     /// 小组件里跑不了显卡（`SkyGPU`）：在这里按 Cue 页同一套取景（`CueSky.Sky`）与同一个着色器画好，一粒一点存下，小组件按最近邻放大（`WidgetSky`）；锁屏卡底上的浪（`LockSwell`）也这样来。
-    /// 存下的 8 张天（`WidgetArt.xcassets/WidgetSky`）与一张浪（`LockSwell`）跟着这些变，改了任一处要带 `-CuePadWidgetArt <目录>` 在 iOS 上重跑一遍、拷回去：
+    /// 存下的 8 张天（`WidgetArt.xcassets/WidgetSky`）、一张浪（`LockSwell`）与默认项目那片颜色的浓淡（`ProjectField`）跟着这些变，改了任一处要带 `-CuePadWidgetArt <目录>` 在 iOS 上重跑一遍、拷回去：
     /// Cue 页的天（`CueStage` 里的图、`CueSky.Sky` 的云面与比例）、细颗粒的着色器（`SkyGPU`）、时段（`SkyPeriod`）、
-    /// 小组件的取景（`WidgetSky.Shape` 的 size、perch、cloud）；等你的卡底下的浪（`GrainGPU` 的 wave）。不重跑：小组件的天与 Cue 页对不上；改了 perch、cloud，Cue 站不到云上；
+    /// 小组件的取景（`WidgetSky.Shape` 的 size、perch、cloud）；等你的卡底下的浪、项目的颜色（`GrainGPU` 的 wave、field）。不重跑：小组件的天与 Cue 页对不上；改了 perch、cloud，Cue 站不到云上；
     /// 加了时段，那一段小组件没有底图（一片空）；锁屏上的浪还是旧的样子。
     /// 构建时生成不了：着色器在 App 进程里运行时编、要显卡，构建脚本里没有这份代码能跑的地方；小组件在后台进程里，系统不让它往显卡交活；
     /// 照着 CPU 再写一份就是第二份画法。
@@ -57,6 +58,10 @@ extension DebugScene {
                 guard let image = try? await SkyGPU.shared.render(job) else { return }
                 write(image, WidgetSky.asset(period, shape), to: folder)
             }
+        }
+        let size = WidgetSky.Shape.wide.size, field = GrainGPU.Field(Project.defaultID, size: size, scale: 1)
+        if let tones = try? await GrainGPU.shared.render(field) {
+            write(CGImage(width: field.width, height: field.height, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: field.width, space: CGColorSpace(name: CGColorSpace.linearGray)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue), provider: CGDataProvider(data: tones as CFData)!, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!, ProjectField.asset, to: folder)
         }
         if let swell = try? await swell() { write(swell, LockSwell.asset, to: folder) }
     }
