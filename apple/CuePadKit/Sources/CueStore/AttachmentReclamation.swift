@@ -41,13 +41,9 @@ extension CueStore {
     let removed = try write {
       let referenced = try dataVersion() == version ? scanned : referencedAttachments()
       let recorded = try db.query("SELECT hash, format FROM attachments WHERE registeredHere = 1") { AttachmentKey.make(hash: $0.text(0), format: $0.text(1)) }
-      for key in Set(recorded).subtracting(kept).subtracting(referenced) {
+      for key in expired.union(recorded).subtracting(kept).subtracting(referenced) {
         guard let parts = AttachmentKey.parts(key) else { continue }
-        try db.run("DELETE FROM attachments WHERE hash = ? AND format = ? AND registeredHere = 1", [parts.hash, parts.format])
-      }
-      for key in expired.subtracting(kept).subtracting(referenced) {
-        guard let parts = AttachmentKey.parts(key) else { continue }
-        try db.run("DELETE FROM attachments WHERE hash = ? AND format = ?", [parts.hash, parts.format])
+        try db.run("DELETE FROM attachments WHERE hash = ? AND format = ? AND (registeredHere = 1 OR ?)", [parts.hash, parts.format, expired.contains(key)])
       }
       return try removeFiles(files.unheldKeys(), referenced: { referenced }) { key, error in failed.append("附件 \(key)：\(error)") }
     }

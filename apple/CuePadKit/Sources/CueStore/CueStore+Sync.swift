@@ -222,8 +222,8 @@ extension CueStore {
     return SystemFields.unpack(packed)
   }
 
-  /// 有没有哪条推过或拉过。
-  package func hasSynced() throws -> Bool {
+  /// 有没有哪条推过或拉过。没有的话，本机的就是全部。
+  public func hasSynced() throws -> Bool {
     try db.first("SELECT 1 FROM syncRecords WHERE pushedModifiedAt IS NOT NULL") { _ in true } ?? false
   }
 
