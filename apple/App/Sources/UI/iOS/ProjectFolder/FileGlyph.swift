@@ -26,7 +26,7 @@ struct FileGlyph: View {
         let job = Self.job(art, side: side, scale: scale, palette)
         ZStack { if let image = FolderGrain.glyphs[job] { Image(decorative: image, scale: scale) } }
             .frame(width: side, height: side)
-            // 换一份就换一个视图去要，不用 onChange，理由同 `DitherImage`
+            // 换一份就换一个视图去要，不用 onChange：一帧里接连变几次时系统会漏掉后面的通知
             .background { Color.clear.onAppear { FolderGrain.glyphs.want(job) }.id(job) }
             .debugSettling(FolderGrain.glyphs[job] == nil)
             .readerHidden(true)

@@ -4,7 +4,7 @@
 # ///
 """宽屏窗口那四张天（WindowSky）由 Cue 页的横图与竖图合出来：uv run apple/scripts/window-sky.py
 
-横图给天与云海（正中那朵云补掉，两侧镜像着接、顶上接着铺），竖图给 Cue 站的那朵云。一像素是一格网点（两点）。
+横图给天与云海（正中那朵云补掉，两侧镜像着接、顶上接着铺），竖图给 Cue 站的那朵云。颗粒由 App 画时才加（`SkyImage`）。
 画布多大、云面在哪读 App 里的那一份（下面的 swift）：改了那边要重跑，不然 Cue 站不到云上。
 """
 import re
@@ -22,7 +22,7 @@ def swift(file, pattern):
     return [float(v) for v in re.search(pattern, (APP / "UI" / file).read_text()).groups()]
 
 
-CELL, = swift("Shared/Theme/Dither.swift", r"static let cell: CGFloat = (\d+)")
+CELL = 2  # 图上一像素铺几点；App 只按画布有多大铺，不看这个数
 WIDTH, HEIGHT = (int(v / CELL) for v in swift("Wide/WideSky.swift", r"canvas = CGSize\(width: (\d+), height: (\d+)\)"))
 CLOUD = [v / CELL for v in swift("Wide/WideSky.swift", r"cloud = CGPoint\(x: (\d+), y: (\d+)\)")]  # 云面离右沿、离下沿多少格
 ZOOM = 0.85  # 横图一像素铺多少格
