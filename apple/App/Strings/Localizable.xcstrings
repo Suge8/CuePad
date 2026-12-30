@@ -6347,22 +6347,6 @@
         }
       }
     },
-    "以后再说" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Later"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "以后再说"
-          }
-        }
-      }
-    },
     "以后推代码前先问我" : {
       "localizations" : {
         "en" : {
@@ -16070,22 +16054,6 @@
         }
       }
     },
-    "文件夹名" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Folder name"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "文件夹名"
-          }
-        }
-      }
-    },
     "文件夹名不能为空" : {
       "localizations" : {
         "en" : {
@@ -16322,22 +16290,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新定时"
-          }
-        }
-      }
-    },
-    "新建" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Create"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新建"
           }
         }
       }
@@ -27289,22 +27241,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重命名失败"
-          }
-        }
-      }
-    },
-    "重命名文件夹" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rename folder"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重命名文件夹"
           }
         }
       }

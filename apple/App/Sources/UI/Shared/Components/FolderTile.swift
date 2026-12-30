@@ -15,11 +15,16 @@ struct FolderTile: View {
 
     var body: some View {
         let card = tile.card
+        #if os(macOS)
+        let naming = workspace.line.ask?.card == card.id
+        #else
+        let naming = false
+        #endif
         Button {
             workspace.unpacking = card.id
             workspace.open(card)
         } label: {
-            FolderFace(tile: tile, opening: aim?.tile == card.id ? 1 : hovering ? FolderFace.peek : 0)
+            FolderFace(tile: tile, opening: aim?.tile == card.id ? 1 : hovering ? FolderFace.peek : 0, naming: naming)
                 .contentShape(.rect(cornerRadius: Radius.card))
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("文件夹「\(card.body)」，\(tile.count) 条")
@@ -27,6 +32,7 @@ struct FolderTile: View {
         #if os(macOS)
         .buttonStyle(CardOpenStyle())
         .cardPresence(card.id, in: workspace)
+        .answersHere(card.id)
         .onHover { hovering = $0 }
         .presetHover($hovering)
         #else
@@ -90,10 +96,11 @@ nonisolated private struct TileFade: Transition {
     }
 }
 
-/// 文件夹的面：后片、露头的几张纸、前片。`opening` 是口张开几成：指上去张一点，灵感拖到上面全张开。
+/// 文件夹的面：后片、露头的几张纸、前片。`opening` 是口张开几成：指上去张一点，灵感拖到上面全张开。`naming`：正在它身上写名字（`LineSlot`），原来那行让开。
 private struct FolderFace: View {
     let tile: WallTile
     var opening: CGFloat
+    let naming: Bool
     @Environment(\.palette) private var palette
     @ScaledMetric(relativeTo: .body) private var height = NoteTile.height
     #if os(iOS)
@@ -146,6 +153,7 @@ private struct FolderFace: View {
                     .font(small ? Typography.meta : Typography.secondary).foregroundStyle(palette.ink2)
                 }
                 .padding(small ? Spacing.group : Spacing.block)
+                .opacity(naming ? 0 : 1)
             }
     }
 }

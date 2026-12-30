@@ -54,15 +54,11 @@ private struct ReplyNoteLayer: ViewModifier {
             .glass(in: .capsule, interactive: true)
             .help("批注这段，随下一条发送")
         case .editing(let edit, _):
-            NoteEditor(note: edit.note) { text in
-                let settings = services.settings
-                if let text {
-                    settings.save(edit, text: text, order: messages.map(\.id), in: session)
-                } else if !edit.fresh {
-                    settings.removeReplyNote(edit.note.id, in: session)
-                }
+            LineInput(LineAsk(icon: .annotate, prompt: "写批注", text: edit.note.note, lines: ReplyNote.lines) { text in
+                services.settings.finish(edit, text: text, order: messages.map(\.id), in: session)
                 self.float = nil
-            }
+            })
+            .frame(width: LineInput.width)
         }
     }
 
@@ -96,95 +92,11 @@ private struct ReplyNoteLayer: ViewModifier {
     }
 }
 
-private struct Spot: Equatable {
-    var point: CGPoint
-    var columns: ClosedRange<CGFloat> = -.infinity ... .infinity
-}
-
 private extension ReplyNoteLayer.Floating {
     var at: Spot {
         switch self {
         case .offer(_, let at), .editing(_, let at): at
         }
-    }
-}
-
-private struct NoteEditor: View {
-    let note: ReplyNote
-    let done: (String?) -> Void
-    @State private var text: String
-    @State private var settled = false
-    @FocusState private var focused: Bool
-    @Environment(\.palette) private var palette
-
-    init(note: ReplyNote, done: @escaping (String?) -> Void) {
-        self.note = note
-        self.done = done
-        _text = State(initialValue: note.note)
-    }
-
-    private static let width: CGFloat = 300
-    private static let shape = RoundedRectangle(cornerRadius: Radius.card)
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-            Image(.annotate).font(Typography.secondary).foregroundStyle(palette.ink2).accessibilityHidden(true).allowsHitTesting(false)
-            Field("写批注", text: $text, axis: .vertical)
-                .textFieldStyle(.plain)
-                .font(Typography.secondary).foregroundStyle(palette.ink)
-                .lineLimit(1...5)
-                .focused($focused)
-                .onSubmit(submit)
-        }
-        .padding(.horizontal, Spacing.inset).padding(.vertical, Spacing.group)
-        .frame(width: Self.width, alignment: .leading)
-        .fieldArea()
-        .glass(in: Self.shape)
-        .resignsFocusOnOutsideClick(focused)
-        .onExitCommand { settle(note.note.isEmpty ? nil : note.note) }
-        .task {
-            // 摆出来的那一帧输入框还没进窗口的响应链：这时要焦点，SwiftUI 把它给了回复框
-            await NextFrame.wait()
-            focused = true
-        }
-        .onChange(of: focused) { if !focused { commit() } }
-    }
-
-    private func submit() {
-        guard note.note.isEmpty, text.allSatisfy(\.isWhitespace) else { return commit() }
-        focused = true
-    }
-
-    private func commit() {
-        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        settle(text.isEmpty ? nil : text)
-    }
-
-    private func settle(_ result: String?) {
-        guard !settled else { return }
-        settled = true
-        done(result)
-    }
-}
-
-private struct Anchored: Layout {
-    let spot: Spot
-
-    let gap: CGFloat
-    private static let margin = Spacing.item
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        proposal.replacingUnspecifiedDimensions()
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard let child = subviews.first else { return }
-        let size = child.sizeThatFits(.unspecified), point = spot.point
-        let left = max(spot.columns.lowerBound, Self.margin), right = min(spot.columns.upperBound, bounds.width - Self.margin)
-        let x = max(left, min(point.x - size.width / 2, right - size.width))
-        let below = point.y + gap + size.height <= bounds.height - Self.margin
-        let y = below ? point.y + gap : max(Self.margin, point.y - gap - size.height)
-        child.place(at: CGPoint(x: bounds.minX + x, y: bounds.minY + y), proposal: ProposedViewSize(size))
     }
 }
 

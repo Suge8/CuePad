@@ -56,7 +56,7 @@ struct MoveItems: View {
                 Button(target.name, icon: .folder) { move(to: .folder(target.id)) }.disabled(target.id == folder?.id)
             }
             Button(LocalizedStringResource("新建文件夹…", table: "Menu"), icon: .add) {
-                workspace.folderForm = FolderForm(ask: .create(project: project, holding: ideas))
+                workspace.newFolder(in: project, holding: ideas)
                 moved()
             }
         }
@@ -170,7 +170,7 @@ extension CardMenu.Item {
         case .reopen: return { workspace.attempt { try await workspace.reopen(id) } }
         case .archive: return { workspace.attempt { try await workspace.archive(id) } }
         case .unarchive: return { workspace.perform { try await $0.unarchive(id) } }
-        case .rename: return IdeaFolder(card).map { folder in { workspace.folderForm = FolderForm(ask: .rename(folder)) } }
+        case .rename: return IdeaFolder(card).map { folder in { workspace.rename(folder) } }
         case .pin, .unpin:
             let pinned = self == .pin
             return { workspace.setPinned(id, pinned) }

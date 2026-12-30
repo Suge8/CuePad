@@ -23,7 +23,7 @@ final class Workspace {
     /// 原样换回去时照它摆回，不从这一边重新推；这一边动过导航就不认了。
     @ObservationIgnored var layoutPair: (narrow: NarrowNavigation, wide: WideNavigation, overlay: Overlay?)?
     var projectForm: ProjectFormRequest?
-    var folderForm: FolderForm?
+    let line = LineAsking()
     /// 刚在墙上点开的文件夹（`FolderPage.deal`）。
     @ObservationIgnored var unpacking: UUID?
     let stacking = FolderStacking()
