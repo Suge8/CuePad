@@ -41,6 +41,7 @@ struct FloatingReply<Chat: View, Reply: View>: View {
                 let page = room.bounds(of: .named(floatingReplyPage))?.maxY ?? room.size.height
                 let keyboard = room.size.height - page, visible = page + room.safeAreaInsets.top
                 reply
+                    .yieldsToLine()
                     .padding(.bottom, Spacing.replyBottom)
                     .environment(\.chatHeight, visible)
                     .frame(maxWidth: .infinity)

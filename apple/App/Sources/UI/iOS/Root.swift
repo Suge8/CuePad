@@ -37,12 +37,16 @@ struct IOSRoot: View {
                 }
             }
             .overlay {
+                FloatingInput(isPresented: workspace.line.ask != nil, close: { workspace.line.ask = nil }) {
+                    if let ask = workspace.line.ask { LineInput(ask).id(ask.id) }
+                }
+            }
+            .overlay {
                 FloatingInput(isPresented: workspace.outbox != nil, close: { workspace.outbox = nil; workspace.declineDrop() }) {
                     if let outbox = workspace.outbox { HandOffInput(outbox: outbox).id(outbox.id) }
                 }
             }
             .sheet(item: $workspace.projectForm) { ProjectFormSheet($0) }
-            .namesFolders(workspace)
             .sheet(item: Binding(get: { workspace.folderPicker }, set: { workspace.folderPicker = $0 })) { FolderPickerSheet(project: $0) }
             .overlay { TaskBubbleSlot() }
             .overlay { CardMoreSlot() }

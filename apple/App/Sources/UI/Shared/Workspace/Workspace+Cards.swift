@@ -158,8 +158,9 @@ extension Workspace {
             defer { self.stacking.forming = nil }
             let (folder, undo) = try await store.creatingFolder(String(localized: "未命名文件夹"), in: target.projectID, holding: ideas, id: forming.folder)
             guard let folder = IdeaFolder(folder) else { return }
-            try await Task.sleep(for: .seconds(Motion.Spring.travel.duration))
-            self.folderForm = FolderForm(ask: .name(folder, undo))
+            // 停稳了才问：键盘出来占住主线程两三百毫秒，早一点，剩下的路就冻在半道上
+            try await Task.sleep(for: .seconds(Motion.Spring.travel.settlingDuration))
+            self.name(folder, undo: undo)
         }
     }
 

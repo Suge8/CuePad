@@ -115,5 +115,7 @@ nonisolated struct ReplyNote: Identifiable, Equatable, Codable, Sendable {
     }
 
     static let excerptLimit = 30, excerptEnd = 12
+    /// 写的时候最多长到几行。
+    static let lines = 5
     private static let renderedMarks: Set<Character> = ["•", "◦", "▎"]
 }

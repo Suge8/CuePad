@@ -158,7 +158,12 @@ final class AppSettings {
         replyNotes(for: session).first { $0.id == id }.map { ReplyNote.Edit(note: $0, fresh: false) }
     }
 
-    func save(_ edit: ReplyNote.Edit, text: String, order: [UUID], in session: UUID) {
+    /// 批注写完了：字删光的就是不要这条。
+    func finish(_ edit: ReplyNote.Edit, text: String, order: [UUID], in session: UUID) {
+        if !text.isEmpty { save(edit, text: text, order: order, in: session) } else if !edit.fresh { removeReplyNote(edit.note.id, in: session) }
+    }
+
+    private func save(_ edit: ReplyNote.Edit, text: String, order: [UUID], in session: UUID) {
         var notes = replyNotes(for: session), note = edit.note
         note.note = text
         if edit.fresh {
