@@ -38,9 +38,14 @@ struct DitherImage: View {
         }
     }
 
-    private var cellPx: CGFloat { horizon != nil ? GrainGPU.pixels(scale) : DitherGPU.cell * max(1, scale.rounded()) * (haze == nil ? 1 : DitherGPU.hazeCells) }
+    private var cellPx: CGFloat { cellPx(scale) }
 
-    private var job: DitherGPU.Job {
+    private var job: DitherGPU.Job { job(scale) }
+
+    private func cellPx(_ scale: CGFloat) -> CGFloat { horizon != nil ? GrainGPU.pixels(scale) : DitherGPU.cell * max(1, scale.rounded()) * (haze == nil ? 1 : DitherGPU.hazeCells) }
+
+    func job(_ scale: CGFloat) -> DitherGPU.Job {
+        let cellPx = cellPx(scale)
         let px = { (v: CGFloat) in Float(v * scale) }
         let cells = { (v: CGFloat) in UInt32(max(1, (v * scale / cellPx).rounded(.up))) }
         return DitherGPU.Job(

@@ -127,6 +127,24 @@
         }
       }
     },
+    "NSPhotoLibraryAddUsageDescription" : {
+      "comment" : "iOS：存到相册的授权说明",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CuePad saves the images you share to your photo library."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于把你分享的图片存到相册。"
+          }
+        }
+      }
+    },
     "NSRemovableVolumesUsageDescription" : {
       "comment" : "Mac：外接盘（可移除宗卷）的访问授权说明（Agent 在 CuePad 里读写那里的文件时系统弹的那一问）",
       "extractionState" : "manual",

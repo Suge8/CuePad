@@ -1640,6 +1640,22 @@
         }
       }
     },
+    "%lld 件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld done"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 件"
+          }
+        }
+      }
+    },
     "%lld 件待办" : {
       "localizations" : {
         "en" : {
@@ -5978,6 +5994,38 @@
         }
       }
     },
+    "两周做完" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In two weeks"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "两周做完"
+          }
+        }
+      }
+    },
+    "两周做完 %lld 件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld done in two weeks"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "两周做完 %lld 件"
+          }
+        }
+      }
+    },
     "两周里最多的一天" : {
       "localizations" : {
         "en" : {
@@ -6482,6 +6530,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "以后推代码前先问我"
+          }
+        }
+      }
+    },
+    "件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "done"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "件"
           }
         }
       }
@@ -10700,6 +10764,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "图片与视频的预览图已停止更新"
+          }
+        }
+      }
+    },
+    "图片生成失败" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t create the image"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图片生成失败"
           }
         }
       }

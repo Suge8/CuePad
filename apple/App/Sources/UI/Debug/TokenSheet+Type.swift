@@ -41,6 +41,8 @@ extension TokenSheet {
         ("reading", Typography.reading), ("readingBold", Typography.readingBold), ("readingHeading", Typography.readingHeading),
         ("code", Typography.code), ("codeNote", Typography.codeNote), ("inlineCode", Typography.inlineCode),
         ("title", Typography.title), ("sectionTitle", Typography.sectionTitle), ("sectionCount", Typography.sectionCount),
+        ("posterFigure", Typography.posterFigure), ("posterUnit", Typography.posterUnit), ("posterLead", Typography.posterLead),
+        ("posterNote", Typography.posterNote), ("posterNoteBold", Typography.posterNoteBold), ("posterDay", Typography.posterDay),
         ("heading", Typography.heading), ("cueName", Typography.cueName), ("emptyTitle", Typography.emptyTitle), ("cueCardName", Typography.cueCardName), ("gaugeNumber", Typography.gaugeNumber),
         ("quotaNumber", Typography.quotaNumber), ("quotaReading", Typography.quotaReading),
         ("toolbarLabel", Typography.toolbarLabel), ("toolbarTitle", Typography.toolbarTitle),

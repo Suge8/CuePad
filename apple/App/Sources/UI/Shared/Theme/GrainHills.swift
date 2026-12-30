@@ -27,10 +27,21 @@ struct GrainHills: View {
         .readerHidden(true)
     }
 
-    private var job: GrainGPU.Hills {
+    private var job: GrainGPU.Hills { GrainGPU.Hills(size: size, crest: crest, deep: deep, ramp: palette.grain(tone), scale: scale) }
+
+    /// 每天多高连成一道：`full` 顶到头，两边各让出 `edge`，边上的平着接出去
+    static func crest(_ values: [Int], full: Int, size: CGSize, edge: CGFloat) -> [CGPoint] {
+        let cell = (size.width - 2 * edge) / CGFloat(values.count)
+        let tops = values.enumerated().map { CGPoint(x: edge + cell * (CGFloat($0) + 0.5), y: CGFloat($1) / CGFloat(full) * (size.height - Spacing.item)) }
+        return [CGPoint(x: 0, y: tops.first?.y ?? 0)] + tops + [CGPoint(x: size.width, y: tops.last?.y ?? 0)]
+    }
+}
+
+extension GrainGPU.Hills {
+    init(size: CGSize, crest: [CGPoint], deep: CGFloat, ramp: [Color], scale: CGFloat, ridged: Bool = false) {
         let grain = scale / GrainGPU.pixels(scale)
-        return GrainGPU.Hills(
+        self.init(
             width: max(1, Int((size.width * grain).rounded())), height: max(1, Int((size.height * grain).rounded())), grain: Float(grain), deep: Float(deep),
-            crest: crest.map { SIMD2(Float($0.x), Float($0.y)) }, ramp: GrainGPU.ramp(palette.grain(tone)))
+            crest: crest.map { SIMD2(Float($0.x), Float($0.y)) }, ramp: GrainGPU.ramp(ramp), ridged: ridged)
     }
 }

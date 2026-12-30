@@ -37,6 +37,8 @@
 	<string>用于拍照，并添加到灵感或任务。</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>用于显示你 Mac 上的网页预览。</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>用于把你分享的图片存到相册。</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSSupportsLiveActivitiesFrequentUpdates</key>

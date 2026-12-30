@@ -9,6 +9,10 @@ import UIKit
 /// Mac 没有动态字体，系统文字样式偏小（正文 13、脚注与说明 10），苹方在这个字号下读着吃力，所以 Mac 按角色给固定字号，
 /// 比系统样式高一档，层级之间至少差 1pt、靠字重与墨色深浅再拉开。
 enum Typography {
+    /// 两周的那张分享图（`DonePoster`）：图有固定的大小，不随动态字体放大
+    static let posterFigure = RoundedFace.fixed(70, bold: true), posterUnit = RoundedFace.fixed(26, bold: true), posterLead = RoundedFace.fixed(17, bold: true)
+    static let posterNote = RoundedFace.fixed(15), posterNoteBold = RoundedFace.fixed(15, bold: true), posterDay = RoundedFace.fixed(11)
+
     #if os(macOS)
     nonisolated static let bodySize: CGFloat = 14
     static let body = ui(bodySize)

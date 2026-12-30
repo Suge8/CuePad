@@ -220,7 +220,7 @@ struct BoardColumn: View {
     }
     #endif
 
-    /// 空列只写一句现状：加一件的入口是列头那颗加号（`LaneAdd`），这里不再放第二个。
+    /// 空列只写一句现状：加一件的入口是列头那颗加号（`LaneAct`），这里不再放第二个。
     @ViewBuilder private func empty(_ text: LocalizedStringResource) -> some View {
         if !blank {
             Text(verbatim: String(localized: text)).font(Typography.secondary).foregroundStyle(palette.ink3).multilineTextAlignment(.center)
