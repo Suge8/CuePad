@@ -9,7 +9,7 @@ nonisolated struct ProjectCatalog: Equatable, Sendable {
     var directories: [UUID: String]
     var bindings: [DirectoryBinding]
     var workMac: MacAgents?
-    /// 说过再见的几台 Mac
+    /// 不在的几台 Mac
     var offMacs: Set<String>
 
     var openTasks: [UUID: Int] { taskCounts.mapValues(\.open) }
@@ -54,6 +54,6 @@ nonisolated struct ProjectCatalog: Equatable, Sendable {
             directories: try store.projectDirectories(),
             bindings: try store.directoryBindings(),
             workMac: try store.workMac().map(store.macAgents(on:)),
-            offMacs: try store.macsSaidGoodbye())
+            offMacs: try store.offMacs())
     }
 }
