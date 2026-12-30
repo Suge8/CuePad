@@ -2,7 +2,7 @@ import CueStore
 import SwiftUI
 
 /// 动静里的一行：哪件事在上、小一档，到了哪在下、是这一行的重点，长了换行不截。换了项目时行首是它的封面、右头写名字，接着还是它的是一颗星。
-/// 还在等他的，星大、发橙（行首是封面时压在它角上），那句话也橙。时间 Mac 上悬停才看得见，位子一直留着。
+/// 还在等他的，星大、发橙（行首是封面时占它一角），那句话也橙。时间 Mac 上悬停才看得见，位子一直留着。
 struct CueMatterRow: View {
     let matter: CueMatter
     let project: Project?
@@ -82,14 +82,18 @@ struct CueMatterRow: View {
     @ViewBuilder private var mark: some View {
         if let project {
             ProjectCoverImage(project).frame(width: side, height: side).clipShape(.rect(cornerRadius: Radius.row))
-                .overlay(alignment: .bottomTrailing) {
-                    // 他回了：先亮完那一下再淡掉
-                    star(lit: true).opacity(waiting ? 1 : 0).offset(x: Spacing.hair, y: Spacing.tight)
-                        .animation(waiting ? Motion.fade : Motion.fade.delay(Motion.Star.rise + Motion.Star.settle / 2), value: waiting)
-                }
+                // 封面什么颜色都有：按星的形状挖开一圈，星落在天上，不压在画面上
+                .mask { Rectangle().overlay(alignment: .bottomTrailing) { cornered(PixelStar.Halo()).blendMode(.destinationOut) }.compositingGroup() }
+                .overlay(alignment: .bottomTrailing) { cornered(star(lit: true)) }
         } else {
             Text(verbatim: " ").font(Typography.meta).overlay { star(lit: waiting) }.readerHidden(true)
         }
+    }
+
+    /// 他回了：先亮完那一下再淡掉
+    private func cornered(_ content: some View) -> some View {
+        content.opacity(waiting ? 1 : 0).offset(x: Spacing.hair, y: Spacing.tight)
+            .animation(waiting ? Motion.fade : Motion.fade.delay(Motion.Star.rise + Motion.Star.settle / 2), value: waiting)
     }
 
     private func star(lit: Bool) -> some View { PixelStar(lit: lit).modifier(Flare(count: flares)) }
@@ -118,15 +122,23 @@ private struct PixelStar: View {
         .scaleEffect(lit ? 1 : 0.72)
     }
 
-    /// 离正中几格的那一圈：四臂各一格，第一圈连四个斜角。
+    /// 整颗星连外面一格
+    struct Halo: View {
+        var body: some View {
+            ZStack { ForEach(0...Ring.reach, id: \.self) { Ring(distance: $0, spread: Ring.cell) } }.frame(width: Ring.side, height: Ring.side)
+        }
+    }
+
+    /// 离正中几格的那一圈：四臂各一格，第一圈连四个斜角。每格四边各往外 `spread`。
     private nonisolated struct Ring: Shape {
         static let reach = 4, cell: CGFloat = 2, side = CGFloat(2 * reach + 1) * cell
         let distance: Int
+        var spread: CGFloat = 0
 
         func path(in rect: CGRect) -> Path {
             var path = Path()
             func fill(_ x: Int, _ y: Int) {
-                path.addRect(CGRect(x: rect.midX + (CGFloat(x) - 0.5) * Ring.cell, y: rect.midY + (CGFloat(y) - 0.5) * Ring.cell, width: Ring.cell, height: Ring.cell))
+                path.addRect(CGRect(x: rect.midX + (CGFloat(x) - 0.5) * Ring.cell, y: rect.midY + (CGFloat(y) - 0.5) * Ring.cell, width: Ring.cell, height: Ring.cell).insetBy(dx: -spread, dy: -spread))
             }
             guard distance > 0 else {
                 fill(0, 0)

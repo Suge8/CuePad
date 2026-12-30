@@ -7,6 +7,11 @@ nonisolated enum CueTarget: Hashable, Sendable {
     case task(UUID)
     case memory(UUID)
     case schedules
+
+    /// Cue 动过的一处点开去哪：有会话去会话，没有的去记忆、任务。
+    init?(task: UUID?, session: UUID?, memory: UUID?) {
+        if let session { self = .session(session, sessionID: nil) } else if let memory { self = .memory(memory) } else if let task { self = .task(task) } else { return nil }
+    }
 }
 
 /// 动静里的一件事：Cue 自己醒来的几轮里最近一次写到它时，它到了哪。
@@ -30,7 +35,7 @@ nonisolated struct CueMatter: Identifiable, Equatable, Sendable {
     let project: UUID?
     let target: CueTarget?
     /// 留给他的、出了错的才有
-    fileprivate(set) var left: Left?
+    let left: Left?
 }
 
 /// 一段动静：一件事一行，按最近写到的先后。会话之间传的话、Cue 只看了看或让它接着做的不在内，那几条会话里看得到。
@@ -61,12 +66,7 @@ nonisolated struct CueNotes: Identifiable, Equatable, Sendable {
     }
 
     private mutating func put(_ matter: CueMatter) {
-        var matter = matter
-        // 同一轮里又留给他、又让它等别的会话：写后一句，照样等他
-        if let last = matters.firstIndex(where: { $0.id == matter.id }) {
-            let was = matters.remove(at: last)
-            if was.at == matter.at { matter.left = matter.left ?? was.left }
-        }
+        matters.removeAll { $0.id == matter.id }
         matters.append(matter)
     }
 
@@ -78,9 +78,12 @@ nonisolated struct CueNotes: Identifiable, Equatable, Sendable {
             return CueMatter(id: id, title: title, said: said, at: message.createdAt, project: home?.project, target: target,
                 left: left ? CueMatter.Left(session: session, until: max(message.createdAt, message.modifiedAt)) : nil)
         }
-        let done = (message.tools?.items ?? []).compactMap { item -> CueMatter? in
+        // 又留给他、又让它等别的会话的：写要他定什么的那句，留给他的排最后
+        let items = message.tools?.items ?? [], done = (items.filter { $0.kind != .leave } + items.filter { $0.kind == .leave }).compactMap { item -> CueMatter? in
             guard !item.failed, let name = item.name, let said = item.note ?? words(item, homes: homes) else { return nil }
-            return matter(name, said, task: item.task, session: item.session, memory: item.memory, left: item.kind == .leave, target: item.place)
+            return matter(
+                name, said, task: item.task, session: item.session, memory: item.memory, left: item.kind == .leave,
+                target: CueTarget(task: item.task, session: item.session, memory: item.memory))
         }
         return switch message.wake {
         case .sessionActivity(let stirs):
@@ -104,16 +107,13 @@ nonisolated struct CueNotes: Identifiable, Equatable, Sendable {
         }
     }
 
-    /// Cue 没写一句的（旧版写的、CuePad 替它留给他的）：只写做了什么。对会话说话、改任务、看一眼的不写。
+    /// 不带那一句的（建任务、开工这些，CuePad 替 Cue 留给他的）：只写做了什么。对会话说话、改任务、看一眼的不写。
     private static func words(_ item: ChatMessage.Tools.Item, homes: [UUID: TaskHome]) -> String? {
-        if item.memory != nil { return String(localized: "已记住") }
-        return switch item.kind {
+        switch item.kind {
+        case _ where item.memory != nil: CueActivity.Touch.remembered
         case .leave: String(localized: "有新回复")
         case .done: item.task.map { task in homes[task].map { $0.task == task } ?? true ? String(localized: "已完成") : String(localized: "做完一步") }
-        case .add: String(localized: "已创建任务")
-        case .start: String(localized: "已启动")
-        case .stop: String(localized: "已停止")
-        case .schedule: String(localized: "已新建定时")
+        case .add, .start, .stop, .schedule: item.kind.verb
         case .talk, .edit, .read, .command, .search, .other, .said, .ask: nil
         }
     }
@@ -124,12 +124,6 @@ extension TaskBoard {
     func waiting(_ matters: [CueMatter]) -> Set<CueMatter.ID> {
         let ready = Dictionary(ready.map { (CueMatter.ID.task($0.item.id), $0.asks) }) { first, _ in first }
         return Set(matters.lazy.filter { matter in matter.left.map { left in ready[matter.id]?.contains { left.covers($0.session) } == true } == true }.map(\.id))
-    }
-}
-
-private nonisolated extension ChatMessage.Tools.Item {
-    var place: CueTarget? {
-        session.map { .session($0, sessionID: nil) } ?? memory.map(CueTarget.memory) ?? task.map(CueTarget.task)
     }
 }
 

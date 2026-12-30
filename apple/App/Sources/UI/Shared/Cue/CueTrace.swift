@@ -67,17 +67,17 @@ struct CueTrace: View {
 extension CueActivity.Touch {
     var icon: Icon { memory == nil ? CueTrace.icon(kind) : .memory }
 
-    nonisolated var target: CueTarget? {
-        if let session { return .session(session, sessionID: nil) }
-        return memory.map(CueTarget.memory) ?? task.map(CueTarget.task)
-    }
+    nonisolated var target: CueTarget? { CueTarget(task: task, session: session, memory: memory) }
+
+    nonisolated static var remembered: String { String(localized: "已记住") }
+
+    /// Cue 对这一处做了什么，排在名字后面；只有名字的（跑的命令、搜的词）没有。
+    var verb: String? { memory == nil ? kind.verb : Self.remembered }
 }
 
-extension CueActivity.Touch {
-    /// Cue 对这一处做了什么，排在名字底下那一行；只有名字的（跑的命令、搜的词）没有这一行。
+nonisolated extension ChatMessage.Tools.Kind {
     var verb: String? {
-        guard memory == nil else { return String(localized: "已记住") }
-        return switch kind {
+        switch self {
         case .read: String(localized: "已查看")
         case .talk: String(localized: "已发消息")
         case .add: String(localized: "已创建任务")
