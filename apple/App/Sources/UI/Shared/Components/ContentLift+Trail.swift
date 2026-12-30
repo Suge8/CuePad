@@ -73,7 +73,7 @@ extension ContentLift {
     }
 
     /// 他滚着、按着的时候，底下长出来的没有跟。停下了还归最新处管、画面却不在那里，就滑过去。
-    func catchUp() { if !scrolled, offset.rest != nil, !offset.near { travel(to: offset.goal) } }
+    func catchUp() { if !scrolled, rest != nil, !offset.near { travel(to: offset.goal) } }
 
     /// 他伸手接过去：画面停在此刻看到的地方，从这里跟手。提交上屏还要一帧，渲染端这一帧里仍在走，停在它走到的地方。
     /// 留在原处的那几块（`Unlifted`）反着的那段照走完：跟着停的话它一下掉到末尾。

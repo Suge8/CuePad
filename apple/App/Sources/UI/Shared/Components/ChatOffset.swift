@@ -20,8 +20,6 @@ nonisolated final class ChatOffset: Sendable {
         var shift: CGFloat = 0
         /// 从头看的那一条的头一行在哪（`ChatFollow.start`）
         var start: CGFloat?
-        /// 没跟着最新，停在他翻到的地方
-        var keeping = false
         var wrap = Wrap()
         var height: CGFloat { (total - floating).rounded() }
         /// 末尾贴着底时露着的从哪起
@@ -63,13 +61,9 @@ nonisolated final class ChatOffset: Sendable {
     /// 从头看的那一条刚出现，头一行却早已走过顶上：他看着它一路答出来的
     @MainActor var passes: Bool { now.start.map { now.seen.minY - $0 > 1 } == true && delivered.map { $0.start == nil } == true }
     func pass() { place.withLock { $0.start = nil } }
-    /// 不跟了
-    func keeps() { place.withLock { $0.keeping = true } }
 
     /// 去最新处是去内容的哪：从头看的那一条的头一行，没有的到底（`.infinity`）。底在哪不报数：读数里的比滚动视图真用上的早一步，到时问它自己
     var goal: CGFloat { now.start ?? .infinity }
-    /// 滚动视图自己变了要放回的那一处；没跟着最新的没有
-    var rest: CGFloat? { now.keeping ? nil : goal }
     var placed: Bool { now.placed }
     var below: Bool { now.below }
     var read: CGFloat { now.read }
@@ -84,7 +78,7 @@ nonisolated final class ChatOffset: Sendable {
     /// 露着 `seen` 这一片、内容高 `total`（其中浮着的那块占 `floating`），从 `start` 那一条看起：记下来，报出读数
     func reading(_ seen: CGRect, of total: CGFloat, floating: CGFloat, wrap: Wrap, anchor: ChatAnchor, keeping: Bool, start: UUID?) -> Reading {
         var now = Place(seen: seen, total: total, floating: floating, wrap: wrap)
-        (now.start, now.keeping) = (start.flatMap(anchor.start), keeping)
+        now.start = start.flatMap(anchor.start)
         let tracked = anchor.track(read: seen.minY, height: seen.height, bottom: now.bottom, newest: now.newest, keeping: keeping)
         now.shift = tracked.shift
         place.withLock { $0 = now }

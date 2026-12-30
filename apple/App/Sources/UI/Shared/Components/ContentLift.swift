@@ -37,6 +37,9 @@ import SwiftUI
 
     var easing: Bool { ease != nil }
 
+    /// 滚动视图自己变了要放回的那一处；没跟着最新的没有
+    var rest: CGFloat? { anchor.keeping ? nil : offset.goal }
+
     /// 带着动画变的（点开一块、细节晚到、收起）：排版一步到位，滚动视图的高和里面的各处却一帧帧走过去，每一帧都走到同样的几成。
     /// 画面从此刻停的地方起，跟着它的高走到该停的那一处（`keep`）。当场跳到头的话，眼前的先窜出去、再一路退回来。
     func eases() {
@@ -72,7 +75,7 @@ import SwiftUI
     /// 平台的滚动视图变了（内容长高收矮、可见区变高变矮）：不在该停的那一处就放回去。滚动位置只归这里和上面几处放，SwiftUI 的锚定一样都不用。
     /// 它总比读数晚一步：读数先报新高，内容的框后长；窗口改矮时先挪位置、后改框。还够不着时先停在它的底，长一截再放一截。
     func keep() {
-        let rest = offset.rest, place = rest ?? anchor.place
+        let rest = rest, place = rest ?? anchor.place
         // 他正滚着：要走的不拽回去，拉过了头的不按住
         if scrolled, rest != nil || place > offset.bottom + 1 || place < min(0, offset.bottom) - 1 {
             rebase()
@@ -95,7 +98,7 @@ import SwiftUI
 
     /// 跟着最新、动画还在半路，他却伸手了：剩下的从他手底下此刻这一处接着走
     private func rebase() {
-        guard ease != nil, offset.rest != nil, let height, let shown else { return }
+        guard ease != nil, rest != nil, let height, let shown else { return }
         ease = (height, shown.minY)
     }
 
@@ -109,10 +112,10 @@ import SwiftUI
         stood = shown.minY
         guard scrolled || way != 0 && !cut else { return keep() }
         let at = reached(shown)
-        lowest = ends || offset.rest == nil ? at : max(lowest, at)
+        lowest = ends || rest == nil ? at : max(lowest, at)
         rebase()
         if scrolled { strays(by: lowest - at) }
-        if let ease, offset.rest == nil {
+        if let ease, rest == nil {
             // 眼前的还在半路，他滚了多少就算多少
             self.ease = (ease.height, ease.y + way)
             anchor.scrolled(to: anchor.place + way)
@@ -124,8 +127,8 @@ import SwiftUI
 
     /// 他停在离最新处 `far` 远的地方了：够远就是走了，之后守着他停的地方
     func strays(by far: CGFloat) {
-        guard offset.rest != nil, far > ChatFollow.slack else { return }
-        offset.keeps()
+        guard rest != nil, far > ChatFollow.slack else { return }
+        anchor.keeps()
         ease = nil
         taken(true)
     }
@@ -161,7 +164,7 @@ import SwiftUI
     /// 也不等读数：系统一帧里第三次起的不送，正好是最后那次的话，到了底 ↓ 还一直留着。
     private func tells() {
         guard let shown else { return }
-        let away = bounded(.infinity) - reached(shown) > ChatFollow.slack, above = anchor.above
+        let away = bounded(.infinity) - reached(shown) > ChatFollow.slack, above = anchor.above(inside(shown.minY))
         if reading.away != away { reading.away = away }
         if reading.above != above { reading.above = above }
     }

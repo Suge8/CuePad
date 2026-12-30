@@ -212,8 +212,14 @@ nonisolated final class ChatAnchor: Sendable {
 
     var place: CGFloat { state.withLock(\.place) }
 
-    /// 在可见区上沿以上起头的最后一条
-    var above: UUID? { state.withLock { Self.begun(above: $0.top - begins, in: $0) } }
+    /// 露着的从 `y` 起时，在它以上起头的最后一条
+    func above(_ y: CGFloat) -> UUID? { state.withLock { Self.begun(above: y - begins, in: $0) } }
+
+    /// 没跟着最新，停在他翻到的地方
+    var keeping: Bool { state.withLock(\.keeping) }
+
+    /// 不跟了，这就算，不等下一次排版
+    func keeps() { state.withLock { $0.keeping = true } }
 
     /// 他去了内容的 `y`，按最近一次排版算的：在这之前攒着的挪动不再算他的。`row`：冲着哪条去的
     func put(_ y: CGFloat, for row: UUID? = nil) {

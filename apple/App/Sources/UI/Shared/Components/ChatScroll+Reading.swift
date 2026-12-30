@@ -52,7 +52,7 @@ extension ChatScroll {
         if next != follow.wrappedValue { follow.wrappedValue = next }
         // 不归最新处的规则管的，正在读的挪了多少就跟过去多少。刚不归它管的那一次也是：排版还是照归它管时记的（`keeps` 是假），滚动视图的高却这就要变，等不到下一次排版
         let holds = keeps || !following || !next.pinned
-        if !next.pinned { offset.keeps() }
+        if !next.pinned { anchor.keeps() }
         land()
         // 带着动画变的，和它还没走完时又来的：滚动视图的高还在半路，不动留白。留白一下就扣掉、添上，整段先跳一截再回来
         if eased || lift.easing {
