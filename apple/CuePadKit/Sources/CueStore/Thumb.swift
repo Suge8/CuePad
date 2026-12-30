@@ -26,7 +26,7 @@ public struct Thumb: Equatable, Sendable {
 
   public static func suits(_ key: String) -> Bool { [.image, .video].contains(PreviewKind(fileName: key)) }
 
-  static func picture(_ source: CGImageSource, hash: String) -> Thumb? {
+  package static func picture(_ source: CGImageSource, hash: String) -> Thumb? {
     guard let size = ImageSize.points(of: source), let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
       kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: side,
     ] as CFDictionary) else { return nil }

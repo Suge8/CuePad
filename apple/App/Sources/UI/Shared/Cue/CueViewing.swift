@@ -94,23 +94,3 @@ struct CueEndProbe: View {
             .padding(.bottom, CueBubble.padding.bottom)
     }
 }
-
-struct CueUnreadDot: View {
-    let unread: Bool
-    @Environment(\.palette) private var palette
-
-    nonisolated static let gap = Spacing.glyph
-    static let room = StatusDot.size + gap + Spacing.item
-
-    var body: some View {
-        Text(verbatim: " ").font(Typography.reading).hidden()
-            .frame(width: StatusDot.size)
-            .overlay {
-                if unread { StatusDot(color: palette.replied).transition(.opacity) }
-            }
-            .animation(Motion.fade, value: unread)
-            .padding(.top, CueBubble.padding.top)
-            .accessibilityLabel("新消息")
-            .readerHidden(!unread)
-    }
-}

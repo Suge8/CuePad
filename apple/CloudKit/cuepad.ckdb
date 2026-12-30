@@ -328,6 +328,7 @@ DEFINE SCHEMA
         modifiedAt    INT64,
         cue           INT64,
         arrivedAt     INT64,
+        folder        ENCRYPTED STRING,
         sessionID     STRING,
         GRANT WRITE TO "_creator",
         GRANT CREATE TO "_icloud"
@@ -376,6 +377,19 @@ DEFINE SCHEMA
         height        ENCRYPTED INT64,
         milliseconds  ENCRYPTED INT64,
         image         ENCRYPTED BYTES,
+        modifiedAt    INT64,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud"
+    );
+
+    RECORD TYPE folderCopies (
+        "___recordID" REFERENCE QUERYABLE,
+        projectID     STRING,
+        hostID        STRING,
+        packs         STRING,
+        top           ENCRYPTED BYTES,
+        originals     ENCRYPTED STRING,
+        failure       ENCRYPTED STRING,
         modifiedAt    INT64,
         GRANT WRITE TO "_creator",
         GRANT CREATE TO "_icloud"

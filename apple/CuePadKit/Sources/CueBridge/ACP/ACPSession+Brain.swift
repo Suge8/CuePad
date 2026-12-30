@@ -16,7 +16,7 @@ extension ACPSession: HostedSession {
         do {
             let setup = try dialect.brain(config, directory: try brain.makeDirectory())
             try await launch(
-                config.executable, environment: config.launchEnvironment(adding: setup.environment), directory: config.workingDirectory, timing: config.timing)
+                config.executable, environment: config.launchEnvironment(adding: setup.environment), directory: config.workingDirectory, arguments: setup.arguments, timing: config.timing)
             brainSetup = (config, setup)
             try await openBrain()
             do { try await configure(model: config.model, effort: nil) } catch HostedSessionError.rejected(let message) {
@@ -31,6 +31,7 @@ extension ACPSession: HostedSession {
 
     private func openBrain() async throws {
         guard let (config, setup) = brainSetup else { throw HostedSessionError.notRunning }
+        guard !config.mcp.isEmpty else { return _ = try await open(in: config.workingDirectory, meta: setup.meta) }
         let server: JSONValue = [
             "name": .string(CueMCPServer.name), "command": .string(config.mcp[0]), "args": .array(config.mcp.dropFirst().map(JSONValue.string)),
             "env": .array(config.environment.sorted { $0.key < $1.key }.map { ["name": .string($0.key), "value": .string($0.value)] }),

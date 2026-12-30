@@ -5,7 +5,7 @@ import { relaySource, issues, securityAdvisory, yourData } from './links';
 type Section = { title: string; body: string[] };
 export type Privacy = { title: string; updated: string; intro: string; sections: Section[]; back: string };
 
-const updated = '2026-12-26';
+const updated = '2026-12-30';
 const facts = 'https://github.com/Suge8/CuePad/blob/main/docs/privacy-facts.md';
 
 export const privacy: Record<Lang, Privacy> = {
@@ -25,6 +25,7 @@ export const privacy: Record<Lang, Privacy> = {
 				title: '存在你自己 iCloud 里的',
 				body: [
 					'打开同步后，资料库同步进你自己的 iCloud 私有数据库（CloudKit），只有你能读，开发者在后台也看不到。正文类字段（文字、对话记录、账号名、额度详情、技能）用 CloudKit 加密字段存；标识、时间、状态这类不加密。',
+					'你在手机或 iPad 上打开过的项目文件夹：头一回打开它之后，那台 Mac 才放一份进来，并让它跟着更新（文件名、不大的文字文件、最近图片的小图；别的文件，点开哪份送哪份）。git 忽略的文件和私钥不送；没打开过的文件夹，里面的东西不离开 Mac。',
 					'另外两样也在这里：几台设备在中转上互相认出的那把密钥；iPhone 和 iPad 送给你自己 Mac 的诊断。'
 				]
 			},
@@ -91,6 +92,7 @@ export const privacy: Record<Lang, Privacy> = {
 				title: 'In your own iCloud',
 				body: [
 					'With sync on, your library syncs to your private iCloud database (CloudKit). Only you can read it; the developer can’t see it, not even in Apple’s developer tools. Content fields (text, transcripts, account names, quota details, skills) are stored as CloudKit encrypted values; identifiers, timestamps and statuses are not.',
+					'Project folders you open on your iPhone or iPad: only after you first open one does the Mac put a copy here and keep it current (file names, smaller text files, previews of recent pictures; other files go up one at a time, when you open them). Files git ignores and private keys stay on the Mac, and so does everything in folders you never open.',
 					'Two more things live there: the key your devices use to find each other on the relay, and diagnostics your iPhone and iPad send to your own Mac.'
 				]
 			},

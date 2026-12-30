@@ -52,6 +52,12 @@ public enum DeliveryMode: String, Sendable, CaseIterable {
   /// 在路上时会话算在用的：说的话与斜杠命令。命令不一定开一轮，开了才算说话（`CueStore.commandOpened`）；改设置都不算。
   public static let occupying: Set<DeliveryMode> = toSession.union([.command])
 
+  /// 那台 Mac 自己办、不经 Agent 的：出错就是没办成，没有说不准的。
+  public static let byMac: Set<DeliveryMode> = [.bind, .tidy, .libraryEdit]
+
+  /// 不按时间作废的：改文件认的是底稿，撤回认的是那一条还在不在，那台 Mac 睡多久、回来再办都对。
+  static let timeless: Set<DeliveryMode> = [.libraryEdit, .withdraw]
+
   public var landsAsMessage: Bool {
     switch self {
     case .send, .start: true
@@ -158,8 +164,9 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
 
   public static let phaseLimit: TimeInterval = 600
 
-  /// 还没派发的这一阶段到什么时候算晚：没人接手的从服务器收下起算，Mac 接手准备的从接手起算。
+  /// 还没派发的这一阶段到什么时候算晚：没人接手的从服务器收下起算，Mac 接手准备的从接手起算；不限时的（`DeliveryMode.timeless`）没有。
   var lateAt: Date? {
+    if mode.known.map(DeliveryMode.timeless.contains) == true { return nil }
     let sinceServer = serverAt?.addingTimeInterval(Self.phaseLimit)
     return status == .known(.preparing) ? deadlineAt ?? sinceServer : sinceServer
   }
@@ -198,6 +205,7 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
   public var tidyOrders: [TidyOrder]? { mode == .known(.tidy) ? JSONColumn.decode([TidyOrder].self, from: content) : nil }
 
   public var libraryEdit: LibraryEdit? { mode == .known(.libraryEdit) ? LibraryEdit(stored: content) : nil }
+
 
   public var answer: Answer? { mode == .known(.answer) ? Answer(stored: content) : nil }
 

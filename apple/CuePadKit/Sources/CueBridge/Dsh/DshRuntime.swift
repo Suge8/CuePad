@@ -53,8 +53,9 @@ struct DshDialect: ACPTurnReporter {
     var arguments: [String] { DshLaunch.arguments(patch) }
 
     func brain(_ config: CueBrainConfig, directory: URL) throws -> ACPBrainSetup {
-        try DshLaunch.prepare(.brain)
-        return ACPBrainSetup(environment: try DshLaunch.brainEnvironment(in: directory, prompt: config.systemPrompt, model: config.model), meta: nil)
+        let patch: DshLaunch.Patch = config.mcp.isEmpty ? .bare : .brain
+        try DshLaunch.prepare(patch)
+        return ACPBrainSetup(arguments: DshLaunch.arguments(patch), environment: try DshLaunch.brainEnvironment(in: directory, prompt: config.systemPrompt, model: config.model), meta: nil)
     }
 
     @MainActor func steer(

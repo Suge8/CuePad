@@ -122,6 +122,43 @@ struct AgyRuntimeTests {
         }
     }
 
+    /// 只问一句的小会话：说明追加在系统提示后面，来要权限的不给，会话落在用完就删的目录里
+    @MainActor @Test func askingOnceKeepsOutOfTheUsersHistoryAndGrantsNothing() async throws {
+        let root = try makeTempDirectory(), agent = root.appending(path: "bin/agy")
+        try TestScript.install(Self.asked, at: agent)
+        let config = CueBrainConfig(
+            runtime: .agy, executable: agent, model: nil, effort: nil, systemPrompt: "Say hi.", workingDirectory: root, mcp: [], environment: ["HOME": root.path])
+        let said = try await config.ask("log", within: .seconds(20)).split(separator: "|").map(String.init)
+        #expect(said.first == "Say hi." && said.dropFirst().first == "cancelled")
+        let home = try #require(said.last)
+        #expect(home.hasPrefix(FileManager.default.temporaryDirectory.path) && !FileManager.default.fileExists(atPath: home))
+    }
+
+    private static let asked = """
+        #!/usr/bin/python3 -Iu
+        import json, os, sys
+        def send(**message): print(json.dumps({"jsonrpc": "2.0", **message}), flush=True)
+        home = next(a.split("=", 1)[1] for a in sys.argv if a.startswith("--gemini_dir="))
+        assert os.path.isdir(home)
+        for line in sys.stdin:
+            message = json.loads(line)
+            method, result = message.get("method"), {}
+            if method == "session/new":
+                told = message["params"]["_meta"]["antigravity"]["systemPrompt"]["append"]
+                result = {"sessionId": "s1"}
+            elif method == "session/prompt":
+                turn = message["id"]
+                send(id="p", method="session/request_permission", params={"sessionId": "s1", "toolCall": {"toolCallId": "t", "title": "Run", "kind": "execute"},
+                    "options": [{"optionId": "ok", "name": "Allow", "kind": "allow_once"}]})
+                continue
+            elif message.get("id") == "p":
+                said = "|".join([told, message["result"]["outcome"]["outcome"], home])
+                send(method="session/update", params={"sessionId": "s1", "update": {"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": said}}})
+                send(id=turn, result={"stopReason": "end_turn"})
+                continue
+            if "id" in message: send(id=message["id"], result=result)
+        """
+
     @MainActor private func converse(_ runtime: AgyRuntime, _ bridge: Bridge, _ store: CueStore, in root: URL) async throws -> IndexedSession {
         let id = try await runtime.open(in: root, launchToken: "t", name: nil, model: nil, thinking: nil)
         try await bridge.send(SessionMessage(text: "go"), to: id)

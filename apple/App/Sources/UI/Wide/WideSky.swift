@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 整个宽屏窗口底下的一片天：各块是浮在它上面的纸，会话条与 Cue 直接待在天上，没有自己的板。
-/// 会话条那一列的天是糊开、明暗收匀的（`SkyHaze`，同手机的侧栏）：一行行小字压在清晰的网点上读不出来（做成画面比过）。
+/// 会话条那一列的天是糊开、明暗收匀的（`SkyHaze`，同手机的侧栏）：一行行小字压在清的天上读不出来（做成画面比过）。
 /// 雾往右淡进清的天，淡的那一截在纸底下；iPad 顶上状态栏那一条也蒙着，状态栏的字不分左右都读得出。
 struct WideSky: View {
     let sizes: WideMetrics
@@ -78,7 +78,7 @@ private struct SheetShade: View {
     }
 }
 
-/// 窗口的那张天（`SkyPeriod.windowAsset`），与手机 Cue 页同一个时段、同一种网点。右下角对着窗口的右下角铺，改窗口大小只是多露、少露一截，不重新抖动；
+/// 窗口的那张天（`SkyPeriod.windowAsset`），与手机 Cue 页同一个时段、同一种颗粒。右下角对着窗口的右下角铺，改窗口大小只是多露、少露一截，不重画；
 /// Cue 站的那朵云画在图里，落在 Cue 那一栏正中（`cloud`）。比图还大的窗口才整张放大。
 struct WindowSky: View {
     let window: CGSize
@@ -86,7 +86,7 @@ struct WindowSky: View {
     var onDraw: () -> Void = {}
     @Environment(\.palette) private var palette
 
-    /// 图铺多大（一格网点一个像素）；云面在图里离右沿、离下沿多远。图照这几个数画（`window-sky.py` 从这里读），改了要重跑它。
+    /// 图铺多大（点）；云面在图里离右沿、离下沿多远。图照这几个数画（`window-sky.py` 从这里读），改了要重跑它。
     private static let canvas = CGSize(width: 3520, height: 1800)
     private static let cloud = CGPoint(x: 200, y: 120)
 
@@ -98,28 +98,26 @@ struct WindowSky: View {
             width: Self.canvas.width * scale, height: Self.canvas.height * scale)
         let hidden = Self.hidden(of: sky, in: window)
         let surface = CGPoint(x: sky.width - hidden.width - Self.cloud.x * scale, y: sky.height - hidden.height - Self.cloud.y * scale)
-        DitherImage(
+        SkyImage(
             asset: CueSky.period(dark: palette.dark).windowAsset, placement: CGRect(x: -hidden.width, y: -hidden.height, width: sky.width, height: sky.height),
-            size: CGSize(width: sky.width - hidden.width, height: sky.height - hidden.height), haze: haze,
-            clouds: surface.y) { image in
-                if haze == nil { CueCloud.Cut.shared.take(from: image, surface: surface) }
+            size: CGSize(width: sky.width - hidden.width, height: sky.height - hidden.height), horizon: surface.y, haze: haze) { image, grain in
+                if haze == nil { CueCloud.Cut.shared.take(from: image, grain: grain, surface: surface) }
                 onDraw()
             }
             .offset(x: sky.minX + hidden.width, y: sky.minY + hidden.height)
             .frame(width: window.width, height: window.height, alignment: .topLeading)
     }
 
-    /// 图的左边、上边各有多少窗口开到最大也露不出来，不画：整张抖出来常驻多二十多兆。按屏幕算、不按窗口此刻的大小算，拖大窗口时露出来的早就画好了。
-    /// 舍成网点那张表的整数倍（8 格），不管从哪儿画起，网点都落在同样的位置。
+    /// 图的左边、上边各有多少窗口开到最大也露不出来，不画：整张画出来常驻多几十兆。按屏幕算、不按窗口此刻的大小算，拖大窗口时露出来的早就画好了。
+    /// 舍成糊开那份一格的整数倍：清的与糊开的两张从同一处画起。
     private static func hidden(of sky: CGRect, in window: CGSize) -> CGSize {
         #if os(macOS)
         let screens = NSScreen.screens.map(\.frame.size)
         #else
         let screens = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.bounds.size }.flatMap { [$0, CGSize(width: $0.height, height: $0.width)] }
         #endif
-        let table = DitherGPU.cell * 8
         func past(_ start: CGFloat, _ window: CGFloat, _ screens: [CGFloat]) -> CGFloat {
-            max(0, ((window - (screens + [window]).max()! - start) / table).rounded(.down) * table)
+            max(0, ((window - (screens + [window]).max()! - start) / SkyGPU.hazeCell).rounded(.down) * SkyGPU.hazeCell)
         }
         return CGSize(width: past(sky.minX, window.width, screens.map(\.width)), height: past(sky.minY, window.height, screens.map(\.height)))
     }

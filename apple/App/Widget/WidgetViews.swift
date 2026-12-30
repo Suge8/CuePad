@@ -21,7 +21,7 @@ enum WidgetViews {
     }
 }
 
-/// 小组件的天：Cue 页那张天按同一套取景抖好的一格一像素的图（`widgetArtIfAsked` 烘出来），按最近邻放大铺满。
+/// 小组件的天：Cue 页那张天按同一套取景画好的一粒一像素的图（`widgetArtIfAsked` 烘出来），按最近邻放大铺满。
 /// 云面在图里的高度（`perch`）与烘图时同一个数：Cue 的脚踩在那里。
 enum WidgetSky {
     enum Shape: String, CaseIterable {
@@ -118,7 +118,7 @@ private struct CueView: View {
         }
     }
 
-    /// 脚陷进云面多少：站在云里，不是浮在云顶那排松散的网点上（同 Cue 页）
+    /// 脚陷进云面多少：站在云里，不是浮在云顶那排松散的颗粒上（同 Cue 页）
     private static let sink: CGFloat = 4
 
     private func figure(_ shape: WidgetSky.Shape) -> CGFloat { shape == .square ? 58 : 92 }

@@ -8,7 +8,7 @@ extension Workspace {
             draft.follow(text)
             return draft
         }
-        let draft = FileDraft(file, text: text, workspace: self)
+        let draft = FileDraft(file, text: text, on: host, workspace: self)
         fileDrafts[key] = draft
         return draft
     }
@@ -31,7 +31,7 @@ extension Workspace {
                 #endif
             } else {
                 let request = try await services.requestTidy(orders, on: library.hostID)
-                if let failure = try await services.store.outcome(of: request).failure { throw SendError.notDelivered(failure) }
+                try await services.store.outcome(of: request).requireDone()
                 say(Self.tidied(orders, count: orders.count, in: library))
             }
         } catch {
@@ -46,23 +46,27 @@ extension Workspace {
         return "已整理 \(count) 项"
     }
 
-    func saveFile(_ edit: LibraryEdit, in library: AgentLibrary) async throws {
-        if library.hostID == localHost {
+    func saveFile(_ edit: LibraryEdit, on host: String) async throws {
+        if host == localHost {
             #if os(macOS)
             try await services.library.write(edit)
             #endif
         } else {
-            let request = try await services.requestLibraryEdit(edit, title: shownName(of: edit.file), on: library.hostID)
+            let request = try await services.requestLibraryEdit(edit, title: shownName(of: edit.file), on: host)
             let outcome = try await services.store.outcome(of: request)
             if outcome.reason == ShownText(AgentLibraryError.changedOnMac) { throw AgentLibraryError.changedOnMac }
-            if let failure = outcome.failure { throw SendError.notDelivered(failure) }
+            try outcome.requireDone()
         }
     }
+
+    /// 发过还没写成的撤回
+    func withdraw(_ file: LibraryFile, on host: String) { perform { try await $0.withdrawLibraryEdits(of: file, on: host) } }
 
     func shownName(of file: LibraryFile) -> String {
         switch file {
         case .skill(let path): (path as NSString).lastPathComponent
         case .instruction(let kind): instructionName(kind)
+        case .folder(_, let path): path.lastPart
         }
     }
 
@@ -76,7 +80,7 @@ extension Workspace {
     }
 }
 
-struct FileDraftKey: Hashable {
+struct FileDraftKey: Hashable, Codable {
     let host: String
     let file: LibraryFile
 }

@@ -63,11 +63,11 @@ extension EnvironmentValues {
 }
 
 extension View {
-    @ViewBuilder func zoomed(from id: UUID, in namespace: Namespace.ID?) -> some View {
+    @ViewBuilder func zoomed(from id: some Hashable, in namespace: Namespace.ID?) -> some View {
         if let namespace { navigationTransition(.zoom(sourceID: id, in: namespace)) } else { self }
     }
 
-    @ViewBuilder func zoomSource(_ id: UUID, in namespace: Namespace.ID?) -> some View {
+    @ViewBuilder func zoomSource(_ id: some Hashable, in namespace: Namespace.ID?) -> some View {
         if let namespace { matchedTransitionSource(id: id, in: namespace) } else { self }
     }
 }

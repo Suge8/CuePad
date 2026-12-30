@@ -38,6 +38,8 @@ struct GrokDialect: ACPDialect {
     /// 排着的 `session/prompt` 还没跑起来时插话，它先以插话补开一轮、再跑那一句（1.0.70 实测）
     var queuesPrompts: Bool { true }
 
+    /// 只问一句的小会话：清单空着时它退回全套（连跑命令的都有，1.0.122 实测），所以留一个什么都碰不到的
+    static let idleTools = ["todo_write"]
     static let readingTools = ["read_file", "grep", "list_dir"]
     static let brainSwitches: [String: String] = Dictionary(uniqueKeysWithValues:
         ["CLAUDE", "CURSOR"].flatMap { vendor in ["HOOKS", "MCPS", "SKILLS", "RULES", "AGENTS"].map { ("GROK_\(vendor)_\($0)_ENABLED", "false") } }
@@ -62,12 +64,12 @@ struct GrokDialect: ACPDialect {
                 ?? UserHome.directory.appending(path: ".grok", directoryHint: .isDirectory)).appending(path: "auth.json").path
         let profile: JSONValue = [
             "name": "cue", "description": "Cue", "promptMode": "full", "promptBody": .string("${% raw %}\(config.systemPrompt)${% endraw %}"),
-            "tools": .array(Self.readingTools.map(JSONValue.string)), "injectDefaultTools": false,
+            "tools": .array((config.mcp.isEmpty ? Self.idleTools : Self.readingTools).map(JSONValue.string)), "injectDefaultTools": false,
             "agentsMd": false, "discoverSkills": false, "userMessageTemplate": ["custom": .string(Self.firstMessage)],
         ]
         return ACPBrainSetup(
             environment: Self.brainSwitches.merging([GrokRuntime.facts.homeVariable: home.path, "GROK_AUTH_PATH": auth]) { $1 },
-            meta: ["agentProfile": profile, "yoloMode": true])
+            meta: ["agentProfile": profile, "yoloMode": .bool(!config.mcp.isEmpty)])
     }
 
     @MainActor func steer(

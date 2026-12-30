@@ -124,6 +124,19 @@ extension Motion {
         static let wait: Duration = .seconds(1)
     }
 
+    /// 对话末尾的 Cue：来时从脚下弹起来，走时一缩、往上一跳没了（`LiveFigure`）
+    nonisolated enum Hop {
+        static let gone = 0.18
+        static let arrives = Animation.spring(duration: 0.45, bounce: 0.34)
+        static let leaves = Animation.easeIn(duration: gone)
+    }
+
+    /// 没看过的消息沿边走一圈细绿、看过了淡掉（`FreshRim`）
+    nonisolated enum Rim {
+        static let draw = Animation.easeInOut(duration: 0.9).delay(0.15)
+        static let fade = Animation.easeOut(duration: 0.7)
+    }
+
     /// 钮上转圈的图形：指上去先朝要转的方向偏一点。重试点了在原处转完一圈，走到 `beat` 已过九成，提示这时才收；撤销的箭头不在原处转，直接滚回句首（`NoticeMark`）。
     nonisolated enum Spin {
         static let lean = 24.0

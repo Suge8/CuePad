@@ -7,13 +7,6 @@ enum ProjectDirectory {
         await FilePicker.folder(message: "选择这个项目的文件夹，在其中运行的 Agent 会话会归到这个项目，新会话也开在这里")?
             .path(percentEncoded: false)
     }
-
-    static func choose(for project: UUID, workspace: Workspace) {
-        workspace.attempt {
-            guard let path = await pick() else { return }
-            try await workspace.services.store.setDirectory(path, for: project)
-        }
-    }
 }
 
 struct ProjectForm: View {
@@ -21,7 +14,8 @@ struct ProjectForm: View {
     @Environment(\.closePanel) private var close
     @Environment(\.palette) private var palette
     @State private var draft: ProjectDraft
-    @State private var folder: String?
+    /// 外层是换没换过，里层是换成哪个（`nil` 是不绑定）
+    @State private var picked: String??
 
     init(_ request: ProjectFormRequest) {
         _draft = State(initialValue: ProjectDraft(request))
@@ -32,7 +26,7 @@ struct ProjectForm: View {
             Text(draft.title).font(Typography.bodyStrong).foregroundStyle(palette.ink)
             field(ProjectDraft.namePrompt, text: $draft.name)
             ProjectStylePicker(icon: $draft.icon, color: $draft.color, cell: 30)
-            if draft.project == nil { folderRow }
+            folderRow
             HStack(spacing: Spacing.item) {
                 Spacer()
                 Button("取消", role: .cancel) { close() }
@@ -57,25 +51,24 @@ struct ProjectForm: View {
     }
 
     private var folderRow: some View {
-        HStack(spacing: Spacing.item) {
+        let folder = picked ?? draft.project.flatMap { workspace.catalog?.directories[$0.id] }
+        return HStack(spacing: Spacing.item) {
             Label("文件夹", icon: .folder).foregroundStyle(palette.ink2)
             Spacer()
-            if let folder {
-                Text(URL(filePath: folder).lastPathComponent).lineLimit(1).help(folder)
-                Button("解除绑定", icon: .clear) { self.folder = nil }
+            Button(folder.map { .verbatim(URL(filePath: $0).lastPathComponent) } ?? "选择…") { Task { if let path = await ProjectDirectory.pick() { picked = path } } }
+                .buttonStyle(ControlButtonStyle(size: .compact)).help(folder.map(UserHome.shown) ?? "")
+            if folder != nil {
+                Button("解除绑定", icon: .clear) { picked = .some(nil) }
                     .labelStyle(.iconOnly).buttonStyle(PressStyle(.inline)).foregroundStyle(palette.ink2)
-            } else {
-                Button("选择…") { Task { folder = await ProjectDirectory.pick() } }
-                    .buttonStyle(ControlButtonStyle(size: .compact))
             }
         }
     }
 
     private func save() {
-        let folder = folder
+        let picked = picked, isNew = draft.project == nil
         let saved = draft.save(in: workspace) { id in
-            if let folder { try await workspace.services.store.setDirectory(folder, for: id) }
-            workspace.show(.project(id))
+            if let picked { try await workspace.services.store.setDirectory(picked, for: id) }
+            if isNew { workspace.show(.project(id)) }
         }
         if saved { close() }
     }

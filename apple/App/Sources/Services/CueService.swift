@@ -13,6 +13,7 @@ struct CueDependencies {
     var timing = CueTiming()
     /// 每一轮做完交给谁看：只有测试与评测要（它们从这里攒下每一轮的信封与工具调用），正式版不留。
     var finished: (CueRound) -> Void = { _ in }
+    var ask: (CueBrainConfig, String) async throws -> String = { try await $0.ask($1, within: OneLiner.budget) }
 }
 
 nonisolated struct CueLaunch: Equatable, Sendable {
@@ -34,7 +35,7 @@ protocol CueNotifying: AnyObject {
 final class CueService {
     var onDuty: Bool { duty != nil }
     var keeper: CueKeeper? { duty?.keeper }
-    @ObservationIgnored private let setup: CueKeeper.Setup
+    @ObservationIgnored let setup: CueKeeper.Setup
     @ObservationIgnored private let hostID: String
     @ObservationIgnored private let notifier: any CueNotifying
     private var duty: (keeper: CueKeeper, task: Task<Void, Never>)?

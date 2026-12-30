@@ -355,7 +355,7 @@ struct OpenCodeModel: Decodable, Sendable {
     var seesImages: Bool? { capabilities?.input.map { $0.contains("image") } }
 
     var option: ModelOption {
-        ModelOption(key: key, name: name, thinkingLevels: thinkingLevels, acceptsImages: seesImages)
+        ModelOption(key: key, name: name, thinkingLevels: thinkingLevels, acceptsImages: seesImages, price: price)
     }
 
     func variant(for level: ThinkingLevel) -> String? {

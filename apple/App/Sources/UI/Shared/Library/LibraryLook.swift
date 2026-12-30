@@ -47,6 +47,7 @@ extension Workspace {
         switch file {
         case .skill(let path): library?.skill(at: path).map { scopeName($0.scope) } ?? ""
         case .instruction(let kind): instructionName(kind)
+        case .folder(_, let path): path.lastPart
         }
     }
 

@@ -7,7 +7,7 @@ struct ProjectFormSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
     @State private var draft: ProjectDraft
-    @State private var folder: ProjectFolders.Candidate?
+    @State private var picks: ProjectFolders.Picks = [:]
 
     init(_ request: ProjectFormRequest) {
         _draft = State(initialValue: ProjectDraft(request))
@@ -21,15 +21,8 @@ struct ProjectFormSheet: View {
                         Field(.verbatim(ProjectDraft.namePrompt), text: $draft.name).submitLabel(.done).onSubmit(save).fieldRow()
                     }
                     Section("图标与颜色") { ProjectStylePicker(icon: $draft.icon, color: $draft.color, cell: 44) }
-                    if draft.project == nil {
-                        Section {
-                            NavigationLink {
-                                FolderCandidateList(project: nil, closesOnChoose: true) { folder = $0 }.navigationTitle("文件夹")
-                            } label: {
-                                LabeledContent("文件夹（可选）", value: folder?.folder ?? "")
-                            }
-                            if folder != nil { Button("解除绑定", role: .destructive) { folder = nil } }
-                        }
+                    Section {
+                        NavigationLink { FolderCandidateList(project: draft.project?.id, picks: $picks) } label: { LabeledContent("文件夹", value: folder) }
                     }
                 }
                 .listRowBackground(palette.paper)
@@ -48,10 +41,19 @@ struct ProjectFormSheet: View {
         .presentationDetents([.large])
     }
 
+    private var folder: String {
+        let bound = workspace.bindings(of: draft.project?.id)
+        let names = Set(Set(bound.map(\.hostID)).union(picks.keys).compactMap { ProjectFolders.folder(on: $0, picks, bound: bound) })
+        return names.isEmpty ? String(localized: "不绑定") : names.sorted().formatted(.list(type: .and))
+    }
+
     private func save() {
-        let folder = folder, name = draft.trimmedName
+        let picks = picks, name = draft.trimmedName
         let saved = draft.save(in: workspace) { id in
-            if let folder { try await workspace.requestFolder(BindRequest(project: id, folder: folder.target), title: name, on: folder.hostID) }
+            for (host, folder) in picks {
+                try await workspace.requestFolder(BindRequest(project: id, folder: folder?.target), title: name, on: host)
+                workspace.say(folder.map { "已绑定「\($0.folder)」" } ?? "已解除绑定")
+            }
         }
         if saved { dismiss() }
     }

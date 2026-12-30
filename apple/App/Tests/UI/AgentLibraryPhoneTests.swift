@@ -48,7 +48,7 @@ struct AgentLibraryPhoneTests {
         func handle(_ request: DeliveryRequest) async -> DeliveryOutcome {
             if let edit = request.libraryEdit {
                 let current = edit.file == .instruction(.global) ? text : skill
-                guard edit.base == LibraryEdit.base(of: current) else { return .failed(ShownText(AgentLibraryError.changedOnMac)) }
+                guard edit.grows(from: current) else { return .failed(ShownText(AgentLibraryError.changedOnMac)) }
                 if edit.file == .instruction(.global) { text = edit.text } else { skill = edit.text }
             }
             try? await report()
@@ -108,9 +108,10 @@ struct AgentLibraryPhoneTests {
         await draft.send()
 
         let file = await mac.skill
-        #expect(draft.conflicted && draft.body == "手机又改\n" && file == "---\nname: pr\ndescription: Mac 上改的\n---\n", "Mac 上刚改过：不写，留着你的字")
+        #expect(draft.unsent && draft.body == "手机又改\n" && file == "---\nname: pr\ndescription: Mac 上改的\n---\n", "Mac 上刚改过：不写，留着你的字")
         try await eventually("快照跟上 Mac") { workspace.library?.skill(at: Self.skillPath)?.description == "Mac 上改的" }
         draft.follow(try await text(.skill(Self.skillPath), workspace))
+        #expect(draft.conflicted)
         draft.takeFile()
         #expect(draft.summary == "Mac 上改的" && draft.body == "" && !draft.dirty)
     }

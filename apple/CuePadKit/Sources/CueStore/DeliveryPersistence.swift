@@ -123,7 +123,7 @@ extension CueStore {
   /// 过了时候、不再派发的：指令与接手了没准备好的到点就算；他说的话晚到时，后面已有新的话送到那条会话（或那张卡又交出去过）才算。
   private static func overdueDelivery(at now: String) -> String {
     """
-    \(DeliveryRequest.lateAtSQL("r")) <= \(now) AND (r.status <> '\(DeliveryStatus.pending.rawValue)'
+    r.mode NOT IN (\(sqlList(DeliveryMode.timeless.sorted { $0.rawValue < $1.rawValue }))) AND \(DeliveryRequest.lateAtSQL("r")) <= \(now) AND (r.status <> '\(DeliveryStatus.pending.rawValue)'
       OR r.mode NOT IN (\(sqlList(DeliveryMode.spoken.sorted { $0.rawValue < $1.rawValue })))
       OR EXISTS (SELECT 1 FROM sendRecords AS s WHERE s.targetRef = r.targetRef AND s.sentAt > r.createdAt)
       OR (r.mode = '\(DeliveryMode.start.rawValue)' AND r.cardID IS NOT NULL AND NOT \(latestHandoff("r"))))

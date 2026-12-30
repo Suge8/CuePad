@@ -60,7 +60,6 @@ public final class CodexRuntime: AgentRuntime, SessionLink {
         let driver: CodexDriver
         let turns: HostedTurns
         var threads: [String: Owner] = [:]
-        var naming: [String: CodexNamingTurn] = [:]
         /// 挂着的提问各自怎么回 Codex，按提问的 `promptID`；提问本身按到达先后排在 `turns.facts.questions`，一条条答。
         /// Codex 并行调工具时会同时发来几条批准，后来的不能盖掉前一条：那条永远等不到回答，这一轮就卡住。
         var replies: [String: (rpc: CodexRPC, request: JSONValue, ask: AgentAsk)] = [:]

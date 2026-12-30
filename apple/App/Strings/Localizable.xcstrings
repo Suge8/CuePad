@@ -254,22 +254,6 @@
         }
       }
     },
-    "%@ 上的 %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%2$@ on %1$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ 上的 %2$@"
-          }
-        }
-      }
-    },
     "%@ 上的网页说" : {
       "localizations" : {
         "en" : {
@@ -845,38 +829,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 的操作"
-          }
-        }
-      }
-    },
-    "%@ 的文件夹" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Folder for %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 的文件夹"
-          }
-        }
-      }
-    },
-    "%@ 的模型" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ model"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 的模型"
           }
         }
       }
@@ -3867,6 +3819,22 @@
         }
       }
     },
+    "Mac 上线后自动保存" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saves when Mac is back online"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 上线后自动保存"
+          }
+        }
+      }
+    },
     "Mac 不在线" : {
       "localizations" : {
         "en" : {
@@ -3964,22 +3932,6 @@
         }
       }
     },
-    "Mac 正在绑定「%@」…" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac is linking “%@”…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mac 正在绑定「%@」…"
-          }
-        }
-      }
-    },
     "Mac 没有说明原因" : {
       "localizations" : {
         "en" : {
@@ -3996,18 +3948,18 @@
         }
       }
     },
-    "Mac 版本已修改，你的改动未发送" : {
+    "Mac 离线" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Changed on Mac; your edits aren’t sent"
+            "value" : "Mac is offline"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac 版本已修改，你的改动未发送"
+            "value" : "Mac 离线"
           }
         }
       }
@@ -4024,6 +3976,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mac 离线。请唤醒它并打开 UU 远程"
+          }
+        }
+      }
+    },
+    "Mac 离线，上线后自动下载" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac is offline. Downloads when it’s back online"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 离线，上线后自动下载"
           }
         }
       }
@@ -4362,6 +4330,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cue 找你"
+          }
+        }
+      }
+    },
+    "git 没有响应" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "git isn’t responding"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "git 没有响应"
           }
         }
       }
@@ -5119,6 +5103,22 @@
         }
       }
     },
+    "一个项目文件夹里的内容" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The contents of a project folder"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一个项目文件夹里的内容"
+          }
+        }
+      }
+    },
     "一件任务" : {
       "localizations" : {
         "en" : {
@@ -5743,6 +5743,22 @@
         }
       }
     },
+    "下一处" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next change"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下一处"
+          }
+        }
+      }
+    },
     "下一次：%@" : {
       "localizations" : {
         "en" : {
@@ -5871,6 +5887,22 @@
         }
       }
     },
+    "不绑定" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "None"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不绑定"
+          }
+        }
+      }
+    },
     "不限量" : {
       "localizations" : {
         "en" : {
@@ -5947,6 +5979,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "两周里最多的一天"
+          }
+        }
+      }
+    },
+    "两边改了同一处" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edited in both places"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "两边改了同一处"
           }
         }
       }
@@ -6375,6 +6423,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "仍然新建"
+          }
+        }
+      }
+    },
+    "从 Mac 下载" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download from Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从 Mac 下载"
           }
         }
       }
@@ -8177,6 +8241,22 @@
         }
       }
     },
+    "内容截至%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Showing files as of %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "内容截至%@"
+          }
+        }
+      }
+    },
     "内容相同，整理后改用全局规则" : {
       "localizations" : {
         "en" : {
@@ -8494,6 +8574,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "刚开始"
+          }
+        }
+      }
+    },
+    "刚改过" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Just changed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刚改过"
           }
         }
       }
@@ -13595,6 +13691,22 @@
         }
       }
     },
+    "已解除绑定" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unlinked"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已解除绑定"
+          }
+        }
+      }
+    },
     "已让它继续" : {
       "localizations" : {
         "en" : {
@@ -13979,22 +14091,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开始「%@」"
-          }
-        }
-      }
-    },
-    "开始时创建" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "created when work starts"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "开始时创建"
           }
         }
       }
@@ -15489,6 +15585,22 @@
         }
       }
     },
+    "搜索「%@」" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search “%@”"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索「%@」"
+          }
+        }
+      }
+    },
     "搜索了 %lld 次" : {
       "localizations" : {
         "en" : {
@@ -16170,6 +16282,22 @@
         }
       }
     },
+    "文件夹「%@」不存在" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder “%@” doesn’t exist"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件夹「%@」不存在"
+          }
+        }
+      }
+    },
     "文件夹「%@」，%lld 条" : {
       "localizations" : {
         "en" : {
@@ -16230,6 +16358,38 @@
         }
       }
     },
+    "文件夹太大，请绑定里面的某个文件夹" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This folder is too large. Link a folder inside it instead"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件夹太大，请绑定里面的某个文件夹"
+          }
+        }
+      }
+    },
+    "文件夹是空的" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This folder is empty"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件夹是空的"
+          }
+        }
+      }
+    },
     "文件夹里只能放灵感" : {
       "localizations" : {
         "en" : {
@@ -16246,18 +16406,18 @@
         }
       }
     },
-    "文件夹（可选）" : {
+    "文件已不在 Mac 上" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Folder (optional)"
+            "value" : "This file is no longer on the Mac"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "文件夹（可选）"
+            "value" : "文件已不在 Mac 上"
           }
         }
       }
@@ -16614,6 +16774,22 @@
         }
       }
     },
+    "无法打开" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t open"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法打开"
+          }
+        }
+      }
+    },
     "无法新建会话：%@" : {
       "localizations" : {
         "en" : {
@@ -16819,6 +16995,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法读取 name 与 description"
+          }
+        }
+      }
+    },
+    "无法读取文件列表：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t list the files: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取文件列表：%@"
           }
         }
       }
@@ -19387,6 +19579,22 @@
         }
       }
     },
+    "正在从 Mac 下载" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloading from Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在从 Mac 下载"
+          }
+        }
+      }
+    },
     "正在从 Mac 读取" : {
       "localizations" : {
         "en" : {
@@ -21902,6 +22110,22 @@
         }
       }
     },
+    "由谁写" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Written by"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "由谁写"
+          }
+        }
+      }
+    },
     "画笔" : {
       "localizations" : {
         "en" : {
@@ -22202,6 +22426,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "离线，联网后自动下载"
+          }
+        }
+      }
+    },
+    "离线，联网后自动发送" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline. Sends when you’re back online"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "离线，联网后自动发送"
           }
         }
       }
@@ -26011,6 +26251,22 @@
         }
       }
     },
+    "这台 Mac 上没有 git，无法判断哪些文件不该离开它" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "git isn’t installed on this Mac, so CuePad can’t tell which files to leave out"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 Mac 上没有 git，无法判断哪些文件不该离开它"
+          }
+        }
+      }
+    },
     "这台 Mac 上没有找到 %@" : {
       "localizations" : {
         "en" : {
@@ -26329,6 +26585,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这台设备的资料库读写出错，会自动重试"
+          }
+        }
+      }
+    },
+    "这是私钥，只留在 Mac 上" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This is a private key. It stays on the Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这是私钥，只留在 Mac 上"
           }
         }
       }
@@ -28112,22 +28384,6 @@
         }
       }
     },
-    "需要装有 CuePad 的 Mac" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Needs a Mac with CuePad to start"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "需要装有 CuePad 的 Mac"
-          }
-        }
-      }
-    },
     "青绿" : {
       "localizations" : {
         "en" : {
@@ -28365,6 +28621,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "项目文件夹已停止同步到手机与 iPad"
+          }
+        }
+      }
+    },
+    "项目文件夹里的内容已停止同步到手机与 iPad" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Files in project folders have stopped syncing to iPhone and iPad"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "项目文件夹里的内容已停止同步到手机与 iPad"
           }
         }
       }
