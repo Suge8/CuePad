@@ -165,6 +165,8 @@ final class GrainPatch {
         (self.ramp, self.scale) = (ramp, scale)
         (layer.device, layer.pixelFormat, layer.colorspace) = (GrainLight.shared.device, .bgra8Unorm, CGColorSpace(name: CGColorSpace.sRGB))
         (layer.isOpaque, layer.contentsScale, layer.presentsWithTransaction, layer.zPosition) = (false, scale, true, 10_000)
+        // 逐帧挪它不带隐式动画，也不为关掉它另开一次提交：另开的那次会当场把整棵界面提交一遍，一帧里几块光就是几遍
+        layer.actions = ["position": NSNull(), "bounds": NSNull(), "contents": NSNull()]
         host.addSublayer(layer)
     }
 
@@ -178,9 +180,6 @@ final class GrainPatch {
         let x = (frame.minX * scale).rounded(.down) / scale, y = (frame.minY * scale).rounded(.down) / scale
         let pixels = CGSize(width: (frame.width * scale).rounded(.up), height: (frame.height * scale).rounded(.up))
         let frame = CGRect(x: x, y: y, width: pixels.width / scale, height: pixels.height / scale)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        defer { CATransaction.commit() }
         if layer.frame != frame { layer.frame = frame }
         if layer.drawableSize != pixels { layer.drawableSize = pixels }
         guard let drawable = layer.nextDrawable(), let commands = light.queue.makeCommandBuffer() else { return }

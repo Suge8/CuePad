@@ -71,6 +71,18 @@ struct IOSRoot: View {
     }
 }
 
+/// 手机上滚到底栏那里的内容淡进页底
+private struct PageFloor: View {
+    let bar: NarrowBar
+    /// 页把自己的画铺到了底栏后面，不盖
+    let pictured: Bool
+    let color: Color
+
+    var body: some View {
+        Group { if bar.up, !pictured { NarrowFloor(color: color).transition(.opacity) } }.animation(Motion.fade, value: pictured)
+    }
+}
+
 struct RouteView: View {
     let route: Route
     var column = Workspace.Column.main
@@ -91,8 +103,7 @@ struct RouteView: View {
             .background { if bar != nil { NarrowBarRoom() } }
             .scrollEdgeEffectHidden(picture.contains(.top), for: .top)
             .overlay(alignment: .bottom) {
-                Group { if bar == true, !hasReply, !picture.contains(.floor) { NarrowFloor(color: background).transition(.opacity) } }
-                    .animation(Motion.fade, value: picture)
+                if let bar, !hasReply { PageFloor(bar: bar, pictured: picture.contains(.floor), color: background) }
             }
             .onPreferenceChange(PagePictured.self) {
                 picture = $0

@@ -1,10 +1,10 @@
 import SwiftUI
 
 /// 发出的那句从输入框飞进对话。按下时字留在输入框里原处（写进库、排出气泡要几帧，输入框这时已经空了，不留这一下空白）；
-/// 气泡一排好就飞过去：竖着比横着快，走一道弧，一路显影出气泡的底（`Developing`），落下时换成真的那颗（飞着时它透明）。
+/// 气泡一排好就飞过去：竖着比横着快，走一道弧，一路显影出气泡的底（`DevelopingBubble`），落下时换成真的那颗（飞着时它透明）。
 /// 一个对话区（`FloatingReply`）一份：输入框报字的位置（`origin`），气泡按这句在库里的编号（按下时定好）认出自己（`carries`）、报落点（`aim`）。
 /// 只飞纯文字：带附件、批注、技能调用的气泡长相不同；没有看得见的落点就原地淡掉。减弱动态效果时不给这一份，不飞。
-/// 只平移与改留白，不缩放：缩放时每帧重画字形。
+/// 只平移，不缩放：缩放时每帧重画字形。
 @MainActor @Observable final class SendFlight {
     struct Trip: Equatable {
         let id: UUID
@@ -16,6 +16,12 @@ import SwiftUI
         let frame: CGRect
         let look: BubbleLook
         let opacity: CGFloat
+
+        /// 气泡里字的那一块
+        var words: CGRect {
+            let inset = look.padding
+            return CGRect(x: frame.minX + inset.leading, y: frame.minY + inset.top, width: frame.width - inset.leading - inset.trailing, height: frame.height - inset.top - inset.bottom)
+        }
     }
 
     private(set) var trip: Trip?
@@ -125,14 +131,22 @@ private struct FlyingWords: View {
     }
 
     var body: some View {
-        let landing = flight.landing, look = landing?.look ?? .session, full = look.padding
-        let width = landing.map { $0.frame.width - full.leading - full.trailing } ?? trip.from.width
-        Developing(progress: developed ? 1 : 0, look: look, padding: full) {
-            Paragraphs(verbatim: trip.text, lineSpacing: Typography.readingLineSpacing, lineLimit: UserBubble.foldedLines)
-                .font(Typography.reading).foregroundStyle(palette.ink)
-                .frame(width: width, alignment: .leading)
-        }
+        let landing = flight.landing
+        Paragraphs(verbatim: trip.text, lineSpacing: Typography.readingLineSpacing, lineLimit: UserBubble.foldedLines)
+            .font(Typography.reading).foregroundStyle(palette.ink)
+            .frame(width: landing?.words.width ?? trip.from.width, alignment: .leading)
+            .background {
+                if developed, let look = landing?.look {
+                    DevelopingBubble(palette: palette) { arrive(\.develop) }
+                        .overlay { if let edge = palette.bubbleEdge { look.shape.strokeBorder(edge) } }
+                        .clipShape(look.shape)
+                        .padding(EdgeInsets(top: -look.padding.top, leading: -look.padding.leading, bottom: -look.padding.bottom, trailing: -look.padding.trailing))
+                        .transition(.identity)
+                }
+            }
             .opacity(gone ? 0 : developed ? landing?.opacity ?? 1 : 1)
+            // 字与半路才长出来的底当一整块挪：不拢成一块的话各走各的，底落在字后面
+            .geometryGroup()
             .offset(x: spot.x - base.x, y: spot.y - base.y)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             // 落点是气泡排出来的那一次更新里报的，那一次重（整段对话多排一条、让出高度）：从那一刻起算的话，等它画上屏已经走掉一大截，
@@ -164,8 +178,11 @@ private struct FlyingWords: View {
             withAnimation(Motion.Send.lift) { spot.y -= Motion.Send.takeoff }
             return
         }
-        if !developed { start(\.develop, Motion.Send.develop) { developed = true } }
-        let to = landing.frame.origin
+        if !developed {
+            legs.moving.insert(\.develop)
+            withAnimation(Motion.Send.develop) { developed = true }
+        }
+        let to = landing.words.origin
         move(\.y, Motion.Send.lift, from: spot.y, to: to.y) { spot.y = to.y }
         move(\.x, Motion.Send.drift, from: spot.x, to: to.x) { spot.x = to.x }
         if legs.moving.isEmpty { flight.land(trip) }
@@ -182,71 +199,16 @@ private struct FlyingWords: View {
         legs.moving.insert(axis)
         let current = legs[keyPath: axis]
         withAnimation(animation, completionCriteria: .logicallyComplete, change) {
-            guard legs[keyPath: axis] == current else { return }
-            legs.moving.remove(axis)
-            // 落点刚挪、新的一段还在等那一帧（`task(latest:)`）：不在旧终点落下，等它飞完
-            let retargeted = flight.landing.map { abs($0.frame.minX - spot.x) >= Self.still || abs($0.frame.minY - spot.y) >= Self.still } ?? false
-            if legs.moving.isEmpty, !retargeted { flight.land(trip) }
+            if legs[keyPath: axis] == current { arrive(axis) }
         }
+    }
+
+    private func arrive(_ leg: WritableKeyPath<Legs, Int>) {
+        legs.moving.remove(leg)
+        // 落点刚挪、新的一段还在等那一帧（`task(latest:)`）：不在旧终点落下，等它飞完
+        let retargeted = flight.landing.map { abs($0.words.minX - spot.x) >= Self.still || abs($0.words.minY - spot.y) >= Self.still } ?? false
+        if legs.moving.isEmpty, !retargeted { flight.land(trip) }
     }
 
     private static let still: CGFloat = 0.5
-}
-
-/// 飞着的气泡在路上显影：底用气泡自己的颜色，从字头往字尾一格格长出来，边上按阈值表抖开（`Halftone`），格子大到一眼看得出是像素；
-/// 留白同时从字边长到气泡的边。显影完是一整块气泡色，与真的那颗一样，落下时换过去看不出来。
-/// 字一直是实的：它从输入框里飞出来，本来就看得见，跟着闪的话读不成句。
-private struct Developing<Words: View>: View, Animatable {
-    var progress: Double
-    let look: BubbleLook
-    let padding: EdgeInsets
-    @ViewBuilder let words: Words
-    @Environment(\.palette) private var palette
-    @Environment(\.displayScale) private var scale
-
-    var animatableData: Double {
-        get { progress }
-        set { progress = newValue }
-    }
-
-    var body: some View {
-        let grow = 1 - pow(1 - progress, 2)
-        words
-            .padding(EdgeInsets(top: padding.top * grow, leading: padding.leading * grow, bottom: padding.bottom * grow, trailing: padding.trailing * grow))
-            .background {
-                Canvas { [progress, look, cell = (Self.grain * scale).rounded() / scale, tints = tints] context, size in
-                    let outline = look.shape.path(in: CGRect(origin: .zero, size: size))
-                    guard progress < 1 else { return context.fill(outline, with: .color(tints[0])) }
-                    context.clip(to: outline)
-                    var grown = Array(repeating: Path(), count: tints.count)
-                    let columns = Int((size.width / cell).rounded(.up))
-                    for y in 0..<Int((size.height / cell).rounded(.up)) {
-                        for x in 0..<columns {
-                            let age = progress - (Double(x) / Double(columns) * (1 - Self.soft) + Halftone.bayer(x, y) * Self.soft)
-                            guard age > 0 else { continue }
-                            let band = Int((max(0, 1 - age / Self.fresh) * Double(tints.count - 1)).rounded())
-                            grown[band].addRect(CGRect(x: CGFloat(x) * cell, y: CGFloat(y) * cell, width: cell, height: cell))
-                        }
-                    }
-                    for (band, path) in grown.enumerated() where !path.isEmpty { context.fill(path, with: .color(tints[band])) }
-                }
-                .overlay { if let edge = palette.bubbleEdge { look.shape.strokeBorder(edge).opacity(progress) } }
-            }
-    }
-
-    /// 刚长出的格子带一点回答显影的色（`thinkingMid`、`thinkingHigh`），最多掺到 `tint`，`fresh` 内冷回气泡色：只有扫过去的那道边上有一丝。
-    private var tints: [Color] {
-        (0..<Self.bands).map { band in
-            let heat = Double(band) / Double(Self.bands - 1)
-            return palette.bubble.mix(with: palette.thinkingMid.mix(with: palette.thinkingHigh, by: heat), by: heat * Self.tint)
-        }
-    }
-
-    private static var tint: Double { 0.4 }
-    private static var fresh: Double { 0.18 }
-    private static var bands: Int { 4 }
-    /// 一格的边长（点，取整到设备像素）：回答显影的网点（约 2 点）放在一整颗气泡上太细，看着是一层灰雾。
-    private static var grain: CGFloat { 4 }
-    /// 扫过去的那道边有多宽（占整颗的几成）：边里按阈值表抖开，太窄是一道硬线，太宽又成了整颗一起闪。
-    private static var soft: Double { 0.35 }
 }

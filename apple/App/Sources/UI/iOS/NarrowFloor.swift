@@ -63,7 +63,7 @@ private struct PageEndsFade: ViewModifier {
 
     func body(content: Content) -> some View {
         // 右栏没有底栏：同手机上键盘起来、底栏不在时，底下不淡
-        if let bar = bar ?? (ground == .window ? false : nil) {
+        if let bar = bar?.up ?? (ground == .window ? false : nil) {
             content.mask {
                 VStack(spacing: 0) {
                     // 对话从页头底下照常过去，只在状态栏那一条里淡：那一条没有玻璃挡着，不淡的话字叠在时间、电量上。
