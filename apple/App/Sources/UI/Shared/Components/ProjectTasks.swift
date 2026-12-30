@@ -10,28 +10,27 @@ struct ProjectTasks: View {
     @State private var collapses = 0
     @State private var lane: ClosedRange<CGFloat>?
     @Environment(Workspace.self) private var workspace
+    /// `lazyFrom`：折起时列出的那几行之后还有这么多行时，后面的按需建：全展开时普通栈要在点开的那一圈把每行都建出、量一遍（150 条约 130ms，Release）。
+    /// 触屏上一行高矮不一（标题一两行），按需建的这一截得比最高的屏幕（13 英寸 iPad 竖放）还高，理由见 `BoardColumn.cards`；Mac 上每行一样高。
+    /// 按总数定、不按开合定：换栈会让一直在的那几行也跟着重建、淡出再淡入。
     #if os(macOS)
     @PageActive private var active
-    private static let visibleTasks = 5
+    private static let visibleTasks = 5, lazyFrom = 20
     #else
     private let active = true
-    private static let visibleTasks = 4
+    private static let visibleTasks = 4, lazyFrom = Int((1376 / TaskMetrics.rowHeight).rounded(.up))
     #endif
-
-    /// 没做完的任务（含子任务）有这么多时，折起时列出的那几行之后的行按需建：全展开时普通栈要在点开的那一圈把每行都建出、量一遍（150 条约 130ms，Release）。
-    /// 按总数定、不按开合定：换栈会让一直在的那几行也跟着重建、淡出再淡入。
-    private static let lazyFrom = 20
 
     var body: some View {
         let roots = data.tasks.roots
-        let kept = TaskFold.folded(data.tasks, limit: Self.visibleTasks)
+        let kept = TaskFold.folded(data.tasks, limit: Self.visibleTasks), first = data.tasks.rows(of: kept).count
         let hidden = roots.count - kept.count
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
                 if !roots.isEmpty {
                     TaskOutline(
                         tree: data.tasks, roots: fold.showsAll ? nil : kept,
-                        lazyAfter: data.tasks.ordered.count >= Self.lazyFrom ? data.tasks.rows(of: kept).count : nil
+                        lazyAfter: data.tasks.ordered.count - first >= Self.lazyFrom ? first : nil
                     ) { row in
                         TaskLine(task: row.task, subtasks: data.subtasks[row.id], step: row.depth > 0)
                     }
