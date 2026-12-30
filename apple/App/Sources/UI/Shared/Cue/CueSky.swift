@@ -67,7 +67,7 @@ struct CueSky: View {
                 case .window: EmptyView()
                 }
                 if cue.asleep, ground != .window { palette.backdrop }
-                figure(sky, at: stand.map { stand in Footing(stand, in: room) }, inset)
+                figure(sky, at: stand.map { room[$0.place].offsetBy(dx: inset.leading, dy: inset.top) })
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
             .offset(x: -inset.leading, y: -inset.top)
@@ -82,13 +82,10 @@ struct CueSky: View {
         }
     }
 
-    private func figure(_ sky: Sky, at footing: Footing?, _ inset: EdgeInsets) -> some View {
+    private func figure(_ sky: Sky, at place: CGRect?) -> some View {
         // 取景底在云面以下多少
         let side = Self.side * sky.scale, below = Self.sink + side * (1 - Self.feet), bottom = sky.perch + below
-        let rest = footing.map { footing in
-            let place = footing.place.offsetBy(dx: inset.leading, dy: inset.top)
-            return Rest(size: place.width / side, shift: CGSize(width: place.midX - sky.size.width / 2, height: place.maxY - bottom), footing: footing)
-        } ?? Rest(size: 1, shift: .zero, footing: nil)
+        let stance = Stance(ground: stand == nil ? .cloud : stand?.orbit == nil ? .card : .rest, foot: place?.maxY ?? bottom)
         return ZStack {
             // 沉下去也留着：每次翻回来都新建一只，那一下的主线程有六分之一花在它身上
             if cue.perched || workspace.prewarmed {
@@ -102,56 +99,65 @@ struct CueSky: View {
                     .overlay { ring(front: true) }
                     .relaySpot(cue: cue.perched ? .perch : nil)
                     .pageActive(cue.perched)
-                    .modifier(Sinking(cue: cue, ducks: ducks, depth: side, rest: rest))
+                    .modifier(Sinking(cue: cue, ducks: ducks, depth: side, cloud: bottom, stance: stance, size: (place?.width ?? side) / side))
             }
         }
         .frame(width: side, height: side)
-        .position(x: sky.size.width / 2, y: bottom - side / 2)
+        .position(x: sky.size.width / 2, y: -side / 2)
         .mask(alignment: .top) { Rectangle().frame(height: bottom) }
         .animation(Motion.travel ?? Motion.fade, value: cue.untalked)
     }
 }
 
-/// 它站的那一格，与在那一块里的位置
-private struct Footing {
-    let place: CGRect
-    /// 那一块多大
-    let stage: CGSize
-    /// 在那一块里的位置
-    let within: CGRect
+/// 它站在哪、取景底落在哪。读到的是那一格此刻画在哪（卡正动着就逐帧报来），照着画就同卡一起走；再给它一条动画，它就追着卡跑，脚陷进卡里。
+private struct Stance: Equatable {
+    /// 云上、卡上、没有等你的事时正中那朵云上
+    enum Ground { case cloud, card, rest }
 
-    init(_ stand: CueStand, in room: GeometryProxy) {
-        place = room[stand.place]
-        let stage = stand.stage.map { room[$0] } ?? place
-        (self.stage, within) = (stage.size, place.offsetBy(dx: -stage.minX, dy: -stage.minY))
-    }
+    let ground: Ground
+    let foot: CGFloat
 }
 
-/// 离开云面多远、缩到几成。只在举着等你的那一面：去对话时沉进云里，举记忆时站回云上
-private struct Rest {
-    let size: CGFloat
-    let shift: CGSize
-    let footing: Footing?
-}
-
-/// 沉进云里几成，跟着两面走到哪；还没有对话时一直站着。
+/// 沉进云里几成，跟着两面走到哪；还没有对话时一直站着。只在举着等你的那一面离开云面：去对话时沉进云里，举记忆时站回云上。
 private struct Sinking: ViewModifier {
     let cue: CueWatch
     let ducks: Bool
     let depth: CGFloat
-    let rest: Rest
+    /// 站在云上时取景底在哪
+    let cloud: CGFloat
+    let stance: Stance
+    let size: CGFloat
+    @State private var walk = Walk(steps: 0, way: 0)
 
     func body(content: Content) -> some View {
-        let up = ducks ? 0 : cue.untalked ? 1 : 1 - cue.shown(.talk)
-        let away = cue.shown(.hold), lift = rest.shift.height * away, walks = away > 0
-        content.scaleEffect(1 + (rest.size - 1) * away, anchor: .bottom)
-            .offset(x: rest.shift.width * away, y: Motion.reduced ? lift : depth * (1 - up) + lift).opacity(Motion.reduced ? up : 1).turning(with: cue)
-            // 沉在云里时那块地方变了（键盘收起）不走过去：盖着它的云边是一下到位的，它慢慢走就从云后面露出来
-            .animation(walks ? Motion.travel : nil, value: rest.footing?.stage)
-            // 卡翻了一张、长高变矮：同卡一个弹簧（`CueDeck`）
-            .animation(walks ? Motion.nudge : nil, value: rest.footing?.within)
+        let up = ducks ? 0 : cue.untalked ? 1 : 1 - cue.shown(.talk), away = cue.shown(.hold)
+        content.scaleEffect(1 + (size - 1) * away, anchor: .bottom)
+            .offset(y: cloud + (stance.foot - cloud) * away + (Motion.reduced ? 0 : depth * (1 - up)))
+            .opacity(Motion.reduced ? up : 1).turning(with: cue)
             .animation(Motion.travel ?? Motion.fade, value: ducks)
+            .modifier(Walking(done: walk.steps, walk: walk)).animation(away > 0 ? Motion.travel : nil, value: walk)
+            .onChange(of: stance) { old, new in
+                if old.ground != new.ground { walk = Walk(steps: walk.steps + 1, way: away * (old.foot - new.foot)) }
+            }
     }
+}
+
+/// 换了一处站：第几回、从多远走过来
+private struct Walk: Equatable {
+    var steps: CGFloat
+    var way: CGFloat
+}
+
+/// 走过去的路上还差多少，单独加在位置上：要去的那一处自己也在动（卡正升起来），走完正好落在上面
+private struct Walking: ViewModifier, Animatable {
+    var done: CGFloat
+    let walk: Walk
+    var animatableData: CGFloat {
+        get { done }
+        set { done = newValue }
+    }
+
+    func body(content: Content) -> some View { content.offset(y: walk.way * (walk.steps - done)) }
 }
 
 extension CueSky {

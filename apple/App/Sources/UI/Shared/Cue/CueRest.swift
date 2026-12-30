@@ -21,7 +21,6 @@ struct CueRest: View {
             .frame(width: room.size.width, height: room.size.height)
             // 几何正中看着偏低：小人比字重
             .offset(y: -room.size.height * Self.rise)
-            .cueStage()
         }
         .onChange(of: works, initial: true) { old, new in orbit.follow(new, moves: old != new) }
     }
@@ -89,8 +88,6 @@ private struct CueOrbitReach: View {
 /// 举着等你的那一面里 Cue 站的那一格。
 struct CueStand {
     let place: Anchor<CGRect>
-    /// 站在哪一块里（`cueStage`）
-    var stage: Anchor<CGRect>?
     /// 绕着它转的那一圈；站在卡上时没有
     var orbit: CueOrbit?
 }
@@ -98,9 +95,4 @@ struct CueStand {
 struct CueStandKey: PreferenceKey {
     static let defaultValue: CueStand? = nil
     static func reduce(value: inout CueStand?, nextValue: () -> CueStand?) { value = value ?? nextValue() }
-}
-
-extension View {
-    /// 它站的那一块：换了地方按在这一块里挪了多少算，往外拉着换面时整块跟手，不算。
-    func cueStage() -> some View { transformAnchorPreference(key: CueStandKey.self, value: .bounds) { $0?.stage = $1 } }
 }
