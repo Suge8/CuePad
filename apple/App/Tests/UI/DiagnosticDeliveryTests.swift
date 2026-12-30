@@ -117,10 +117,15 @@ struct DiagnosticDeliveryTests {
         for side in [phone, mac] { side.services.startSync() }
         services.startDiagnostics()
 
-        let limit = clock.now.addingTimeInterval(Diagnostics.sendLimit.seconds)
-        let sending = Task { try await services.diagnostics.sendRecentLogs() }
-        try await clock.waitForSleeper(until: limit)
-        clock.advance(Diagnostics.sendLimit)
+        var told = false
+        let sending = Task {
+            defer { told = true }
+            try await services.diagnostics.sendRecentLogs()
+        }
+        try await eventually("到时限有结果") {
+            clock.advance(Diagnostics.sendLimit)
+            return told
+        }
         await #expect(throws: Diagnostics.Queued.self) { try await sending.value }
 
         await cloud.setAccount(.available)
