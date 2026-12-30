@@ -25,7 +25,7 @@ struct SessionNamingTests {
 
         func writesLines(_ id: Session.ID) -> Bool { able }
 
-        func write(_ line: OneLiner, from text: String, in id: Session.ID) async throws -> String {
+        func write(_ line: OneLiner, from text: String, by writer: LineWriter, in id: Session.ID) async throws -> String {
             asked.append(text)
             if held { await withCheckedContinuation { waiting = $0 } }
             return try reply.get()

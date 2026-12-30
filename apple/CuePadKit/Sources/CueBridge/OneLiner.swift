@@ -2,7 +2,7 @@
 import CueStore
 import Foundation
 
-/// 请会话自己的进程找同一家便宜的模型写一行字：不另起进程，内容不出这一家。只回不写，写到哪由请的那一处定。
+/// 请会话自己的进程写一行字（用哪个模型见 `LineWriter`）：不另起进程。只回不写，写到哪由请的那一处定。
 public struct OneLiner: Sendable {
     let instructions: String
     let limit: Int
@@ -30,10 +30,24 @@ public struct OneLiner: Sendable {
             """,
         limit: 80, budget: .seconds(60))
 
+    /// 没有单独一处放说明的那几家：说明与材料写在一句里
+    func prompt(_ text: String) -> String { "\(instructions)\n\nUser prompt:\n\(text)" }
+
     func cleaned(_ reply: String) throws -> String {
         let line = reply.split(whereSeparator: \.isNewline).first.map { String($0.trimmingCharacters(in: .whitespaces).prefix(limit)) } ?? ""
         guard !line.isEmpty else { throw BridgeError.rejected("failed: empty line") }
         return line
+    }
+}
+
+/// 谁来写那一行、想多深。`model` 空着，或点的那个此刻用不了：由会话自己的进程在它那一家里挑便宜的。
+public struct LineWriter: Sendable, Equatable {
+    public let model: ModelKey?
+    public let thinking: ThinkingLevel
+
+    public init(model: ModelKey?, thinking: ThinkingLevel) {
+        self.model = model
+        self.thinking = thinking
     }
 }
 
@@ -63,16 +77,16 @@ extension OneLiner {
 }
 
 extension Bridge {
-    public func writesLines(_ id: Session.ID) -> Bool { controls[id]?.writesLines(id) ?? false }
+    public func writesLines(_ id: Session.ID) -> Bool { session(id: id)?.capabilities.contains(.lines) == true && controls[id]?.writesLines(id) == true }
 
-    public func write(_ line: OneLiner, from text: String, in id: Session.ID) async throws -> String {
+    public func write(_ line: OneLiner, from text: String, by writer: LineWriter, in id: Session.ID) async throws -> String {
         guard let link = controls[id] else { throw BridgeError.unknownSession(id) }
-        return try line.cleaned(try await link.write(line, from: text, in: id))
+        return try line.cleaned(try await link.write(line, from: text, by: writer, in: id))
     }
 
-    public func suggestName(for id: Session.ID) async throws -> String {
+    public func suggestName(for id: Session.ID, by writer: LineWriter) async throws -> String {
         guard let first = session(id: id)?.firstMessage else { throw BridgeError.unknownSession(id) }
-        return try await write(.name, from: SessionName.display(name: nil, firstMessage: first), in: id)
+        return try await write(.name, from: SessionName.display(name: nil, firstMessage: first), by: writer, in: id)
     }
 }
 #endif

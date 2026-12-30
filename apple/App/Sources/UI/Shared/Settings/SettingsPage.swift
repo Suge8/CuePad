@@ -59,6 +59,7 @@ struct SettingsPage: View {
                 .task { await alerts.refresh() }
         }
         #if os(macOS)
+        SettingsGroup(title: "进展", icon: .task) { ProgressRows() }.id(ProgressRows.group)
         SettingsGroup(title: "快捷键", icon: .hotkey) { ShortcutRows() }
         #endif
         SettingsGroup(title: "界面", icon: .appearance) { AppearanceRows() }

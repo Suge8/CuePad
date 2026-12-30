@@ -1,3 +1,6 @@
+#if os(macOS)
+import CueBridge
+#endif
 import CueStore
 import Foundation
 import Observation
@@ -14,6 +17,29 @@ nonisolated struct LaunchPreference: Codable, Equatable, Sendable {
     var fast = false
 }
 
+#if os(macOS)
+/// 在跑的会话「做到哪了」由谁写、多久写一次（`ProgressWriter`）。会话在这台 Mac 上跑、模型是这台 Mac 上的，所以存本机。
+nonisolated struct ProgressPreference: Codable, Equatable, Sendable {
+    static let intervals = [2, 5, 10, 30]
+    static let efforts: [ThinkingLevel] = [.low, .medium, .high]
+
+    struct Pace: Equatable {
+        let asksModel: Bool
+        let interval: Duration
+    }
+
+    /// 关着时不请模型写，用 AI 最近说的那句：不花钱，固定一分钟一换
+    var asksModel = true
+    var minutes = 5
+    var models: [AgentKind: ModelKey] = [:]
+    var thinking = ThinkingLevel.low
+
+    var pace: Pace { Pace(asksModel: asksModel, interval: .seconds(asksModel ? minutes * 60 : 60)) }
+
+    func writer(for agent: AgentKind) -> LineWriter { LineWriter(model: models[agent], thinking: thinking) }
+}
+#endif
+
 @Observable
 final class AppSettings {
     enum Theme: String, CaseIterable, Sendable {
@@ -28,6 +54,7 @@ final class AppSettings {
         static let alerts = "alerts"
         static let connectedAgents = "connectedAgents"
         static let remoteControl = "remoteControl"
+        static let progress = "progress"
         #endif
         static let replyDrafts = "replyDrafts"
         static let launchDefault = "launchDefault"
@@ -55,6 +82,7 @@ final class AppSettings {
     var connectedAgents: Set<AgentKind> { didSet { defaults.set(connectedAgents.map(\.rawValue).sorted(), forKey: Key.connectedAgents) } }
     /// 允许手机遥控这台 Mac（默认开）：只由 `AppServices.setRemoteControl` 写，存本机、不同步，别的设备改不了它。
     var remoteControl: Bool { didSet { defaults.set(remoteControl, forKey: Key.remoteControl) } }
+    var progress: ProgressPreference { didSet { defaults.set(try? JSONEncoder().encode(progress), forKey: Key.progress) } }
     /// 按名字存的几项（快捷键、窗口位置，`AppSettings+Mac`）：有哪些名字由用它的一方定，所以头一次读到时才从盘上取，改过的都在这里。
     @ObservationIgnored var named: [String: String] = [:] {
         didSet { for (key, value) in named where oldValue[key] != value { defaults.set(value, forKey: key) } }
@@ -242,6 +270,7 @@ final class AppSettings {
         alerts = AlertPreferences(stored: defaults.dictionary(forKey: Key.alerts))
         connectedAgents = Set((defaults.stringArray(forKey: Key.connectedAgents) ?? []).compactMap(AgentKind.init(rawValue:)))
         remoteControl = defaults.object(forKey: Key.remoteControl) as? Bool ?? true
+        progress = Self.decoded(ProgressPreference.self, Key.progress, in: defaults) ?? ProgressPreference()
         #endif
         sounds = AlertTone.enabled(in: defaults, byDefault: soundsByDefault)
         launchDefault = Self.decoded(LaunchPreference.self, Key.launchDefault, in: defaults) ?? LaunchPreference(agent: .pi)

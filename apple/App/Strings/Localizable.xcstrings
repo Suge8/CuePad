@@ -865,6 +865,22 @@
         }
       }
     },
+    "%@ 的模型" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ model"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 的模型"
+          }
+        }
+      }
+    },
     "%@ 的记忆" : {
       "localizations" : {
         "en" : {
@@ -2425,6 +2441,22 @@
         }
       }
     },
+    "12 分钟" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "12 min"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "12 分钟"
+          }
+        }
+      }
+    },
     "3D 模型" : {
       "localizations" : {
         "en" : {
@@ -2469,6 +2501,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "<模型>"
+          }
+        }
+      }
+    },
+    "AI 总结" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI summary"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI 总结"
           }
         }
       }
@@ -2555,6 +2603,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agent 出错"
+          }
+        }
+      }
+    },
+    "Agent 原话" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent’s words"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 原话"
           }
         }
       }
@@ -5903,6 +5967,22 @@
         }
       }
     },
+    "个人网站" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personal site"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "个人网站"
+          }
+        }
+      }
+    },
     "中" : {
       "localizations" : {
         "en" : {
@@ -7433,6 +7513,22 @@
         }
       }
     },
+    "修复登录页白屏" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fix blank login page"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修复登录页白屏"
+          }
+        }
+      }
+    },
     "修改" : {
       "localizations" : {
         "en" : {
@@ -8924,6 +9020,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "原因"
+          }
+        }
+      }
+    },
+    "原因找到了，正在测试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Found the cause, testing now"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原因找到了，正在测试"
           }
         }
       }
@@ -11316,6 +11428,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "好"
+          }
+        }
+      }
+    },
+    "好，我先看 redirect.ts 里跳转那段" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK, let me look at the redirect in redirect.ts first"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "好，我先看 redirect.ts 里跳转那段"
           }
         }
       }
@@ -17531,6 +17659,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新并重启"
+          }
+        }
+      }
+    },
+    "更新间隔" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update every"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新间隔"
           }
         }
       }
