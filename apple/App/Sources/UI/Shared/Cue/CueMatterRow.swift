@@ -36,12 +36,7 @@ struct CueMatterRow: View {
         return HStack(alignment: .top, spacing: Spacing.item) {
             mark.noteGlyph()
             VStack(alignment: .leading, spacing: Spacing.hair) {
-                // 放不下时先让项目名（封面还在），再截任务名
-                ViewThatFits(in: stacks ? [] : .horizontal) {
-                    head(project, stacks: stacks)
-                    head(nil, stacks: stacks)
-                }
-                .font(Typography.meta)
+                head(stacks: stacks).font(Typography.meta)
                 Text(verbatim: matter.said).font(Typography.secondaryBold).foregroundStyle(waiting ? palette.waiting : palette.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -59,11 +54,12 @@ struct CueMatterRow: View {
         .accessibilityValue(waiting ? Text("等你") : Text(verbatim: ""))
     }
 
-    private func head(_ project: Project?, stacks: Bool) -> some View {
+    /// 放不下时截任务名、留项目名：几个项目会是同一种颜色，封面分不出是谁。
+    private func head(stacks: Bool) -> some View {
         let columns = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.item))
-        let home = project.map { Text(verbatim: $0.name).foregroundStyle(palette.ink3).lineLimit(stacks ? 2 : 1) }
+        let home = project.map { Text(verbatim: $0.name).foregroundStyle(palette.ink3).lineLimit(stacks ? 2 : 1).layoutPriority(1) }
         return columns {
-            Text(verbatim: matter.title).foregroundStyle(palette.ink2).lineLimit(stacks ? 2 : 1)
+            NoteName(text: matter.title).foregroundStyle(palette.ink2).lineLimit(stacks ? 2 : 1)
             if !stacks { Spacer(minLength: 0) }
             // Mac 的时间平时藏着：排在项目名左边，项目名照样贴着右沿
             #if os(macOS)
@@ -82,7 +78,7 @@ struct CueMatterRow: View {
     @ViewBuilder private var mark: some View {
         if let project {
             ProjectCoverImage(project).frame(width: side, height: side).clipShape(.rect(cornerRadius: Radius.row))
-                // 封面什么颜色都有：按星的形状挖开一圈，星落在天上，不压在画面上
+                // 项目也有橙的、黄的：按星的形状挖开一圈，星落在天上，不压在颜色上
                 .mask { Rectangle().overlay(alignment: .bottomTrailing) { cornered(PixelStar.Halo()).blendMode(.destinationOut) }.compositingGroup() }
                 .overlay(alignment: .bottomTrailing) { cornered(star(lit: true)) }
         } else {
