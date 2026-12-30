@@ -220,7 +220,7 @@ enum InteractionBench {
                 await step("收起任务") { DebugScene.toggleTaskFold() }
             }
         }
-        if let big = workspace.catalog?.summaries.max(by: { $0.value.cardCount < $1.value.cardCount })?.key {
+        if let big = (try? await workspace.services.store.projectSummaries())?.max(by: { $0.cardCount < $1.cardCount })?.projectID {
             await step("页面回访") { workspace.show(.project(big)) }
             for _ in 0..<2 {
                 await step("侧栏收起") { NSApp.sendAction(#selector(AppDelegate.toggleCueSidebar(_:)), to: nil, from: nil) }

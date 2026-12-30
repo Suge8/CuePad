@@ -30,7 +30,7 @@ private struct Flying: View {
             Canvas { canvas, size in fleet.draw(on: canvas, size: size, at: time.date.timeIntervalSinceReferenceDate, period: period) }
         }
         .frame(width: size.width, height: size.height)
-        .onChange(of: todo.map { Fleet.Task(id: $0.id, project: $0.project?.color ?? Palette.neutralProject) }, initial: true) { old, new in
+        .onChange(of: todo.map { Fleet.Task(id: $0.id, project: $0.project?.color ?? ProjectColor.gray.rawValue) }, initial: true) { old, new in
             fleet.follow(new, started: started, seats: seats, at: old == new || Motion.reduced ? nil : Date.now.timeIntervalSinceReferenceDate)
         }
         .task(id: fleet.until) {

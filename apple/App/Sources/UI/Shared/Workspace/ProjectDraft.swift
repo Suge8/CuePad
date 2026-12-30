@@ -14,7 +14,7 @@ struct ProjectDraft {
         self.project = project
         name = project?.shownName ?? ""
         icon = ProjectIcon(stored: project?.icon)
-        color = project?.color ?? request.color
+        color = project?.color ?? request.color.rawValue
     }
 
     var title: String { project == nil ? String(localized: "新建项目") : String(localized: "编辑项目") }

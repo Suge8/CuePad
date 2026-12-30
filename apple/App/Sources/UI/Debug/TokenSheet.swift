@@ -1,4 +1,5 @@
 #if DEBUG
+import CueStore
 import SwiftUI
 
 /// 样式总览（`-CuePadScene tokens`）：令牌各档直接从令牌类型取、不抄值。哪一档没列进来，`lint_tokens.py` 报。
@@ -22,15 +23,14 @@ struct TokenSheet: View {
                             }
                         }
                         HStack(spacing: Spacing.tight) {
-                            ForEach(Palette.projectColors, id: \.stored) { color in
-                                RoundedRectangle(cornerRadius: Radius.chip).fill(palette.project(color.stored)).frame(width: Self.swatch, height: Self.swatch)
+                            ForEach(ProjectColor.allCases, id: \.self) { color in
+                                RoundedRectangle(cornerRadius: Radius.chip).fill(palette.project(color.rawValue)).frame(width: Self.swatch, height: Self.swatch)
                             }
-                            label("projectColors")
+                            label("ProjectColor")
                         }
                         HStack(spacing: Spacing.tight) {
                             RoundedRectangle(cornerRadius: Radius.chip).fill(palette.note).frame(width: Self.swatch, height: Self.swatch)
-                            RoundedRectangle(cornerRadius: Radius.chip).fill(palette.project(Palette.neutralProject)).frame(width: Self.swatch, height: Self.swatch)
-                            label("note · neutralProject")
+                            label("note")
                         }
                         HStack(spacing: Spacing.tight) {
                             ForEach(Array([palette.folderSheet, palette.folderLit, palette.folder, palette.folderBack].enumerated()), id: \.offset) { _, color in

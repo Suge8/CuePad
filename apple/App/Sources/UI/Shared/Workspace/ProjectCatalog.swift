@@ -4,7 +4,6 @@ import Foundation
 nonisolated struct ProjectCatalog: Equatable, Sendable {
     var projects: [Project]
     var folders: [IdeaFolder]
-    var summaries: [UUID: ProjectSummary]
     var taskCounts: [UUID: TaskCounts]
     var directories: [UUID: String]
     var bindings: [DirectoryBinding]
@@ -45,11 +44,9 @@ nonisolated struct ProjectCatalog: Equatable, Sendable {
     }
 
     static func read(from store: isolated CueStore) throws -> ProjectCatalog {
-        let summaries = try store.projectSummaries()
         return ProjectCatalog(
             projects: try store.projects(),
             folders: try store.folders(),
-            summaries: Dictionary(uniqueKeysWithValues: summaries.map { ($0.projectID, $0) }),
             taskCounts: try store.taskCounts(),
             directories: try store.projectDirectories(),
             bindings: try store.directoryBindings(),
