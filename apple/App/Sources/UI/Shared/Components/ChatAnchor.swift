@@ -4,7 +4,7 @@ import SwiftUI
 /// 正在读的那一条：排版把读到的那一处挪了，就报出挪了多少，滚动区当场把可见区跟过去，正在读的不动。
 /// 只按挪了多少补，不按记下时可见区在哪：读数常常把用户这一下滚动与排版的变化一起报上来，按位置补就把用户的滚动也退回去了。
 /// 否决的方案：滚动位置按滚动目标认（`scrollPosition` 加 `scrollTargetLayout`）只保证那一段"还看得见"，段有几屏高，改宽时正在读的照样被推走；
-/// 懒加载栈会保持最上面那条可见的视图，但它的总高与偏移按估计推，底部锚定会落在内容外（`ChatScroll` 头注释）；
+/// 懒加载栈会保持最上面那条可见的视图，但它的总高与偏移按估计推，贴底会落在内容外（`ChatScroll` 头注释）；
 /// 排版给的 `bounds` 原点不可靠（同一列有时按父视图的坐标、有时从 0 起），所以各层只记相对自己上沿的位置。
 /// 记录在排版里写、在读数闭包（主线程）里读；排版不保证在主线程（动画由 SwiftUI 的渲染线程推进时，排版就在那条线程上跑），
 /// 所以带锁，排版的回调也只捕获能跨线程的值；它不是状态，写它不触发更新。
@@ -21,8 +21,12 @@ nonisolated final class ChatAnchor: Sendable {
         var shift: CGFloat = 0
         var layout = 0
         var onScreen: Set<UUID> = []
-        var above: UUID?
+        /// 只为它变了时也报一次读数，箭头好再认一遍（`ContentLift.tells`）：离屏的空白换成真的，总高没变，滚动视图那边一点动静没有
+        var edge = Edge.unlaid
     }
+
+    /// 上一条从哪往上找：`before`，还没从可见区顶上过去的头一条之前；`end`，各条都过去了
+    enum Edge: Equatable { case unlaid, before(UUID), end }
 
     private struct Mark {
         let run: Span
@@ -68,32 +72,26 @@ nonisolated final class ChatAnchor: Sendable {
         var layout = 0
         var seen = 0
         var mark: Mark?
+        /// 冲着哪条去的、它从内容的哪起：他没动之前，留在原处的是它。它停在屏中间，上面那条里晚到的图会把它推下去
+        var aim: (row: UUID, top: CGFloat)?
         var hold: Hold?
         /// 他去过别处几趟
         var trips = 0
         /// 上次读数时露着的多高，往上最多滚到哪
         var height: CGFloat = 0
         var highest: CGFloat = 0
+        /// 他该在哪：露着的那一片从内容的哪起，按最近一次排版算。改它的只有我们挪（`put`、`take`）和他自己滚（`scrolled`）；读数、平台对齐到像素、内容还没长上来先裁到底，都不改它
+        var place: CGFloat = 0
         /// 读到的那一处在内容里挪了、还没取走的（`take`）：一次更新里接连排几次版（拖窗口边）时读数 action 只拿到最后一次读数，各次的挪动攒在这里。
         var pending: CGFloat = 0
-        /// 折叠的下沿挪了、还没取走的。不取整：钮和它底下的该纹丝不动，一步差半点就看得出在抖
-        var risen: CGFloat = 0
         /// 正在读的那一处没了（那一条撤走了，或收得比那一处还短），没有原处可留
         var gone = false
-        /// 可见区跟着读到的那一处走，还是停在最新处。换了一种，攒着的作废。
+        /// 可见区跟着读到的那一处走，还是停在最新处
         var keeping = false
-        /// 已经取走挪了、读数里还没反映出来的：系统一次更新里常把几次几何变化按同一份快照先后报上来，挪完之后到的那次读数还是挪之前的偏移，
-        /// 按它认的话正在读的那一处就认错了（之后每次都按错的补）、越线也按没挪的位置报（贴底被误触发）。偏移变了就是反映出来了。
-        var inFlight: CGFloat = 0
-        /// 平台把位置对齐到像素，没挪到的零头。记着，下一次从该在的地方算起：折叠一步步开合时每步丢一点的话，走完就差出大半点，刚离开最新处的又算贴着了
-        var owing: CGFloat = 0
-        var lastRead = CGFloat.nan
-        /// 他该在哪：读数里的，连同还没反映出来的
-        var place: CGFloat { lastRead + owing + inFlight }
         /// 停在最新处时露着的从哪起
         var newest: CGFloat = 0
         /// 跟过去之后露着的从哪起。跟着最新的按马上要停的那一处认，不按读数：放过去之前的那次读数里，那里还是别的几条
-        var top: CGFloat { keeping ? max(place + risen + pending, highest) : newest }
+        var top: CGFloat { keeping ? max(place + pending, highest) : newest }
         var eased = false
     }
 
@@ -139,14 +137,11 @@ nonisolated final class ChatAnchor: Sendable {
 
     func speaks(_ spoken: UUID, at top: CGFloat) { state.withLock { $0.spoken = (spoken, top) } }
 
-    /// 从它自己的上沿看起：按编号就滚得到
-    func begins(at id: UUID) -> Bool { state.withLock { $0.spoken?.id == id || Self.span(of: id, in: $0) != nil && $0.leads[id] ?? 0 == 0 } }
-
-    /// 那一条从内容的哪看起；在跑的那一轮里最新说的那段也算
+    /// 那一条从内容的哪看起；在跑的那一轮里最新说的那段也算，它落成回答以后就是单独的一条了
     func start(of row: UUID) -> CGFloat? {
         state.withLock { state in
-            if let spoken = state.spoken, spoken.id == row { return state.live + spoken.top }
-            return Self.span(of: row, in: state).map { $0.top + (state.leads[row] ?? 0) }
+            if let row = Self.span(of: row, in: state).map({ $0.top + (state.leads[row] ?? 0) }) { return row }
+            return state.spoken.flatMap { $0.id == row ? state.live + $0.top : nil }
         }
     }
 
@@ -177,6 +172,9 @@ nonisolated final class ChatAnchor: Sendable {
     func shows(_ works: [UUID], at place: CGRect?) {
         state.withLock { state in for id in works { state.works[id] = place.map { Span(id: id, top: $0.minY, height: $0.height) } } }
     }
+
+    /// 那份作品整个在眼前的上面
+    func passed(_ work: UUID) -> Bool { state.withLock { state in state.works[work].map { $0.top + $0.height <= state.top } ?? false } }
 
     /// 要去的那一处在内容里的位置；还没真排出来的没有。
     func spot(of target: ChatFollow.Target) -> (top: CGFloat, height: CGFloat)? {
@@ -217,41 +215,59 @@ nonisolated final class ChatAnchor: Sendable {
         }
     }
 
-    /// 正在读的那一处挪了多少，连同折叠朝上长的（取走就清掉）。`follows`：滚动区要跟过去；停在最新处时不跟，它就是上面长出、收走的那一截，不算末尾的。
-    /// 按此刻攒下的取，不按某次读数报的——两次读数可能报着同一段挪动、各调一次 action，按读数取就跟了两遍。
-    /// 先取再挪，挪动当场带来的那次读数才按挪好的位置认。`from`：挪之前可见区的上沿在内容的哪。`gone`：正在读的那一处没了。
-    /// 要跟过去的按整点取、剩下的不超过半点留着（`whole`，半点取偶，取成 0）：半点按四舍五入取成 1，剩 -0.5 又取成 -1，可见区一个像素来回挪、每挪一次再报一次读数，iPad 上主线程卡死。
-    /// 停在最新处的不挪，零头扔掉：也留着的话，它和总高取整差的凑到一点以上，被当成末尾收走了一截，底下多垫一两点空白。
-    func take() -> (moved: CGFloat, from: CGFloat, follows: Bool, gone: Bool) {
+    var place: CGFloat { state.withLock(\.place) }
+
+    func edge(_ y: CGFloat) -> Edge { state.withLock { Self.edge(y - begins, in: $0) } }
+
+    /// 没跟着最新，停在他翻到的地方
+    var keeping: Bool { state.withLock(\.keeping) }
+
+    /// 不跟了，这就算，不等下一次排版
+    func keeps() { state.withLock { $0.keeping = true } }
+
+    /// 他去了内容的 `y`，按最近一次排版算的：在这之前攒着的挪动不再算他的。`row`：冲着哪条去的
+    func put(_ y: CGFloat, for row: UUID? = nil) {
         state.withLock { state in
-            let whole = Self.whole(state.pending), moved = whole + state.risen, from = state.place, gone = state.gone
-            state.pending = state.keeping ? state.pending - whole : 0
-            (state.risen, state.gone) = (0, false)
-            // 上面不够滚的挪到头为止：多记的那截读数里永远反映不出来，在不在屏上就一直按偏了的位置认，屏上露出离屏的空白
-            if state.keeping { state.inFlight = max(state.inFlight + moved, state.highest - state.lastRead) }
-            return (moved, from, state.keeping, gone)
+            (state.place, state.pending, state.seen, state.aim) = (y, 0, state.layout, row.map { ($0, 0) })
+            Self.mark(&state)
         }
     }
 
+    /// 他自己滚到了 `y`
+    func scrolled(to y: CGFloat) {
+        state.withLock { state in
+            Self.settle(&state)
+            (state.place, state.aim) = (y, nil)
+            Self.mark(&state)
+        }
+    }
+
+    /// 正在读的那一处挪了多少（取走就清掉），他该在哪跟着挪。`keeps`：滚动区要跟过去；停在最新处时不跟，它就是上面长出、收走的那一截，不算末尾的。
+    /// 按此刻攒下的取，不按某次读数报的——两次读数可能报着同一段挪动、各调一次 action，按读数取就跟了两遍。`gone`：正在读的那一处没了。
+    func take() -> (moved: CGFloat, keeps: Bool, gone: Bool) {
+        state.withLock { state in
+            let moved = state.pending, gone = state.gone
+            (state.pending, state.gone) = (0, false)
+            // 上面不够滚的挪到头为止
+            state.place = max(state.place + moved, state.highest)
+            return (moved, state.keeping, gone)
+        }
+    }
+
+    /// 他最多在 `end`：内容收短了，底下没有原处可留的停到底
+    func ends(at end: CGFloat) { state.withLock { $0.place = min($0.place, end) } }
+
     func track(read: CGFloat, height: CGFloat, bottom: CGFloat, newest: CGFloat, keeping: Bool) -> Tracked {
         state.withLock { state in
-            if keeping != state.keeping { (state.pending, state.risen, state.inFlight, state.owing) = (0, 0, 0, 0) }
             state.keeping = keeping
             Self.settle(&state)
             if let ends = state.hold?.ends, ends != state.layout { state.hold = nil }
-            if read != state.lastRead {
-                let was = state.place, landed = state.inFlight != 0 && abs(read - was) < 1
-                // 内容变矮，他原来在的地方越过了新的底、跟上挪的那截又够得着，读数却停在新的底：平台抢先裁到底的（有辅助功能客户端连着时），不是他滚的
-                let cut = was > bottom && was + state.risen + state.pending <= bottom + 1 && abs(read - bottom) <= 1
-                state.owing = landed ? was - read : 0
-                state.inFlight = cut && !landed ? was - read : 0
-                state.lastRead = read
-            }
             (state.height, state.highest, state.newest) = (height, min(read, 0, bottom), newest)
             Self.mark(&state)
-            let top = state.top, shift = keeping ? max(state.inFlight + state.risen + Self.whole(state.pending), state.highest - read) : 0
+            // 不到一点的是平台对齐到像素差的
+            let top = state.top, shift = keeping ? (top - read).rounded(.toNearestOrEven) : 0
             return Tracked(
-                shift: shift, layout: shift == 0 ? 0 : state.layout, onScreen: Self.onScreen(top, height, state), above: Self.begun(above: top - begins, in: state))
+                shift: shift, layout: shift == 0 ? 0 : state.layout, onScreen: Self.onScreen(top, height, state), edge: Self.edge(top - begins, in: state))
         }
     }
 
@@ -260,7 +276,9 @@ nonisolated final class ChatAnchor: Sendable {
         guard state.layout != state.seen else { return }
         state.seen = state.layout
         if let hold = state.hold, hold.until > .now, let now = span(of: hold.row, in: state) {
-            state.risen += now.top + now.height - hold.foot
+            state.pending += now.top + now.height - hold.foot
+        } else if let aim = state.aim, let now = span(of: aim.row, in: state) {
+            state.pending += now.top - aim.top
         } else if let mark = state.mark {
             if let now = locate(mark, in: state) { state.pending += now - mark.run.top - mark.point }
             if let row = mark.row, let place = span(of: row.id, in: state) {
@@ -276,6 +294,7 @@ nonisolated final class ChatAnchor: Sendable {
     /// 记下留在原处的那一处此刻在哪
     private static func mark(_ state: inout State) {
         state.mark = mark(at: state.top, height: state.height, in: state)
+        state.aim = state.aim.flatMap { aim in span(of: aim.row, in: state).map { (aim.row, $0.top) } }
         if let hold = state.hold, hold.until > .now, let foot = foot(of: hold.row, in: state) { state.hold?.foot = foot } else { state.hold = nil }
     }
 
@@ -297,16 +316,19 @@ nonisolated final class ChatAnchor: Sendable {
         return nil
     }
 
-    private static func whole(_ distance: CGFloat) -> CGFloat { distance.rounded(.toNearestOrEven) }
-
     private static func onScreen(_ top: CGFloat, _ height: CGFloat, _ state: State) -> Set<UUID> {
         Set(state.runs.lazy.filter { $0.top < top + height && $0.top + $0.height > top }.map(\.id))
     }
 
-    private static func begun(above y: CGFloat, in state: State) -> UUID? {
-        guard let run = state.runs.last(where: { $0.top < y }) else { return nil }
-        guard state.real.contains(run.id), let rows = state.segments[run.id]?.rows else { return run.id }
-        return rows.last { run.top + $0.top < y }?.id ?? run.id
+    /// 认还没过去的头一条，不认过去了的最后一条：那条可能在离屏的空白里，只知道是哪一段，从段头往上找就跳过了好几条
+    private static func edge(_ y: CGFloat, in state: State) -> Edge {
+        for run in state.runs where run.top + run.height > y {
+            guard state.real.contains(run.id), let rows = state.segments[run.id]?.rows else {
+                if run.top >= y { return .before(run.id) } else { continue }
+            }
+            if let row = rows.first(where: { run.top + $0.top >= y }) { return .before(row.id) }
+        }
+        return state.runs.isEmpty ? .unlaid : .end
     }
 
     private static func mark(at top: CGFloat, height: CGFloat, in state: State) -> Mark? {
