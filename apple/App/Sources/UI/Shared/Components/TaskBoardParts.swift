@@ -96,21 +96,15 @@ struct BoardColumn: View {
         return cells
     }
 
-    @ViewBuilder private var cards: some View {
+    /// 滚动区里只有这一个懒加载栈，列顶那片也是它的一行。系统在开着读屏时按“这个栈比一屏高”决定要不要多摆一屏：
+    /// 栈外面还有别的东西时，不到一屏高的栈也有几行在屏幕外，那几行摆与不摆算出的高度不同，两边来回推翻，iOS 26 上排版停不下来、卡死（26.5 实测）。
+    private var cards: some View {
         let side = room == nil ? BoardCardMetrics.inset : Spacing.page
-        VStack(spacing: 0) {
+        return LazyVStack(spacing: column.light ? 0 : BoardCardMetrics.gap) {
             if !blank { crown.padding(.horizontal, room == nil ? side : 0).id(Self.top) }
-            Group {
-                if column == .done {
-                    DoneWall(rows: DoneRow.rows(today: board.done, earlier: earlier ?? [], days: board.doneDays, across: across), across: across) { card($0, look: $1) }
-                    Color.clear.frame(height: 1).onScrollVisibilityChange(threshold: 0.01) { atEnd = $0 }
-                } else {
-                    LazyVStack(alignment: .leading, spacing: column == .todo ? 0 : BoardCardMetrics.gap) { content }.scrollTargetLayout()
-                }
-            }
-            .frame(maxWidth: Spacing.reading)
-            .padding(.horizontal, side)
+            content.frame(maxWidth: Spacing.reading, alignment: .leading).padding(.horizontal, side)
         }
+        .scrollTargetLayout()
         .padding(.vertical, room == nil || !column.light ? BoardCardMetrics.inset : 0).padding(.bottom, Spacing.section)
         .onChange(of: Reading(atEnd: atEnd, read: earlier?.count), initial: true) { if column == .done, atEnd { reach = earlier == nil ? .fortnight : .all } }
     }
@@ -197,7 +191,9 @@ struct BoardColumn: View {
                     .boardDraggable(.task(held.item.id), flight: held.id, session: session)
             }
             if board.count(.waiting) == 0 { empty("没有等你的事") }
-        case .done: EmptyView()
+        case .done:
+            DoneWall(rows: DoneRow.rows(today: board.done, earlier: earlier ?? [], days: board.doneDays, across: across), across: across) { card($0, look: $1) }
+            Color.clear.frame(height: 1).onScrollVisibilityChange(threshold: 0.01) { atEnd = $0 }
         }
     }
 
