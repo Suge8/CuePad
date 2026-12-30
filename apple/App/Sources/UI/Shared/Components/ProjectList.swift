@@ -12,9 +12,11 @@ struct ProjectShelf: View {
     var body: some View {
         ScrollView {
             if let projects = workspace.catalog?.projects {
+                let board = workspace.lineup.board
+                let waiting = Dictionary(grouping: board.ready, by: \.project).mapValues(\.count), running = Dictionary(grouping: board.advancing, by: \.project).mapValues(\.count)
                 LazyVGrid(columns: columns, alignment: .leading, spacing: Spacing.group) {
                     ForEach(projects) { project in
-                        ProjectListItem(project: project, summary: workspace.catalog?.summaries[project.id],
+                        ProjectListItem(project: project, waiting: waiting[project.id] ?? 0, running: running[project.id] ?? 0,
                                         openTasks: workspace.catalog?.taskCounts[project.id]?.open ?? 0)
                             .equatable()
                     }
@@ -37,11 +39,10 @@ struct ProjectShelf: View {
 
 private struct ProjectListItem: View, Equatable {
     let project: Project
-    let summary: ProjectSummary?
-    let openTasks: Int
+    let waiting, running, openTasks: Int
     @Environment(Workspace.self) private var workspace
     static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.project == rhs.project && lhs.summary == rhs.summary && lhs.openTasks == rhs.openTasks
+        lhs.project == rhs.project && lhs.waiting == rhs.waiting && lhs.running == rhs.running && lhs.openTasks == rhs.openTasks
     }
 
     var body: some View {
@@ -53,12 +54,11 @@ private struct ProjectListItem: View, Equatable {
         #else
         NavigationLink(value: Route.project(project.id)) { label }
             .buttonStyle(PressStyle(.card))
-            .projectActions(project, cornerRadius: Radius.card)
+            .projectActions(project, cornerRadius: Radius.sheet)
         #endif
     }
 
     private var label: some View {
-        ProjectCard(project: project, ideaCount: summary?.cardCount ?? 0, openTasks: openTasks,
-                    modifiedAt: summary?.modifiedAt ?? project.modifiedAt)
+        ProjectCard(project: project, waiting: waiting, running: running, openTasks: openTasks)
     }
 }
