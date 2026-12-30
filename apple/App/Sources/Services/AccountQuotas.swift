@@ -141,7 +141,7 @@ extension AppServices {
                             request = latest
                             if request.isOpen && request.serverAt == nil { return ShownText("请求可能没有发出，联网后请重试") }
                         }
-                        let done = if request.isOpen { try await store.outcome(of: request) } else { request }
+                        guard let done = try await store.outcome(of: request, whileOnline: host) else { return nil }
                         guard done.status != .known(.succeeded) else { return nil }
                         return done.failure.map(ShownText.verbatim) ?? done.reason ?? ShownText("那台 Mac 没有返回结果")
                     } catch { return ShownText(error) }

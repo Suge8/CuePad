@@ -51,7 +51,7 @@ public actor CloudSync {
     connect: @escaping @Sendable () -> any SyncCloud
   ) {
     #if os(iOS)
-    store.hearing.follow(since: store.timing.now())
+    store.hearing.follow()
     #endif
     coordinator = SyncCoordinator(store: store, zoneID: Self.zoneID)
     fileFetcher = FileFetcher(coordinator: coordinator, board: transfers)

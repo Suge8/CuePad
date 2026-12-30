@@ -67,6 +67,13 @@ final class SessionFeed {
         apply(start.value, at: moment)
     }
 
+    /// 不等观察，当场换成库此刻的样子；读不出就留给观察。
+    func reread() {
+        guard let next = try? snapshot(store) else { return }
+        apply(next.value, at: listing.ask.at)
+        cueFeed.receive(next.value.cueRead, commit: next.version, version: next.version)
+    }
+
     /// 这一次读取里停下来的会话。
     struct Stops {
         /// 该告诉他的
