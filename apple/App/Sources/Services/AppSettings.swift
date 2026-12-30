@@ -1,6 +1,3 @@
-#if os(macOS)
-import CueBridge
-#endif
 import CueStore
 import Foundation
 import Observation
@@ -31,12 +28,12 @@ nonisolated struct ProgressPreference: Codable, Equatable, Sendable {
     /// 关着时不请模型写，用 AI 最近说的那句：不花钱，固定一分钟一换
     var asksModel = true
     var minutes = 5
-    var models: [AgentKind: ModelKey] = [:]
+    /// 由谁写（`LineWriter`）：空着是会话自己那家；`model` 是那一家的，空着是便宜的
+    var writer: AgentKind? { didSet { if writer != oldValue { model = nil } } }
+    var model: ModelKey?
     var thinking = ThinkingLevel.low
 
     var pace: Pace { Pace(asksModel: asksModel, interval: .seconds(asksModel ? minutes * 60 : 60)) }
-
-    func writer(for agent: AgentKind) -> LineWriter { LineWriter(model: models[agent], thinking: thinking) }
 }
 #endif
 

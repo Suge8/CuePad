@@ -27,10 +27,10 @@ extension CueKeeper {
             guard let runtime = settings.runtime.known, let launch = try await setup.launch(runtime) else {
                 return await broke(ShownText("这台 Mac 上没有找到 \(settings.runtime.rawValue)"))
             }
-            let brain = try await startBrain(
+            let brain = try await setup.brain(
                 runtime, launch, model: settings.model, effort: settings.effort, fast: settings.fast,
                 systemPrompt: CuePrompt.system(name: profile.name, agents: launch.agents, runtime: runtime, interface: .current),
-                tools: ["--wait", "\(setup.timing.sayWait)"])
+                tools: ["--wait", "\(setup.timing.sayWait)"]).startBrain()
             shifts += 1
             let id = shifts, input = input
             phase = .running(Shift(id: id, brain: brain, startedAt: now, failures: failures))
@@ -43,23 +43,6 @@ extension CueKeeper {
         } catch {
             await broke(ShownText(error))
         }
-    }
-
-    func startBrain(
-        _ runtime: AgentKind, _ launch: CueLaunch, model: String?, effort: ThinkingLevel?, fast: Bool = false, systemPrompt: String, tools: [String]
-    ) async throws -> any HostedSession {
-        try await setup.runtimes[runtime]?.prepareForBrain()
-        let work = setup.directory.appending(path: "work", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
-        return try await CueBrainConfig(
-            runtime: runtime, executable: launch.executable, model: model, effort: effort, fast: fast, systemPrompt: systemPrompt, workingDirectory: work,
-            mcp: [setup.helper.path, "mcp"] + tools,
-            environment: [
-                LibraryLocation.environmentKey: setup.library.path, CueStore.hostEnvironmentKey: setup.recorder.hostID,
-                AgentKind.pi.facts.homeVariable: setup.piAgentDirectory.path, "PATH": launch.path,
-            ],
-            timing: store.timing
-        ).startBrain()
     }
 
     func broke(_ reason: ShownText) async {
@@ -326,6 +309,25 @@ extension CueKeeper {
         retrying = failure
         if let woke = turn.selfStarted { setBack(failure, told: turn.told, retrying: woke, now: true) }
         await giveBack(turn.delivered + (shift?.unanswered ?? []))
+    }
+}
+
+extension CueKeeper.Setup {
+    /// 在这台 Mac 上起 `runtime` 要的一切；`tools` 是 CuePad 工具服务的参数，不给就一样工具都没有。
+    func brain(
+        _ runtime: AgentKind, _ launch: CueLaunch, model: String?, effort: ThinkingLevel?, fast: Bool = false, systemPrompt: String, tools: [String]?
+    ) async throws -> CueBrainConfig {
+        try await runtimes[runtime]?.prepareForBrain()
+        let work = directory.appending(path: "work", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        return CueBrainConfig(
+            runtime: runtime, executable: launch.executable, model: model, effort: effort, fast: fast, systemPrompt: systemPrompt, workingDirectory: work,
+            mcp: tools.map { [helper.path, "mcp"] + $0 } ?? [],
+            environment: [
+                LibraryLocation.environmentKey: library.path, CueStore.hostEnvironmentKey: recorder.hostID,
+                AgentKind.pi.facts.homeVariable: piAgentDirectory.path, "PATH": launch.path,
+            ],
+            timing: recorder.store.timing)
     }
 }
 #endif

@@ -11,7 +11,6 @@ extension CodexRuntime {
             session.threads[id] = session.threads[id] ?? .foreign
         }
         guard let threadID = params["threadId"]?.string else { return }
-        if let turn = session.naming[threadID] { return turn.receive(method, params) }
         guard threadID == session.threadID else { return child(method, params, thread: threadID, in: session) }
         switch method {
         case "thread/settings/updated":

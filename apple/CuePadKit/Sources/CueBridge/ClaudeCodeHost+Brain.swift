@@ -22,19 +22,21 @@ extension ClaudeHostedSession: HostedSession {
             let directory = try brain.makeDirectory()
             let prompt = directory.appending(path: "system-prompt.md")
             try config.systemPrompt.write(to: prompt, atomically: true, encoding: .utf8)
-            let mcp = ["mcpServers": [CueMCPServer.name: ["command": config.mcp[0], "args": Array(config.mcp.dropFirst()), "env": config.environment]]]
             var arguments = [
-                "-p", "--no-session-persistence", "--system-prompt-file", prompt.path, "--tools", "Read",
-                "--allowedTools", "Read,\(CueMCPServer.toolPrefix(on: .claudeCode))*", "--permission-prompts", "none", "--strict-mcp-config",
-                "--mcp-config", jsonString(mcp), "--settings", #"{"disableAllHooks":true}"#,
+                "-p", "--no-session-persistence", "--system-prompt-file", prompt.path, "--permission-prompts", "none", "--strict-mcp-config",
+                "--settings", #"{"disableAllHooks":true}"#, "--tools", config.mcp.isEmpty ? "" : "Read",
             ]
+            var switches = ["CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"]
+            if !config.mcp.isEmpty {
+                let mcp = ["mcpServers": [CueMCPServer.name: ["command": config.mcp[0], "args": Array(config.mcp.dropFirst()), "env": config.environment]]]
+                arguments += ["--allowedTools", "Read,\(CueMCPServer.toolPrefix(on: .claudeCode))*", "--mcp-config", jsonString(mcp)]
+                switches["ENABLE_PROMPT_CACHING_1H"] = "1"
+            }
             if let model = config.model { arguments += ["--model", model] }
             if let effort = config.effort { arguments += ["--effort", ClaudeCode.effort(effort)] }
-            let environment = config.launchEnvironment(adding: [
-                "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "ENABLE_PROMPT_CACHING_1H": "1",
-            ])
+            let environment = config.launchEnvironment(adding: switches)
             _ = try await launch(config.executable, arguments, directory: config.workingDirectory, environment: environment, timing: config.timing)
-            try await toolsConnected()
+            if !config.mcp.isEmpty { try await toolsConnected() }
         } catch {
             await brain.abandon(stop())
             throw error

@@ -4,8 +4,6 @@ import Foundation
 
 enum PiWire {
     static let oldestExtension = 70
-    /// 从这一版起认 `line` 命令。更早的还在跑时不请它写，换上新版重新接入后再请
-    static let linesExtension = 87
 
     static func reads(extensionVersion version: Int) -> Bool { (oldestExtension...PiExtensionBundle.version).contains(version) }
 
@@ -190,7 +188,6 @@ enum PiWire {
         var id: String?
         var ok: Bool
         var error: String?
-        var line: String?
         var joined: Bool?
     }
 
@@ -297,21 +294,6 @@ enum PiWire {
 
     static func configCommand(id: String, model: ModelKey?, thinking: ThinkingLevel?, fast: Bool? = nil, name: String?) throws -> Data {
         try encodeLine(ConfigCommand(id: id, model: model, thinking: thinking?.rawValue, fast: fast, name: name))
-    }
-
-    private struct LineCommand: Encodable {
-        var t = "line"
-        var id: String
-        var instructions: String
-        var text: String
-        var model: ModelKey?
-        var thinking: String
-        var timeoutMs: Int
-    }
-
-    static func lineCommand(id: String, _ line: OneLiner, text: String, by writer: LineWriter) throws -> Data {
-        try encodeLine(LineCommand(
-            id: id, instructions: line.instructions, text: text, model: writer.model, thinking: writer.thinking.rawValue, timeoutMs: Int(line.budget.seconds * 1000)))
     }
 
     private struct AnswerCommand<Value: Encodable>: Encodable {

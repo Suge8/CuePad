@@ -15,7 +15,7 @@ public enum AgentKind: String, CaseIterable, Sendable, Identifiable, Codable {
   public var confirmsFromHistory: Bool { self == .pi }
 
   /// 会话的标题它自己请模型起，CuePad 不再起一遍
-  public var titlesSessions: Bool { self == .opencode }
+  public var titlesSessions: Bool { self != .pi && self != .codex }
 
   /// 一步开跑就写进自己的会话记录：在跑的那一步，过程里列得出来。Codex、OpenCode 跑完一步才写，Antigravity 的一轮做完才进库。
   /// 跟着各家的读法（CueBridge 里各家的 `…History`）变，对不上时在跑的那一步要么说两遍、要么哪里都没有（`RealLiveAgentTests` 拿真 Agent 对）
@@ -100,12 +100,9 @@ public struct AgentCapabilities: OptionSet, Sendable, Hashable {
   public static let retry = AgentCapabilities(rawValue: 1 << 1)
   /// 能给会话改名（`SessionConfig.name`）：Antigravity 的 ACP 没有改名。
   public static let rename = AgentCapabilities(rawValue: 1 << 2)
-  /// 会话自己的进程能旁路请模型写一行字（写做到哪了；自己不起标题的还用它起名）
-  public static let lines = AgentCapabilities(rawValue: 1 << 3)
 
   public static func of(_ agent: AgentKind, model: ModelOption?) -> AgentCapabilities {
     var capabilities: AgentCapabilities = agent == .pi ? [.images, .retry, .rename] : agent == .agy ? .images : [.images, .rename]
-    if [.pi, .codex, .opencode].contains(agent) { capabilities.insert(.lines) }
     if model?.acceptsImages == false { capabilities.remove(.images) }
     return capabilities
   }

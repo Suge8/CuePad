@@ -41,10 +41,9 @@ public struct CueTally: Equatable, Sendable {
     Set(waiting.compactMap(\.task) + replies.compactMap(\.task))
   }
 
-  /// 他先放着的几件，各放到哪一停（`CueStore.laters`）
-  var laters: [UUID: Date]
+  var laters: Laters
 
-  public init(works: [CueBoardItem], waiting: [Wait], replies: [Reply], laters: [UUID: Date] = [:]) {
+  public init(works: [CueBoardItem], waiting: [Wait], replies: [Reply], laters: Laters = Laters()) {
     self.works = works
     self.waiting = waiting
     self.replies = replies

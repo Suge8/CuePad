@@ -32,7 +32,7 @@ extension CueTally {
     for wait in waiting { add(wait.session, wait.name, task: wait.task, asks: true) }
     for reply in replies { add(reply.session, reply.name, task: reply.task, asks: false) }
     for index in works.indices {
-      works[index].later = laters[works[index].id].map { until in works[index].sessions.allSatisfy { $0.waitsSince <= until } } ?? false
+      works[index].later = works[index].sessions.allSatisfy { laters.covers($0, of: works[index].id) }
     }
     return works.filter { !$0.later } + works.filter(\.later)
   }
