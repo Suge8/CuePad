@@ -2,23 +2,25 @@
 import SwiftUI
 
 /// 都不随动态字体放大：系统给收起的一侧 52pt 上下，展开的岛与锁屏那张封顶 160pt 高，放大了排不下，被裁掉的是最后几行。
+/// 字每次用时现取：圆体要到之后，下一次画就换上（`RoundedFace`）。
 enum IslandType {
     /// 系统把收起时的内容裁在 28pt 高以内，再大一点脚就被切掉
     static let face: CGFloat = 28
     static let disc: CGFloat = 22
     static let narrow: CGFloat = 26
 
-    static let word = RoundedFace.fixed(17)
+    static var word: Font { RoundedFace.fixed(17) }
     /// 要你定的那句：一行放得下就写得大，两档都放不下的写两行
-    static let lines = [RoundedFace.fixed(24), RoundedFace.fixed(22)], lineTwo = RoundedFace.fixed(20)
+    static let lines: [CGFloat] = [24, 22]
+    static var lineTwo: Font { RoundedFace.fixed(20) }
     static let lineSpacing: CGFloat = 2
-    static let row = RoundedFace.fixed(15)
-    static let time = RoundedFace.fixed(14.5)
-    static let button = RoundedFace.fixed(15)
+    static var row: Font { RoundedFace.fixed(15) }
+    static var time: Font { RoundedFace.fixed(14.5) }
+    static var button: Font { RoundedFace.fixed(15) }
     static let buttonHeight: CGFloat = 30
     /// 放得下 "59:59" 与 "23 小时"：系统的计时字量不出自己多宽，不定宽就占满一整行
     static let timeWidth: CGFloat = 50
-    static let count = RoundedFace.fixed(42, bold: true)
+    static var count: Font { RoundedFace.fixed(42, bold: true) }
 }
 
 extension View {
