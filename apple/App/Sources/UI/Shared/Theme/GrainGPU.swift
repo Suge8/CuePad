@@ -161,6 +161,7 @@ struct Wave {
     uint words;
     float width;
     bool surge;      // 从右下角涌上来的一个浪头，不铺满底
+    float shore;     // 底下多高的一截散成细沙
 };
 
 static float hash(float2 p) {
@@ -223,8 +224,9 @@ kernel void wave(texture2d<float, access::write> out [[texture(0)]], constant Wa
     // 浪矮下来时，脊的粗细与散开的那一截收得慢些：按比例收就细成一条线
     float t = w.moment, fine = sqrt(w.depth / 150.0);
     float y = p.y + 9.0 * fine * (noise(p / 38.0 + float2(-t * 0.25, t * 0.12)) - 0.5);
-    float back = 2.3 * glow(y, w.depth * (0.70 - ridge(p.x + 60.0, t * 0.8, 2.4)), 30.0 * fine, 0.45);
-    float front = 3.8 * glow(y, w.depth * (0.85 - ridge(p.x, t, 0.0)), 27.0 * fine, 0.5);
+    float lift = w.shore > 0.0 ? 0.23 : 0.0;
+    float back = 2.3 * glow(y, w.depth * (0.70 - lift - ridge(p.x + 60.0, t * 0.8, 2.4)), 30.0 * fine, 0.45);
+    float front = 3.8 * glow(y, w.depth * (0.85 - lift - ridge(p.x, t, 0.0)), 27.0 * fine, 0.5);
     float tone = max(back, front);
     if (w.surge) {
         // 一个浪头从右下角涌上来，左边是空的
@@ -239,6 +241,11 @@ kernel void wave(texture2d<float, access::write> out [[texture(0)]], constant Wa
     tone -= 3.1 * exp(-max(away, 0.0) / (15.0 * fine));
 
     tone += speck(cell) * (0.62 + 0.3 * smoothstep(0.0, 2.0, tone));
+    if (w.shore > 0.0) {
+        float up = (w.depth - p.y) / w.shore + 0.10 * sin(p.x / 40.0 + 1.0);
+        tone -= 1.5 * pow(1.0 - saturate(up), 1.4);
+        if (up < 1.0 && speck(cell + 71.0) * 0.5 + 0.5 >= pow(saturate(up), 0.9) * 1.04) tone = 0.0;
+    }
     // 最淡的一档往下是越来越透：卡垫的是纸还是霜都合得上
     out.write(float4(shade(ramp, clamp(tone - 1.0, 0.0, 2.9999)), 1.0) * saturate(tone), gid + w.origin);
 }

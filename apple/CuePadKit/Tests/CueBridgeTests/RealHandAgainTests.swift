@@ -66,6 +66,7 @@ struct RealHandAgainTests {
             let yours = SessionMessage(text: "GO-ONE", deliveryID: UUID().uuidString)
             try await rig.bridge.send(yours, to: id)
             try await eventually("在答") { rig.asked("GO-ONE") && FileManager.default.fileExists(atPath: session.sessionFile!.path) }
+            #expect(rig.bridge.started.contains(UUID(uuidString: yours.deliveryID!)!), "问模型之前就报过在跑哪句")
             try await eventually("认得出在跑哪句") { try rig.record(session).transcript.running?.uuidString == yours.deliveryID }
         }
     }

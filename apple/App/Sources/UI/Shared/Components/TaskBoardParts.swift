@@ -105,7 +105,7 @@ struct BoardColumn: View {
             content.frame(maxWidth: Spacing.reading, alignment: .leading).padding(.horizontal, side)
         }
         .scrollTargetLayout()
-        .padding(.vertical, room == nil || !column.light ? BoardCardMetrics.inset : 0).padding(.bottom, Spacing.section)
+        .padding(.vertical, room == nil ? BoardCardMetrics.inset : 0).padding(.bottom, Spacing.section)
         .onChange(of: Reading(atEnd: atEnd, read: earlier?.count), initial: true) { if column == .done, atEnd { reach = earlier == nil ? .fortnight : .all } }
     }
 
@@ -161,7 +161,7 @@ struct BoardColumn: View {
                 switch cell {
                 case .card(let item):
                     let leads = index == 0 || cells[index - 1].project != item.task.projectID
-                    card(item, look: .row(leads: leads, beside: room != nil))
+                    card(item, look: .row(leads: leads, next: room != nil && index == 0))
                         .padding(.horizontal, Spacing.tight).padding(.top, leads && index > 0 ? Spacing.group : 0)
                         .boardDraggable(.task(item.id), flight: item.flight, session: item.agent?.state.sessionID, chip: { workspace.shownTitle(of: item.task) })
                 case .well(let height): BoardWell().frame(height: height).boardFlight(.well)
@@ -207,12 +207,12 @@ struct BoardColumn: View {
     }
 
     private func waitFace(_ held: TaskBoard.Held) -> some View {
-        BoardWaitCard(held: held)
+        BoardWaitCard(held: held, parking: workspace.parking)
     }
 
     #if os(macOS)
     private func face(_ flight: TaskBoard.Flight) -> AnyView? {
-        if let item = board.todo.first(where: { $0.flight == flight }) { return AnyView(taskFace(item, look: .row(leads: true, beside: false)).padding(.horizontal, Spacing.item).paper()) }
+        if let item = board.todo.first(where: { $0.flight == flight }) { return AnyView(taskFace(item, look: .row(leads: true, next: false)).padding(.horizontal, Spacing.item).paper()) }
         if let work = board.advancing.first(where: { $0.id == flight }) {
             return AnyView(taskFace(work.item, look: .card))
         }

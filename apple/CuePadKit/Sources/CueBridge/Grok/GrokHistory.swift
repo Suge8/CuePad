@@ -25,10 +25,10 @@ enum GrokHistory {
 
     /// `request_id` 是最近开跑那一轮的请求 id，问模型之前就写下（1.0.122 实测）。你的话那一行不带它，它答完一段才跟着写出来
     private static func running(in data: Data) -> UUID? {
-        (try? JSONDecoder().decode(Summary.self, from: data))?.requestID.flatMap(delivery).flatMap(UUID.init(uuidString:))
+        (try? JSONDecoder().decode(Summary.self, from: data))?.requestID.flatMap(delivery)
     }
 
-    private static func delivery(_ prompt: String) -> String? { prompt.hasPrefix(deliveryPrefix) ? String(prompt.dropFirst(deliveryPrefix.count)) : nil }
+    static func delivery(_ prompt: String) -> UUID? { prompt.hasPrefix(deliveryPrefix) ? UUID(uuidString: String(prompt.dropFirst(deliveryPrefix.count))) : nil }
 
     private struct Summary: Decodable {
         var generatedTitle: String?
@@ -107,7 +107,7 @@ enum GrokHistory {
         cp.held = nil
         var said = transcript.said()
         said.restore(text: held.text, stored: held.stored)
-        cp.said(said, History.Entry(id: held.id, seq: held.seq, at: held.at), deliveryID: prompt.flatMap(delivery), into: &transcript)
+        cp.said(said, History.Entry(id: held.id, seq: held.seq, at: held.at), deliveryID: prompt.flatMap(delivery)?.uuidString, into: &transcript)
     }
 
     private static func settled(_ update: JSONValue, at: Date, into cp: inout HistoryCheckpoint, transcript: History.Transcript) throws {

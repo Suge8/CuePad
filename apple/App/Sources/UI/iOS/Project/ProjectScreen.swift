@@ -63,6 +63,9 @@ struct ProjectScreen: View {
         .background { ForEach(workspace.folders(of: projectID)) { Color.clear.followingFolder($0, .visible) } }
     }
 
+    /// 手机上页头以下，项目那片颜色占多高
+    private static let crown: CGFloat = 148
+
     private var sessionLimit: Int { ProjectSessions.cap + moreSessions }
 
     @ViewBuilder
@@ -71,7 +74,7 @@ struct ProjectScreen: View {
         let paned = sizeClass == .compact && data.project != nil
         VStack(alignment: .leading, spacing: Spacing.part) {
             if paned, let project = data.project {
-                name(project).frame(maxWidth: .infinity, minHeight: LaneRoom.crown, alignment: .topLeading)
+                name(project).frame(maxWidth: .infinity, minHeight: Self.crown, alignment: .topLeading)
                     .background { ProjectCrown(project: project, above: above).padding(.horizontal, -Spacing.page) }
             }
             TurnStack {

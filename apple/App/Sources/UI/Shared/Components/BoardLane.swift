@@ -30,7 +30,7 @@ struct LaneAct {
     }
 }
 
-/// 一列单独开成一页时（`LanePage`）页头上的钮，同列头上那一颗：待办记一件、进行中开新会话、已完成分享。
+/// 一列单独开成一页时（`LanePage`）页头上的钮，同列头上那一颗：待办记一件、已完成分享。
 struct LaneTools: View {
     let column: TaskBoard.Column
     let board: TaskBoard

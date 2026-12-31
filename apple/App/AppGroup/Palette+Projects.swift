@@ -5,13 +5,8 @@ extension Palette {
     /// 没有图的成果角上淡淡一个项目图标（`DoneFace`）
     func projectMark(_ stored: String) -> Color { project(stored).opacity(dark ? 0.26 : 0.18) }
 
-    /// 旧库里有不在这几种里的颜色（最早那版 App 导入的），画成最近的一种；存着的改对了就删掉
-    private static func look(_ stored: String) -> ProjectColor.Look {
-        if let color = ProjectColor(rawValue: stored) { return color.look }
-        guard stored.count == 7, let hex = UInt32(stored.dropFirst(), radix: 16) else { return ProjectColor.gray.look }
-        func off(_ other: UInt32) -> Int { [16, 8, 0].map { Int(hex >> $0 & 0xFF) - Int(other >> $0 & 0xFF) }.reduce(0) { $0 + $1 * $1 } }
-        return ProjectColor.allCases.map(\.look).min { off($0.light) < off($1.light) }!
-    }
+    /// 认不得的（更新的版本才有的颜色）画成灰的
+    private static func look(_ stored: String) -> ProjectColor.Look { (ProjectColor(rawValue: stored) ?? .gray).look }
 
     /// 项目的颜色铺成一片时（`ProjectField`）由淡到浓的四档；深色底上从暗里亮起来
     func field(_ stored: String) -> [Color] {
