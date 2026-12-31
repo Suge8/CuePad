@@ -40,6 +40,7 @@ public enum DeliveryMode: String, Sendable, CaseIterable {
   case quota
   case tidy
   case libraryEdit
+  case login
 
   public static let requiresReadySession: Set<DeliveryMode> = [.send, .answer, .command, .config, .retry]
 
@@ -53,7 +54,7 @@ public enum DeliveryMode: String, Sendable, CaseIterable {
   public static let occupying: Set<DeliveryMode> = toSession.union([.command])
 
   /// 那台 Mac 自己办、不经 Agent 的：出错就是没办成，没有说不准的。
-  public static let byMac: Set<DeliveryMode> = [.bind, .tidy, .libraryEdit]
+  public static let byMac: Set<DeliveryMode> = [.bind, .tidy, .libraryEdit, .login]
 
   /// 不按时间作废的：改文件认的是底稿，撤回认的是那一条还在不在，那台 Mac 睡多久、回来再办都对。
   static let timeless: Set<DeliveryMode> = [.libraryEdit, .withdraw]
@@ -61,7 +62,7 @@ public enum DeliveryMode: String, Sendable, CaseIterable {
   public var landsAsMessage: Bool {
     switch self {
     case .send, .start: true
-    case .withdraw, .answer, .transcript, .step, .liveStep, .config, .end, .stop, .retry, .bind, .command, .quota, .tidy, .libraryEdit: false
+    case .withdraw, .answer, .transcript, .step, .liveStep, .config, .end, .stop, .retry, .bind, .command, .quota, .tidy, .libraryEdit, .login: false
     }
   }
 
@@ -274,6 +275,8 @@ public enum DeliveryOutcome: Sendable {
   case succeeded
   /// 办成了，取回的在跑那一步的详情随这次办成写回请求（`DeliveryRequest.stepReply`）
   case fetched(ToolCallDetail)
+  /// 登录页取来了，随这次办成写回请求（`LoginRequest.page`）
+  case loginPage(LoginPage)
   case confirming(@Sendable (DeliveryRequest) async -> DeliveryOutcome)
   case failed(ShownText)
   case unconfirmed(ShownText)

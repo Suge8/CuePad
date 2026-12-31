@@ -123,7 +123,7 @@ extension CueKeeper {
             trouble = CueHealth.Failure(at: now, text: raw)
             let summary = ErrorSummary(raw)
             if let settings = brainSettings, let model = settings.model, summary.refuses(model: model),
-               let reverted = await revertUnusable(settings, why: summary.line) {
+               let reverted = await revertUnusable(settings, why: summary.message ?? raw) {
                 updateShift { $0.turn?.replay = true }
                 if let turn, turn.answersYou { await reply(reverted, in: turn) } else { await say(.cue, reverted) }
                 return
@@ -138,8 +138,8 @@ extension CueKeeper {
             }
             if let woke = turn?.selfStarted, firstError(woke), !Self.blocking(summary) { return }
             if let turn, !Self.retriesLater(turn, after: raw) { return }
-            guard !stuck, summary.line != toldFailure else { return }
-            toldFailure = summary.line
+            guard !stuck, summary.message != toldFailure else { return }
+            toldFailure = summary.message
             if Self.blocking(summary) { outage = .down }
             if let turn, turn.answersYou { await reply(Self.failed(raw), in: turn) } else { await say(.cue, Self.failed(raw)) }
         case .turnFinished:
@@ -152,8 +152,8 @@ extension CueKeeper {
             if finished.round.failure == nil, !said, !finished.delivered.allSatisfy(shown.contains) { finished.round.failure = Self.noAnswer }
             let later = finished.round.failure.map { Self.retriesLater(finished, after: $0) } ?? false
             if let failure = finished.round.failure, !later,
-               !finished.delivered.isEmpty || !stuck && ErrorSummary(failure).line != toldFailure {
-                toldFailure = ErrorSummary(failure).line
+               !finished.delivered.isEmpty || !stuck && ErrorSummary(failure).message != toldFailure {
+                toldFailure = ErrorSummary(failure).message
                 await self.reply(Self.failed(failure), in: finished)
             }
             do {
@@ -218,7 +218,12 @@ extension CueKeeper {
 
     static func failed(_ raw: String) -> ShownText {
         let summary = ErrorSummary(raw)
-        return summary.kind == .other ? ShownText("这一轮出错了：\(raw)") : ShownText("这一轮出错了：\(summary.shownTitle.embedded)\n\(raw)")
+        return switch summary.kind {
+        case .login: ShownText("我的登录过期了，登录好就接着回你")
+        case .quota: ShownText("我的额度用完了，恢复后就接着回你")
+        case .other: ShownText("这一轮出错了：\(summary.message ?? raw)")
+        default: ShownText("这一轮出错了：\(summary.kind.words.embedded)")
+        }
     }
 
     func began(_ id: String, _ name: String, _ arguments: String) async {

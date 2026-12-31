@@ -19,7 +19,7 @@ final class ClaudeRig {
     var store: CueStore { services.store }
     var runtime: ClaudeCodeRuntime { services.runtimes[.claudeCode] as! ClaudeCodeRuntime }
 
-    init(wrapper: String? = nil, hostedIdle: Duration = AgentTimeouts.hostedIdle) async throws {
+    init(wrapper: String? = nil, hostedIdle: Duration = AgentTimeouts.hostedIdle, cue: CueDependencies? = nil) async throws {
         try PinnedAgent.claude.require()
         let root = TestLibraries.makeDirectory()
         let workDirectory = root.appending(path: "work", directoryHint: .isDirectory)
@@ -54,15 +54,15 @@ final class ClaudeRig {
                 bridge: bridge, paths: agentPaths, store: store, brief: SessionBrief(cuepad: helper), claude: { bin.appending(path: "claude") },
                 locate: { ExecutableLocator(searchDirectories: [bin]) })] },
             pasteboard: NSPasteboard(name: .init("crig-\(UUID().uuidString)")),
-            cue: CueDependencies(launch: { _, _ in nil }, helper: realPi, notifier: RecordingCueNotifier()))
+            cue: cue ?? CueDependencies(launch: { _, _ in nil }, helper: realPi, notifier: RecordingCueNotifier()))
         services = try AppServices(location: location, defaults: TempDefaults(), sync: .custom(FakeSync()), mac: mac)
         services.connectAgents([.claudeCode])
         LibraryLedger.tracking(services.store, createdAt: #_sourceLocation)
         self.bridge = bridge
     }
 
-    static func run(wrapper: String? = nil, hostedIdle: Duration = AgentTimeouts.hostedIdle, _ body: (ClaudeRig) async throws -> Void) async throws {
-        let rig = try await ClaudeRig(wrapper: wrapper, hostedIdle: hostedIdle)
+    static func run(wrapper: String? = nil, hostedIdle: Duration = AgentTimeouts.hostedIdle, cue: CueDependencies? = nil, _ body: (ClaudeRig) async throws -> Void) async throws {
+        let rig = try await ClaudeRig(wrapper: wrapper, hostedIdle: hostedIdle, cue: cue)
         do {
             rig.services.start()
             try await body(rig)

@@ -13,6 +13,9 @@ nonisolated struct RuntimeTimeline {
         var delegating = 0
         var unknown = 0
         var agents = 0
+        /// 停在断了的源头上（算在 `running` 里）；还有别的会话在跑时不写
+        var halt: Fault.Kind?
+        var halted = 0
         /// 这件在等你：写在等你那一行里，不另算一件在做的
         var held = false
         var pending = 0
@@ -32,7 +35,7 @@ nonisolated struct RuntimeTimeline {
             case .delegating: delegatingSince ?? since
             default: since
             }
-            return CueNow.Item(id: id, kind: kind, name: name, since: start, subagents: kind == .delegating ? agents : 0)
+            return CueNow.Item(id: id, kind: kind, name: name, since: start, subagents: kind == .delegating ? agents : 0, stop: kind == .running && running == halted ? halt?.rawValue : nil)
         }
     }
 
@@ -79,15 +82,19 @@ nonisolated struct RuntimeTimeline {
     var unconfirmed = false
     /// 等你的几件。不随在线记录到期（`runtimeUntil`）变：Mac 睡着了，停下来等你的还是等你
     let waiting: [CueTally.WaitingWork]
-    var first: CueNow.Wait? { waiting.first.flatMap(CueNow.wait) }
+    /// 断了、要他动手的几处，一处算一件等你
+    let outages: [Outage]
+    var first: CueNow.Wait? { outages.first.map(CueNow.wait) ?? waiting.first.flatMap(CueNow.wait) }
 
     init(_ digest: CueDigest, at moment: Speech.Moment) {
         let source = digest.tally
         let all = source.waitingWorks
         waiting = all.filter { !$0.later }
+        outages = source.outages
         tally = CueNow.Tally()
         tally.asks = waiting.count { !$0.asking.isEmpty }
         tally.reply = waiting.count - tally.asks
+        tally.asks += outages.count
         advancing = source.advancing.count
         let held = Set(all.map(\.id))
         subagents = 0
@@ -111,7 +118,12 @@ nonisolated struct RuntimeTimeline {
                 // 停下来等你的到期了也不变，在跑的没了音信：到点变成什么与到点重读是同一个推导
                 let status = SessionShown(session, cue: digest.duty).status, lost = SessionShown(session.lapsed, cue: digest.duty).status == .unknown
                 let delegating = status == .working(.delegating) ? 1 : 0
-                let running = if case .working = status { 1 - delegating } else { 0 }
+                let running = switch status {
+                case .working: 1 - delegating
+                case .halted: 1
+                default: 0
+                }
+                if case .halted(let fault, _) = status { (entry.halt, entry.halted) = (fault.kind, entry.halted + 1) }
                 let agents = session.runtimeSubagents.count(where: \.isRunning)
                 let added = sessionRefs[session.sessionID] == nil
                 if added {

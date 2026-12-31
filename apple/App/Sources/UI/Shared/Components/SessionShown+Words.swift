@@ -16,6 +16,7 @@ nonisolated extension SessionShown {
         case .awaitsReply, .unread: silent ? String(localized: "已停止") : String(localized: "新回复")
         case .cueAsking: String(localized: "等 \(cue ?? "") 回答")
         case .failed(let failure): failure.label
+        case .halted(let fault, let needsYou): fault.label(needsYou: needsYou)
         case .idle, .resting: String(localized: "空闲")
         case .fresh: String(localized: "新会话")
         case .ended: String(localized: "已休眠")
@@ -38,6 +39,7 @@ nonisolated extension SessionShown {
         case .awaitsReply: String(localized: "Agent 有新回复，等你回复")
         case .cueAsking: String(localized: "Agent 在等 \(cue ?? "") 回答")
         case .failed: String(localized: "Agent 出错")
+        case .halted: String(localized: "Agent 停在这里：\(label)")
         case .unread: String(localized: "Agent 有新回复")
         case .idle, .resting: String(localized: "Agent 空闲")
         case .fresh: String(localized: "Agent 新会话")
@@ -49,8 +51,8 @@ nonisolated extension SessionShown {
 
     var isNewReply: Bool { !silent && (status == .unread || status == .awaitsReply) }
 
-    /// 褪掉状态的颜色与动：那台离线，或停在那儿等你、你此刻却回不了。还亮着的就是此刻能处理的；字照常
-    var still: Bool { away.map { !$0.remoteOff || needsYou } ?? false }
+    /// 褪掉状态的颜色与动：停在断了的源头上，那台离线，或停在那儿等你、你此刻却回不了。还亮着的就是此刻能处理的；字照常
+    var still: Bool { halt != nil || (away.map { !$0.remoteOff || needsYou } ?? false) }
 
     var isQuiet: Bool {
         switch status {
@@ -59,6 +61,12 @@ nonisolated extension SessionShown {
         default: false
         }
     }
+
+    /// 停在断了的源头上：进行中的样子，褪了色
+    var halt: Fault? { if case .halted(let fault, _) = status { fault } else { nil } }
+
+    /// 几点自己接着做
+    var resumes: String? { if case .halted(let fault, false) = status { fault.resumes } else { nil } }
 
     var undelivered: Speech.Failure? { if case .delivery(.failed(let failure)) = status { failure } else { nil } }
 
@@ -77,7 +85,7 @@ nonisolated extension SessionShown {
         case .awaitsReply: 1
         case .failed, .delivery(.failed): 2
         case .delivery(.preparing), .delivery(.inTransit(.unconfirmed)): 4
-        case .working, .delivery, .cueAsking: 3
+        case .working, .delivery, .cueAsking, .halted: 3
         case .unread, .idle, .resting, .fresh, .interrupted, .unknown: 4
         case .ended: 5
         }
@@ -89,7 +97,7 @@ nonisolated extension SessionShown {
         case .failed, .delivery(.failed): 5
         case .unread: 4
         case .delivery(.preparing), .delivery(.inTransit(.unconfirmed)): 1
-        case .working, .delivery, .cueAsking: 2
+        case .working, .delivery, .cueAsking, .halted: 2
         case .idle, .resting, .fresh, .interrupted, .unknown: 1
         case .ended: 0
         }
@@ -105,5 +113,22 @@ nonisolated extension SessionShown {
         case .asking, .awaitsReply, .failed, .delivery(.failed): true
         default: false
         }
+    }
+}
+
+nonisolated extension Fault {
+    func label(needsYou: Bool) -> String {
+        guard !needsYou else { return kind.label }
+        return resumes ?? kind.waiting
+    }
+
+    /// 额度到点自己接着做的，几点
+    var resumes: String? {
+        guard kind == .quota, let until else { return nil }
+        return String(localized: "\(Self.clock(until)) 继续")
+    }
+
+    static func clock(_ date: Date) -> String {
+        date.formatted(Calendar.current.isDateInToday(date) ? .dateTime.hour().minute() : .dateTime.month().day().hour().minute())
     }
 }

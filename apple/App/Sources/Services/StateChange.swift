@@ -72,6 +72,7 @@ extension StateChange.Kind {
         self = switch session.state {
         case _ where session.stranded != nil: .failed
         case .known(.waitingForUser): .asks
+        case .known(.error) where session.halt != nil: .asks
         case .known(.error), .known(.interrupted): .failed
         default: .replied
         }

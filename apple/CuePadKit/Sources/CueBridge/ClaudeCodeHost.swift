@@ -192,8 +192,8 @@ final class ClaudeHostedSession: SessionLink {
         }
         // 这一轮出错时 Claude Code 合成一条带错误类型的回答（`is_api_error_message`），原话就是对话里的那条
         if message["is_api_error_message"]?.bool == true, let code = message["error"]?.string {
-            apiError = ClaudeCode.failure(
-                code: code, status: message["api_error_status"]?.int,
+            apiError = ErrorSummary.raw(
+                type: code, status: message["api_error_status"]?.int,
                 message: (message["message"]?["content"]?.array ?? []).compactMap { $0["text"]?.string }.joined(separator: "\n"))
         }
         for block in message["message"]?["content"]?.array ?? [] {
@@ -224,10 +224,7 @@ final class ClaudeHostedSession: SessionLink {
             emit(.speaking(nil))
         }
         let failure = stopped ? nil : failure(of: message)
-        if let failure {
-            deliveries.failed(failure, in: message)
-            emit(.failed(failure))
-        }
+        if let failure { emit(.failed(failure)) }
         emit(.turnFinished)
         // 后台子代理等着的批准不随主会话这一轮收掉；这一轮自己的，Claude Code 停下时已收回（`control_cancel_request`）
         showPending()

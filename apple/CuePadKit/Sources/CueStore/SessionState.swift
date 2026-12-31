@@ -20,14 +20,8 @@ public struct SessionState: Identifiable, Equatable, Sendable {
   public var title: String
   public var projectID: UUID?
   public var state: Open<WorkState>
-  private var storedDetail: String?
-  public var detail: String? {
-    get { failure?.known == .truncated ? ChatNotice.truncated.label : storedDetail }
-    set { storedDetail = newValue }
-  }
-  public var failure: Open<FailureKind>?
-
-  public var usageURL: URL? { failure?.known == .quota ? model?.account?.usageURL(provider: model?.key.provider ?? "") : nil }
+  public var detail: String?
+  public var fault: Fault?
   public var folder: String?
   public var lastPrompt: String?
   public var lastReply: String?
@@ -64,7 +58,7 @@ public struct SessionState: Identifiable, Equatable, Sendable {
     busySince: Date?, createdAt: Date, modifiedAt: Date, launchToken: String? = nil, hosted: Bool = false,
     subagents: [SubagentState] = [], pendingPrompt: String? = nil, pendingTools: ChatMessage.Tools? = nil, model: ModelOption? = nil,
     thinking: Open<ThinkingLevel>? = nil, fast: Bool? = nil, context: ContextUsage? = nil, agent: Open<AgentKind> = .known(.pi), catalogID: UUID? = nil,
-    turnStartedAt: Date? = nil, turnOpener: TurnOpener? = nil, answeredAt: Date? = nil, failure: Open<FailureKind>? = nil, bootID: String? = nil,
+    turnStartedAt: Date? = nil, turnOpener: TurnOpener? = nil, answeredAt: Date? = nil, fault: Fault? = nil, bootID: String? = nil,
     runtimeUntil: Date? = nil, createdForTaskID: UUID? = nil, calledBy: String? = nil, restoredAt: Date? = nil, progress: String? = nil
   ) {
     self.id = id
@@ -75,7 +69,7 @@ public struct SessionState: Identifiable, Equatable, Sendable {
     self.title = title
     self.projectID = projectID
     self.state = state
-    self.storedDetail = detail
+    self.detail = detail
     self.folder = folder
     self.lastPrompt = lastPrompt
     self.lastReply = lastReply
@@ -102,7 +96,7 @@ public struct SessionState: Identifiable, Equatable, Sendable {
     self.turnStartedAt = turnStartedAt
     self.turnOpener = turnOpener
     self.answeredAt = answeredAt
-    self.failure = failure
+    self.fault = fault
     self.progress = progress
   }
 
@@ -113,10 +107,6 @@ public struct SessionState: Identifiable, Equatable, Sendable {
 
   public var canStop: Bool {
     runtimeState.known?.isTurnRunning == true && state != .known(.waitingForUser)
-  }
-
-  public var canRetry: Bool {
-    state == .known(.error) && capabilities.contains(.retry) && failure?.known?.retries != false
   }
 
   /// 它停在哪一问上，CuePad 答得了的才有。它的 Mac 睡着时仍是这一问：回答先写好，等它醒来再发。
@@ -171,7 +161,7 @@ extension SessionState: Record {
     .encrypted("subagents", \.subagents), .encrypted("pendingPrompt", \.pendingPrompt), .encrypted("pendingTools", \.pendingTools), .encrypted("progress", \.progress),
     .encrypted("model", \.model), .encrypted("thinking", \.thinking), .encrypted("context", \.context),
     .plain("agent", \.agent, nullable: true), .plain("catalogID", \.catalogID), .plain("turnStartedAt", \.turnStartedAt),
-    .plain("answeredAt", \.answeredAt), .plain("failure", \.failure), .plain("bootID", \.bootID), .encrypted("fast", \.fast),
+    .plain("answeredAt", \.answeredAt), .encrypted("fault", \.fault), .plain("bootID", \.bootID), .encrypted("fast", \.fast),
     .plain("createdForTaskID", \.createdForTaskID), .plain("calledBy", \.calledBy), .plain("turnDelivery", \.turnOpener?.delivery), .plain("turnByCue", \.turnOpener?.cue),
     .plain("restoredAt", \.restoredAt), .plain("stateSince", \.stateSince), .plain("createdAt", \.createdAt),
     .plain("modifiedAt", \.modifiedAt), .maintained("writeSeq", "INTEGER NOT NULL DEFAULT 0"), .maintained("openedSteps", "TEXT"), .maintained("wakeConfig", "TEXT"),
@@ -191,7 +181,7 @@ extension SessionState: Record {
       model: row[\.model], thinking: row[\.thinking], fast: row[\.fast], context: row[\.context], agent: row[\.agent],
       catalogID: row[\.catalogID], turnStartedAt: row[\.turnStartedAt],
       turnOpener: row[\.turnOpener?.delivery].map { TurnOpener(delivery: $0, cue: row[\.turnOpener?.cue] == true) },
-      answeredAt: row[\.answeredAt], failure: row[\.failure], bootID: row[\.bootID], createdForTaskID: row[\.createdForTaskID],
+      answeredAt: row[\.answeredAt], fault: row[\.fault], bootID: row[\.bootID], createdForTaskID: row[\.createdForTaskID],
       calledBy: row[\.calledBy], restoredAt: row[\.restoredAt], progress: ended ? nil : row[\.progress])
   }
 }

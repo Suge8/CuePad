@@ -94,11 +94,8 @@ final class AgentIntegrations {
 
     /// 再点一次就结束旧的、等它退出（放开 Codex 的固定端口）再重来。没登录成的记在 `jobs`。
     func logIn(_ kind: AgentKind) async {
-        if let previous = logins.removeValue(forKey: kind) {
-            previous.end()
-            _ = await previous.waitForExit()
-        }
-        guard let executable = statuses[kind]?.executable else { return }
+        await endLogin(kind)
+        guard let executable = await executable(kind) else { return }
         jobs[kind] = .loggingIn
         do {
             let process = try await integration.startLogin(kind, executable: executable)
@@ -112,9 +109,36 @@ final class AgentIntegrations {
         }
     }
 
-    /// Pi 只能在它的终端界面里登录：开一个终端窗口跑 Pi（带上 CuePad 起它时的环境），你在里面输入 /login。
-    func openPiLogin() async throws {
-        try await openInTerminal(.pi, as: "pi-login")
+    /// 人不在这台 Mac 跟前：交回登录页，进程留着等他登完（`logins`）
+    func logInAway(_ kind: AgentKind, _ login: AwayLogin) async throws -> LoginPage {
+        await endLogin(kind)
+        guard let executable = await executable(kind) else { throw CueStoreError.agentUnavailable(MacAgentProblem(kind: kind, reason: .notInstalled)) }
+        let (process, page) = try await integration.startAwayLogin(kind, login, executable: executable)
+        logins[kind] = process
+        jobs[kind] = .loggingIn
+        return page
+    }
+
+    /// 等在别处的那次登录登完，交回登没登成；换了一次、被取消的算没有
+    func awayLogin(of kind: AgentKind, code: String? = nil) async -> Bool {
+        guard let process = logins[kind] else { return false }
+        let done = if let code { await integration.finishAwayLogin(process, code: code) } else { await process.waitForExit() == 0 }
+        guard logins[kind] === process else { return false }
+        logins[kind] = nil
+        jobs[kind] = nil
+        return done
+    }
+
+    private func endLogin(_ kind: AgentKind) async {
+        guard let previous = logins.removeValue(forKey: kind) else { return }
+        previous.end()
+        _ = await previous.waitForExit()
+    }
+
+    /// 只能在终端里登录的：开一个终端窗口跑它（带上 CuePad 起它时的环境）。
+    func openTerminalLogin(_ kind: AgentKind, arguments: [String]) async throws {
+        if statuses[kind] == nil { await detect(kind) }
+        try await openInTerminal(kind, arguments: arguments, as: "login")
     }
 
     /// 在用户默认的终端里接着这个会话（各家的续接参数，`AgentFacts.resume`），在会话的工作目录里起。
@@ -137,6 +161,50 @@ extension AppServices {
         await agents.installAgent(kind)
         try await macAgents.record(redetecting: true)
     }
+
+    /// 在这台 Mac 上重新登录：经中转的在中转里登，打开它；其余的开它自己的登录
+    func logIn(_ source: Fault.Source) async throws {
+        if source.gateway != nil {
+            guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: Self.magpie) else { throw LoginError.gatewayGone }
+            try await NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
+            return recovery.expect(.login)
+        }
+        guard let kind = AgentKind(rawValue: source.agent) else { return }
+        try await logIn(kind)
+    }
+
+    func logIn(_ kind: AgentKind) async throws {
+        if case .terminal(let arguments) = kind.facts.login {
+            try await agents.openTerminalLogin(kind, arguments: arguments)
+            return recovery.expect(.login)
+        }
+        await agents.logIn(kind)
+        try await loggedIn()
+    }
+
+    /// 他在别的设备上点了登录（`LoginRequest`）
+    func logIn(_ asked: LoginRequest) async throws -> DeliveryOutcome {
+        guard asked.source.gateway == nil, let kind = AgentKind(rawValue: asked.source.agent), let login = kind.facts.awayLogin else {
+            Task { do { try await logIn(asked.source) } catch { Self.log.error("没能打开登录：\(String(describing: error), privacy: .public)") } }
+            return .succeeded
+        }
+        if let code = asked.code {
+            guard await agents.awayLogin(of: kind, code: code) else { return .failed(ShownText("登录码无效或已过期")) }
+            Task { try? await loggedIn() }
+            return .succeeded
+        }
+        let page = try await agents.logInAway(kind, login)
+        if case .shown = page.code { Task { if await agents.awayLogin(of: kind) { try? await loggedIn() } } }
+        return .loginPage(page)
+    }
+
+    /// 登好了：停着的马上接着做，别的照新的登录重测
+    private func loggedIn() async throws {
+        recovery.hurry { $0 == .login }
+        try await macAgents.record(redetecting: true)
+    }
+
+    private static let magpie = "com.yetone.magpie"
 
     /// 在这台 Mac 上打开模型菜单时：再问一次这一家此刻有哪些模型。问到了菜单当场跟着变，手机与 iPad 随后也是。
     func refreshModels(of kind: AgentKind, on host: String) {
@@ -166,6 +234,12 @@ extension AppServices {
     var connectableAgents: [AgentKind] {
         AgentKind.allCases.filter { agents.integration.touches($0) && agents.status($0)?.isAvailable == true && !isConnected($0) }
     }
+}
+
+enum LoginError: LocalizedError {
+    case gatewayGone
+
+    var errorDescription: String? { String(localized: "这台 Mac 上找不到 magpie") }
 }
 
 enum AgentJob: Equatable {

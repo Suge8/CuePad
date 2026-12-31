@@ -66,12 +66,7 @@ extension Workspace {
     }
 
     func logIn(_ kind: AgentKind) async {
-        guard kind.facts.login != nil else {
-            do { try await services.agents.openPiLogin() } catch { fail(error) }
-            return
-        }
-        await services.agents.logIn(kind)
-        await recheckAgents()
+        do { try await services.logIn(kind) } catch { fail(error) }
     }
 
     /// 要在这台 Mac 上启用 Cue、却没有一家能用：先开接入面板
@@ -142,10 +137,10 @@ enum SetupStep: Equatable {
 
     /// 要登录、登录中时的动作钮、旁边那句与算不算出错；面板的行与圆钮的气泡同一套
     func login(_ kind: AgentKind) -> SetupLogin? {
-        let terminal = kind.facts.login == nil
+        let typed = kind.facts.login == .terminal([]), terminal = if case .terminal = kind.facts.login { true } else { false }
         switch self {
         case .logIn(let failure):
-            let line = failure.map { Dotted($0) } ?? (terminal ? Dotted(String(localized: "在 \(kind.name) 里输入 /login")) : nil)
+            let line = failure.map { Dotted($0) } ?? (typed ? Dotted(String(localized: "在 \(kind.name) 里输入 /login")) : nil)
             return SetupLogin(action: terminal ? "打开终端" : "登录", line: line, failed: failure != nil, inProgress: false, help: terminal ? nil : "在浏览器里登录")
         case .loggingIn:
             return SetupLogin(action: "重新登录", line: Dotted(String(localized: "在浏览器里登录后返回这里")), failed: false, inProgress: true, help: nil)

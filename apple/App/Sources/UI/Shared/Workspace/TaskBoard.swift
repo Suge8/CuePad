@@ -77,6 +77,8 @@ nonisolated struct TaskBoard: Sendable, Equatable {
     private(set) var todo: [Item]
     private(set) var advancing: [Work]
     private(set) var held: [Held]
+    /// 断了、要他动手的几处（`CueTally.outages`），排在等你的最前面
+    private(set) var outages: [Outage] = []
     private(set) var done: [Item]
     /// 做完的每一件，按项目、按做完那天（零点）数个数，置顶的、收进归档的都算；`DoneDays.span` 天以前的都算在 `.distantPast` 上。今天以前的列表另读（`earlierItems`）
     private(set) var finished: [UUID: [Date: Int]]
@@ -134,7 +136,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         switch column {
         case .todo: todo.count
         case .advancing: advancing.count
-        case .waiting: held.count { !$0.later }
+        case .waiting: held.count { !$0.later } + outages.count
         case .done: doneDays.today
         }
     }
@@ -161,6 +163,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         board.todo = todo.filter(mine)
         board.advancing = advancing.filter { $0.project == project }
         board.held = held.filter { $0.project == project }
+        board.outages = outages.filter { $0.sessions.contains { $0.projectID == project } }
         board.done = done.filter(mine)
         board.finished = finished.filter { $0.key == project }
         board.tokens = [:]
@@ -232,7 +235,7 @@ nonisolated struct TaskBoard: Sendable, Equatable {
         return TaskBoard(
             todo: todo.map(parts.item),
             advancing: tally.advancing.map { Work(item: parts.item($0.task)) },
-            held: try heldCards(tally, from: store, item: parts.item),
+            held: try heldCards(tally, from: store, item: parts.item), outages: tally.outages,
             done: (finished.filter(\.isPinned) + finished.filter { !$0.isPinned }).map(parts.finished),
             finished: done.all.reduce(into: [:]) { days, one in
                 guard !away.contains(one.id) else { return }  // 做完了、却还在等你（`Column.of`）

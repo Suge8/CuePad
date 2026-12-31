@@ -78,8 +78,9 @@ public struct AgentFacts: Sendable {
     var installDirectory: String?
     var upgradeCommand: String?
     public var installPrerequisite: InstallPrerequisite?
-    /// 没有的只能在它的终端界面里登录。
-    public var login: AgentLogin?
+    public var login = AgentLogin.terminal([])
+    /// 在手机上也能登完的几家
+    public var awayLogin: AwayLogin?
     /// 起它时把它的配置目录写进 `homeVariable`（没设时它自己的缺省也是这里，写明了与 CuePad 认的一定一致）。
     /// Claude Code 不写：设了它就到那个目录里找 `.claude.json`，与没设时的 `~/.claude.json` 不是一份；OpenCode 的是在缺省之外再读的一处；Agy 自己不认，走 `homeOption`。
     var setsHome = false
@@ -110,12 +111,14 @@ public struct AgentFacts: Sendable {
     var compactsAt: (@Sendable (_ window: Int, AgentPaths) -> Int?)?
 }
 
-/// 不要终端的登录：打开浏览器，在网页上登录完它自己退出。
+/// 前两种不要终端：打开浏览器，在网页上登录完它自己退出。
 public enum AgentLogin: Sendable, Equatable {
     /// 命令行登录的参数
     case arguments([String])
     /// 以这些参数起它的 ACP 服务、发 `authenticate`（`method` 是登录方式的 id）：Agent 自己打开浏览器，登完才回
     case acp(arguments: [String], method: String)
+    /// 只能在终端里登录，以这些参数起它；没有参数的是在它的界面里输入 /login
+    case terminal([String])
 }
 
 /// 读不到的技能 CuePad 逐个链到它自己的技能目录（`<配置目录>/skills/<名>`、项目里的 `<projectFolder>/skills/<名>`），整个目录链不行：

@@ -48,7 +48,7 @@ struct BoardNow: View {
         if calm { return AttributedString(said ?? shown.label) }
         // 那台离线了：停在最后做的那一步，不在每一行再说一遍离线
         if shown.away != nil, shown.status == .unknown, let session = pulse.session { return AttributedString(said ?? SessionShown(state: session.state).label) }
-        if !pulse.speaks, pulse.isRunning || said == nil { return AttributedString(said ?? shown.label) }
+        if !pulse.speaks, pulse.isRunning || shown.halt != nil || said == nil { return AttributedString(said ?? shown.label) }
         return shown.sentence(said, tint: pulse.tint(palette), bold: bold)
     }
 }
@@ -104,7 +104,7 @@ struct BoardVitals: View {
     var body: some View {
         HStack(spacing: 0) {
             BoardMeter(meter: pulse.fullContext, gap: .trailing)
-            if let clock = pulse.clock(beside: project) { TimeSpent(clock: clock) }
+            if let resumes = pulse.shown?.resumes { Text(verbatim: resumes) } else if let clock = pulse.clock(beside: project) { TimeSpent(clock: clock) }
         }
         .fixedSize()
     }

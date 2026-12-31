@@ -64,7 +64,7 @@ extension DeliveryConfirmationTests {
         let clock = ManualTiming()
         let app = TestApp(timing: clock.timing), store = app.services.store
         let recorder = try await app.runtimeRecorder(on: TestApp.hostID)
-        try await recorder.update(sessionID: "atlas", state: .error, detail: "network", failure: .network)
+        try await recorder.update(sessionID: "atlas", state: .error, detail: "network", fault: Fault(.other, at: Fault.Source(agent: .pi, provider: "anthropic")))
         let target = try #require(try await store.allSessionStates().first)
         let workspace = Workspace(services: app.services)
         if mode == .retry { await workspace.retry(target).value } else { await workspace.end(target) }

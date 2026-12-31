@@ -106,8 +106,9 @@ struct GrokDialect: ACPDialect {
             let update = params["update"]
             switch update?["sessionUpdate"]?.string {
             case "turn_completed":
-                let failed = update?["stop_reason"]?.string == "error"
-                return [.turnFinished(failure: failed ? update?["agent_result"]?.string ?? String(localized: "出错") : nil)]
+                // 限流（`rate_limit`）收尾时没有 `agent_result`：原话只在它回应的错误里，Grok 自己开的一轮没有回应，只知道是限流（1.0.122 实测）
+                let stop = update?["stop_reason"]?.string, failed = stop == "error" || stop == "rate_limit"
+                return [.turnFinished(failure: failed ? update?["agent_result"]?.string ?? stop : nil)]
             case "response_completed":
                 let usage = update?["usage"]
                 let used = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"].compactMap { usage?[$0]?.int }.reduce(0, +)

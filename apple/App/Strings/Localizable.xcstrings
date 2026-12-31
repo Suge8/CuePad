@@ -290,6 +290,22 @@
         }
       }
     },
+    "%@ 停在这里" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ stopped here"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 停在这里"
+          }
+        }
+      }
+    },
     "%@ 全权" : {
       "localizations" : {
         "en" : {
@@ -642,6 +658,22 @@
         }
       }
     },
+    "%@ 服务繁忙" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is busy"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 服务繁忙"
+          }
+        }
+      }
+    },
     "%@ 未使用全局规则" : {
       "localizations" : {
         "en" : {
@@ -721,6 +753,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 用完"
+          }
+        }
+      }
+    },
+    "%@ 登录过期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sign-in expired"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 登录过期"
           }
         }
       }
@@ -913,6 +961,22 @@
         }
       }
     },
+    "%@ 继续" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resumes %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 继续"
+          }
+        }
+      }
+    },
     "%@ 自带的 %lld 个" : {
       "localizations" : {
         "en" : {
@@ -973,6 +1037,22 @@
         }
       }
     },
+    "%@ 连不上" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t connect to %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 连不上"
+          }
+        }
+      }
+    },
     "%@ 里没有这个模型" : {
       "localizations" : {
         "en" : {
@@ -1001,6 +1081,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 重置"
+          }
+        }
+      }
+    },
+    "%@ 额度用完" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ is out of usage"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 额度用完"
           }
         }
       }
@@ -1204,6 +1300,7 @@
       }
     },
     "%@（%lld）" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2487,6 +2584,22 @@
         }
       }
     },
+    "Agent 停在这里：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent stopped here: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 停在这里：%@"
+          }
+        }
+      }
+    },
     "Agent 出错" : {
       "localizations" : {
         "en" : {
@@ -2631,18 +2744,18 @@
         }
       }
     },
-    "Agent 意外退出，本轮没有完成。发送消息即可继续" : {
+    "Agent 意外退出，发消息继续" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The agent’s process quit before finishing this turn. Send a message and it will continue"
+            "value" : "The agent quit unexpectedly. Send a message to continue"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent 意外退出，本轮没有完成。发送消息即可继续"
+            "value" : "Agent 意外退出，发消息继续"
           }
         }
       }
@@ -5463,6 +5576,22 @@
         }
       }
     },
+    "上下文已满" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Context full"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上下文已满"
+          }
+        }
+      }
+    },
     "上传中 %@" : {
       "localizations" : {
         "en" : {
@@ -7637,6 +7766,34 @@
         }
       }
     },
+    "停了 %lld 件" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld task stopped"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tasks stopped"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停了 %lld 件"
+          }
+        }
+      }
+    },
     "停止" : {
       "localizations" : {
         "en" : {
@@ -9096,6 +9253,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "即将自动压缩"
+          }
+        }
+      }
+    },
+    "压缩" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compact"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "压缩"
           }
         }
       }
@@ -10713,6 +10886,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "回答：%@"
+          }
+        }
+      }
+    },
+    "因断网、登录或额度停下的会话，不会再自动继续" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessions stopped by network, sign-in or usage limits no longer resume on their own"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "因断网、登录或额度停下的会话，不会再自动继续"
           }
         }
       }
@@ -13034,6 +13223,22 @@
         }
       }
     },
+    "已在 Mac 上打开，在那里登录" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opened on your Mac. Sign in there"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在 Mac 上打开，在那里登录"
+          }
+        }
+      }
+    },
     "已复制" : {
       "localizations" : {
         "en" : {
@@ -13586,6 +13791,22 @@
         }
       }
     },
+    "已登录 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signed in to %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已登录 %@"
+          }
+        }
+      }
+    },
     "已移到「%@」" : {
       "localizations" : {
         "en" : {
@@ -13824,6 +14045,7 @@
       }
     },
     "已达额度上限" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -14600,6 +14822,38 @@
         }
       }
     },
+    "我的登录过期了，登录好就接着回你" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "My sign-in expired. I’ll reply once you’ve signed in again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的登录过期了，登录好就接着回你"
+          }
+        }
+      }
+    },
+    "我的额度用完了，恢复后就接着回你" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I’m out of usage. I’ll reply once it resets"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我的额度用完了，恢复后就接着回你"
+          }
+        }
+      }
+    },
     "我起不来了：%@\n我隔一阵会自己再试；你发条消息，我马上再试。" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14885,6 +15139,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开会话"
+          }
+        }
+      }
+    },
+    "打开登录页" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open sign-in page"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开登录页"
           }
         }
       }
@@ -15337,6 +15607,22 @@
         }
       }
     },
+    "拷贝并打开登录页" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy code and open page"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拷贝并打开登录页"
+          }
+        }
+      }
+    },
     "挂断" : {
       "localizations" : {
         "en" : {
@@ -15397,6 +15683,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按此速度%@"
+          }
+        }
+      }
+    },
+    "换个模型接着做" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue with another model"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "换个模型接着做"
+          }
+        }
+      }
+    },
+    "换模型" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change model"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "换模型"
           }
         }
       }
@@ -18307,6 +18625,22 @@
         }
       }
     },
+    "服务繁忙" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Service busy"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务繁忙"
+          }
+        }
+      }
+    },
     "朗读未确认" : {
       "localizations" : {
         "en" : {
@@ -19411,7 +19745,24 @@
         }
       }
     },
+    "模型不可用" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model unavailable"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模型不可用"
+          }
+        }
+      }
+    },
     "模型不存在或没有权限" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -19459,7 +19810,24 @@
         }
       }
     },
+    "模型拒答" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Model declined"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模型拒答"
+          }
+        }
+      }
+    },
     "模型拒绝了请求" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -19476,6 +19844,7 @@
       }
     },
     "模型服务繁忙或出错，稍后再试" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -19492,6 +19861,7 @@
       }
     },
     "模型调用出错" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -20272,6 +20642,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在添加"
+          }
+        }
+      }
+    },
+    "正在登录…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing in…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在登录…"
           }
         }
       }
@@ -21061,6 +21447,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有找到灵感、任务或会话"
+          }
+        }
+      }
+    },
+    "没有拿到登录页，请重试" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t get the sign-in page. Try again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有拿到登录页，请重试"
           }
         }
       }
@@ -22230,7 +22632,40 @@
         }
       }
     },
+    "登录后拷贝网页上的登录码，回来粘贴" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in, copy the code on the page, then paste it here"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后拷贝网页上的登录码，回来粘贴"
+          }
+        }
+      }
+    },
+    "登录后自动继续" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continues once you’ve signed in"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录后自动继续"
+          }
+        }
+      }
+    },
     "登录失效" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -22274,6 +22709,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登录时打开"
+          }
+        }
+      }
+    },
+    "登录码无效或已过期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The code is invalid or has expired"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录码无效或已过期"
+          }
+        }
+      }
+    },
+    "登录过期" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign-in expired"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录过期"
           }
         }
       }
@@ -23150,6 +23617,22 @@
         }
       }
     },
+    "等网络" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for network"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等网络"
+          }
+        }
+      }
+    },
     "答案和问题对不上（选项不在列表里，或类型不对）" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23435,6 +23918,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "统一管理技能与规则"
+          }
+        }
+      }
+    },
+    "继续" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续"
           }
         }
       }
@@ -23752,6 +24251,7 @@
       }
     },
     "网络连接中断" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24168,6 +24668,7 @@
       }
     },
     "认证失败，检查 API 密钥或重新登录" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -24600,6 +25101,7 @@
       }
     },
     "请求太频繁，稍后再试" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -25643,6 +26145,7 @@
       }
     },
     "这一轮出错了：%@\n%@" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -26243,6 +26746,22 @@
         }
       }
     },
+    "这台 Mac 上找不到 magpie" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t find magpie on this Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 Mac 上找不到 magpie"
+          }
+        }
+      }
+    },
     "这台 Mac 上找不到这个会话（会话文件可能已被删除）" : {
       "localizations" : {
         "en" : {
@@ -26753,6 +27272,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "进行中"
+          }
+        }
+      }
+    },
+    "连不上" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t connect"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连不上"
           }
         }
       }
@@ -27761,6 +28296,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新登录"
+          }
+        }
+      }
+    },
+    "重新登录 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in to %@ again"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新登录 %@"
           }
         }
       }
@@ -28837,6 +29388,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "额度查询失败：%@"
+          }
+        }
+      }
+    },
+    "额度用完" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Out of usage"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "额度用完"
+          }
+        }
+      }
+    },
+    "额度用完，%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Out of usage. %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "额度用完，%@"
           }
         }
       }

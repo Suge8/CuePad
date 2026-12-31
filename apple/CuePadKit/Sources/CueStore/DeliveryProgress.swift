@@ -4,7 +4,7 @@ extension DeliveryRequest {
   func progress(after outcome: DeliveryOutcome, at completed: Date, resuming: Bool = false) -> (DeliveryStatus, ShownText?, Date?) {
     let (status, reason): (DeliveryStatus, ShownText?) =
       switch outcome {
-      case .succeeded, .fetched: (.succeeded, nil)
+      case .succeeded, .fetched, .loginPage: (.succeeded, nil)
       case .confirming: (.confirming, nil)
       case .failed(let reason): (.failed, reason)
       case .unconfirmed(let reason): (.unconfirmed, reason)

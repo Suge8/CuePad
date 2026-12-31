@@ -11,7 +11,7 @@ extension SessionShown {
         case .failed, .delivery(.failed): palette.failure
         case .working, .delivery: palette.signature
         case .unread, .awaitsReply: palette.replied
-        case .idle, .resting, .fresh, .interrupted, .unknown, .ended: palette.ink3
+        case .halted, .idle, .resting, .fresh, .interrupted, .unknown, .ended: palette.ink3
         }
     }
 
@@ -20,7 +20,7 @@ extension SessionShown {
         return switch status {
         case .delivery(.preparing), .delivery(.inTransit(.unconfirmed)): false
         case .asking, .awaitsReply, .failed, .working, .delivery, .unread: true
-        case .cueAsking, .idle, .resting, .fresh, .ended, .interrupted, .unknown: false
+        case .halted, .cueAsking, .idle, .resting, .fresh, .ended, .interrupted, .unknown: false
         }
     }
 

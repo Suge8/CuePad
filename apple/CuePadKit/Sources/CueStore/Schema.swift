@@ -99,6 +99,8 @@ enum Schema {
     CREATE INDEX tokenDays_modified ON tokenDays(id, modifiedAt);
 
     """ + tokenLedger,
+    // 125：会话断在哪（`fault`，`Fault`）代替只有种类的 `failure`。Cue 自己断在哪也记（`cueState`）。升级前就停着的没有它，写成「出错」与原话
+    "ALTER TABLE piSessionStates ADD COLUMN fault TEXT; ALTER TABLE piSessionStates DROP COLUMN failure; ALTER TABLE cueState ADD COLUMN fault TEXT;",
   ]
 
   static let syncRecordsTable = """
