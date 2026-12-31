@@ -63,6 +63,8 @@ enum ACPRecord {
 
 enum ACPSignal {
     case turnStarted
+    /// 开跑的是哪一句（投送编号），请求模型之前报
+    case running(UUID)
     case turnFinished(failure: String?)
     /// 新的一轮开始了，在跑的到此为止、中间不歇下（`ACPTurnReporter`）。哪句话、哪条命令开的，Agent 自己醒来的没有；
     /// `asks`：让模型干活了，不然是条命令，模型还没为它干活

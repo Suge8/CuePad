@@ -2698,6 +2698,22 @@
         }
       }
     },
+    "Agent 开始处理这句后就断开了，会话里没有记下，可能已经执行，不会自动重发" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The agent disconnected after it started on this message, and the session has no record of it. It may have run, so it won’t be resent automatically."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 开始处理这句后就断开了，会话里没有记下，可能已经执行，不会自动重发"
+          }
+        }
+      }
+    },
     "Agent 意外退出，本轮没有完成。发送消息即可继续" : {
       "localizations" : {
         "en" : {

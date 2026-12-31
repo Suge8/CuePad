@@ -161,6 +161,24 @@ struct DeliveryBreaksTests {
         await app.services.executor.beginStop()()
     }
 
+    /// 见过它开跑、记录里却没有的，重开对账也不改判成没送到
+    @Test func 可能已经动手的那句_重开之后还是由他决定() async throws {
+        let app = TestApp()
+        let (target, ext, _) = try await rig.session(app)
+        defer { ext.close(bye: "quit") }
+        let stuck = try await rig.say("上线", to: target, in: app)
+        try RawDB(app.services.location.databaseURL).exec("""
+            UPDATE deliveryRequests SET status = 'unconfirmed', failure = '\(DeliveryRequest.startedReason.stored)', handledBy = '\(TestApp.hostID)', completedAt = createdAt, deadlineAt = createdAt
+            """)
+        let services = app.relaunch(), store = services.store
+        try await services.executor.start()
+        await quietPeriod(.seconds(1))
+        let settled = try #require(try await store.deliveryRequest(stuck.id))
+        #expect(settled.status == .known(.unconfirmed) && settled.reason == DeliveryRequest.startedReason)
+        #expect(ext.messages.isEmpty, "不再交")
+        await services.executor.beginStop()()
+    }
+
     enum Leftover: String, CaseIterable, Sendable {
         case landed = "其实在会话里"
         case saidTwice = "一样的话他说了两遍，只有后一句送到了"

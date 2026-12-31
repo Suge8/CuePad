@@ -45,8 +45,12 @@ public final class Bridge {
 
     public func slot(sessionID: String) -> Slot? { slots.first { $0.sessionID == sessionID } }
 
+    func began(_ delivery: UUID) { started.insert(delivery) }
+
     public func session(id: Session.ID) -> Session? { slots.first { $0.id == id }?.session }
 
+    /// Agent 说已经开跑的几句（投送编号）。Claude Code 开跑约 100 毫秒后才写进会话记录，这段里被强杀，只有这里知道它可能已经动手了
+    @ObservationIgnored public private(set) var started: Set<UUID> = []
     @ObservationIgnored private let connections: PiConnections
     @ObservationIgnored let hostedIdle: Duration
     @ObservationIgnored let timing: Timing

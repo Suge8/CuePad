@@ -95,7 +95,7 @@ struct GrokDialect: ACPDialect {
         switch method {
         case "_x.ai/queue/changed":
             guard let running = params["runningPromptId"]?.string else { return [] }
-            return running.hasPrefix(Self.strandedPrefix) ? [.stranded(text: params["runningText"]?.string ?? "")] : [.turnStarted]
+            return running.hasPrefix(Self.strandedPrefix) ? [.stranded(text: params["runningText"]?.string ?? "")] : [.turnStarted] + (GrokHistory.delivery(running).map { [.running($0)] } ?? [])
         case "_x.ai/mcp/server_status" where params["name"]?.string == CueMCPServer.name:
             switch params["status"]?.string {
             case "ready": return [.mcp(failure: nil)]

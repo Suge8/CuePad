@@ -193,6 +193,8 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
 
   public static let lostReason = ShownText("会话里没有这句，没有送到，可以重发")
 
+  public static let startedReason = ShownText("Agent 开始处理这句后就断开了，会话里没有记下，可能已经执行，不会自动重发")
+
   public static let passedReason = ShownText("这句没有送到，后面说的已经送到了，可以重发")
 
   public static var unexplainedFailure: String { String(localized: "Mac 没有说明原因") }

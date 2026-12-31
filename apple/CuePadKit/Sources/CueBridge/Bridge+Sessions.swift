@@ -52,6 +52,7 @@ extension Bridge {
     public func show(_ event: TurnEvent, in id: Session.ID) {
         switch event {
         case .speaking(let draft): setDraft(id, draft)
+        case .received(let delivery) where session(id: id)?.agent.deliveryProof == .record: began(delivery)
         case .context(let used, let window?, let compactAt): update(id) { $0.context = ContextUsage(tokens: used, window: window, compactAt: compactAt) }
         default: break
         }
