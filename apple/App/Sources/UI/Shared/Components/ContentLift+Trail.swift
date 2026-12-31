@@ -115,7 +115,7 @@ extension ContentLift {
         arrive()
         caught(at: shown.minY - left)
         // 他要去的，半路上按住就是想停在这里；自己滑的离那里还有一屏多，也当他想停下来看
-        if asked || left > shown.height { strays(by: left) }
+        if asked || left > shown.height { strays(by: strayed + left) }
     }
 
     private var frame: TimeInterval { (probe?.window?.screen).map { 1 / Double($0.maximumFramesPerSecond) } ?? 0 }

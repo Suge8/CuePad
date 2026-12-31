@@ -93,8 +93,10 @@ extension ChatScroll {
         // 新内容、正在说的话在下面长出来：跟到新的最新处，整段滑上去。最新处自己挪了（回复框长高收矮、可见区变了、上面的变了），或系统把画面挪远了：直接放到最新处
         // 水滴来了、走了，让出的高（`hung`）也算：同是末尾那一头变的。这一帧里已经安排往下走的（`told`）不算离远了：滚动视图的高还没长到，位置挪不过去
         if glides, grown > 0 || hung != 0 || grown == 0 && moved != 0, place.nearNewest || place.end - place.read <= grown + hung + max(0, lift.mark.told) + ChatFollow.slack {
+            // 底下长了多少，该停的那一处就往下挪多少；停在那一条的头一行上的，底下再长也不挪
+            let rises = newest == place.start ? newest - last.newest - moved : rising + hung
             // 顶上空着的少了多少，正在读的就自己往上挪了多少
-            lift.follow(to: newest, above: moved + max(0, -newest) - spare, rising: rising + hung)
+            lift.follow(to: newest, above: moved + max(0, -newest) - spare, rising: rises)
         } else if !place.near || before?.end != place.end {
             lift.stays()
         }
