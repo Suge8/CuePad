@@ -90,11 +90,14 @@ extension ContentLift {
         }, in: content)
     }
 
-    /// 他松手了。滚着、按着的时候，底下长出来的没有跟：还归最新处管、离那里又不只差他自己往上挪的那一点，就滑过去
+    /// 离最新处还差的，不只是他自己往上挪的那一点
+    private var short: Bool { offset.left > strayed + 1 }
+
+    /// 他松手了。滚着、按着的时候，底下长出来的没有跟：还归最新处管、又没到，就滑过去
     func catchUp() {
         guard !scrolled else { return }
         anchor.released()
-        guard rest != nil, offset.left > strayed + 1 else { return }
+        guard rest != nil, short else { return }
         // 滑到之前他又往上拨，接着这一回算：从头算的话滚轮一格格怎么拨都走不了
         let far = strayed
         travel(to: offset.goal, as: .catchUp)
@@ -103,7 +106,7 @@ extension ContentLift {
 
     /// 他伸手了：滚起来，或按住正滑着的画面（`Finger`）。跟着最新、画面还没到那里的只停一停，他滚开了才算走（`shifted`）；其余的这就归他。`leaves`：点了状态栏回顶、翻页
     func grab(leaves: Bool) {
-        let asked = !trails([.travel]).isEmpty, catching = rest != nil && !asked && (behind() > 1 || !offset.near)
+        let asked = !trails([.travel]).isEmpty, catching = rest != nil && !asked && (behind() > 1 || short)
         if leaves || !catching { taken(leaves) }
         // 画面停在此刻看到的地方，从这里跟手。提交上屏还要一帧，渲染端这一帧里仍在走，停在它走到的地方。
         // 留在原处的那几块（`Unlifted`）反着的那段照走完：跟着停的话它一下掉到末尾

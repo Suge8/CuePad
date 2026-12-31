@@ -76,17 +76,22 @@ import SwiftUI
     /// 平台的滚动视图变了（内容长高收矮、可见区变高变矮）：不在该停的那一处就放回去。滚动位置只归这里和上面几处放，SwiftUI 的锚定一样都不用。
     /// 它总比读数晚一步：读数先报新高，内容的框后长；窗口改矮时先挪位置、后改框。还够不着时先停在它的底，长一截再放一截。
     func keep() {
-        // 他手搭着：拉过了头的不按住，带着动画变的等他松手再走
-        if scrolled, pulled || ease != nil && rest != nil {
+        guard !scrolled else { return yields() }
+        let place = rest ?? anchor.place
+        move(to: eased(to: place) ?? bounded(place))
+        // 放回了最新处，他该在的就是那里。不记的话还是平台刚才自己挪去的（改窗口大小），之后不跟了就停到那一处去
+        if rest != nil, ease == nil, let shown { anchor.returned(to: inside(shown.minY)) }
+    }
+
+    /// 他正滚着：拉过了头的不按住。没跟着的守着原处；跟着最新的不拽回去，只把上面长出来、刚才够不着的那一截接着补上（`scroll`）
+    private func yields() {
+        let place = anchor.place, beyond = place > offset.bottom + 1 || place < min(0, offset.bottom) - 1
+        guard let shown, !beyond, rest == nil || ease == nil && place > inside(shown.minY) else {
             rebase()
             return tells()
         }
-        // 其余的守着他手底下那一处，松手才去最新处
-        let place = scrolled ? anchor.place : rest ?? anchor.place
         move(to: eased(to: place) ?? bounded(place))
     }
-
-    private var pulled: Bool { shown.map { abs(reached($0.minY) - $0.minY) > 1 } ?? false }
 
     /// 带着动画变的走到此刻，该停在滚动视图的哪；走完了的没有
     private func eased(to place: CGFloat) -> CGFloat? {

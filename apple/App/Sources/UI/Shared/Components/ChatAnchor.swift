@@ -193,8 +193,11 @@ nonisolated final class ChatAnchor: Sendable {
         }
     }
 
-    /// 他最多在 `end`：内容收短了，底下没有原处可留的停到底。手搭着的不算：拉过了头的由平台弹回来
-    func ends(at end: CGFloat) { state.withLock { if !$0.held { $0.place = min($0.place, end) } } }
+    /// 他最多在 `end`：内容收短了，底下没有原处可留的停到底
+    func ends(at end: CGFloat) { state.withLock { $0.place = min($0.place, end) } }
+
+    /// 跟着最新的放回了 `y`。攒着的挪动还没取走，不动它
+    func returned(to y: CGFloat) { state.withLock { ($0.place, $0.held) = (y, false) } }
 
     func track(read: CGFloat, height: CGFloat, bottom: CGFloat, newest: CGFloat, keeping: Bool) -> Tracked {
         state.withLock { state in
