@@ -58,13 +58,11 @@ struct ComposerField: NSViewRepresentable {
         // 组字期的文字已经在 `text` 里；只在外部改写（回到会话恢复草稿、发送后清空、展开编辑、编辑后重发）时才写回，免得打断输入法。
         // 外部改写赢过组字期，先让输入法丢掉没上屏的那串。外部写进来的光标放到末尾、排好后让末尾露出来
         if text != context.coordinator.sent {
-            context.coordinator.sent = text
             if view.hasMarkedText() {
-                context.coordinator.writing = true
                 view.inputContext?.discardMarkedText()
                 view.unmarkText()
-                context.coordinator.writing = false
             }
+            context.coordinator.sent = text
             view.string = text
             // 整篇重铺的属性要带上字色：只铺字体与段落时颜色被清掉、落回黑色（深色下草稿字发黑），之后接着打的字也照它的属性继承成黑的
             view.textStorage?.setAttributes(GrowingTextView.attributes(ink), range: NSRange(location: 0, length: (text as NSString).length))
@@ -98,11 +96,11 @@ struct ComposerField: NSViewRepresentable {
         var parent: ComposerField
         var sent = ""
         var ink: Color?
-        var writing = false
         init(_ parent: ComposerField) { self.parent = parent }
 
+        /// 草稿在外面改写过、还没写进来时不回写，`updateNSView` 就来写：结束组字那一下不把没上屏的那串写回草稿。
         func textDidChange(_ notification: Notification) {
-            guard !writing, let view = notification.object as? NSTextView else { return }
+            guard parent.text == sent, let view = notification.object as? NSTextView else { return }
             let text = String(native: view.textStorage?.string as NSString? ?? "")
             sent = text
             withAnimation(Motion.nudge) { parent.text = text }
