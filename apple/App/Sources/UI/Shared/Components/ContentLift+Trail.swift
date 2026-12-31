@@ -44,7 +44,7 @@ extension ContentLift {
     func travel(to y: CGFloat, for row: UUID? = nil, as kind: Trail = .travel) {
         guard let content, let shown else { return }
         anchor.leaves()
-        if kind == .travel { strayed = 0 }
+        strayed = 0
         let to = bounded(y)
         guard abs(to - shown.minY) > 0.5 else { return rests(at: inside(to), for: row) }
         if !Motion.reduced {
@@ -90,16 +90,20 @@ extension ContentLift {
         }, in: content)
     }
 
-    /// 他松手了。滚着、按着的时候，底下长出来的没有跟：还归最新处管、画面却不在那里，就滑过去。他自己往上挪了一点点的就停在那里
+    /// 他松手了。滚着、按着的时候，底下长出来的没有跟：还归最新处管、离那里又不只差他自己往上挪的那一点，就滑过去
     func catchUp() {
         guard !scrolled else { return }
         anchor.released()
-        if rest != nil, offset.left > (strayed > 0 ? ChatFollow.slack : 1) { travel(to: offset.goal, as: .catchUp) }
+        guard rest != nil, offset.left > strayed + 1 else { return }
+        // 滑到之前他又往上拨，接着这一回算：从头算的话滚轮一格格怎么拨都走不了
+        let far = strayed
+        travel(to: offset.goal, as: .catchUp)
+        strayed = far
     }
 
-    /// 他伸手了：滚起来，或按住正滑着的画面（`Finger`）。跟着最新、还没到那里的只停一停，他滚开了才算走（`shifted`）；其余的这就归他。`leaves`：点了状态栏回顶、翻页
+    /// 他伸手了：滚起来，或按住正滑着的画面（`Finger`）。跟着最新、画面还没到那里的只停一停，他滚开了才算走（`shifted`）；其余的这就归他。`leaves`：点了状态栏回顶、翻页
     func grab(leaves: Bool) {
-        let asked = !trails([.travel]).isEmpty, catching = rest != nil && !asked && (travels || !offset.near)
+        let asked = !trails([.travel]).isEmpty, catching = rest != nil && !asked && (behind() > 1 || !offset.near)
         if leaves || !catching { taken(leaves) }
         // 画面停在此刻看到的地方，从这里跟手。提交上屏还要一帧，渲染端这一帧里仍在走，停在它走到的地方。
         // 留在原处的那几块（`Unlifted`）反着的那段照走完：跟着停的话它一下掉到末尾

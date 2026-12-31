@@ -12,7 +12,7 @@ import SwiftUI
     /// 滚动视图正由这里挪着；上一次知道它停在哪
     private var moving = false
     private var stood: CGFloat?
-    /// 他自己往上滚开了多远，跟着最新的凭它认他走没走（`strays`）：几回加起来算（滚轮一格就是一回），画面滑回最新处了才作废。
+    /// 他自己往上滚开了多远，跟着最新的凭它认他走没走（`strays`）：几回加起来算（滚轮一格就是一回），画面离最新处只剩多远，最多就算多远。
     /// 没跟着时就是离最新处多远；跟上以后底下再长、我们为守住原处挪的都不算
     var strayed: CGFloat = 0
     /// 带着动画变的那一下（`eases`）起步时滚动视图多高、停在哪
@@ -76,15 +76,17 @@ import SwiftUI
     /// 平台的滚动视图变了（内容长高收矮、可见区变高变矮）：不在该停的那一处就放回去。滚动位置只归这里和上面几处放，SwiftUI 的锚定一样都不用。
     /// 它总比读数晚一步：读数先报新高，内容的框后长；窗口改矮时先挪位置、后改框。还够不着时先停在它的底，长一截再放一截。
     func keep() {
-        // 他手搭着的先守着他手底下，松手才去最新处
-        let rest = scrolled && ease == nil ? nil : rest, place = rest ?? anchor.place
-        // 他正滚着：要走的不拽回去，拉过了头的不按住
-        if scrolled, rest != nil || place > offset.bottom + 1 || place < min(0, offset.bottom) - 1 {
+        // 他手搭着：拉过了头的不按住，带着动画变的等他松手再走
+        if scrolled, pulled || ease != nil && rest != nil {
             rebase()
             return tells()
         }
+        // 其余的守着他手底下那一处，松手才去最新处
+        let place = scrolled ? anchor.place : rest ?? anchor.place
         move(to: eased(to: place) ?? bounded(place))
     }
+
+    private var pulled: Bool { shown.map { abs(reached($0.minY) - $0.minY) > 1 } ?? false }
 
     /// 带着动画变的走到此刻，该停在滚动视图的哪；走完了的没有
     private func eased(to place: CGFloat) -> CGFloat? {
@@ -120,7 +122,7 @@ import SwiftUI
             if rest == nil {
                 strayed = max(0, goal - now)
             } else if now - goal > 1 {
-                taken(true)
+                leaves()
             } else {
                 strays(by: min(strayed, max(0, goal - from)) + from - now)
             }
@@ -136,10 +138,14 @@ import SwiftUI
         tells()
     }
 
-    /// 他自己往上滚开了 `far`：够远就是走了，之后守着他停的地方
+    /// 他自己往上滚开了 `far`：够远就是走了
     func strays(by far: CGFloat) {
         strayed = max(0, far)
-        guard rest != nil, strayed > ChatFollow.slack else { return }
+        if rest != nil, strayed > ChatFollow.slack { leaves() }
+    }
+
+    /// 他离开最新处了，之后守着他停的地方
+    private func leaves() {
         ease = nil
         taken(true)
     }
