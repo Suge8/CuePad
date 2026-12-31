@@ -118,7 +118,7 @@ struct LaunchStatusLine: View {
             case .phase(.failed(let failure)): Text(failure.text).foregroundStyle(palette.failure)
             case .phase(.unconfirmed(let reason)): Text(verbatim: reason).foregroundStyle(palette.ink3)
             case .phase(.missing): Text("无法查询上次新建会话的结果").foregroundStyle(palette.ink3)
-            case .phase(.sending(let transit)):
+            case .phase(.sending(let transit, _)):
                 HStack(spacing: Spacing.glyph) { Spinner(.mini); Text(transit.label) }.font(Typography.metaBold).foregroundStyle(palette.ink2)
             case .phase:
                 HStack(spacing: Spacing.glyph) { Spinner(.mini); Text("Mac 正在新建会话…") }.foregroundStyle(palette.ink3)

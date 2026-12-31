@@ -7,7 +7,7 @@ from .shared import box, moved, ring, smooth
 NAMES = (
     "settings", "sidebar.right", "clear", "sweep", "chevron.up", "chevron.right", "chevron.down", "chevron.left",
     "done.pre", "undo", "plug", "reopen", "restore", "clock", "indent", "outdent", "link", "folder.remove", "pin", "unpin",
-    "conflict", "deck", "share", "pencil", "write", "choose", "puzzle", "tick", "plane.done",
+    "conflict", "deck", "share", "pencil", "write", "choose", "puzzle", "tick",
     "arrow.up", "arrow.down", "ring.down", "ring.stop", "ring.play", "ring.plus", "badge.down",
     "hand", "mac", "photo", "photos", "annotate", "window.play", "doc.blank", "wrench",
     "branch", "flame", "eye", "power", "mail", "tag", "keyboard", "sun", "wave", "bubble.text", "bubble.dots",
@@ -111,8 +111,6 @@ def centerlines(name):
         closed.append(poly([(-9,-9),(-2,-9),(-2,-13),(3,-13),(3,-9),(9,-9),
                             (9,-2),(13,-2),(13,3),(9,3),(9,9),(-9,9)],1.6,True))
     elif name == "tick": opened,closed = base.centerlines("done")
-    elif name == "plane.done":
-        opened,closed = base.centerlines("plane"); line((5,9),(8,12),(13,6))
     elif name in ("arrow.up","arrow.down"): arrow(name.endswith("down"),size=9)
     elif name.startswith("ring.") or name == "badge.down":
         circle(0,0,10)

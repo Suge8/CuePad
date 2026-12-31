@@ -12,7 +12,7 @@ extension CueKeeper {
         case .running(let shift) where shift.turn != nil: now + (setup.timing.silence - quiet).seconds
         case .starting, .running: nil
         }
-        let retry = owed.isEmpty && unfired.isEmpty && claimed ? nil : now + setup.timing.returnRetry.seconds
+        let retry = unfired.isEmpty && claimed ? nil : now + setup.timing.returnRetry.seconds
         return [brain, retry, detour?.nextReset(after: now)].compactMap(\.self).min()
     }
 

@@ -15,7 +15,7 @@ extension DebugScene {
     /// 同步停下、提示更新，本机照记、改动不上传（替身收下的条数记在日志的 sync 类别里）。
     /// `-CuePadSync unreachable`：真实的同步代码连一个断了网的 iCloud 替身（`CloudSync.unreachable`，拉取、上传、订阅都失败成 -1009，上传的包在
     /// `partialFailure` 里）：看断网时同步那一行与（iOS）通知那一行怎么说。
-    /// `-CuePadSync simulated`：同一个替身，门槛就是这台：照常同步，写下的记录传上替身（说的话到服务器是已发出，配 `-CuePadSpeech trips`）。
+    /// `-CuePadSync simulated`：同一个替身，门槛就是这台：照常同步，写下的记录传上替身（说的话到了服务器，还是发送中，配 `-CuePadSpeech trips`）。
     /// `-CuePadSync <noAccount|decide|failed|restricted|conflicts>`：装上报这个状态的替身，设置里 iCloud 同步那一行、
     /// 要你决定的两个选择、立即同步与 Mac 工具栏的同步提示都按有同步时的样子出现；`failed` 带三条没能同步的记录（第三条是收到后没能落库的），`conflicts` 在演示库里造一份冲突副本。
     /// `-CuePadSync quota`：iCloud 空间满；`refused`：只有一张灵感被服务器拒收，别的照传。

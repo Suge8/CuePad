@@ -41,7 +41,6 @@ extension MCPTests {
       $0.enabledAt = .now
     }
     try await sandbox.store.addCueMessage(.you, text: "修好登录页，按钮改成蓝色")
-    try await sandbox.store.markCueMessagesDelivered(try await sandbox.store.cueMessagesToDeliver().map(\.id))
     try await Server.run(library: sandbox.directory) { server in
       for said in [nil, [], [""]] as [[String]?] {
         try await server.refused("task", ["action": "add", "title": "修好登录页", "body": "x"].merging(said.map { ["said": $0] } ?? [:]) { $1 })

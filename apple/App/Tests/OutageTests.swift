@@ -55,6 +55,50 @@ struct OutageTests {
         #expect(sessions.allSatisfy { $0.received.count { $0 == "retry" } == 1 })
     }
 
+    /// 问得通、真的接着做又断：每接一回就在对话里多一句、多花一次钱，几回之后停下来等他。
+    @Test func 问得通却一接着做就又断_接几回就停手_等他看一眼() async throws {
+        let app = TestApp(cue: CueDependencies(
+            launch: { _, _ in CuePad.CueLaunch(executable: URL(filePath: "/usr/bin/true"), path: "", agents: []) }, helper: URL(filePath: "/usr/bin/true"),
+            notifier: RecordingCueNotifier(), ask: { _, _ in "OK" }))
+        let services = app.services!, store = services.store
+        services.start()
+        let session = try await app.host.connect("a", cwd: app.directory.path)
+        let ack = session.onCommand
+        session.onCommand = { [weak session] connection, command in
+            if command["t"] as? String == "retry" {
+                session?.setState(["kind": "thinking"])
+                session?.setState(["kind": "error", "error": "Overloaded"])
+            }
+            return ack(connection, command)
+        }
+        session.setState(["kind": "thinking"])
+        try await eventually("开工") { try await store.sessionState("a")?.state.isWorking == true }
+        session.setState(["kind": "error", "error": "Overloaded"])
+
+        try await eventually("停下来等他") {
+            services.recovery.hurry { $0 == .busy }
+            return try await store.outages().first?.needsYou == true
+        }
+        let tried = session.received.count { $0 == "retry" }
+        for _ in 0..<20 {
+            services.recovery.hurry { $0 == .busy }
+            await quietPeriod(.milliseconds(50))
+        }
+        #expect(tried <= 3 && session.received.count { $0 == "retry" } == tried)
+    }
+
+    @Test func 额度说好几点恢复先不找他_到了时候还没恢复就找他() async throws {
+        let app = TestApp(), store = app.services.store, source = Fault.Source(agent: .codex, provider: "codex")
+        try await app.runtimeRecorder(on: TestApp.hostID).update(
+            sessionID: "a", state: .error, detail: "usage limit", fault: Fault(.quota, at: source, until: .now.addingTimeInterval(3600)), title: "a", agent: .codex)
+        let outage = try #require(try await store.outages().first)
+        #expect(!outage.needsYou)
+
+        try await store.refault(outage, to: Fault(.quota, at: source), saying: "usage limit")
+
+        #expect(try await store.outages().map(\.needsYou) == [true])
+    }
+
     /// 没有「重跑」接口的几家：接着做是对它说一句「继续」，还在原来那条对话里。
     @Test func 真的ClaudeCode登录过期停下_登录好了在原来那条里接着做() async throws {
         let loggedIn = Atomic(false)

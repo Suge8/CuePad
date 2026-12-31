@@ -160,9 +160,8 @@ import Testing
     try await cloud.exchange()
     let back = try #require(try await phone.store.deliveryRequest(request.id))
     #expect(back.status == .known(.succeeded))
-    let roundTrip = try #require(back.roundTrip)
-    #expect(roundTrip >= .zero && roundTrip < .seconds(60))
-    #expect(try await mac.store.deliveryRequest(request.id)?.roundTrip == nil)
+    #expect(back.resultReceivedAt != nil)
+    #expect(try await mac.store.deliveryRequest(request.id)?.resultReceivedAt == nil)
 
     let said = ChatMessage(sessionID: "s1", entryID: "u1", seq: 1, role: .user, text: request.content, at: .now, deliveryID: request.id)
     try await mac.store.writeTranscript(SessionTranscript(sessionID: "s1", messages: [said], recap: Recap()))

@@ -51,7 +51,7 @@ struct FloatingGlyph: View {
 
 struct SendGlyph: View {
     enum Phase: Equatable {
-        case idle, ready, sending, stop, stopping
+        case idle, ready, stop, busy
         case save(enabled: Bool)
         case start, retry
         case away(remoteOff: Bool)
@@ -69,8 +69,7 @@ struct SendGlyph: View {
         CircleGlyph(fill: disc) {
             ZStack {
                 switch phase {
-                case .sending: onTheWay.transition(.opacity)
-                case .stopping: Spinner(.small).transition(.opacity)
+                case .busy: Spinner(.small).transition(.opacity)
                 case .idle, .ready, .call, .hangUp:
                     // 发出：飞机往右上飞走淡出（减弱动态效果时只淡出）；离开时用的是离开前那一刻的这一句，所以只有发送飞走
                     glyph.transition(.asymmetric(insertion: .opacity,
@@ -81,13 +80,13 @@ struct SendGlyph: View {
             }
             .animation(Motion.fade, value: phase)
         }
-        .animation(phase == .sending ? nil : Motion.fade, value: disc)
+        .animation(Motion.fade, value: disc)
         .onChange(of: phase) { _, new in if new == .ready, !Motion.reduced { hops += 1 } }
     }
 
     private var disc: Color? {
         switch phase {
-        case .idle, .sending, .stopping, .save(enabled: false), .call, .away: nil
+        case .idle, .busy, .save(enabled: false), .call, .away: nil
         case .ready, .save(enabled: true), .start, .retry, .stop, .hangUp: palette.action
         }
     }
@@ -114,6 +113,4 @@ struct SendGlyph: View {
     private static let sendSide: CGFloat = 22
     private static let awaySide: CGFloat = 24
     private static let flight = CGSize(width: 14, height: -14)
-
-    private var onTheWay: some View { OnTheWay(size: Self.sendSide, color: palette.signature) }
 }

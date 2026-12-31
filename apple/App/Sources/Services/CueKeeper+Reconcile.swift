@@ -12,7 +12,6 @@ extension CueKeeper {
         let now = self.now
         await revive(at: now)
         await claimUnanswered()
-        await giveBack([])
         await recordFires()
         let next = await step(at: now)
         schedule([next, alarm(at: now)].compactMap(\.self).min())
@@ -25,7 +24,10 @@ extension CueKeeper {
         }
         do {
             let store = self.store
-            let (profile, waiting) = try store.snapshot { (try $0.cueProfile() ?? CueProfile(), try $0.cueMessagesToDeliver()) }.value
+            let (owed, inHand) = (self.owed, Set(shift?.unanswered ?? []))
+            let (profile, waiting) = try store.snapshot {
+                (try $0.cueProfile() ?? CueProfile(), try $0.cueMessagesToDeliver(again: owed).filter { !inHand.contains($0.id) })
+            }.value
             await follow(BrainSettings(profile, detour))
             if let shift, shift.turn == nil, shift.retiring || brainSettings?.needsNewBrain(for: BrainSettings(profile, detour)) == true {
                 Self.log.notice("Cue 换个班次（\(shift.retiring ? "这个大脑不能接着用" : "设置变了", privacy: .public)）")

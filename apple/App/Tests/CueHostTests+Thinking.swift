@@ -42,7 +42,7 @@ extension CueHostTests {
         let shown = Shown(rig), first = try #require(rig.brainPIDs.first)
         try await rig.say("请慢慢想")
         try await eventually("请求挂在模型那里") { rig.model.hanging }
-        #expect(shown.all.last?.isWorking == true)
+        try await eventually("显示在想") { shown.all.last?.isWorking == true }
         kill(first, SIGKILL)
         try await rig.message(.cue, containing: "收到：请慢慢想")
         try await eventually("有了结束") { shown.ended }

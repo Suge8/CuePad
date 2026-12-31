@@ -75,16 +75,15 @@ extension CueHostTests {
         await rig.stop()
     }
 
-    @Test func 一轮没答完就停用_那句退回_再启用时答上() async throws {
+    @Test func 一轮没答完就停用_再启用时那句答上() async throws {
         let rig = try await Rig()
         try await rig.say("请等我放行")
         try await eventually("这一轮停在模型那里") { rig.model.holding }
         _ = try await rig.store.updateCueProfile { $0.enabledAt = nil }
-        try await eventually("那句退回没送达") { try await rig.store.cueMessages().first { $0.text == "请等我放行" }?.deliveredAt == nil }
+        try await eventually("停用收尾做完") { rig.health == nil }
         rig.model.release()
         let host = TestApp.hostID
         _ = try await rig.store.updateCueProfile { $0.hostID = host; $0.enabledAt = .now }
-        try await eventually("再启用后重新交出") { try await rig.store.cueMessages().first { $0.text == "请等我放行" }?.deliveredAt != nil }
         try await eventually("答上了") { rig.model.holding }
         rig.model.release()
         try await rig.message(.cue, containing: "先这样")
@@ -96,37 +95,16 @@ extension CueHostTests {
         let rig = try await Rig()
         try await rig.say("请等我放行")
         try await eventually("这一轮停在模型那里") { rig.model.holding }
-        let said = try #require(try await rig.store.cueMessages().first { $0.text == "请等我放行" })
         _ = try await rig.store.updateCueProfile { $0.enabledAt = nil }
-        try await eventually("停用收尾退回了那句") { try await rig.store.cueMessages().first { $0.id == said.id }?.deliveredAt == nil }
         try await eventually("停用收尾做完") { rig.health == nil }
         rig.model.release()
         try FileManager.default.removeItem(at: rig.app.directory.appending(path: "Library/Cue/keeper.json"))
-        try await rig.store.markCueMessagesDelivered([said.id])
         let host = TestApp.hostID
         _ = try await rig.store.updateCueProfile { $0.hostID = host; $0.enabledAt = .now }
         try await eventually("再值班时重新交出、停在模型那里") { rig.model.holding }
         rig.model.release()
         try await rig.message(.cue, containing: "先这样")
         #expect(try await rig.count("先这样") == 1)
-        await rig.stop()
-    }
-
-    @Test func 退回那句时库写不进_库好了自己再退回_答上一次() async throws {
-        let rig = try await Rig(timing: { $0.returnRetry = .milliseconds(300) })
-        let first = try #require(rig.brainPIDs.first)
-        try await rig.say("请慢慢想")
-        try await eventually("请求挂在模型那里") { rig.model.hanging }
-        let db = RawDB(rig.services.location.databaseURL)
-        try db.exec("CREATE TRIGGER no_return BEFORE UPDATE OF deliveredAt ON cueMessages WHEN new.deliveredAt IS NULL BEGIN SELECT RAISE(ABORT, '写不进'); END;")
-        kill(first, SIGKILL)
-        try await eventually("新的大脑起好") { !rig.brainPIDs.isEmpty && !rig.brainPIDs.contains(first) && rig.health?.phase == .running }
-        try await rig.reconciled()
-        #expect(try await rig.count("收到：请慢慢想") == 0)
-        try db.exec("DROP TRIGGER no_return;")
-        try await rig.message(.cue, containing: "收到：请慢慢想")
-        try await rig.roundDone()
-        #expect(try await rig.count("收到：请慢慢想") == 1)
         await rig.stop()
     }
 

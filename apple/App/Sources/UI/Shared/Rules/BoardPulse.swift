@@ -36,7 +36,10 @@ nonisolated struct BoardPulse: Equatable {
     @MainActor func clock(beside project: Project?) -> SessionClock? { project != nil && fullContext != nil ? nil : shown?.clock }
 
     /// 卡底就地处理的那颗
-    @MainActor var rescue: SessionRescue? { session.flatMap(SessionRescue.of) ?? (fullContext == nil ? nil : .compact) }
+    @MainActor var rescue: SessionRescue? {
+        let needsYou = if case .halted(_, needsYou: true) = shown?.status { true } else { false }
+        return session.flatMap { SessionRescue.of($0, needsYou: needsYou).first(where: \.onCard) } ?? (fullContext == nil ? nil : .compact)
+    }
 
     @MainActor var word: SessionShown? { shown.flatMap { $0.speaksOnTask ? $0 : nil } }
 
