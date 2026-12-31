@@ -25,7 +25,10 @@ extension ChatScroll {
     }
 
     /// `screen`：对话露着多高
-    func bottomPadding(_ screen: CGFloat) -> CGFloat { max(bottomInset, held?.left(over: bottomInset, in: screen) ?? 0) }
+    func bottomPadding(_ screen: CGFloat, over inset: CGFloat? = nil) -> CGFloat {
+        let inset = inset ?? bottomInset
+        return max(inset, held?.left(over: inset, in: screen) ?? 0)
+    }
 
     private func hold(_ height: CGFloat) { held = height > bottomInset ? Held(height: height, inset: bottomInset, screen: offset.container) : nil }
 

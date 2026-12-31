@@ -17,6 +17,11 @@ nonisolated struct CueThread: Equatable, Sendable {
     let unread: Set<UUID>
     let rounds: RoundEnds
 
+    var newestNotes: CueNotes? {
+        for case .notes(let notes) in rows.reversed() { return notes }
+        return nil
+    }
+
     static let limit = 200
 
     init(

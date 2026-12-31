@@ -254,7 +254,6 @@ extension EnvironmentValues {
     @Entry var chatLooked = false
     @Entry var chatJump: ChatJump?
     @Entry var chatStay: ChatStay?
-    @Entry var chatBottomInset: CGFloat = 0
     @Entry var chatLift: ContentLift?
     @Entry var chatHeight: CGFloat = .infinity
     @Entry var chatMargin: CGFloat = 0

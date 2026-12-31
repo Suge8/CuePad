@@ -38,26 +38,22 @@ struct DropTray<Composer: View>: View {
     @ViewBuilder let composer: Composer
     @Environment(\.replyCompact) private var compact
     @Environment(\.sendPath) private var path
-    @State private var height: CGFloat = 0
 
     var body: some View {
         VStack(spacing: 0) {
-            // 往上翻时回复框收成短胶囊，水滴跟着收，露出的高照旧留着（`ReplyParts.shrunk`）
-            Color.clear.frame(height: compact ? 0 : height)
-                .preference(key: ReplyParts.Key.self, value: ReplyParts(shrunk: compact ? height : 0, drops: height))
+            // 字画在玻璃上面的一层：从输入框里飞上来的一路不被那一滴的边裁掉、也不糊在玻璃后面。
+            // 与壳同一份排版、同一次更新、同一条动画，不量壳在哪再去追：壳动着时量到的是旧位置，字总晚一拍
+            hanging(.words)
+                .background {
+                    // 往上翻时回复框收成短胶囊，水滴跟着收，露出的高照旧留着（`ReplyParts.shrunk`）
+                    GeometryReader { Color.clear.preference(key: ReplyParts.Key.self, value: ReplyParts(shrunk: compact ? $0.size.height : 0, drops: $0.size.height)) }
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .frame(height: compact ? 0 : nil, alignment: .bottom)
+                .allowsHitTesting(false).zIndex(1)
             // 容器只有输入框那么大、水滴挂在它外面：容器长高的话起点跟着挪，里面的都要跳一下
             GlassEffectContainer(spacing: Melt.near) {
                 composer.overlay(alignment: .topTrailing) { hanging(.shell).alignmentGuide(.top) { $0[.bottom] } }
-            }
-            // 字画在玻璃上面的一层：从输入框里飞上来的一路不被那一滴的边裁掉、也不糊在玻璃后面。
-            // 与壳同一份排版、同一次更新、同一条动画，不量壳在哪再去追：壳动着时量到的是旧位置，字总晚一拍
-            .overlay(alignment: .topTrailing) {
-                hanging(.words).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall in
-                    // 打开时就挂着的当场让好
-                    let moves = !Motion.reduced && (height > 0 || path?.leaving != nil)
-                    withAnimation(moves ? Motion.Send.lift : nil) { height = tall }
-                }
-                .alignmentGuide(.top) { $0[.bottom] }.allowsHitTesting(false)
             }
         }
     }
@@ -134,6 +130,9 @@ private struct Drop: View {
                     .modifier(Rising(from: leaves ? .below(Melt.near * 2) : nil))
                     .onGeometryChange(for: Hanging.self) { [id = drop.id] in Hanging(id: id, seat: $0.frame(in: .named(floatingReplyPage))) } action: { path?.hangs($0.id, at: $0.seat) }
                     .onChange(of: drop.id) { old, _ in path?.gone(old) }
+                    .onChange(of: leaves ? nil : drop.id, initial: true) { _, id in
+                        if let id { path?.awaits(id, face: UserBubbleFace(id: id, stored: drop.text, look: look)) }
+                    }
                     .onDisappear { path?.gone(drop.id) }
                     #if os(iOS)
                     .contentShape(.contextMenuPreview, shape)

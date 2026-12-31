@@ -13,7 +13,9 @@ extension ChatScroll {
             follow.wrappedValue.pass(start)
             offset.pass()
         }
-        let (place, before) = offset.deliver(), last = before ?? place
+        let (place, before) = offset.deliver()
+        // 水滴来去常和一条新的同一拍到：那一条先填掉的空白上次就算过了，不能再算成水滴让出的
+        let last = before.map { $0.room == place.room ? $0 : $0.floating(bottomPadding(place.container, over: $0.inset)) } ?? place
         // 滚动视图刚建好时在顶上，哪也没去过：不管之后跟不跟，先停在最新处
         if before == nil { lift.stays() }
         if before?.start != nil, place.start == nil { follow.wrappedValue.unstand() }
@@ -21,8 +23,8 @@ extension ChatScroll {
         let short = place.container - last.height - last.floating, spare = max(0, short), taller = place.height - last.height
         let glides = last.wrap == place.wrap
         // 正滑过去时出发的那一处还露着，不换成空白
-        let onScreen = lift.travels ? self.onScreen.union(place.tracked.onScreen) : place.tracked.onScreen
-        if onScreen != self.onScreen { self.onScreen = onScreen }
+        let reading = lift.reading, onScreen = lift.travels ? reading.onScreen.union(place.tracked.onScreen) : place.tracked.onScreen
+        if onScreen != reading.onScreen { reading.onScreen = onScreen }
         // 他正滚着的不拽回最新处。问滚动视图自己，不等 `onScrollPhaseChange` 报：滚起来的头一下它排在这次读数后面，
         // 滚轮拨得快、甩得急时一下就越过 `slack`，下下都被拽回来，往上怎么都滚不动
         let scrolling = lift.scrolled, following = follow.wrappedValue.pinned && !scrolling
@@ -91,8 +93,8 @@ extension ChatScroll {
         // 内容长了多少减去该停的那一处挪了多少，两样都和上次交出去的比：不按屏上画着的，漏报过读数时那里早就在新位置上了
         if glides, grown != 0 || hung != 0 { lift.push(by: moved + grown - (newest - last.newest)) }
         // 新内容、正在说的话在下面长出来：跟到新的最新处，整段滑上去。最新处自己挪了（回复框长高收矮、可见区变了、上面的变了），或系统把画面挪远了：直接放到最新处
-        // 水滴来了、走了，让出的高（`hung`）也算：同是末尾那一头变的。这一帧里已经安排往下走的（`told`）不算离远了：滚动视图的高还没长到，位置挪不过去
-        if glides, grown > 0 || hung != 0 || grown == 0 && moved != 0, place.nearNewest || place.end - place.read <= grown + hung + max(0, lift.mark.told) + ChatFollow.slack {
+        // 水滴来了、走了，让出的高（`hung`）也算：同是末尾那一头变的。上面长出来的（`moved`）、这一帧里已经安排往下走的（`told`）不算离远了：滚动视图的高还没长到，位置挪不过去
+        if glides, grown > 0 || hung != 0 || grown == 0 && moved != 0, place.nearNewest || place.end - place.read <= moved + grown + hung + max(0, lift.mark.told) + ChatFollow.slack {
             // 底下长了多少，该停的那一处就往下挪多少；停在那一条的头一行上的，底下再长也不挪
             let rises = newest == place.start ? newest - last.newest - moved : rising + hung
             // 顶上空着的少了多少，正在读的就自己往上挪了多少

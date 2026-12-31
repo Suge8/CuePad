@@ -74,7 +74,7 @@ struct LiveFigure: View {
     @State private var last: Last?
     /// 在场、滚得到眼前的时候为真：名牌里的那只这时让出来（`CueWatch.working`）
     var appears: (Bool) -> Void = { _ in }
-    /// 排出来过：之后来的才弹出来，一打开就在的不弹
+    /// 排出来过：之后来的先占位再弹出来（`arrives`），一打开就在的不弹
     @State private var laid = false
     @State private var visible = false
     @State private var pin: CGFloat = 0
@@ -83,6 +83,8 @@ struct LiveFigure: View {
         var live: FigureLive
         var handoff: FigureHandoff
         var since = Date.now
+        /// 一打开就在的不是
+        var arrives = false
         /// 活没了，又停够了
         var over = false
     }
@@ -124,6 +126,7 @@ struct LiveFigure: View {
     /// 它头上长出东西（工具、思考的字、再说的一句）时对话整段上滑，它留在原处、上面的让开；对话没滑、它被推下去的，从原处走下去（`Unlifted`、`ContentLift.push`）。
     /// 来去都不带动画改这一块的高：对话的长高、变矮由滚动区统一滑（`ContentLift`、`ChatScroll.keep`），
     /// 这里再带一段弹簧的话，对话不满一屏时整段的位置是排版算的、也跟着弹，两段相加先往下掉一截再升上来。来是弹出来，去是一缩一跳。
+    /// 新来的先只占位，这一帧画出去了才建它（`last`）：它来的那一刻正是你那句落进对话的那一刻，一起建的话落下先停一两帧。
     var body: some View {
         let stage = stage
         let holds = switch stage {
@@ -131,10 +134,10 @@ struct LiveFigure: View {
         case .absent, .leaving: false
         }
         ZStack(alignment: .topLeading) {
-            if drawn, let shown = stage.shown {
+            if drawn, let shown = stage.shown, last != nil || !laid {
                 FigureRow(
                     live: shown, done: stage.done || last?.over == true, leaving: !holds, since: shown.since ?? last?.since ?? .now, helpers: helpers, onSky: onSky,
-                    arrives: laid && last == nil)
+                    arrives: last?.arrives == true)
             }
         }
         .frame(maxWidth: .infinity, minHeight: holds ? FigureRow.side : 0, maxHeight: holds ? FigureRow.side : 0, alignment: .topLeading)
@@ -142,14 +145,20 @@ struct LiveFigure: View {
             content.offset(y: holds ? 0 : pin - place.frame(in: .named(chatContentSpace)).minY)
         }
         .onGeometryChange(for: CGFloat?.self) { [holds] in holds ? $0.frame(in: .named(chatContentSpace)).minY : nil } action: { if let place = $0 { pin = place } }
-        .onAppear { laid = true }
+        .onAppear {
+            if last == nil, case .here(let live, let handoff) = stage { last = Last(live: live, handoff: handoff) }
+            laid = true
+        }
         .onScrollVisibilityChange(threshold: 0.4) { visible = $0 }
         .onChange(of: holds && drawn && visible, initial: true) { appears($1) }
         .onDisappear { appears(false) }
         .task(latest: stage) {
             switch stage {
             case .absent: break
-            case .here(let live, let handoff): last = Last(live: live, handoff: handoff, since: last?.since ?? .now)
+            case .here(let live, let handoff):
+                if last == nil { await NextFrame.drawn() }
+                guard !Task.isCancelled else { return }
+                last = Last(live: live, handoff: handoff, since: last?.since ?? .now, arrives: last?.arrives ?? true)
             case .lingering:
                 guard (try? await Task.sleep(for: Self.lingers)) != nil else { return }
                 last?.over = true

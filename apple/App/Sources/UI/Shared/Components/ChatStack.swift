@@ -117,5 +117,4 @@ extension EnvironmentValues {
     @Entry var chatRun: UUID?
     /// 排着的是哪一条（`ChatRows`）
     @Entry var chatRow: UUID?
-    @Entry var chatOnScreen: Set<UUID> = []
 }

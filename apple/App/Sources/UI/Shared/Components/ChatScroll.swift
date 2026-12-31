@@ -26,14 +26,13 @@ struct ChatScroll<Content: View>: View {
     /// 从哪条看起：它的头一行最多走到顶上（`ChatFollow`）
     let start: UUID?
     @ViewBuilder let content: Content
-    @Environment(\.chatBottomInset) var bottomInset
-    @Environment(\.replyHeight) private var replyHeight
-    @Environment(\.dropRoom) private var room
+    @Environment(\.replySeat) private var seat
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.legibilityWeight) private var typeWeight
     @Environment(\.chatLooked) var looked
-    @State var onScreen: Set<UUID> = []
     @State var held: Held?
+
+    var bottomInset: CGFloat { seat.open }
 
     var body: some View {
         GeometryReader { proxy in
@@ -47,10 +46,9 @@ struct ChatScroll<Content: View>: View {
                         .coordinateSpace(.named(chatContentSpace))
                         .environment(\.chatAnchor, anchor)
                         .environment(\.chatLift, lift)
-                        .environment(\.chatOnScreen, onScreen)
-                        .onGeometryChange(for: ChatOffset.Reading.self) { [offset, anchor, room, typeSize, typeWeight] proxy in
+                        .onGeometryChange(for: ChatOffset.Reading.self) { [offset, anchor, inset = bottomInset, room = seat.drops, typeSize, typeWeight] proxy in
                             let seen = proxy.bounds(of: .scrollView) ?? .zero, wrap = ChatOffset.Wrap(width: seen.width.rounded(), size: typeSize, weight: typeWeight)
-                            return offset.reading(seen, of: proxy.size.height, floating: padding, room: room, wrap: wrap, anchor: anchor, keeping: keeping, start: start)
+                            return offset.reading(seen, of: proxy.size.height, floating: padding, inset: inset, room: room, wrap: wrap, anchor: anchor, keeping: keeping, start: start)
                         } action: { _ in take() }
                 }
             }
@@ -64,7 +62,7 @@ struct ChatScroll<Content: View>: View {
                 #else
                 .contentMargins(.horizontal, -margin(proxy.size.width), for: .scrollIndicators)
                 .contentMargins(.top, -ChatLayout.edge, for: .scrollIndicators)
-                .contentMargins(.bottom, replyHeight - ChatLayout.edge, for: .scrollIndicators)
+                .contentMargins(.bottom, seat.height - ChatLayout.edge, for: .scrollIndicators)
                 #endif
                 .onScrollPhaseChange { was, phase in
                     // 带动画的滚动只有系统的（点状态栏回顶、旁白翻页），也是他要滚的
@@ -109,7 +107,7 @@ struct ChatScroll<Content: View>: View {
                     }
                 }
                 #if os(iOS)
-                .passageBar(bottom: replyHeight)
+                .passageBar(bottom: seat.height)
                 #endif
         }
     }

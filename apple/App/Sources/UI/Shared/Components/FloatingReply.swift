@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// 这一块占的高是对话的底部边距（`chatBottomInset`），最新一行停在它上方，看上去与上下排开一样。高记在这里、只往对话里传：卡升起时每帧都变，记在页上的话整页连同对话每帧重算。
+/// 这一块占的高是对话的底部边距（`ReplySeat.open`），最新一行停在它上方，看上去与上下排开一样。高记在这里（`ReplySeat`）：卡升起时每帧都变，记在页上的话整页连同对话每帧重算。
 /// 不上下排开（也不做成 iOS 底下那一栏）：那样回复框一变矮，对话的可见区就变高，贴着最新的整段对话跟着被拉下来——发出时回复框当下收起、
 /// 发出的话要等写进库才到，中间那一两帧就是一下闪动；它一变高（卡升起）系统当帧挪对话、滚动区下一帧才跟上。
 /// 浮着时可见区不变，边距由 `ChatScroll` 留到那句到了再一起收。
-/// 往上翻时回复框收成短胶囊，边距照它展开着的高留着（加上它让出的，`ReplyParts.shrunk`），只有跟着它上沿走的（`replyHeight`）往下让。
+/// 往上翻时回复框收成短胶囊，边距照它展开着的高留着（加上它让出的，`ReplyParts.shrunk`），只有跟着它上沿走的（`ReplySeat.height`）往下让。
 /// 收不收看离最新处多远：边距也跟着收的话最新处跟着上移，刚滚开的又算贴着，胶囊当场弹回去，草稿几行就要多滚几行才收得起来。
 /// 比正文两边各宽出框里的字缩进的那么多（`width`）：框里的字与正文同一条竖线起，正文里的图从它底下过、边不落在圆角上。窄的地方离边 `Spacing.replySide`。
 /// 三端都是玻璃，对话从它底下过去，要在上面读字，用厚的那一档（`GlassDepth`）；这一块不铺实底：铺满宽的话对话在上沿被一刀横着切掉，铺成与框同宽的圆角块，图从两个圆角外露出来是两道黑边。
@@ -20,7 +20,7 @@ struct FloatingReply<Chat: View, Reply: View>: View {
     @ViewBuilder let reply: Reply
     /// 这一块的高。量到之前不排对话（同一次更新里的下一遍排版就量到了，第一帧照样有对话）：对话第一次排就按它让出底边，
     /// 不先按 0 排一遍再挪——那样滚动区的读数在打开的那一帧里多变一次，赶上推入页面时导航栏那一遍，系统丢掉第三次（`ChatScroll`）。
-    @State private var seat: Seat?
+    @State private var seat = ReplySeat()
     @State private var keyboardUp = false
     @State private var path = SendPath()
 
@@ -28,8 +28,8 @@ struct FloatingReply<Chat: View, Reply: View>: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            if let seat {
-                chat.environment(\.chatBottomInset, seat.open).environment(\.replyHeight, seat.height).environment(\.dropRoom, seat.parts.drops)
+            if seat.laid {
+                chat.environment(\.replySeat, seat)
                     #if os(iOS)
                     .fadesAtPageEnds()
                     .scrollEdgeEffectHidden(true, for: .top)
@@ -51,7 +51,7 @@ struct FloatingReply<Chat: View, Reply: View>: View {
                     .environment(\.glassDepth, .thick)
                     .frame(maxWidth: .infinity)
                     .backgroundPreferenceValue(ReplyParts.Key.self) { parts in
-                        Color.clear.onGeometryChange(for: Seat.self) { Seat(height: $0.size.height, parts: parts) } action: { seat = $0 }
+                        Color.clear.onGeometryChange(for: ReplySeat.Size.self) { ReplySeat.Size(height: $0.size.height, parts: parts) } action: { seat.settle($0) }
                     }
                     .onChange(of: keyboard > 0, initial: true) { keyboardUp = $1 }
                     .padding(.bottom, keyboard)
@@ -68,11 +68,33 @@ struct FloatingReply<Chat: View, Reply: View>: View {
 
 nonisolated let floatingReplyPage = "FloatingReply.page"
 
-/// 回复那一块此刻多高，与里面几样各占多少：一次量好、一次交给对话。分两次到的话，对话先看见边距变了、还不知道是谁变的，就当场归了位
-private nonisolated struct Seat: Equatable {
-    let height: CGFloat
-    let parts: ReplyParts
-    var open: CGFloat { height + parts.shrunk }
+/// 回复那一块此刻多高。不经环境的值传：值一变，对话里每段字都要醒来核对一遍；经它就只有读了的那几处更新。
+@Observable final class ReplySeat {
+    /// 与里面几样各占多少：一次量好、一次换上。分两次到的话，对话先看见边距变了、还不知道是谁变的，就当场归了位
+    nonisolated struct Size: Equatable {
+        var height: CGFloat = 0
+        var parts = ReplyParts()
+    }
+
+    private var size = Size()
+    private(set) var laid = false
+    /// 不算水滴，对话末尾让多高：藏着的那几面只让这么多，水滴来去不跟着重排
+    private(set) var bare: CGFloat = 0
+
+    static let none = ReplySeat()
+
+    /// 对话的末尾让多高
+    var open: CGFloat { size.height + size.parts.shrunk }
+    /// 跟着它上沿走的（两步、滚动条、选字的那一条）让多高
+    var height: CGFloat { size.height }
+    /// 水滴让出的高
+    var drops: CGFloat { size.parts.drops }
+
+    fileprivate func settle(_ next: Size) {
+        size = next
+        if bare != open - drops { bare = open - drops }
+        if !laid { laid = true }
+    }
 }
 
 nonisolated struct ReplyParts: Equatable {
@@ -91,9 +113,7 @@ nonisolated struct ReplyParts: Equatable {
 }
 
 extension EnvironmentValues {
-    @Entry var dropRoom: CGFloat = 0
-    /// 回复那一块此刻多高：跟着它上沿走的（两步、滚动条、选字的那一条）按它，对话的末尾按 `chatBottomInset`
-    @Entry var replyHeight: CGFloat = 0
+    @Entry var replySeat = ReplySeat.none
 }
 
 extension View {
