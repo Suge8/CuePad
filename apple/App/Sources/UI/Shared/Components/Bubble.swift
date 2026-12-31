@@ -285,7 +285,7 @@ struct BubbleFrame<Content: View, Area: View>: View {
             let feet = parts.filter(\.containerValues.bubbleFoot)
             // 钉着的那块排在滚动区下面、不压在它上面；滚着的内容到它跟前那一小截淡出，不被一条直线切断（不滚时这一截是内容自己的下边距）。
             // 否决过：系统的栏（`safeAreaBar`）——滚着的字从钉着的那块后面透出来，叠在它的字上。
-            // 有没有脚都是这一个结构：脚晚一拍出现时换结构，滚动区连同里面的文字区会被重建一份（编辑器的句柄指向被扔掉的那份）
+            // 有没有脚都是这一个结构：脚晚一拍出现时换结构，滚动区会被重建一份、回到顶上
             VStack(spacing: 0) {
                 ScrollView { ForEach(parts.filter { !$0.containerValues.bubbleFoot }) { $0 } }
                     .scrollBounceBehavior(.basedOnSize)

@@ -10,7 +10,6 @@ struct Composer<Header: View, Tools: View, Send: View>: View {
     var accepts: ComposerKinds = [.files, .cards]
     var cardsFrom: UUID?
     var form = ComposerForm.open
-    var keeps: UUID?
     var submitsEmpty = false
     var showsSendEmpty = false
     var yielded = false

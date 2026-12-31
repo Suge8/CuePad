@@ -50,7 +50,7 @@ struct BoardTaskCard: View {
             }
         }
         .help(tip)
-        .taskSpoken(task, title: Dotted(name.title, name.step).spoken, subtasks: item.steps, next: next, aside: aside(pulse), open: tap, follow: { follow(next) }, ringed: false) { menu }
+        .taskSpoken(task, title: Dotted(name.title, name.step).spoken, subtasks: item.steps, next: next, aside: aside(pulse), open: tap, ringed: false) { menu }
         .completionAsks(claiming: task.id)
     }
 
@@ -163,10 +163,6 @@ struct BoardTaskCard: View {
     }
 
     private func enter(_ beside: Bool) { workspace.enter(task: task.id, in: beside ? .aside : .main, grows: column == .todo) }
-
-    private func follow(_ next: TaskNext?) {
-        if let next { workspace.follow(next) }
-    }
 
     @ViewBuilder private var menu: some View {
         if let shot { Section { Button(LocalizedStringResource("查看图片", table: "Menu"), icon: .photo) { opened = BoardShot.opening(shot, group: item.id.uuidString) } } }

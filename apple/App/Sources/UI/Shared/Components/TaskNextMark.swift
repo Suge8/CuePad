@@ -1,6 +1,7 @@
 import CueStore
 import SwiftUI
 
+/// 任务行末尾的那一样：还没开始的是开工的那颗钮；有会话的写它此刻的状态，点它就是点这一行。
 struct TaskNextMark: View {
     let next: TaskNext
     var primary = false
@@ -11,11 +12,12 @@ struct TaskNextMark: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        Button(action: follow) { label }
-            .buttonStyle(PressStyle(.mark))
-            .help(next.starts ? help : String(localized: "\(next.speech)，\(help)"))
-            .accessibilityLabel(next.speech)
-            .accessibilityHint(help)
+        if case .start(let leaf) = next {
+            Button { workspace.start(leaf) } label: { label }
+                .buttonStyle(PressStyle(.mark)).help(help(leaf))
+        } else {
+            label.help(next.speech)
+        }
     }
 
     private var label: some View {
@@ -63,16 +65,9 @@ struct TaskNextMark: View {
     static let disc: CGFloat = 28
     #endif
 
-    private var help: String {
-        switch next {
-        case .agent: String(localized: "打开这件任务的会话")
-        case .start: startHelp
-        }
-    }
-
-    private var startHelp: String {
+    private func help(_ leaf: Card) -> String {
         #if os(macOS)
-        if case .start(let leaf) = next, let choice = workspace.localAgents.flatMap({ try? workspace.services.settings.launchChoice(on: $0, in: leaf.projectID) }),
+        if let choice = workspace.localAgents.flatMap({ try? workspace.services.settings.launchChoice(on: $0, in: leaf.projectID) }),
            let agent = choice.agent {
             let brain = [agent.name, choice.current?.displayName].compactMap(\.self).joined(separator: " ")
             return String(localized: "把任务交给 Agent 并开始。新会话使用 \(brain)，打开任务可以更换")
@@ -80,6 +75,4 @@ struct TaskNextMark: View {
         #endif
         return String(localized: "把任务交给 Agent 并开始")
     }
-
-    private func follow() { workspace.follow(next) }
 }

@@ -21,12 +21,11 @@ extension Composer {
     func chip(_ outbox: Outbox) -> some View {
         let card = CardText(outbox.content), name = card.title.nonEmpty ?? String(localized: "附件")
         let attached = CueFormat.attachmentKeys(in: outbox.content).count
-        let removable = outbox.card != keeps
         let shape = Radius.nested
-        let menu = removable ? [ChoiceMenu.Section(choices: [
+        let menu = [ChoiceMenu.Section(choices: [
             ChoiceMenu.Choice(title: LocalizedStringResource("展开编辑", table: "Menu"), image: .icon(.expandEdit)) { expand(outbox) },
             ChoiceMenu.Choice(title: LocalizedStringResource("移除", table: "Menu"), image: .icon(.remove), destructive: true) { drop(outbox) },
-        ])] : []
+        ])]
         return AttachmentButton(label: "附带：\(name)", menu: menu, open: { previewing = outbox }) {
             HStack(spacing: Spacing.item) {
                 Image(.pickCards).foregroundStyle(palette.ink3)
@@ -38,21 +37,19 @@ extension Composer {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.leading, removable ? Spacing.group : Spacing.tight).padding(.trailing, removable ? Self.chipHeight : 0)
-            .frame(minHeight: removable ? Self.chipHeight : nil)
+            .padding(.leading, Spacing.group).padding(.trailing, Self.chipHeight)
+            .frame(minHeight: Self.chipHeight)
             .pressFace(shape)
         }
         .overlay(alignment: .trailing) {
-            if removable {
-                Button { drop(outbox) } label: {
-                    Label("移除", icon: .remove).labelStyle(.iconOnly).foregroundStyle(palette.ink2)
-                        .frame(width: ComposerMetrics.glyphTarget, height: ComposerMetrics.glyphTarget).pressFace(.circle)
-                }
-                .buttonStyle(PressStyle(.button))
-                .padding(.trailing, (Self.chipHeight - ComposerMetrics.glyphTarget) / 2)
+            Button { drop(outbox) } label: {
+                Label("移除", icon: .remove).labelStyle(.iconOnly).foregroundStyle(palette.ink2)
+                    .frame(width: ComposerMetrics.glyphTarget, height: ComposerMetrics.glyphTarget).pressFace(.circle)
             }
+            .buttonStyle(PressStyle(.button))
+            .padding(.trailing, (Self.chipHeight - ComposerMetrics.glyphTarget) / 2)
         }
-        .background(removable ? palette.fill : .clear, in: shape)
+        .background(palette.fill, in: shape)
     }
 
     var fileStrip: some View {

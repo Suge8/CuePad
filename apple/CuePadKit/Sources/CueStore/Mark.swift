@@ -140,7 +140,7 @@ extension CueStore {
   }
 
   /// 他看到了这条会话此刻的样子。上次看过之后它没变过的不写：这张表一变，看板、侧栏、小组件都要重读一遍，进出一次会话各写一次的话每次都白读。
-  public func markSeen(_ session: String) throws {
+  public func markSessionSeen(_ session: String) throws {
     let changed = try db.first(
       """
       SELECT MAX(

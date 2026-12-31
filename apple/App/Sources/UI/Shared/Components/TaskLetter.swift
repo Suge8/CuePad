@@ -19,7 +19,7 @@ struct TaskLetter: View {
     }
 
     private func letter(_ facts: TaskFacts, _ editing: CardEditing) -> some View {
-        let away = draft.away(in: workspace), status = away ? nil : status(facts)
+        let away = draft.away(in: workspace), status = draft.status(in: workspace)
         return VStack(alignment: .leading, spacing: 0) {
             ScrollCap {
                 ScrollView {
@@ -67,10 +67,6 @@ struct TaskLetter: View {
                 .buttonStyle(PressStyle(.button)).disabled(!sendable).accessibilityLabel("开始")
                 .frame(width: ComposerMetrics.slot, height: ComposerMetrics.slot)
         }
-    }
-
-    private func status(_ facts: TaskFacts) -> LaunchStatus? {
-        LaunchStatus(draft.launching(in: workspace), noMac: facts.options.host == nil && draft.session == nil, agents: draft.session == nil ? draft.agents : nil, at: services.speech)
     }
 
     private func send() {
@@ -203,8 +199,7 @@ struct ClosedReply: View {
 
     var body: some View {
         if let facts = draft.facts {
-            let sendable = draft.sendable(in: workspace), away = draft.away(in: workspace)
-            let status = away ? nil : LaunchStatus(draft.launching(in: workspace), noMac: facts.options.host == nil && draft.session == nil, agents: draft.agents, at: services.speech)
+            let sendable = draft.sendable(in: workspace), away = draft.away(in: workspace), status = draft.status(in: workspace)
             Composer(
                 draft: $draft.reply, prompt: "接着说", label: "接着说", focus: $focused, cardsFrom: facts.card.projectID, form: Self.form,
                 showsSendEmpty: away, tooled: draft.agents != nil, submit: send,
@@ -245,7 +240,7 @@ struct TaskStage: View {
     var body: some View {
         Group {
             if draft.away(in: workspace) {
-                let agent = draft.session == nil ? draft.facts?.opening?.launch?.agent ?? draft.choice(in: workspace)?.agent : nil
+                let agent = draft.taker(in: workspace) == nil ? draft.launching(in: workspace).progress?.request?.launch?.agent ?? draft.choice(in: workspace)?.agent : nil
                 Text(agent.map { "正在新建 \($0.name) 会话…" } ?? "正在发送…").foregroundStyle(palette.ink2)
             } else if draft.closed, let task = draft.facts?.card.id {
                 DoneNote(work: task)

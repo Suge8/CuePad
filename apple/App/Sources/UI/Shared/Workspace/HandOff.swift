@@ -21,14 +21,14 @@ extension Workspace {
         }
     }
 
-    /// 把任务交给 Agent。`first`：交之前先办的（正写着的先存下）。有了会话，开着它的那一页跟着变成那条对话（`begin`）。
+    /// 把任务交给 Agent。`first`：交之前先办的（正写着的先存下）。
     @discardableResult
     func handOff(_ task: UUID, to target: HandOffTarget = .planned, says: Bool = false, first prepare: @escaping () async throws -> Void = {}) -> Task<Void, Never>? {
         let key = SessionLaunching.Key.card(task)
         if sessionLaunching(key).launch == nil {
             do {
                 if let pending = try services.store.snapshot({ try SessionLaunch.unresolved(of: task, in: $0) }).value {
-                    adopt(task, pending)
+                    resume(key, with: pending)
                     return nil
                 }
             } catch {
@@ -36,7 +36,7 @@ extension Workspace {
                 return nil
             }
         }
-        return launch(sessionLaunching(key), opened: Self.beginning(task)) { [services] workspace, intent, id in
+        return launch(sessionLaunching(key)) { [services] workspace, intent, id in
             let store = services.store
             try await prepare()
             if case .session(let session) = target { try await store.bindSession(session, to: task) }
@@ -45,7 +45,6 @@ extension Workspace {
             case .session(let session, let title, let host):
                 guard let host = host ?? workspace.localHost else { throw CueStoreError.noMac }
                 let said = try await store.opening(of: plan.leaf, false)
-                workspace.begin(task, as: session)
                 if says { workspace.say("已交给「\(title)」", next: .go(.task(task))) }
                 await workspace.speak(said, to: .session(SendTarget(kind: .piSession, name: title, ref: session), host: host, mode: .send, card: task), as: id).value
                 return nil
@@ -64,7 +63,7 @@ extension Workspace {
     func followUnresolvedLaunches() async {
         do {
             for try await pending in services.store.observe({ try $0.latestUnresolvedLaunches().compactMapValues(SessionLaunch.init) }) {
-                for (task, launch) in pending where sessionLaunching(.card(task)).launch == nil { adopt(task, launch) }
+                for (task, launch) in pending where sessionLaunching(.card(task)).launch == nil { resume(.card(task), with: launch) }
             }
         } catch is CancellationError {
         } catch {
@@ -82,10 +81,6 @@ extension Workspace {
     func isLaunching(_ task: UUID, in agents: AgentLinks) -> Bool {
         agents.launching[task] != nil && !launchUnsettled(task)
     }
-
-    private func adopt(_ task: UUID, _ launch: SessionLaunch) { resume(.card(task), with: launch, opened: Self.beginning(task)) }
-
-    private static func beginning(_ task: UUID) -> LaunchOpened { { $0.begin(task, as: $1.sessionID) } }
 }
 
 nonisolated extension SessionLaunch {
