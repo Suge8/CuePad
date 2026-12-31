@@ -240,6 +240,9 @@ public struct CueDuty: Equatable, Sendable {
   /// 额度用完的由 Cue 换个有余量的模型，它接得了、没留给他就不找他。断在别的源头上（登录、没网）换不了，也不叫醒它。
   func reroutes(_ session: SessionState) -> Bool { session.halt?.kind == .quota && inTime(for: session) && turn(of: session) != nil && !leftByCue(session) }
 
+  /// 断在源头的这一条要他动手，Cue 也接不了。界面、个数与提示都问这一句
+  func leavesHalt(_ session: SessionState) -> Bool { session.haltNeedsYou && !reroutes(session) }
+
   func leftByCue(_ session: SessionState) -> Bool { left.contains { $0.holds(for: session) } }
 
   /// 它停下来等的是 Cue 或别的会话，不是他。让它等时问的话都有了着落（`CueStore.wait`），还没接过去的是之后问的，先等 Cue。

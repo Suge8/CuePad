@@ -95,7 +95,7 @@ extension SessionShown {
     let yours = session.waitsForYou(duty), state = yours ? session.state : session.runtimeState
     let own = SessionClock.reading(state, stateSince: session.waitsSince, busySince: session.busySince)
     let busy = state.isWorking || state == .known(.waitingForUser)
-    let reported = session.leaving && state == .known(.waitingForUser) ? .idle : Self.status(of: state, fault: session.fault, since: session.stateSince)
+    let reported = session.leaving && state == .known(.waitingForUser) ? .idle : Self.status(of: state, fault: session.fault, needsYou: duty.leavesHalt(session))
     let asked = state.known != nil && session.waitsForCue(duty) ? Status.cueAsking : reported
     let unseenFailure = DeliveryShown.phase(of: talk.failed, for: session, seen: seen, at: moment).flatMap { if case .failed = $0 { $0 } else { nil } }
     switch unseenFailure ?? DeliveryShown.phase(of: delivery, for: session, seen: seen, at: moment) {
@@ -137,13 +137,13 @@ extension SessionShown {
   }
 
   /// 只有一个状态值时（子代理、锁屏通知读到的那一行）。
-  public init(state: Open<WorkState>, fault: Fault? = nil) { self.init(status: Self.status(of: state, fault: fault)) }
+  public init(state: Open<WorkState>, fault: Fault? = nil) { self.init(status: Self.status(of: state, fault: fault, needsYou: true)) }
 
-  private static func status(of state: Open<WorkState>, fault: Fault?, since: Date = .distantPast) -> Status {
+  private static func status(of state: Open<WorkState>, fault: Fault?, needsYou: Bool) -> Status {
     switch state.known {
     case .thinking, .tool, .delegating, .reviewing, .compacting: .working(state.known!)
     case .waitingForUser: .asking
-    case .error: fault.map { $0.kind.isShared ? .halted($0, needsYou: $0.needsYou(since: since)) : .failed($0.kind) } ?? .failed(.other)
+    case .error: fault.map { $0.kind.isShared ? .halted($0, needsYou: needsYou) : .failed($0.kind) } ?? .failed(.other)
     case .settled: .idle
     case .ended: .ended
     case .interrupted: .interrupted

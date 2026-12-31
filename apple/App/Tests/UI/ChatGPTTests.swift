@@ -75,7 +75,7 @@ struct ChatGPTTests {
         }
         if prompt == "[[quota]]" {
             #expect(workspace.shownOnPage(state, delivery: nil).label == "额度用完")
-            #expect(state.haltNeedsYou && state.fault?.request == "OpenAI 额度用完")
+            #expect(workspace.shownOnPage(state, delivery: nil).status == .halted(state.fault!, needsYou: true) && state.fault?.request == "OpenAI 额度用完")
         }
         if prompt == "[[403]]" {
             #expect(state.fault?.kind == .other)
