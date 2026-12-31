@@ -8,7 +8,7 @@ import os
 /// `-CuePadBench interact`：单次交互那一下的主线程耗时，逐项与预算比较，
 /// 每项结果作为一行 `INTERACT {json}` 打到标准输出，量完退出。配 `-CuePadDemo YES`（演示库）或 `-CuePadSeed perf`（大库）。
 /// 动作就是点击、快捷键最终调用的工作区方法（`show`、`overlay`、`toggle`；侧栏发主菜单的动作），不经事件投递（那一段只有 1～5ms）。
-/// 例外是前台量的"任务气泡开"：真实地点那条任务行（写 `AWAIT click x y`，`perf.py` 经 HID 点，同人点），从松开的那一下起量。
+/// 例外是前台量的"进任务"：真实地点那条任务行（写 `AWAIT click x y`，`perf.py` 经 HID 点，同人点），从松开的那一下起量。
 /// 直接调方法时空闲一两秒后的第一下常落在没升频的性能核上（同样的指令点击回合差到一倍）；真实输入进来时系统照人点调度，量的才是用户点的那一下。
 /// - **点击回合**：动作发出到画面第一次变（含这次变化的第一帧提交）为止，主线程的全部 CPU 毫秒，跨多圈 run loop 求和：挪到下一帧的活照样算进去，
 ///   直到画面第一次变（画面的变化看窗口图层树里看得见的层，见 `TurnLog`）；CPU 时间不随机器忙闲变，墙钟会。
@@ -26,8 +26,8 @@ enum InteractionBench {
         "会话页": (90, 2),
         "开编辑页": (28, 2),
         "收编辑页": (14, 2),
-        "任务气泡开": (28, 2),
-        "任务气泡关": (14, 2),
+        "进任务": (90, 2),
+        "退出任务": (28, 2),
         "进进展页": (28, 2),
         "看板→项目页": (14, 1),
         "项目页→看板": (14, 1),
@@ -173,18 +173,18 @@ enum InteractionBench {
             }
         }
         let tasks = try await store.tasks(.inProgress, .todo).flatMap(\.tasks).filter { $0.parentID == nil }
-        if let task = tasks.first {
-            if only?.contains("任务气泡开") ?? true, workspace.currentProject != task.projectID {
+        if let task = tasks.first(where: { $0.status == .todo && $0.piSessionID == nil }) {
+            if only?.contains("进任务") ?? true, workspace.currentProject != task.projectID {
                 workspace.show(.project(task.projectID))
                 await Task.wait(for: .seconds(1))
             }
             for _ in 0..<2 {
                 if foreground, let row = rows[task.id] {
-                    await click("任务气泡开", at: screenPoint(of: row, in: window), in: view)
+                    await click("进任务", at: screenPoint(of: row, in: window), in: view)
                 } else {
-                    await step("任务气泡开") { workspace.openTask(task) }
+                    await step("进任务") { workspace.enter(task: task.id) }
                 }
-                await step("任务气泡关") { workspace.openTask = nil }
+                await step("退出任务") { workspace.show(.project(task.projectID)) }
             }
         }
         for _ in 0..<2 {

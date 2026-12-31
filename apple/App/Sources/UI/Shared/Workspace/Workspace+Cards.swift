@@ -97,43 +97,7 @@ extension Workspace {
         }
     }
 
-    /// 只知道是哪件任务时（Cue 页的时间线、等别的任务做完）：会话取看板上这张卡的那一个，同点看板一样进去。
-    func enter(task id: UUID) {
-        let store = services.store
-        attempt {
-            guard let card = try await store.card(id), card.deletedAt == nil else { return self.say("这件任务已删除", tone: .plain(.trash)) }
-            self.enter(card, session: try await store.boardItems([card]).first?.session)
-        }
-    }
-
     func pressed(at point: CGPoint) { press.record(point) }
-
-    /// 点一件任务进它的现场：有会话进会话，还没有会话打开任务卡（在那里开工）。看板、列表、Cue 页的时间线都走这里。
-    func enter(_ task: Card, session: SessionState?, in column: Column = .main) {
-        guard let session else { return openTask(task) }
-        openTask = nil
-        openSession(session.id, sessionID: session.sessionID, in: column)
-    }
-
-    func openTask(_ id: UUID) {
-        let store = services.store
-        attempt { if let card = try await store.card(id) { self.openTask(card) } }
-    }
-
-    func openTask(_ card: Card) {
-        let task = card.parentID ?? card.id, step = card.parentID == nil ? nil : card.id
-        if openTask?.task == task {
-            openTask?.step = step
-            return
-        }
-        if let closed = closedTask, closed.task == task, PressPoint.reopens(closedAt: closed.at) { return closedTask = nil }
-        #if os(iOS)
-        let origin = TaskOrigin.pressed(card.id, at: press.point)
-        #else
-        let origin: SheetOrigin? = nil
-        #endif
-        openTask = TaskBubble.Request(task: task, step: step, source: press.source, origin: origin)
-    }
 
     func setPinned(_ card: UUID, _ pinned: Bool) {
         let store = services.store

@@ -23,7 +23,7 @@ interact（-CuePadBench interact）单次交互：逐项量点击回合（动作
     反向时的滑动、可视区上沿读着的那一行跳了多少点），没跨过阈值、画面没变、栏宽或保留的状态与页面不对（读着的那一行跳出两行以上也算）时不论前后台都以 1 退出；
     页面的阅读位置验不了的栏在演示库上标「页面验不了」，在大库上判失败（大库就是为验这一条：会话那几项开它最长的那条对话、读到离最新半屏处，
     改窄时可见区跟不过去会在这里露出来，InteractionBench+WidePage.swift）。默认在后台量：指令数照样前后对比，帧与掉帧偏乐观，不和预算比；加 -CuePadForeground YES 在前台量（apple/scripts/AGENTS.md「占前台」），
-    有一项超了预算就以 1 退出。前台量时"任务气泡开"是真实点击：App 写 AWAIT click x y，这里用 hid.swift 经 HID 点那一行（会移动真实指针，量完放回）。
+    有一项超了预算就以 1 退出。前台量时"进任务"是真实点击：App 写 AWAIT click x y，这里用 hid.swift 经 HID 点那一行（会移动真实指针，量完放回）。
   iOS（IOSInteractionBench）：演示库，按"第几次"分开取中位数；"落点"是量完时的根与推入的页。模拟器的合成与 GPU 和真机不同：只看主线程 CPU 与指令数，
     掉帧只作参考。长按菜单与手势在进程内没有入口：App 写 AWAIT 名 x y（按）或 AWAIT 名 x y x2 y2 swipe|drag 秒，这里用 axe 真按（长按菜单按住 0.8 秒）、
     真滑、真拖（每秒 60 个移动点）。每次最多等 CUEPAD_INTERACT_SECONDS 秒（默认 300），某一次没写完整次失败、以 1 退出，不出部分结果的表。

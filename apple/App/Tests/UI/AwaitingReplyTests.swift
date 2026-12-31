@@ -48,11 +48,10 @@ struct AwaitingReplyTests {
         #expect(pulse.shown?.status == .working(.thinking))
 
         let item = try #require(board.advancing.first { $0.item.id == parent.id }?.item)
-        workspace.enter(item.task, session: item.agent?.state)
-        #expect(workspace.shownSessions.map(\.sessionID) == ["billing"] && workspace.openTask == nil)
-        let todo = try #require(board.todo.first { $0.id == idle.id })
-        workspace.enter(todo.task, session: todo.agent?.state)
-        #expect(workspace.openTask?.task == idle.id)
+        workspace.enter(task: item.id)
+        #expect(workspace.shownSessions.map(\.sessionID) == ["billing"])
+        workspace.enter(task: idle.id)
+        #expect(workspace.mainRoute == .task(idle.id) && workspace.shownSessions.isEmpty, "还没有对话的也是那一页")
     }
 
     /// 停下来没人接着做的，不论停成什么样，都在「等你」：没启用 Cue 时停下的都归他，叫停的也是。

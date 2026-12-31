@@ -119,7 +119,7 @@ extension DebugScene {
 
     static func pressSendIfAsked(session: Bool, _ press: () -> Void) async {
         if !session, cueFlows { return await pressForCueFlow(press) }
-        guard args.driveOpts.speech == "press", (scene == "session") == session else { return }
+        guard args.driveOpts.speech == "press", (scene == "session" || scene == "task") == session else { return }
         guard await Task.wait(for: .seconds(args.driveOpts.pressAfter ?? 3)) else { return }
         guard let log = args.driveOpts.flightLog.map({ URL(fileURLWithPath: $0) }) else { return press() }
         await running("量按下发送") { try await measureFlight("press", seconds: flightProbe, into: log, act: press) }

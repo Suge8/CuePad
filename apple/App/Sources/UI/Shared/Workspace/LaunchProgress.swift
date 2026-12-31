@@ -24,6 +24,14 @@ nonisolated struct LaunchProgress: Sendable, Equatable {
         case missing
         case claimed
 
+        /// 交出去了、还没有着落
+        var inFlight: Bool {
+            switch self {
+            case .sending, .opening: true
+            case .idle, .unconfirmed, .failed, .missing, .claimed: false
+            }
+        }
+
         var submission: Submission {
             switch self {
             case .idle, .failed: .safe

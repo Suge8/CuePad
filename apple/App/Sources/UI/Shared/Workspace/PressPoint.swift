@@ -2,16 +2,12 @@ import Foundation
 
 nonisolated struct PressPoint {
     private var last: (point: CGPoint, at: ContinuousClock.Instant)?
-    var lane: ClosedRange<CGFloat>?
 
     mutating func record(_ point: CGPoint) { last = (point, .now) }
 
     var point: CGPoint? { last.flatMap { Self.isFresh($0.at) ? $0.point : nil } }
 
-    var source: BubbleSource {
-        guard let point else { return .unanchored }
-        return .press(point, left: lane.flatMap { $0.contains(point.x) ? $0.lowerBound : nil })
-    }
+    var source: BubbleSource { point.map { .press($0) } ?? .unanchored }
 
     static func reopens(closedAt at: ContinuousClock.Instant?) -> Bool { at.map(isFresh) ?? false }
 

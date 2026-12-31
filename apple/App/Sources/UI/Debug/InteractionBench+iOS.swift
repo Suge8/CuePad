@@ -86,11 +86,11 @@ enum IOSInteractionBench {
         await Task.wait(for: .seconds(3))
         let store = workspace.services.store
         let projects = (workspace.catalog?.projects ?? []).map(\.id)
-        let sessions = try await store.sessionPage(SessionQuery(limit: 4)).items.map(\.state.id)
+        let recent = try await store.sessionPage(SessionQuery(limit: 4)).items.map(\.state), sessions = recent.map(\.id)
         let tasks = try await store.tasks(.inProgress, .todo).flatMap(\.tasks).filter { $0.parentID == nil }
         guard projects.count >= 2 else { fail("演示库里不到两个项目") }
         guard sessions.count >= 2 else { fail("演示库里不到两个会话") }
-        guard let task = tasks.first else { fail("演示库里没有任务") }
+        guard let task = tasks.first(where: { $0.status == .todo && $0.piSessionID == nil }) else { fail("演示库里没有还没开始的任务") }
         guard let idea = try await store.cards(in: Project.defaultID).first else { fail("演示库的默认项目里没有灵感") }
         workspace.select(.shelf)
         await Task.wait(for: .seconds(1))
@@ -169,11 +169,18 @@ enum IOSInteractionBench {
                 workspace.path.removeAll()
             }
         }
-        workspace.select(.shelf)
+        workspace.select(.lane(.todo))
         await Task.wait(for: .seconds(1))
         for _ in 0..<2 {
-            await step("开任务气泡") { workspace.openTask(task) }
-            await step("关任务气泡") { workspace.openTask = nil }
+            await step("进任务") { workspace.enter(task: task.id, grows: true) }
+            await step("退出任务") { workspace.path.removeLast() }
+        }
+        if wants("任务成对话") {
+            workspace.enter(task: task.id, grows: true)
+            await Task.wait(for: .seconds(1))
+            await step("任务成对话") { workspace.begin(task.id, as: recent[0].sessionID) }
+            workspace.path.removeAll()
+            await Task.wait(for: .seconds(1))
         }
         await gestures(workspace, session: sessions[0], wants: wants, fail: fail) { name, window, finger, action in
             await step(name, window: window, finger: finger, action)

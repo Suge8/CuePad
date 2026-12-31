@@ -34,6 +34,17 @@ extension Palette {
         return hexes.map { Color(hex: $0) }
     }
 
+    /// 天（`SkyPeriod.asset`）从上到下的两头各是什么颜色：图画好之前先垫着
+    static func skyWash(_ period: SkyPeriod) -> [Color] {
+        let hexes: [UInt32] = switch period {
+        case .dawn: [0x8C99EB, 0xF5B89E]
+        case .day: [0x053894, 0x6BBDF2]
+        case .dusk: [0x4D4094, 0xED8C6B]
+        case .night: [0x08081F, 0x333D6B]
+        }
+        return hexes.map { Color(hex: $0) }
+    }
+
     /// 纸飞机投在云上的影子
     static let planeShade = Color(hex: 0x343A80).opacity(0.34)
 }

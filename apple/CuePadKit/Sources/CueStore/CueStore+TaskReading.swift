@@ -6,6 +6,13 @@ extension Card {
   /// 交出去的样子（给 Agent、复制、分享）：变量填好，首尾不留空白。
   public var handout: String { CueVariables.fill(body, values: variableValues).trimmingCharacters(in: .whitespacesAndNewlines) }
 
+  /// 正文后面接上一段
+  public func adding(_ words: String) -> Card {
+    var card = self
+    card.body = [body, words].filter { !$0.isEmpty }.joined(separator: "\n\n")
+    return card
+  }
+
   /// 正文是哪一版（摘要）
   fileprivate var version: String { Self.version(of: handout) }
 
@@ -22,6 +29,11 @@ extension Card {
   }
 
   fileprivate static let blank = version(of: "")
+}
+
+extension [Card] {
+  /// 这几张连成开工时说的头一句
+  public var opening: String { map(\.handout).filter { !$0.isEmpty }.joined(separator: "\n\n") }
 }
 
 /// 会话读到一张卡的哪一版，只记在 `taskReadings`：一条会话、一张卡一行，只在跑这条会话的 Mac 上，随会话记录删掉。

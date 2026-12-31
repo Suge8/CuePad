@@ -84,7 +84,7 @@ nonisolated struct LayoutArgs: Decodable, DebugArgGroup {
     let tasksOpen: Bool
     /// `-CuePadToolsOpen YES`：每一轮的经过、子代理名册与 Cue 页收起的动静与经过一开始就全部展开
     let toolsOpen: Bool
-    /// `-CuePadTurnCycle YES`（配录屏）：就绪后把这一处的切页来回翻几遍（"更多"里的移到项目、任务气泡的子任务、搜索的范围）
+    /// `-CuePadTurnCycle YES`（配录屏）：就绪后把这一处的切页来回翻几遍（"更多"里的移到项目、搜索的范围）
     let turnCycle: Bool
     /// `-CuePadWideHold <毫秒>` 改停多久（如 1500：收窄、展开各滑完一整段）
     let wideHold: Int?

@@ -102,7 +102,7 @@ struct DoneNote: View {
     }
 }
 
-nonisolated private struct CheckStroke: Shape {
+nonisolated struct CheckStroke: Shape {
     func path(in rect: CGRect) -> Path {
         Path { path in
             path.addLines([(-8, 0), (-3, 5), (8, -7)].map { CGPoint(x: rect.midX + $0 / 24 * rect.width, y: rect.midY + $1 / 24 * rect.height) })

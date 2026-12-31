@@ -81,7 +81,7 @@ struct SendTargetTests {
         for (project, folder) in [(project, folder), (home, root.appending(path: "Default")), (site, existing)] {
             let task = try await leaf(in: project)
             let calls = rig.host.calls.count
-            workspace.handOff(task)
+            workspace.handOff(task.id)
             try await eventually("在\(project.name)的文件夹开会话") { rig.host.calls.count > calls }
             guard case .open(let directory, let token, _, _, _) = rig.host.calls.last else {
                 Issue.record("没有开新会话")
@@ -197,7 +197,7 @@ struct SendTargetTests {
         try await rig.services.executor.start()
         let task = try await leaf(in: project, session: "a")
 
-        workspace.handOff(task)
+        workspace.handOff(task.id)
 
         _ = try await eventually(store, { try $0.card(task.id)?.piSessionID }) { $0 == "a" }
         #expect(alpha.messages.map(\.text) == [Self.text])
@@ -215,7 +215,7 @@ struct SendTargetTests {
         try await rig.services.executor.start()
         try await end(alpha)
 
-        workspace.handOff(task)
+        workspace.start(task)
 
         try await eventually("唤醒后话送到") { rig.host.extensions["a"]?.messages.isEmpty == false }
         let request = try #require(try await store.deliveryRequests().first)
@@ -234,7 +234,7 @@ struct SendTargetTests {
         #expect(try await store.hostedSessionIDs(of: .pi, host: TestApp.hostID).isEmpty)
         try await rig.services.executor.start()
 
-        workspace.send("接着做", to: AgentTarget(session: "h"))
+        workspace.send("接着做", to: "h")
         try await eventually("接着它、话送到") { rig.host.extensions["h"]?.messages.isEmpty == false }
         let live = try #require(try await eventually(store, { try $0.sessionState("h") }) { $0?.hosted == true && $0?.state != .known(.ended) })
         #expect(live.launchToken == nil)
@@ -251,7 +251,7 @@ struct SendTargetTests {
         let task = try await leaf(in: project, session: "a")
         try await end(alpha)
 
-        workspace.handOff(task)
+        workspace.handOff(task.id)
 
         let request = try #require(try await eventually(store, { try $0.deliveryRequests().first }) { $0?.isOpen == false })
         #expect(request.status == .known(.failed) && request.cardID == task.id)
@@ -266,7 +266,7 @@ struct SendTargetTests {
         try await end(first)
         let again = try await open("a", in: "/work/alpha", pid: 200)
 
-        workspace.handOff(task)
+        workspace.handOff(task.id)
 
         _ = try await eventually(store, { try $0.card(task.id)?.piSessionID }) { $0 == "a" }
         #expect(again.messages.map(\.text) == [Self.text] && first.messages.isEmpty)
@@ -277,7 +277,7 @@ struct SendTargetTests {
         try await remoteSession("r", title: "atlas", state: .thinking)
         let (forMac, forCue) = try await nextSteps(in: project, session: "r")
         try await eventually("sessionFeed.live == [r]") { rig.services.sessionFeed.live.map(\.state.sessionID) == ["r"] }
-        workspace.handOff(forMac)
+        workspace.handOff(forMac.id)
         let mac = try #require(try await eventually(store, { try $0.deliveryRequests().first }) { $0 != nil })
         #expect(mac.hostID == "mac-b" && mac.mode == .known(.send) && mac.target == SendTarget(kind: .piSession, name: "atlas", ref: "r"))
         #expect(rig.host.calls.isEmpty && rig.bridge.sessions.isEmpty, "本机没有执行它")
@@ -291,7 +291,7 @@ struct SendTargetTests {
 
         try await remoteSession("gone", title: "relic", state: .ended)
         let (endedForMac, endedForCue) = try await nextSteps(in: project, session: "gone")
-        workspace.handOff(endedForMac)
+        workspace.handOff(endedForMac.id)
         let macWake = try await eventually(store, { try $0.deliveryRequests().first { $0.target.ref == "gone" } }) { $0 != nil }!
         #expect(try await store.withdrawDelivery(macWake.id))
         let cueWake = try await store.startLeaf(endedForCue.id, host: TestApp.hostID, cue: true)
@@ -300,7 +300,7 @@ struct SendTargetTests {
         let fresh = try await leaf(in: project)
         let cueLaunch = try await store.startLeaf(fresh.id, host: TestApp.hostID, cue: true)
         #expect(try await store.withdrawDelivery(cueLaunch.id))
-        workspace.handOff(fresh)
+        workspace.handOff(fresh.id)
         let macLaunch = try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil }!
         #expect(macLaunch.launch?.name == "修乱序" && cueLaunch.launch?.name == "修乱序")
         #expect(macLaunch.launch?.project == cueLaunch.launch?.project && macLaunch.hostID == cueLaunch.hostID)

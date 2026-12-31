@@ -159,8 +159,9 @@ struct CardRow: View {
         } else {
             #if os(iOS)
             if entry.card.isTask || entry.card.isFolder {
-                Button { workspace.open(entry.card) } label: { row }
+                Button { workspace.open(entry.card, grows: true) } label: { row }
                     .buttonStyle(.row)
+                    .zoomSource(entry.card.id, in: zoom, on: palette.desk)
                     .contextMenu { CardActions(card: entry.card) }
             } else {
                 NavigationLink(value: Route.card(entry.card.id)) { row }

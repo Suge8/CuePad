@@ -76,7 +76,7 @@ struct ScheduleEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.group) {
             HStack(spacing: Spacing.item) {
-                Label("定时", icon: .schedule).font(BubbleMetrics.strong).foregroundStyle(palette.ink)
+                Label("定时", icon: .schedule).font(Typography.secondaryBold).foregroundStyle(palette.ink)
                 Spacer(minLength: Spacing.item)
                 Button("取消", action: cancel).buttonStyle(PressStyle(.inline)).foregroundStyle(palette.ink2)
                 Button("好", action: save)
@@ -84,7 +84,7 @@ struct ScheduleEditor: View {
                     .disabled(!savable || !draft.valid())
             }
             if !text.isEmpty {
-                Text(verbatim: text).font(BubbleMetrics.meta).foregroundStyle(palette.ink2).lineLimit(2)
+                Text(verbatim: text).font(Typography.meta).foregroundStyle(palette.ink2).lineLimit(2)
             }
             PaneSegment(items: ScheduleDraft.Cycle.allCases.map { .init(value: $0, title: $0.title) }, selection: draft.cycle) { draft.cycle = $0 }
                 .paneSlot(.compact)
@@ -106,9 +106,9 @@ struct ScheduleEditor: View {
                     Button("取消定时", role: .destructive, action: end).buttonStyle(ControlButtonStyle(size: .inline))
                 }
             }
-            .font(BubbleMetrics.meta)
+            .font(Typography.meta)
         }
-        .padding(BubbleMetrics.stripPadding)
+        .padding(Spacing.item)
         .background(palette.fill, in: Radius.nested)
     }
 
@@ -178,14 +178,14 @@ struct ScheduleStrip: View {
             .transition(.opacity)
             .stopScheduleDialog($ending)
         } else {
-            HStack(alignment: .top, spacing: BubbleMetrics.gap) {
-                Image(.schedule).font(.system(size: BubbleMetrics.brand * 0.8)).foregroundStyle(palette.ink2).frame(width: BubbleMetrics.markSlot)
+            HStack(alignment: .top, spacing: Spacing.item) {
+                Image(.schedule).font(Glyph.control).foregroundStyle(palette.ink2)
                 VStack(alignment: .leading, spacing: Spacing.hair) {
                     Text(line.repeats.map(ScheduleText.repeats) ?? line.remindAt.map { ScheduleText.moment($0) } ?? "")
-                        .font(BubbleMetrics.strong).foregroundStyle(palette.ink)
-                    Text(next).font(BubbleMetrics.meta).foregroundStyle(palette.ink2).lineLimit(2)
+                        .font(Typography.secondaryBold).foregroundStyle(palette.ink)
+                    Text(next).font(Typography.meta).foregroundStyle(palette.ink2).lineLimit(2)
                     if let last = scheduled.last, last.late {
-                        Text(ScheduleText.missed(last)).font(BubbleMetrics.meta).foregroundStyle(palette.ink3).lineLimit(2)
+                        Text(ScheduleText.missed(last)).font(Typography.meta).foregroundStyle(palette.ink3).lineLimit(2)
                     }
                 }
                 Spacer(minLength: Spacing.tight)

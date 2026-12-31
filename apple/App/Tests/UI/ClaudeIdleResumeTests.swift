@@ -28,7 +28,7 @@ struct ClaudeIdleResumeTests {
 
         try await eventually("空闲到点，请它退出了") { FileManager.default.fileExists(atPath: rig.bin.appending(path: "eof.\(session.pid)").path) }
         #expect(rig.bridge.session(sessionID: sessionID) == nil, "请它退出了还在桥上")
-        await Workspace(services: rig.services).send("闲置后的话", to: AgentTarget(session: sessionID)).value
+        await Workspace(services: rig.services).send("闲置后的话", to: sessionID).value
         let request = try #require(try await rig.store.deliveryRequests(toSession: sessionID).last)
         let result = try await rig.store.outcome(of: request)
 

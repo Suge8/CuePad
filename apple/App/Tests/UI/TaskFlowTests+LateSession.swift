@@ -12,7 +12,7 @@ extension TaskFlowTests {
         try await rig.offersPi()
         let task = try await workspace.createTask("准备发布", in: Project.defaultID)
         let borrower = try await workspace.createTask("继续语音", in: Project.defaultID)
-        workspace.handOff(task.id, fresh: true)
+        workspace.handOff(task.id, to: .fresh)
         let launch = try #require(try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil })
         _ = try await store.actionableDeliveries(for: launch.hostID)
         _ = try #require(try await store.claimDelivery(launch.id, host: launch.hostID, until: .now.addingTimeInterval(600)), "Mac 已领走：删卡撤不回，会话照常开出来")
@@ -48,7 +48,7 @@ extension TaskFlowTests {
         let workspace = Workspace(services: rig.services), peer = TestApp(host: "other-mac")
         try await rig.offersPi()
         let task = try await workspace.createTask("准备发布", in: Project.defaultID)
-        workspace.handOff(task.id, fresh: true)
+        workspace.handOff(task.id, to: .fresh)
         let launch = try #require(try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil })
         for id in [task.id, launch.id] {
             let row = try #require(try await store.syncRow(recordName: id.uuidString.lowercased()))
@@ -79,7 +79,7 @@ extension TaskFlowTests {
         let parent = try await delayedParent ? workspace.createTask("发布", in: Project.defaultID) : nil
         let task = if let parent { try await store.createTask("准备发布", under: parent.id) }
             else { try await workspace.createTask("准备发布", in: Project.defaultID) }
-        workspace.handOff(task.id, fresh: true)
+        workspace.handOff(task.id, to: .fresh)
         let launch = try #require(try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil })
         for id in [task.id, launch.id] {
             let row = try #require(try await store.syncRow(recordName: id.uuidString.lowercased()))

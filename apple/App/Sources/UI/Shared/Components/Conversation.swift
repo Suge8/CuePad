@@ -10,6 +10,8 @@ struct Conversation: View, Equatable {
     let items: [ChatEntry]
     let rounds: RoundEnds
     let messages: [ChatMessage]
+    /// 开场的那句还摆在输入框上（`DropTray`）
+    let opening: Bool
     let window: ChatWindow
     var fetching = false
     #if os(macOS)
@@ -31,7 +33,7 @@ struct Conversation: View, Equatable {
             if fetching {
                 Label("正在从 Mac 读取…", icon: .fetching).font(Typography.meta).foregroundStyle(palette.ink3).frame(maxWidth: .infinity)
             }
-            if all.allSatisfy(\.role.isOutgoing), let prompt = session.pendingPrompt ?? session.lastPrompt { RecapPreview(session: session, prompt: prompt) }
+            if messages.isEmpty, !opening, let prompt = session.pendingPrompt ?? session.lastPrompt { RecapPreview(session: session, prompt: prompt) }
             ChatSegments(items: all, window: window, size: Self.segment, arrivesLate: { $0.arrivesLate && path?.held($0.id) != true }) { items in
                 ChatSegment(
                     items: Array(items), session: session, newest: newest, notes: notes, swapsInPlace: swapsInPlace
@@ -50,7 +52,7 @@ struct Conversation: View, Equatable {
     }
 
     nonisolated static func == (a: Self, b: Self) -> Bool {
-        var same = a.session == b.session && a.items == b.items && a.messages == b.messages && a.window == b.window && a.fetching == b.fetching
+        var same = a.session == b.session && a.items == b.items && a.messages == b.messages && a.opening == b.opening && a.window == b.window && a.fetching == b.fetching
         #if os(macOS)
         same = same && a.slot === b.slot
         #endif
@@ -185,6 +187,7 @@ private struct ChatSegment: View, Equatable {
                 entry: entry, tools: entry.tools?.value, session: session, notes: notes.filter { entry.holds($0.entry) }, newest: entry.id == newest, bar: bars[entry.id],
                 fadesIn: !swapsInPlace)
         case .call(let call): HelperCard(call: call)
+        case .finished(let task): FinishLine(task: task)
         case .notice(let notice) where notice.changesContext:
             ContextBoundary(id: entry.id, title: notice.label)
         case .notice(let notice):
@@ -247,6 +250,8 @@ extension Conversation {
 struct SessionSubtitle: View {
     let session: SessionState
     var step: String?
+    /// 做到第几步
+    var nth: Int?
     let delivery: DeliveryRequest?
     var tier: CueTier?
     var ending = false
@@ -260,9 +265,10 @@ struct SessionSubtitle: View {
 
     private var facts: [Fact] {
         var facts: [Fact] = []
-        if session.calledBy == nil, let step { facts.append(.step(step)) }
+        if session.calledBy == nil, let step { facts.append(.step(nth.map { TaskCopy.step(step, nth: $0) } ?? step)) }
         if session.agentMark != nil { facts.append(.agent) }
-        if let tier, tier != .yours { facts.append(.handed(tier)) }
+        // 写着第几步时让它：两样都写放不下，标题的菜单里换档那一项也写着
+        if step == nil, let tier, tier != .yours { facts.append(.handed(tier)) }
         if let done { facts.append(.done(done)) } else if ending { facts.append(.ending) } else if session.staysEnded(by: delivery, at: services.speech) { facts.append(.ended) }
         if services.syncing.showsCatchingUp(on: session.hostID) { facts.append(.syncing) }
         return facts

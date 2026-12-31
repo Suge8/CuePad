@@ -74,6 +74,16 @@ struct NarrowNavigation: Equatable, Codable {
         }
     }
 
+    /// 还没有对话的那件有了会话：开着它的那一页就地换过去，这条会话在别处开着的那一页收走。
+    mutating func begin(_ task: UUID, as session: SessionRoute) {
+        guard routes.contains(.task(task)) else { return }
+        for tab in NarrowTab.allCases {
+            set(stack(of: tab).filter { $0 != .session(session) }.map { route in
+                if case .session(let page) = route, page.unbegun == task { .session(session.taking(over: page)) } else { route }
+            }, on: tab)
+        }
+    }
+
     mutating func push(_ route: Route) {
         if NarrowTab(root: route) != nil { return select(route) }
         path = path.firstIndex(of: route).map { Array(path[...$0]) } ?? path + [route]
@@ -103,7 +113,7 @@ struct IdeaDock: Equatable, Codable {
 
     fileprivate func following(_ path: [Route]) -> IdeaDock? {
         guard let top = path.last else { return session == nil ? self : nil }
-        guard case .session(let route) = top, session == nil || session == route.id else { return nil }
+        guard case .session(let route) = top, route.unbegun == nil, session == nil || session == route.id else { return nil }
         var next = self
         next.session = route.id
         return next
@@ -217,6 +227,14 @@ struct WideNavigation: Equatable, Codable {
         var next = self
         guard next.place(pane, at: index, replacing: replacing, room: room), next != self else { return nil }
         return next
+    }
+
+    /// 同 `NarrowNavigation.begin`
+    mutating func begin(_ task: UUID, as session: SessionRoute) {
+        guard panes.contains(.session(SessionRoute(task: task))) else { return }
+        panes = panes.filter { $0 != .session(session) }.map { pane in
+            if let page = pane.session, page.unbegun == task { .session(session.taking(over: page)) } else { pane }
+        }
     }
 
     /// 开合挂在会话右边的那一块：已开着别的就换成它。
@@ -337,7 +355,6 @@ extension Workspace {
     }
 
     func selectPane(_ pane: NavigationPane) {
-        openTask = nil
         services.settings.navigationPane = pane
         switch layout {
         case .narrow: selectNarrow(browseRoute)

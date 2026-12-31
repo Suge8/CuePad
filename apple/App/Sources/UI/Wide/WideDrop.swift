@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 nonisolated struct DraggedColumn: Codable, Sendable {
     enum Piece: Codable {
         case page
-        case session(recordID: UUID, sessionID: String?)
+        case session(SessionRoute)
         case card(UUID)
     }
 
@@ -17,7 +17,7 @@ nonisolated struct DraggedColumn: Codable, Sendable {
     @MainActor init?(windowID: UUID, _ pane: WideNavigation.Pane) {
         switch pane {
         case .page: piece = .page
-        case .session(let route): piece = .session(recordID: route.id, sessionID: route.sessionID)
+        case .session(let route): piece = .session(route)
         case .card(let id): piece = .card(id)
         case .works, .preview: return nil
         }
@@ -118,7 +118,7 @@ extension WideDrop {
         case DraggedColumn.type:
             let value = try decoder.decode(DraggedColumn.self, from: data)
             switch value.piece {
-            case .session(let recordID, let sessionID): return .session(SessionRoute(id: recordID, sessionID: sessionID))
+            case .session(let route): return .session(route)
             case .card(let id): return .card(id)
             case .page: return value.windowID == window ? workspace.pageRoute.map { .page($0) } : nil
             }

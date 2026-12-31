@@ -112,7 +112,7 @@ struct OutageTests {
             rig.model.on({ _ in !loggedIn.load(ordering: .relaxed) }) { _ in .fail("OAuth token has expired. Please obtain a new token or refresh your existing token.", status: 401) }
             let id = try await rig.runtime.open(in: rig.work, launchToken: "outage", name: nil, model: nil, thinking: nil)
             let sessionID = try #require(rig.bridge.session(id: id)).sessionID
-            Workspace(services: rig.services).send("读一遍", to: AgentTarget(session: sessionID))
+            Workspace(services: rig.services).send("读一遍", to: sessionID)
             try await eventually("停在登录上") { try await rig.store.outages().first?.id.kind == .login }
             #expect(try await rig.store.outages().map(\.fault.request) == ["重新登录 Claude"])
 

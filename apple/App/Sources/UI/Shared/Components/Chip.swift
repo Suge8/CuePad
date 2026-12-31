@@ -8,7 +8,7 @@ extension View {
 
 extension EnvironmentValues {
     @Entry var chipHeight: CGFloat?
-    /// 坐在输入框、任务气泡的玻璃上：胶囊不垫底、不描边，悬停才有底（同 `CircleGlyph`）
+    /// 坐在输入框的玻璃上：胶囊不垫底、不描边，悬停才有底（同 `CircleGlyph`）
     @Entry var bareChips = false
 }
 

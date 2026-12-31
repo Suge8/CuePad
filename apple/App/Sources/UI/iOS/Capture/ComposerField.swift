@@ -52,15 +52,11 @@ struct ComposerField: UIViewRepresentable {
         context.coordinator.parent = self
         view.applyTypography(UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(typeSize)), matchesText: matchesText)
         // 组合期的文字已经在 `text` 里；只在外部改写（回到会话恢复草稿、发送后清空、展开编辑、编辑后重发）时才写回，免得打断输入法。
-        // 外部改写赢过组合期：没定字就发出时拼音已随这句发出去，先结束组合（定字那一下不回写草稿）再写，框里不留它、之后也不被定字写回草稿。
+        // 外部改写赢过组合期：没定字就发出时拼音已随这句发出去，先结束组合再写，框里不留它。
         // 外部写进来的光标放到末尾、排好后让末尾露出来：接着写的地方在末尾，撑满行数时看见的是最后几行而不是开头
         if text != context.coordinator.sent {
+            if view.markedTextRange != nil { view.unmarkText() }
             context.coordinator.sent = text
-            if view.markedTextRange != nil {
-                context.coordinator.writing = true
-                view.unmarkText()
-                context.coordinator.writing = false
-            }
             view.text = text
             view.textChanged()
             view.layOutAll()
@@ -96,14 +92,15 @@ struct ComposerField: UIViewRepresentable {
         var parent: ComposerField
         var sent = ""
         var ink: Color?
-        var writing = false
         init(_ parent: ComposerField) { self.parent = parent }
 
+        /// 草稿在外面改写过、还没写进来时不回写，`updateUIView` 就来写：发出后清空了草稿，收键盘、结束组合那一下输入法才把拼音定成字。
         func textViewDidChange(_ view: UITextView) {
-            guard !writing, let view = view as? GrowingTextView else { return }
+            guard parent.text == sent, let view = view as? GrowingTextView else { return }
             view.placeholder.isHidden = !view.text.isEmpty
             view.textChanged()
-            let text = String(native: view.textStorage.string as NSString)
+            // 拼音键盘在没定的音节之间垫着这种窄空格，定字时自己去掉；没定就发出去的也不带上
+            let text = String(native: view.textStorage.string as NSString).replacing("\u{2006}", with: "")
             sent = text
             withAnimation(Motion.nudge) { parent.text = text }
         }

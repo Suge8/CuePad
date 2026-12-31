@@ -71,10 +71,10 @@ nonisolated final class ChatAnchor: Sendable {
 
     func speaks(_ spoken: UUID, at top: CGFloat) { state.withLock { $0.spoken = (spoken, top) } }
 
-    /// 那一条从内容的哪看起；在跑的那一轮里最新说的那段也算，它落成回答以后就是单独的一条了
-    func start(of row: UUID) -> CGFloat? {
+    /// 那一条从内容的哪看起，它的 `share` 成处对着 `height` 高的可见区的几成处；在跑的那一轮里最新说的那段也算，它落成回答以后就是单独的一条了
+    func start(of row: UUID, share: CGFloat, in height: CGFloat) -> CGFloat? {
         state.withLock { state in
-            if let row = state.span(of: row).map({ $0.top + (state.leads[row] ?? 0) }) { return row }
+            if let row = state.span(of: row).map({ $0.top + (state.leads[row] ?? 0) + share * ($0.height - height) }) { return row }
             return state.spoken.flatMap { $0.id == row ? state.live + $0.top : nil }
         }
     }

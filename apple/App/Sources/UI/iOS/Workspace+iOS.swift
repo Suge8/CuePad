@@ -9,20 +9,9 @@ extension Workspace {
         if layout == .narrow, case .libraryFile? = path.last { path[path.count - 1] = .libraryFile(file) } else { push(.libraryFile(file)) }
     }
 
-    func sessionRoute(_ id: UUID, sessionID: String?) -> Route? {
+    func sessionRoute(_ id: UUID, sessionID: String?) -> SessionRoute? {
         let seed = try? services.store.snapshot { try SessionDigest.read(id, sessionID: sessionID, from: $0) }
-        return .session(id, sessionID: sessionID ?? seed?.value.session?.sessionID, seed: seed)
-    }
-
-    func handOff(_ leaf: Card) {
-        openTask = nil
-        outbox = Outbox(content: leaf.handout, card: leaf.id, project: leaf.projectID)
-    }
-
-    @discardableResult
-    func launchHandOff(_ outbox: Outbox) -> Task<Void, Never>? {
-        guard let card = outbox.card else { return nil }
-        return handOff(card, fresh: true, draft: handOffDraft)
+        return SessionRoute(id: id, sessionID: sessionID ?? seed?.value.session?.sessionID, seed: seed)
     }
 
     /// 手机的搜索是一页；宽屏是浮在主区上的面板（`searching`），同 Mac。
@@ -69,6 +58,15 @@ extension View {
 
     @ViewBuilder func zoomSource(_ id: some Hashable, in namespace: Namespace.ID?) -> some View {
         if let namespace { matchedTransitionSource(id: id, in: namespace) } else { self }
+    }
+
+    /// 自己没有底的一行：长开时垫上页底，不和它盖过去的那几行叠字
+    @ViewBuilder func zoomSource(_ id: some Hashable, in namespace: Namespace.ID?, on ground: Color) -> some View {
+        if let namespace {
+            matchedTransitionSource(id: id, in: namespace) { $0.background(ground).clipShape(.rect(cornerRadius: Radius.card)) }
+        } else {
+            self
+        }
     }
 }
 #endif

@@ -101,6 +101,8 @@ enum Schema {
     """ + tokenLedger,
     // 125：会话断在哪（`fault`，`Fault`）代替只有种类的 `failure`。Cue 自己断在哪也记（`cueState`）。升级前就停着的没有它，写成「出错」与原话
     "ALTER TABLE piSessionStates ADD COLUMN fault TEXT; ALTER TABLE piSessionStates DROP COLUMN failure; ALTER TABLE cueState ADD COLUMN fault TEXT;",
+    // 126：做完一件事时交的结果（`CueStore.reports`）。看板与每一次进会话都要读它
+    reportsIndex,
   ]
 
   static let syncRecordsTable = """

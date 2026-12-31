@@ -17,8 +17,8 @@ import SwiftUI
     /// 摆成水滴、或正从水滴落下去的各在哪。位置挪了不惊动谁，只有多一颗、少一颗才更新界面
     private var spots: [UUID: Spot] = [:]
     private(set) var landings: [Landing] = []
-    /// 输入框的字从哪起
-    @ObservationIgnored var origin: CGPoint?
+    /// 输入框的字从哪起、是气泡里的字的几倍
+    @ObservationIgnored var origin: (place: CGPoint, scale: CGFloat)?
 
     private final class Spot {
         var seat: CGRect
@@ -69,8 +69,8 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// 输入框的字区：发出时从这里起飞
-    func departsHere() -> some View { modifier(Departing()) }
+    /// 输入框的字区：发出时从这里起飞。`scale`：字是气泡里的几倍
+    func departsHere(scale: CGFloat = 1) -> some View { modifier(Departing(scale: scale)) }
 
     /// 对话里读到了的一颗：从水滴来的，等落到了才露
     func landsHere(_ id: UUID, face: UserBubbleFace) -> some View { modifier(LandingSpot(id: id, face: face)) }
@@ -97,10 +97,11 @@ struct LandingLayer: View {
 }
 
 private struct Departing: ViewModifier {
+    let scale: CGFloat
     @Environment(\.sendPath) private var path
 
     func body(content: Content) -> some View {
-        content.onGeometryChange(for: CGPoint.self) { $0.frame(in: .named(floatingReplyPage)).origin } action: { path?.origin = $0 }
+        content.onGeometryChange(for: CGPoint.self) { $0.frame(in: .named(floatingReplyPage)).origin } action: { path?.origin = ($0, scale) }
     }
 }
 

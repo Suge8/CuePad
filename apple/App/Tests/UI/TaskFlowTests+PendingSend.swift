@@ -11,7 +11,7 @@ extension TaskFlowTests {
         let workspace = Workspace(services: rig.services)
         try await rig.offersPi()
         let task = try await workspace.createTask("准备发布", in: Project.defaultID)
-        workspace.handOff(task.id, fresh: true)
+        workspace.handOff(task.id, to: .fresh)
         let launch = try #require(try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil })
         let ext = try await rig.host.connect("pending-send", cwd: rig.directory.path, launchToken: launch.launch?.token)
         defer { ext.close(bye: "quit") }
@@ -77,7 +77,7 @@ extension TaskFlowTests {
         try await rig.offersPi()
         let project = try await store.createProject(name: "发布", color: "#000000")
         let task = try await workspace.createTask("准备发布", in: project.id)
-        workspace.handOff(task.id, fresh: true)
+        workspace.handOff(task.id, to: .fresh)
         let launch = try #require(try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil })
         let ext = try await rig.host.connect("resumed", cwd: rig.directory.path, launchToken: launch.launch?.token)
         defer { ext.close(bye: "quit") }
@@ -121,7 +121,7 @@ extension TaskFlowTests {
         try await rig.offersPi()
         let project = try await store.createProject(name: "发布", color: "#000000")
         let task = try await workspace.createTask("准备发布", in: project.id)
-        workspace.handOff(task.id, fresh: true)
+        workspace.handOff(task.id, to: .fresh)
         let launch = try #require(try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil })
         let ext = try await rig.host.connect("resumed", cwd: rig.directory.path, launchToken: launch.launch?.token)
         defer { ext.close(bye: "quit") }
@@ -154,7 +154,7 @@ extension TaskFlowTests {
         let parent = try await workspace.createTask("准备发布", in: Project.defaultID)
         let step = try await store.createTask("改版本号", under: parent.id)
         let other = try await workspace.createTask("写更新说明", in: Project.defaultID)
-        workspace.handOff(step.id, fresh: true)
+        workspace.handOff(step.id, to: .fresh)
         let launch = try #require(try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil })
         let ext = try await rig.host.connect("restored", cwd: rig.directory.path, launchToken: launch.launch?.token)
         defer { ext.close(bye: "quit") }
@@ -197,7 +197,7 @@ extension TaskFlowTests {
         try await rig.offersPi()
         let task = try await workspace.createTask("准备发布", in: Project.defaultID)
         let other = try await workspace.createTask("写更新说明", in: Project.defaultID)
-        workspace.handOff(task.id, fresh: true)
+        workspace.handOff(task.id, to: .fresh)
         let launch = try #require(try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil })
         let ext = try await rig.host.connect("asked", cwd: rig.directory.path, launchToken: launch.launch?.token)
         defer { ext.close(bye: "quit") }

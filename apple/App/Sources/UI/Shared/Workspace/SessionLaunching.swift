@@ -8,7 +8,8 @@ final class SessionLaunching {
 
     fileprivate(set) var launch: SessionLaunch?
     fileprivate(set) var progress: LaunchProgress?
-    fileprivate(set) var sending = false
+    /// 按下了、还没写进库的这一次；写进去就是那条请求的编号
+    fileprivate(set) var sending: UUID?
     var confirmingAgain = false
     fileprivate(set) var error: String?
     @ObservationIgnored fileprivate var opened: Workspace.LaunchOpened?
@@ -18,17 +19,17 @@ final class SessionLaunching {
     func phase(at moment: Speech.Moment) -> LaunchProgress.Phase { progress?.phase(at: moment) ?? .idle }
 
     func canSubmit(at moment: Speech.Moment) -> Bool {
-        !sending && (launch == nil || progress?.launch == launch?.request) && progress?.submission(at: moment) != .waiting
+        sending == nil && (launch == nil || progress?.launch == launch?.request) && progress?.submission(at: moment) != .waiting
     }
 
     func inFlight(at moment: Speech.Moment) -> Bool {
-        guard !sending else { return true }
+        guard sending == nil else { return true }
         guard let launch else { return false }
-        switch progress?.launch == launch.request ? phase(at: moment) : .opening {
-        case .sending, .opening: return true
-        default: return false
-        }
+        return (progress?.launch == launch.request ? phase(at: moment) : .opening).inFlight
     }
+
+    /// 这一次开场说的那句在库里的编号
+    var opening: UUID? { sending ?? launch?.request }
 
     func outcome(at moment: Speech.Moment) -> (text: String, failed: Bool)? {
         if let error { return (error, true) }
@@ -56,7 +57,8 @@ final class SessionLaunching {
 
 extension Workspace {
     typealias LaunchOpened = (Workspace, LaunchProgress.Claimed) -> Void
-    typealias LaunchMaking = (Workspace, SessionLaunchIntent) async throws -> SessionLaunch?
+    /// `as`：这一次的请求在库里用哪个编号
+    typealias LaunchMaking = (_ workspace: Workspace, _ intent: SessionLaunchIntent, _ as: UUID) async throws -> SessionLaunch?
 
     func sessionLaunching(_ key: SessionLaunching.Key) -> SessionLaunching {
         if let launching = launches[key] { return launching }
@@ -73,11 +75,11 @@ extension Workspace {
         guard let place, let host = place.host, let choice, let agent = choice.agent else { return nil }
         guard !draft.isEmpty(accepting: [.files, .cards]) else { return nil }
         let claim = claimImports(draft)
-        return launch(sessionLaunching(.form), opened: opened) { [services] _, intent in
+        return launch(sessionLaunching(.form), opened: opened) { [services] _, intent, id in
             let draft = await claim.settled(), card = draft.attachments.first?.card
             return try await services.launchSession(
                 in: place.project.id, prompt: draft.besides(card), title: place.project.shownName, on: host, card: card, agent: agent,
-                model: choice.model, thinking: choice.shownThinking, fast: choice.launchFast, intent: intent)
+                model: choice.model, thinking: choice.shownThinking, fast: choice.launchFast, intent: intent, as: id)
         }
     }
 
@@ -93,18 +95,19 @@ extension Workspace {
             return nil
         }
         let intent: SessionLaunchIntent = launching.launch.map { confirmedAgain ? .repeatingConfirmed($0.request) : .replacing($0.request) } ?? .new
-        launching.sending = true
+        let id = UUID()
+        launching.sending = id
         launching.error = nil
         return Task {
-            defer { launching.sending = false }
+            defer { launching.sending = nil }
             do {
-                guard let launch = try await make(self, intent) else { return }
+                guard let launch = try await make(self, intent, id) else { return }
                 watch(launching, launch, opened: opened)
             } catch CueStoreError.noAgent(let agents) {
                 sayNoAgent(on: agents)
             } catch {
+                // 写在它的输入框旁边（`LaunchStatusLine`）；没有输入框的那一路自己说（`Workspace.start`）
                 launching.error = error.localizedDescription
-                fail(error)
             }
         }
     }

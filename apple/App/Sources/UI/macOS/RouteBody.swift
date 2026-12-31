@@ -10,7 +10,7 @@ struct RouteBody: View {
     var body: some View {
         switch route {
         case .session(let session)?:
-            if session.sessionID != nil { SessionPage(session, column: column) }
+            SessionPage(session, column: column)
         case .libraryFile(let file)?:
             LibraryFilePage(file: file)
         default:

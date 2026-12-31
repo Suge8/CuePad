@@ -2632,22 +2632,6 @@
         }
       }
     },
-    "Agent 回复了" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agent replied"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agent 回复了"
-          }
-        }
-      }
-    },
     "Agent 在等 %@ 回答" : {
       "localizations" : {
         "en" : {
@@ -5064,6 +5048,22 @@
         }
       }
     },
+    "「%@」已完成" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” done"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」已完成"
+          }
+        }
+      }
+    },
     "「%@」已完成\n\n%@" : {
       "localizations" : {
         "en" : {
@@ -6360,38 +6360,6 @@
         }
       }
     },
-    "交给 %@，点按更换" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "To %@; tap to change"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "交给 %@，点按更换"
-          }
-        }
-      }
-    },
-    "交给 新会话" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "To new session"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "交给 新会话"
-          }
-        }
-      }
-    },
     "交给新会话" : {
       "localizations" : {
         "en" : {
@@ -6960,22 +6928,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "会话已不存在，无法发送"
-          }
-        }
-      }
-    },
-    "会话已休眠" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Session asleep"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会话已休眠"
           }
         }
       }
@@ -9530,22 +9482,6 @@
         }
       }
     },
-    "发给 Agent" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Message agent"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "发给 Agent"
-          }
-        }
-      }
-    },
     "发送" : {
       "localizations" : {
         "en" : {
@@ -9638,38 +9574,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "发送失败：%@"
-          }
-        }
-      }
-    },
-    "发送消息即可唤醒" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Say something in the session to bring it back"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "发送消息即可唤醒"
-          }
-        }
-      }
-    },
-    "发送消息即可继续" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Say something in the session to continue"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "发送消息即可继续"
           }
         }
       }
@@ -12158,22 +12062,6 @@
         }
       }
     },
-    "完成后会显示在这里" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You’ll hear back here when it’s done"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完成后会显示在这里"
-          }
-        }
-      }
-    },
     "定时" : {
       "localizations" : {
         "en" : {
@@ -12752,7 +12640,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Told %@"
+            "value" : "Handed to %@"
           }
         },
         "zh-Hans" : {
@@ -12763,34 +12651,18 @@
         }
       }
     },
-    "已交给 Agent 会话「%@」" : {
+    "已交给「%@」" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sent to session “%@”"
+            "value" : "Handed to “%@”"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已交给 Agent 会话「%@」"
-          }
-        }
-      }
-    },
-    "已交给 Agent 会话「%@」，唤醒后送达" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sent to session “%@”; delivered when it wakes"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已交给 Agent 会话「%@」，唤醒后送达"
+            "value" : "已交给「%@」"
           }
         }
       }
@@ -14305,6 +14177,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "开始「%@」"
+          }
+        }
+      }
+    },
+    "开始失败：%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Couldn’t start: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始失败：%@"
           }
         }
       }
@@ -15875,6 +15763,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "接着「%1$@」做下去，先看它最后几轮做到了哪。%2$@"
+          }
+        }
+      }
+    },
+    "接着说" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接着说"
           }
         }
       }
@@ -18897,6 +18801,22 @@
         }
       }
     },
+    "未开始" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not started"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未开始"
+          }
+        }
+      }
+    },
     "未找到命令行程序" : {
       "localizations" : {
         "en" : {
@@ -21788,6 +21708,22 @@
         }
       }
     },
+    "添加文件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add files"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加文件"
+          }
+        }
+      }
+    },
     "添加灵感" : {
       "localizations" : {
         "en" : {
@@ -23253,6 +23189,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "立即安装"
+          }
+        }
+      }
+    },
+    "第 %lld 步" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Step %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 步"
+          }
+        }
+      }
+    },
+    "第 %lld 步 %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Step %1$lld: %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld 步 %2$@"
+          }
+        }
+      }
+    },
+    "第 %lld 步「%@」已完成" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Step %1$lld “%2$@” done"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld 步「%2$@」已完成"
           }
         }
       }
@@ -25730,22 +25714,6 @@
         }
       }
     },
-    "返回 %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Back to %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "返回 %@"
-          }
-        }
-      }
-    },
     "返回编辑" : {
       "localizations" : {
         "en" : {
@@ -27624,22 +27592,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选择一份…"
-          }
-        }
-      }
-    },
-    "选择会话" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Session"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择会话"
           }
         }
       }

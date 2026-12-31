@@ -44,7 +44,7 @@ struct RealCallTests {
         rig.model.on({ $0.prompt.hasPrefix("LOOK-ONE\n") }) { _ in .say("FOUND-ONE") }
         rig.model.on({ $0.prompt.hasPrefix("LOOK-TWO\n") }) { _ in .say("FOUND-TWO") }
 
-        Workspace(services: rig.services).send("FIRST 写完让 @pi 看一遍", to: AgentTarget(session: caller))
+        Workspace(services: rig.services).send("FIRST 写完让 @pi 看一遍", to: caller)
         try await eventually("同一轮里读到回答") { try await rig.replies(of: caller).last?.contains("FOUND-ONE") == true }
         let said = try await rig.store.chatMessages(of: caller).filter { $0.role == .known(.user) }.map(\.text)
         #expect(said == ["FIRST 写完让 @pi 看一遍"], "对话里只有他的原话：\(said)")
@@ -58,12 +58,12 @@ struct RealCallTests {
         #expect(try await rig.store.cueBoard().inProgress.count == 1, "不多出任务")
 
         try await eventually("这一轮答完") { try await rig.store.sessionState(caller)?.state == .known(.settled) }
-        Workspace(services: rig.services).send("SECOND @Pi 再看看", to: AgentTarget(session: caller))
+        Workspace(services: rig.services).send("SECOND @Pi 再看看", to: caller)
         try await eventually("再叫也读到回答") { try await rig.replies(of: caller).last?.contains("FOUND-TWO") == true }
         #expect(try await rig.replies(of: helper.sessionID) == ["FOUND-ONE", "FOUND-TWO"], "接着原来那条")
         #expect(try await rig.store.helpers(of: caller).count == 1)
 
-        Workspace(services: rig.services).send("NESTED 让 @Pi 也看看", to: AgentTarget(session: helper.sessionID))
+        Workspace(services: rig.services).send("NESTED 让 @Pi 也看看", to: helper.sessionID)
         try await eventually("叫来的那条手里没有号") { try await rig.replies(of: helper.sessionID).last == "NO TICKET" }
         let nested = try #require(try await rig.store.deliveryRequests(toSession: helper.sessionID).first { $0.content.contains("NESTED") })
         await #expect(throws: CallRefusal.helping) { try await rig.store.call(.pi, saying: "看看", ticket: nested.id) }
@@ -85,10 +85,10 @@ struct RealCallTests {
         rig.model.on({ $0.prompt.hasPrefix("LOOK-SLOW\n") }) { _ in .stream(["HALF-WAY"], until: gate) }
         rig.model.on({ $0.prompt.hasPrefix("ALSO") }) { _ in .say("FOUND-BOTH") }
 
-        Workspace(services: rig.services).send("FIRST @Pi 看一遍", to: AgentTarget(session: caller))
+        Workspace(services: rig.services).send("FIRST @Pi 看一遍", to: caller)
         try await eventually("叫来的说到一半") { rig.bridge.slots.contains { $0.draft?.text.contains("HALF-WAY") == true } }
         let helper = try #require(try await rig.store.helpers(of: caller).first)
-        Workspace(services: rig.services).send("ALSO 顺便看看重试", to: AgentTarget(session: helper.sessionID))
+        Workspace(services: rig.services).send("ALSO 顺便看看重试", to: helper.sessionID)
         try await eventually("同一轮里读到回答") { try await rig.replies(of: caller).last?.contains("FOUND-BOTH") == true }
         let answer = try #require(try await rig.replies(of: caller).last)
         #expect(!answer.contains("HALF-WAY"), "\(answer)")
@@ -111,7 +111,7 @@ struct RealCallTests {
         }
         rig.model.on({ $0.prompt.hasPrefix("OTHER") }) { _ in .say("UNRELATED") }
 
-        Workspace(services: rig.services).send("FIRST @Pi 看一遍", to: AgentTarget(session: caller))
+        Workspace(services: rig.services).send("FIRST @Pi 看一遍", to: caller)
         switch moment {
         case .opening: try await eventually("叫了") { try await rig.store.deliveryRequests().contains { $0.caller == caller } }
         case .speaking: try await eventually("说到一半") { rig.bridge.slots.contains { $0.draft?.text.contains("HALF-WAY") == true } }
@@ -133,7 +133,7 @@ struct RealCallTests {
         #expect(try await rig.store.helpers(of: caller).allSatisfy { $0.state == .known(.settled) }, "停下之后又做起来了")
 
         guard let helper = try await rig.store.helpers(of: caller).first else { return }
-        Workspace(services: rig.services).send("OTHER 你是什么模型", to: AgentTarget(session: helper.sessionID))
+        Workspace(services: rig.services).send("OTHER 你是什么模型", to: helper.sessionID)
         try await eventually("另聊答完") { try await rig.replies(of: helper.sessionID).last == "UNRELATED" }
         #expect(try await rig.store.calls(by: caller).first?.stage == .interrupted, "把另聊的当成了那一次的回答")
         try await rig.store.completeTask(try #require(try await rig.store.sessionOwners([caller])[caller]).task.id)
@@ -148,7 +148,7 @@ struct RealCallTests {
         rig.model.on({ $0.prompt.hasPrefix("LOOK-SLOW\n") }) { $0.step == 0 ? .call("bash", ["command": "sleep 100"]) : .say("LATE") }
         rig.model.on({ $0.prompt.hasPrefix("ALSO") }) { $0.step == 0 ? .call("bash", ["command": "sleep 3"]) : .say("FOUND-ALSO") }
 
-        Workspace(services: rig.services).send("FIRST @Pi 看一遍", to: AgentTarget(session: caller))
+        Workspace(services: rig.services).send("FIRST @Pi 看一遍", to: caller)
         try await eventually("叫来的在做") { try await rig.store.helpers(of: caller).first?.state == .known(.tool) }
         let helper = try #require(try await rig.store.helpers(of: caller).first)
         _ = try await rig.store.requestDelivery("ALSO 别管那个了，讲讲重试", to: helper.target, on: helper.hostID)

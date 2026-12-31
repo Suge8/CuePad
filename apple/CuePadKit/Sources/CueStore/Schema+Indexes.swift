@@ -27,6 +27,7 @@ extension Schema {
   static let agentIndex = "CREATE INDEX piSessions_agent ON piSessions(agent);"
   static let toDeliverIndex = "CREATE INDEX cueMessages_toDeliver ON cueMessages(createdAt) WHERE \(CueStore.toDeliver);"
   static let unheardIndex = "CREATE INDEX cueMessages_unheard ON cueMessages(createdAt) WHERE \(CueStore.unheard);"
+  static let reportsIndex = "CREATE INDEX cueMessages_reports ON cueMessages(taskID) WHERE \(CueStore.reports);"
   static let stateIndex = "CREATE INDEX piSessionStates_state ON piSessionStates(state, stateSince, projectID, id);"
   static let launchTokenIndex = "CREATE INDEX piSessionStates_launchToken ON piSessionStates(launchToken) WHERE launchToken IS NOT NULL;"
   static let hostedIndex = "CREATE INDEX piSessionStates_hosted ON piSessionStates(hostID, sessionID) WHERE \(CueStore.hostedOrLaunched);"

@@ -26,10 +26,39 @@ extension MCPTests {
       #expect(try await store.card(a.id)?.status == .todo)
       #expect(try await server.refused("task", ["action": "done", "session": "free-session"]).contains("还在用"), "它有自己的任务：会话随那件事收尾")
       #expect(try await store.deliveryRequests().isEmpty)
-      _ = try await server.call("task", ["action": "done", "task": a.id.uuidString, "evidence": ["完成"]])
+      _ = try await server.call("task", ["action": "done", "task": a.id.uuidString, "evidence": ["完成"], "session": "none"])
       #expect(try await store.card(a.id)?.status == .done)
       #expect(try await store.card(b.id)?.status == .todo)
       #expect(try await server.refused("task", ["action": "unknown"]) == "task 没有 unknown：可用 add / edit / start / bind / unbind / say / peek / stop / wait / leave / take / done / tier")
+    }
+  }
+
+  /// 自己没有会话的一件：要说清在哪做成的才收得了，说清了点它就停在那条会话里那一段后面；早先没记的能补。
+  @Test func 在别的会话里顺手做成的_说清在哪_点它就到那一段() async throws {
+    let sandbox = try Fixture(host: "mac-a"), store = sandbox.store
+    try await store.updateCueProfile { $0.hostID = "mac-a"; $0.enabledAt = .now }
+    let recorder = StateRecorder(store: store, hostID: "mac-a")
+    try await recorder.update(sessionID: "host", state: .thinking, title: "查清发话超时", hosted: true)
+    try await recorder.update(sessionID: "host", state: .settled)
+    let said = ["先看日志", "顺带核对了服务器指纹，\n两边**一致**", "超时也修好了"].enumerated().map { index, text in
+      ChatMessage(sessionID: "host", entryID: "\(index)", seq: Int64(index), role: .pi, text: text, at: .now)
+    }
+    try await store.writeTranscript(SessionTranscript(sessionID: "host", messages: said, recap: Recap()))
+    let early = try await store.createTask("早先做完的")
+    _ = try await store.finishTask(early.id, evidence: ["核过了"], answeredRequests: nil)
+    let task = try await store.createTask("核对服务器指纹")
+    try await Server.run(library: sandbox.directory) { server in
+      let done = ["action": "done", "task": task.id.uuidString, "evidence": ["两边一致"]] as [String: Any]
+      #expect(try await server.refused("task", done).contains("在哪做成的"))
+      #expect(try await server.refused("task", done.merging(["session": "host", "quote": "没说过的话"]) { $1 }).contains("没有 quote 这句"))
+      #expect(try await store.card(task.id)?.status == .todo)
+      try await server.call("task", done.merging(["session": "host", "quote": "核对了服务器指纹， 两边**一致**"]) { $1 })
+      try await server.call("task", ["action": "done", "task": early.id.uuidString, "session": "host", "quote": "先看日志"])
+    }
+    for (id, passage) in [(task.id, said[1].id), (early.id, said[0].id)] {
+      let talk = try await store.talk(of: id)
+      #expect(talk?.session.sessionID == "host" && talk?.finish == id)
+      #expect(try await store.finishedTasks(in: "host", titled: nil).first { $0.id == id }?.passage == passage)
     }
   }
 

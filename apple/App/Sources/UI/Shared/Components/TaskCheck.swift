@@ -40,14 +40,3 @@ struct TaskCheckButton: View {
 
     private func tap() { workspace.toggle(task) }
 }
-
-struct GoalCheck: View {
-    let task: Card
-    var subtasks: TaskProgress?
-
-    var body: some View {
-        TaskCheckButton(
-            task: task, subtasks: subtasks, size: TaskMetrics.titleRing,
-            target: CGSize(width: TaskMetrics.chipTarget, height: TaskMetrics.chipTarget))
-    }
-}
