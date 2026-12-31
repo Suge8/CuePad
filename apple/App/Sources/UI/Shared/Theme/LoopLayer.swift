@@ -8,8 +8,9 @@ struct LoopLayer {
     enum Kind: Equatable {
         case orbit
         case voice(VoiceRibbon)
-        case flight
         case sheen
+        /// 同一道光，扫几遍就停：等多久说不准的（发出的话在路上，可能几分钟），等久了静着
+        case passing
         /// 一整句字上慢慢流过的一道光：柔、匀速，不催人
         case glide
         case pulse
@@ -57,28 +58,19 @@ struct LoopLayer {
                     shape.lineWidth = width
                     shape.strokeColor = index == 0 ? color?.copy(alpha: (color?.alpha ?? 1) * 0.22) : color
                 }
-            case .flight:
-                loop.frame = bounds
-                guard let plane = loop.sublayers?.first, let mask = plane.mask else { break }
-                let side = min(bounds.width, bounds.height)
-                plane.frame = CGRect(x: (bounds.width - side) / 2, y: (bounds.height - side) / 2, width: side, height: side)
-                plane.backgroundColor = color
-                guard mask.frame.size != plane.bounds.size || mask.contentsScale != displayScale else { break }
-                mask.frame = plane.bounds
-                mask.contentsScale = displayScale
-                mask.contents = Self.plane(side: side, scale: displayScale)
-                Self.fly(plane, side: side)
             case .pulse:
                 loop.frame = bounds
                 loop.backgroundColor = color
             case .aura(let radius):
                 Self.layoutAura(loop, in: bounds, radius: radius, color: color)
-            case .sheen:
+            case .sheen, .passing:
                 let band = bounds.width * 0.5
                 loop.bounds = CGRect(x: 0, y: 0, width: band, height: bounds.height)
                 loop.position = CGPoint(x: -band / 2, y: bounds.midY)
                 (loop as? CAGradientLayer)?.colors = [color?.copy(alpha: 0), color, color?.copy(alpha: 0)].compactMap { $0 }
-                Self.loop("position.x", every: 1.8, additive: true, on: loop) { UnitCurve.easeInOut.value(at: $0) * (bounds.width + band) }
+                let sweep = Self.lap("position.x", every: 1.8, additive: true) { UnitCurve.easeInOut.value(at: $0) * (bounds.width + band) }
+                if kind == .passing { (sweep.beginTime, sweep.repeatCount, sweep.isRemovedOnCompletion) = (0, 5, true) }
+                loop.add(sweep, forKey: "loop")
             case .glide:
                 let band = bounds.width * 0.7
                 loop.bounds = CGRect(x: 0, y: 0, width: band, height: bounds.height)
@@ -104,20 +96,13 @@ struct LoopLayer {
                 arc.strokeEnd = 0.3
                 loop("transform.rotation.z", every: 1.1, on: layer) { $0 * 2 * .pi }
                 return layer
-            case .flight:
-                let layer = CALayer()
-                layer.masksToBounds = true
-                let plane = CALayer()
-                plane.mask = CALayer()
-                layer.addSublayer(plane)
-                return layer
             case .pulse:
                 let layer = CALayer()
                 loop("opacity", every: 1.4, on: layer) { 0.55 * breath($0) }
                 return layer
             case .aura:
                 return makeAura()
-            case .sheen, .glide:
+            case .sheen, .passing, .glide:
                 let layer = CAGradientLayer()
                 layer.startPoint = CGPoint(x: 0, y: 0.5)
                 layer.endPoint = CGPoint(x: 1, y: 0.5)

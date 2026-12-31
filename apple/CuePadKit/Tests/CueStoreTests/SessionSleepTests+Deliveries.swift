@@ -68,7 +68,7 @@ extension SessionSleepTests {
     func ends() async throws -> Int { try await store.deliveryRequests(toSession: "x").filter { $0.mode == .known(.end) }.count }
     #expect(try await ends() == 0, "过了 30 秒宿主再判一遍：还没开工，不休眠")
     let session = try #require(try await store.sessionState("x")), delivered = try await store.deliveryRequest(sent.id)
-    #expect(DeliveryShown.phase(of: delivered, for: session, at: .always(at: clock.now)) == .delivered, "界面上仍标送达：不随时间变，不用到期刷新")
+    #expect(DeliveryShown.phase(of: delivered, for: session, at: .always(at: clock.now)) == .inTransit(.sending), "还没读到，界面上仍算在路上：不随时间变，不用到期刷新")
     try await recorder.update(sessionID: "x", state: .thinking)
     try await recorder.update(sessionID: "x", state: .settled)
     #expect(try await ends() == 1, "开工答完：随任务休眠")

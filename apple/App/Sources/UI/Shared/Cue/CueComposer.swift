@@ -15,7 +15,7 @@ struct CueComposer: View {
     var sent: () -> Void
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
-    @Environment(\.sendFlight) private var flight
+    @Environment(\.sendPath) private var path
     @FocusState private var focused: Bool
     @PanelCovered private var covered
     @State private var launch = RelayLaunch()
@@ -34,7 +34,7 @@ struct CueComposer: View {
             draft: Bindable(cue).draft, prompt: prompt,
             label: name,
             focus: $focused, accepts: .files,
-            form: form, showsSendEmpty: sending || calls || inCall || receipt != nil, yielded: inCall, lead: lead, tooled: tooled, agents: aim == .cue ? agents?.agents.map(\.kind) ?? [] : [], submit: send, keys: keys,
+            form: form, showsSendEmpty: calls || inCall || receipt != nil, yielded: inCall, lead: lead, tooled: tooled, agents: aim == .cue ? agents?.agents.map(\.kind) ?? [] : [], submit: send, keys: keys,
             header: { EmptyView() },
             tools: { tools },
             send: { sendButton })
@@ -81,7 +81,7 @@ struct CueComposer: View {
             ) {
                 SendGlyph(act.glyph)
             }
-            .disabled(act == .sending || act == .hangingUp)
+            .disabled(act == .hangingUp)
             .relayLaunch(launch)
             .fixedSize()
             #if os(macOS)
@@ -96,23 +96,22 @@ struct CueComposer: View {
 
     /// 对 Cue 说时那一颗主钮此刻是什么：图形、点下去做什么、能不能点、读屏念什么都从这一个值出。通话中先是挂断：框里留着草稿也一样。
     private enum Act: Equatable {
-        case send, sending
+        case send
         case call(ready: Bool)
         case hangUp, hangingUp
 
         var glyph: SendGlyph.Phase {
             switch self {
             case .send: .ready
-            case .sending: .sending
             case .call(let ready): .call(enabled: ready)
             case .hangUp: .hangUp
-            case .hangingUp: .stopping
+            case .hangingUp: .busy
             }
         }
 
         var label: LocalizedStringResource {
             switch self {
-            case .send, .sending: "发送"
+            case .send: "发送"
             case .call: "和 Cue 通话"
             case .hangUp, .hangingUp: "结束通话"
             }
@@ -125,7 +124,7 @@ struct CueComposer: View {
     private var act: Act {
         if inCall { return workspace.services.voice.phase == .closing ? .hangingUp : .hangUp }
         if hasDraft { return .send }
-        return calls ? .call(ready: workspace.voiceStartBlock == nil) : .sending
+        return calls ? .call(ready: workspace.voiceStartBlock == nil) : .send
     }
 
     private var tooled: Bool {
@@ -183,7 +182,7 @@ struct CueComposer: View {
         false
         #endif
     }
-    private var calls: Bool { style == .page && workspace.cue.canHear && !hasDraft && !sending }
+    private var calls: Bool { style == .page && workspace.cue.canHear && !hasDraft }
     private var inCall: Bool { phonePage && !workspace.services.voice.canStart }
 
     private var lead: ComposerLead? {
@@ -210,7 +209,6 @@ struct CueComposer: View {
         workspace.runVoice(.hangUp)
         #endif
     }
-    private var sending: Bool { aim == .cue && workspace.cue.canHear && (workspace.launching.contains(.cue) || workspace.cue.sending) }
 
     private var form: ComposerForm {
         #if os(iOS)
@@ -227,8 +225,8 @@ struct CueComposer: View {
         if aim == .cue {
             let event = CueWatch.Send(at: .now, beat: workspace.cue.beat)
             let id = UUID()
-            if workspace.cue.canHear { flight?.depart(draft.wrappedValue, as: id) }
             guard workspace.sayToCue(from: draft, as: id) != nil else { return }
+            if workspace.cue.canHear { path?.depart(id) }
             workspace.cue.sent(event)
             workspace.services.settings.play(.send)
             launch.fly(since: event.at, beat: event.beat)

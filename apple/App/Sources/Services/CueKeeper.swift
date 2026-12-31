@@ -65,6 +65,7 @@ final class CueKeeper {
     @ObservationIgnored var trouble: CueHealth.Failure?
     @ObservationIgnored var failover: CueHealth.Failover?
     @ObservationIgnored var writtenHealth: CueHealth?
+    /// 它读过没答上、要再交一次的。只在内存：重启从库里没答的认回来（`claimUnanswered`）
     @ObservationIgnored var owed: Set<UUID> = []
     @ObservationIgnored var claimed = false
     @ObservationIgnored var unfired: [CueFire] = []

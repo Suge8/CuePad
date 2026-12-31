@@ -8,6 +8,8 @@ extension EnvironmentValues {
 struct BubbleWidth: Layout {
     let fraction: CGFloat
     let edge: HorizontalEdge
+    /// 字旁边的记号另占的宽：不从字里挤，来了、走了都不重新断行
+    var aside: CGFloat = 0
 
     struct Measured {
         var width: CGFloat?
@@ -18,7 +20,7 @@ struct BubbleWidth: Layout {
 
     private func child(_ subviews: Subviews, width: CGFloat?, cache: inout Measured) -> CGSize {
         if let size = cache.size, cache.width == width { return size }
-        let size = subviews.first?.sizeThatFits(ProposedViewSize(width: width.map { $0 * fraction }, height: nil)) ?? .zero
+        let size = subviews.first?.sizeThatFits(ProposedViewSize(width: width.map { $0 * fraction + aside }, height: nil)) ?? .zero
         cache = Measured(width: width, size: size)
         return size
     }

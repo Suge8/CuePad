@@ -49,7 +49,7 @@ struct DispatchDeadlineTests {
         await mac.services.executor.beginStop()()
     }
 
-    /// 手机连得上 iCloud、按不响门铃，十一分钟后 Mac 才取到：会话没往下说就照送，手机一直是已发出；后面已有新的话就不送、交回给他。
+    /// 手机连得上 iCloud、按不响门铃，十一分钟后 Mac 才取到：会话没往下说就照送，手机一直是发送中；后面已有新的话就不送、交回给他。
     @Test(arguments: [false, true]) func 门铃没响_晚到的话(movedOn: Bool) async throws {
         let clock = ManualTiming()
         let cloud = SimulatedCloud([CKRecord.peerFloor(CueStore.peerFloor)], now: { clock.now })

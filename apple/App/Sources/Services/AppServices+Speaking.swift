@@ -13,7 +13,7 @@ final class SendOrder {
 }
 
 extension AppServices {
-    /// `id` 是这句在库里的编号，按下发送时就定好：飞出去的那句按它认出自己落成的气泡（`SendFlight`）。
+    /// `id` 是这句在库里的编号，按下发送时就定好：水滴按它认出自己落成的气泡（`SendPath`）。
     /// `answering`：这句是在答哪一问（`CueStore.speak`）。
     func recordSpeech(_ stored: String, to listener: Listener, as id: UUID, answering: String? = nil, picks: [String] = []) async throws {
         switch listener {

@@ -80,7 +80,7 @@ extension CueKeeper {
             (shift.handed, shift.taken) = ([:], [])
             shift.turn?.delivered = []
         }
-        await giveBack(shift.unanswered)
+        owed.formUnion(shift.unanswered)
     }
 
     func handle(_ event: TurnEvent) async {
@@ -100,8 +100,10 @@ extension CueKeeper {
                 }
             }
         case .received(let id):
+            guard let ids = shift?.handed[id] else { return }
+            do { try await store.markCueMessagesDelivered(ids) } catch { return await broke(ShownText(error)) }
             updateShift { shift in
-                guard let ids = shift.handed.removeValue(forKey: id), !ids.isEmpty else { return }
+                shift.handed[id] = nil
                 guard shift.turn != nil else { return shift.taken += ids }
                 shift.turn?.answersYou = true
                 shift.turn?.delivered += ids
@@ -158,7 +160,7 @@ extension CueKeeper {
                 finished.round.row = try await finish(finished, reply: reply, answered: !later)
             } catch {
                 Self.log.error("Cue 这一轮的收尾没能写进资料库：\(error.localizedDescription, privacy: .public)")
-                await giveBack(finished.delivered)
+                owed.formUnion(finished.delivered)
             }
             close(finished.round)
             updateShift {
@@ -171,7 +173,7 @@ extension CueKeeper {
                 } else if later {
                     if let woke = finished.selfStarted { setBack(failure, told: finished.told, retrying: woke, stops: finished.stops) }
                     if !finished.delivered.isEmpty { setBack(failure, told: finished.told, retrying: .message, holding: finished.delivered) }
-                    await giveBack(finished.delivered)
+                    owed.formUnion(finished.delivered)
                 }
             } else {
                 setbacks = setbacks.filter { $0.wake != finished.round.wake && ($0.stuck || !$0.supersedable) }.map { held in
@@ -313,7 +315,7 @@ extension CueKeeper {
     private func replay(_ turn: Turn, failure: String) async {
         retrying = failure
         if let woke = turn.selfStarted { setBack(failure, told: turn.told, retrying: woke, now: true) }
-        await giveBack(turn.delivered + (shift?.unanswered ?? []))
+        owed.formUnion(turn.delivered)
     }
 }
 

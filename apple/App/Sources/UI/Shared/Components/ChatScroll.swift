@@ -28,6 +28,7 @@ struct ChatScroll<Content: View>: View {
     @ViewBuilder let content: Content
     @Environment(\.chatBottomInset) var bottomInset
     @Environment(\.replyHeight) private var replyHeight
+    @Environment(\.dropRoom) private var room
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.legibilityWeight) private var typeWeight
     @Environment(\.chatLooked) var looked
@@ -47,12 +48,14 @@ struct ChatScroll<Content: View>: View {
                         .environment(\.chatAnchor, anchor)
                         .environment(\.chatLift, lift)
                         .environment(\.chatOnScreen, onScreen)
-                        .onGeometryChange(for: ChatOffset.Reading.self) { [offset, anchor, typeSize, typeWeight] proxy in
+                        .onGeometryChange(for: ChatOffset.Reading.self) { [offset, anchor, room, typeSize, typeWeight] proxy in
                             let seen = proxy.bounds(of: .scrollView) ?? .zero, wrap = ChatOffset.Wrap(width: seen.width.rounded(), size: typeSize, weight: typeWeight)
-                            return offset.reading(seen, of: proxy.size.height, floating: padding, wrap: wrap, anchor: anchor, keeping: keeping, start: start)
+                            return offset.reading(seen, of: proxy.size.height, floating: padding, room: room, wrap: wrap, anchor: anchor, keeping: keeping, start: start)
                         } action: { take($0) }
                 }
             }
+                // 空白当场留、当场填：同一次更新里外面正起着动画（气泡落下）时，滚动区的高会被一起带着变，整段先窜上去再落回来
+                .animation(nil, value: held?.height)
                 .environment(\.readingColumnBleeds, proxy.size.width <= readingWidth)
                 .safeAreaPadding(.horizontal, margin(proxy.size.width))
                 .safeAreaPadding(.vertical, ChatLayout.edge)

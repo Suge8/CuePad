@@ -7,7 +7,6 @@ final class CueWatch {
     private(set) var name = CueDigest.empty.name
     private(set) var presence = CuePresence.derive(.empty, at: .always())
     private(set) var canHear = false
-    private(set) var sending = false
     private(set) var now = CueNow.empty { didSet { (tally, steady) = (now.tally, transition?.beat ?? now.beat) } }
     /// `now` 里的那几个数、那一拍，各单记一份：别的会话每走一步 `now` 都变（各行的起始时刻），只看这两样的地方不跟着重算（整张 Cue 页也看数：`face`）。
     private(set) var tally = CueNow.empty.tally
@@ -16,6 +15,9 @@ final class CueWatch {
     private(set) var wake: Wake?
     private var transition: Transition? { didSet { steady = transition?.beat ?? now.beat } }
     private(set) var unread = 0
+    /// 手上这一轮从什么时候起，本机看到的；歇着是 nil。刚打开时它就在忙的不知道从何时起，算在他说话之前
+    private(set) var busySince: Date?
+    @ObservationIgnored private var wasRead = false
     private(set) var hostID: String?
     private(set) var hostName: String?
     var draft = ComposerDraft() {
@@ -202,7 +204,6 @@ final class CueWatch {
         let presence = CuePresence.derive(digest, at: moment)
         self.presence = presence
         canHear = presence != .disabled
-        sending = if case .sending = presence { true } else { false }
         noteWake(digest.woke, catchingUp: catchingUp(digest.hostID))
         let next = AppServices.cueNow(digest, at: moment, local: local, rows: .max).aged(to: .now)
         if !next.same(as: now) { show(next) }
@@ -212,6 +213,9 @@ final class CueWatch {
             let hosts = digest.tally.waiting.map(\.session.hostID) + digest.tally.replies.map(\.session.hostID)
             if !hosts.contains(where: { catchingUp($0) }) { stay() } else if arriving == .hold { turn(to: .hold) }
         }
+        let busy = digest.state?.runtimeState.isWorking == true
+        if busy != (busySince != nil) { busySince = busy ? wasRead ? .now : .distantPast : nil }
+        wasRead = true
         hostID = digest.hostID
         hostName = digest.hostName
     }

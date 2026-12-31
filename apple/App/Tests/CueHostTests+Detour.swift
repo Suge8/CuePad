@@ -20,7 +20,7 @@ extension CueHostTests {
         #expect(away.runtime == .known(.pi) && away.model == "fake/fake-model-2" && away.effort == .known(.high), "绕行不改你设定的那家")
         try await eventually("健康里记着换大脑") { rig.health?.failover?.from == .pi && rig.health?.failover?.to == .claudeCode }
         try await rig.message(.cue, containing: "我启动失败了")
-        #expect(try await rig.store.cueMessages().first { $0.text == "你好" }?.deliveredAt == nil)
+        #expect(try await rig.store.cueSaidInHand() == ["你好"])
         try await untilReset(rig, resets)
         #expect(rig.health?.runtime == .claudeCode)
 

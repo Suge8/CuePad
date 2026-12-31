@@ -11,7 +11,7 @@ nonisolated extension CueNow {
     init(_ digest: CueDigest, at moment: Speech.Moment, local: Local, rows: Int = itemLimit) {
         let presence = CuePresence.derive(digest, at: moment)
         // 他对 Cue 说的还没交到、那台又睡着或连不上：活动留着，等它回来
-        let held = digest.lastYou.map { $0.delivered == nil } == true && !presence.isSending
+        let held = digest.lastYou.map { $0.delivered == nil } == true && presence.isAway
         var runtime = RuntimeTimeline(digest, at: moment)
         let items = Self.limited(Self.items(digest, outages: runtime.outages, waiting: runtime.waiting, works: runtime.items, at: moment.now), to: rows).enumerated().map { index, item in
             var item = item

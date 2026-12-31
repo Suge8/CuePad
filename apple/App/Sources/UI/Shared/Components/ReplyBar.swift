@@ -13,11 +13,8 @@ struct ReplyBar: View, Equatable {
     var agents: [AgentKind] = []
     let stopping: Bool
     var commandProgress: MacDelivery.CommandProgress?
-    var sending = false
     /// 卡上选好、还没发出的（`WaitAnswer`）：和框里写的一起发
     var picks: [String] = []
-    /// 选的几项正在路上、写在它们自己那几行上：发送钮不另说一遍
-    var picksGoing = false
     /// 卡上按了回车就加一：发
     var submits = 0
     var recall: String?
@@ -29,7 +26,7 @@ struct ReplyBar: View, Equatable {
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
     @PageActive private var active
-    @Environment(\.sendFlight) private var flight
+    @Environment(\.sendPath) private var path
     @Environment(\.replyCompact) private var compact
     @State private var sentCount = 0
     @FocusState private var focused: Bool
@@ -40,7 +37,7 @@ struct ReplyBar: View, Equatable {
     /// 两个动作只往页上递（跟随对话、记下发出），不参与比较。
     nonisolated static func == (a: Self, b: Self) -> Bool {
         a.session == b.session && a.config == b.config && a.catalog == b.catalog && a.agents == b.agents && a.stopping == b.stopping && a.commandProgress == b.commandProgress
-            && a.sending == b.sending && a.picks == b.picks && a.picksGoing == b.picksGoing && a.submits == b.submits && a.recall == b.recall && a.previews == b.previews && a.cache == b.cache
+            && a.picks == b.picks && a.submits == b.submits && a.recall == b.recall && a.previews == b.previews && a.cache == b.cache
     }
 
     private var draft: ComposerDraft {
@@ -93,8 +90,7 @@ struct ReplyBar: View, Equatable {
     private var hasDraft: Bool { !draft.isEmpty(accepting: accepts) }
     private var canSend: Bool { worded && hasDraft || !picks.isEmpty }
     private var canStop: Bool { session.canStop }
-    private var shownSending: Bool { !hasDraft && !canStop && !picksGoing && (workspace.launching.contains(SendingTarget(session.address)) || sending) }
-    private var glyph: SendGlyph.Phase { canSend ? .ready : shownSending ? .sending : .idle }
+    private var glyph: SendGlyph.Phase { canSend ? .ready : .idle }
     private var commandLine: String? { commands.isEmpty ? nil : Slash.line(of: draft, in: commands, agent: session.address.agent) }
     private var button: ReplyButton? { MacDelivery.button(for: session, hasDraft: hasDraft, command: commandLine != nil) }
 
@@ -145,7 +141,7 @@ struct ReplyBar: View, Equatable {
     private var composer: some View {
             Composer(
                 draft: typing, prompt: prompt, promptIcon: wakes ? .wakeSession : nil, label: "回复", focus: $focused, accepts: accepts,
-                cardsFrom: session.projectID, form: form, submitsEmpty: canStop || canSend, showsSendEmpty: shownSending || session.away != nil, keepsHeader: !draft.notes.isEmpty || stray, tooled: hasTools,
+                cardsFrom: session.projectID, form: form, submitsEmpty: canStop || canSend, showsSendEmpty: session.away != nil, keepsHeader: !draft.notes.isEmpty || stray, tooled: hasTools,
                 commands: commands, agents: answering == nil ? agents : [], submit: submit, picks: configPicks, recall: recall,
                 header: {
                     if stray { strayNote }
@@ -256,7 +252,7 @@ struct ReplyBar: View, Equatable {
     @ViewBuilder private var sendButton: some View {
         switch button {
         case .stop:
-            Button(action: stop) { SendGlyph(stopping ? .stopping : .stop) }
+            Button(action: stop) { SendGlyph(stopping ? .busy : .stop) }
                 .buttonStyle(PressStyle(.button))
                 .disabled(stopping || !reachable)
                 .accessibilityLabel(stopping ? Text("正在停止") : Text("停止本轮"))
@@ -316,7 +312,7 @@ struct ReplyBar: View, Equatable {
     private func send(_ mode: DeliveryMode) {
         guard canSend else { return }
         let id = UUID()
-        if commandLine == nil { flight?.depart(draft, as: id) }
+        if commandLine == nil { path?.depart(id) }
         workspace.reply(to: session.address, commands: commands, from: box, accepting: accepts, mode: mode, card: draft.attachments.first?.card, as: id)
         didSend()
     }

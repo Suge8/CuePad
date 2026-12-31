@@ -269,10 +269,6 @@ public struct DeliveryRequest: Identifiable, Equatable, Sendable {
   }
 
   public static func latestRename(in requests: [DeliveryRequest]) -> DeliveryRequest? { requests.last(where: \.isRename) }
-
-  public var roundTrip: Duration? {
-    resultReceivedAt.map { .milliseconds(Int64(($0.timeIntervalSince(createdAt) * 1000).rounded())) }
-  }
 }
 
 public enum DeliveryOutcome: Sendable {

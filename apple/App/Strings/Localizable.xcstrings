@@ -7750,6 +7750,22 @@
         }
       }
     },
+    "做完手上这一步就读" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Will read it after the current step"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "做完手上这一步就读"
+          }
+        }
+      }
+    },
     "停了 %lld 件" : {
       "localizations" : {
         "en" : {
@@ -13095,22 +13111,6 @@
         }
       }
     },
-    "已发出" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sent"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已发出"
-          }
-        }
-      }
-    },
     "已发出的消息与灵感关联失败" : {
       "localizations" : {
         "en" : {
@@ -14089,22 +14089,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已返回"
-          }
-        }
-      }
-    },
-    "已送达" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delivered"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已送达"
           }
         }
       }
@@ -21692,22 +21676,6 @@
         }
       }
     },
-    "消息已发出" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sent"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "消息已发出"
-          }
-        }
-      }
-    },
     "消息已发给 Agent，但发送记录保存失败" : {
       "localizations" : {
         "en" : {
@@ -21736,22 +21704,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "消息未送达"
-          }
-        }
-      }
-    },
-    "消息送达中" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delivering"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "消息送达中"
           }
         }
       }
@@ -27400,22 +27352,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "退出选取"
-          }
-        }
-      }
-    },
-    "送达中" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delivering"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "送达中"
           }
         }
       }

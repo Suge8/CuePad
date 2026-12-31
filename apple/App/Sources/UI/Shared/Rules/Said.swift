@@ -37,10 +37,6 @@ nonisolated enum Said: Equatable, Sendable {
         }
     }
 
-    var roundTrip: Duration? {
-        if case .request(let request) = self { request.roundTrip } else { nil }
-    }
-
     var listener: Listener {
         switch self {
         case .cue: .cue

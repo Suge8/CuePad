@@ -137,7 +137,7 @@ struct ReceiptTests {
     }
 
     @Test
-    func 说的话到服务器是已发出_回执是已送达_一次失败不让别的话变红_断着时排着不到点_没回执到点() async throws {
+    func 说的话没回执都在路上_回执是已送达_一次失败不让别的话变红_断着时排着不到点_没回执不替它判() async throws {
         let cloud = WeakCloud { [clock] in clock.now }
         let app = TestApp(sync: .built { CloudSync(store: $0) { cloud } }, timing: clock.timing)
         let services = app.services!
@@ -156,9 +156,9 @@ struct ReceiptTests {
             let held = [await cloud.holds(first.id), await cloud.holds(toCue.id)]
             return held == [true, true]
         }
-        try await eventually("已发出") { [try await trip(of: first, services), try await trip(of: toCue, services)] == [.sent, .sent] }
-        try await eventually("会话行是已发出") { row(services)?.label == "已发出" }
-        #expect(try await presence(services) == .sending(.sent))
+        try await eventually("传上去了") { [try await trip(of: first, services), try await trip(of: toCue, services)] == [.sent, .sent] }
+        try await eventually("会话行是发送中") { row(services)?.status == .delivery(.inTransit(.sending)) }
+        #expect(try await presence(services) == .sending)
 
         await workspace.resend(.request(first), restoringInto: services.settings.replyDraftBinding(for: target.id)).value
         #expect(workspace.notice?.isError == true)
@@ -169,7 +169,7 @@ struct ReceiptTests {
         try await eventually("连不上 iCloud") { services.syncing.state.status == .offline }
         #expect(try await trip(of: first, services) == .sent)
         #expect(try await trip(of: toCue, services) == .sent)
-        #expect(row(services)?.label == "已发出")
+        #expect(row(services)?.status == .delivery(.inTransit(.sending)))
 
         let second = try await sayToSession(workspace, target, "再看看日志")
         #expect(try await trip(of: second, services) == .sending)
@@ -185,7 +185,7 @@ struct ReceiptTests {
         try await cloud.macAnswers(first.id)
         await services.syncing.syncNow()
         try await eventually("回执回来") { try await trip(of: first, services) == .delivered }
-        try await eventually("会话行回到已发出，不再数没送到") { row(services)?.label == "已发出" && services.sessionFeed.undelivered["atlas"] == nil }
+        try await eventually("会话行还是发送中，不数没送到") { row(services)?.status == .delivery(.inTransit(.sending)) && services.sessionFeed.undelivered["atlas"] == nil }
 
         try await advance(to: clock.now.addingTimeInterval(DeliveryRequest.phaseLimit * 2))
         #expect(try await trip(of: second, services) == .sent, "Mac 没说之前不替它判")
@@ -247,7 +247,7 @@ struct ReceiptTests {
         #expect(services.sessionFeed.undelivered["atlas"] == nil)
 
         clock.advance(.seconds(Speech.receiptLimit * 5))
-        #expect(try await presence(services) == .sending(.sending))
+        #expect(try await presence(services) == .sending)
         #expect(try await trips() == [.sending, .sending], "没交到之前一直在路上，不替那台判")
         #expect(Speech.undelivered(try await store.deliveryRequests(), at: services.speech) == 0)
     }

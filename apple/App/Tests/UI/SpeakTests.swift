@@ -58,7 +58,7 @@ struct SpeakTests {
 
     // MARK: 对 Cue 说
 
-    @Test func 对Cue说_按发送输入框立刻空_只多一条你的话_交给它之后是已送达() async throws {
+    @Test func 对Cue说_按发送输入框立刻空_只多一条你的话_它读到之后是已送达() async throws {
         try await enableCue()
         let workspace = Workspace(services: app.services)
         workspace.cue.draft = ComposerDraft(text: "看看发布")
@@ -71,7 +71,7 @@ struct SpeakTests {
         #expect(said.map(\.text) == ["看看发布"])
         let message = try #require(said.first)
         #expect(Said.cue(message, host: "mac-cue").trip(at: .always(at: .now)) == .sending)
-        #expect(try await presence() == .sending(.sending))
+        #expect(try await presence() == .sending)
 
         try await store.markCueMessagesDelivered([message.id])
         let delivered = try #require(try await youSaid().first)
@@ -124,7 +124,7 @@ struct SpeakTests {
         let late = message.createdAt.addingTimeInterval(Speech.sendLimit + 1)
 
         try backdate(message, by: Speech.sendLimit + 1)
-        #expect(try await presence().isSending)
+        #expect(try await presence() == .sending)
         #expect(try await store.cueDuty().shift == .on)
 
         try await store.recordMacPresence(host: "mac-cue") { false }
@@ -134,7 +134,7 @@ struct SpeakTests {
         #expect(snapshot.isLive)
         #expect(!snapshot.hasConfirmedActivity)
         #expect(try await store.cueDuty().shift == .asleep)
-        #expect(try await presence(reachable: false) == .sending(.sending))
+        #expect(try await presence(reachable: false) == .sending)
 
         try await store.recordMacPresence(host: "mac-cue", bootID: boot) { true }
         try await store.markCueMessagesDelivered([message.id])
