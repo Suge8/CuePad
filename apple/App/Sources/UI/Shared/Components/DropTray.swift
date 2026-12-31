@@ -43,17 +43,20 @@ struct DropTray<Composer: View>: View {
         VStack(spacing: 0) {
             // 字画在玻璃上面的一层：从输入框里飞上来的一路不被那一滴的边裁掉、也不糊在玻璃后面。
             // 与壳同一份排版、同一次更新、同一条动画，不量壳在哪再去追：壳动着时量到的是旧位置，字总晚一拍
-            hanging(.words)
+            FromBelow { hanging(.words).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing).geometryGroup() }
                 .background {
                     // 往上翻时回复框收成短胶囊，水滴跟着收，露出的高照旧留着（`ReplyParts.shrunk`）
                     GeometryReader { Color.clear.preference(key: ReplyParts.Key.self, value: ReplyParts(shrunk: compact ? $0.size.height : 0, drops: $0.size.height)) }
                 }
-                .frame(maxWidth: .infinity, alignment: .trailing)
                 .frame(height: compact ? 0 : nil, alignment: .bottom)
                 .allowsHitTesting(false).zIndex(1)
             // 容器只有输入框那么大、水滴挂在它外面：容器长高的话起点跟着挪，里面的都要跳一下
             GlassEffectContainer(spacing: Melt.near) {
-                composer.overlay(alignment: .topTrailing) { hanging(.shell).alignmentGuide(.top) { $0[.bottom] } }
+                VStack(spacing: 0) {
+                    // 挂在输入框上沿的这一格上，不挂在它身上：里面换了一种输入框（写任务的换成回复会话的），挂在它身上的壳跟着重建，不接着原来的走
+                    Color.clear.frame(height: 0).overlay(alignment: .bottomTrailing) { hanging(.shell) }.geometryGroup()
+                    composer
+                }
             }
         }
     }
@@ -74,6 +77,20 @@ struct DropTray<Composer: View>: View {
         .animation(compact ? Motion.yield : Motion.fade, value: compact)
         .animation(Motion.reduced ? Motion.fade : Motion.Send.lift, value: drops.map(\.stage))
         .animation(Motion.reduced ? Motion.fade : Motion.Send.lift, value: drops.map(\.id))
+    }
+}
+
+/// 占里面那么高，里面的位置却从下沿往上算，同挂在输入框外面的壳一个起点：底下的框高矮变了，字与壳都当场跟着。
+/// 从上沿算的话，水滴换说法的那一下框也长高，字就照水滴的动画慢慢挪过去，壳已经在上面了
+private struct FromBelow: Layout {
+    private static let reach: CGFloat = 4000
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        subviews[0].sizeThatFits(ProposedViewSize(width: proposal.width, height: nil))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews[0].place(at: CGPoint(x: bounds.maxX, y: bounds.maxY), anchor: .bottomTrailing, proposal: ProposedViewSize(width: bounds.width, height: Self.reach))
     }
 }
 
