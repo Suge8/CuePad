@@ -3,22 +3,24 @@ import SwiftUI
 
 extension SessionShown {
     func tint(_ palette: Palette) -> Color {
-        switch status {
+        guard !still else { return palette.ink3 }
+        return switch status {
         case .asking: palette.waiting
         case .cueAsking: palette.ink
         case .delivery(.preparing), .delivery(.inTransit(.unconfirmed)): palette.ink3
         case .failed, .delivery(.failed): palette.failure
         case .working, .delivery: palette.signature
         case .unread, .awaitsReply: palette.replied
-        case .idle, .resting, .fresh, .interrupted, .unknown, .offline, .ended: palette.ink3
+        case .idle, .resting, .fresh, .interrupted, .unknown, .ended: palette.ink3
         }
     }
 
     var isColored: Bool {
-        switch status {
+        guard !still else { return false }
+        return switch status {
         case .delivery(.preparing), .delivery(.inTransit(.unconfirmed)): false
         case .asking, .awaitsReply, .failed, .working, .delivery, .unread: true
-        case .cueAsking, .idle, .resting, .fresh, .ended, .interrupted, .unknown, .offline: false
+        case .cueAsking, .idle, .resting, .fresh, .ended, .interrupted, .unknown: false
         }
     }
 
@@ -27,7 +29,8 @@ extension SessionShown {
     }
 
     func wash(_ palette: Palette) -> Color? {
-        switch status {
+        guard !still else { return nil }
+        return switch status {
         case .failed, .delivery(.failed): palette.failureWash
         case .unread, .awaitsReply: palette.repliedWash
         default: nil

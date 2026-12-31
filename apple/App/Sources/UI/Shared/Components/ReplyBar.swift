@@ -32,7 +32,7 @@ struct ReplyBar: View, Equatable {
     @FocusState private var focused: Bool
     @PanelCovered private var covered
     @State private var opening: ConfigPick?
-    @State private var asleepNote = BubbleSwitch()
+    @State private var awayNote = BubbleSwitch()
 
     /// 两个动作只往页上递（跟随对话、记下发出），不参与比较。
     nonisolated static func == (a: Self, b: Self) -> Bool {
@@ -87,8 +87,6 @@ struct ReplyBar: View, Equatable {
     private var accepts: ComposerKinds { answering == nil ? .reply : [] }
     private var commands: [SlashCommand] { answering == nil ? catalog?.commands ?? [] : [] }
     private var reachable: Bool { services.syncing.reachesHost }
-    /// 发不到那台 Mac：关了手机遥控，或没开。
-    private var macOff: MacUnreachable? { session.off }
     private var hasDraft: Bool { !draft.isEmpty(accepting: accepts) }
     private var canSend: Bool { worded && hasDraft || !picks.isEmpty }
     private var canStop: Bool { session.canStop }
@@ -143,7 +141,7 @@ struct ReplyBar: View, Equatable {
     private var composer: some View {
             Composer(
                 draft: typing, prompt: prompt, promptIcon: wakes ? .wakeSession : nil, label: "回复", focus: $focused, accepts: accepts,
-                cardsFrom: session.projectID, form: form, submitsEmpty: canStop || canSend, showsSendEmpty: macOff != nil, keepsHeader: !draft.notes.isEmpty || stray, tooled: hasTools,
+                cardsFrom: session.projectID, form: form, submitsEmpty: canStop || canSend, showsSendEmpty: session.away != nil, keepsHeader: !draft.notes.isEmpty || stray, tooled: hasTools,
                 commands: commands, agents: answering == nil ? agents : [], submit: submit, picks: configPicks, recall: recall,
                 header: {
                     if stray { strayNote }
@@ -162,7 +160,7 @@ struct ReplyBar: View, Equatable {
         HStack(spacing: Spacing.item) {
             Text(answering == nil ? "这条草稿回答的问题已失效" : "这条草稿写在当前问题之前").font(Typography.caption).foregroundStyle(palette.ink2)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if macOff == nil {
+            if session.away == nil {
                 Button("仍然发送", action: sendAnyway).buttonStyle(ControlButtonStyle(kind: .secondary, size: .compact))
             }
         }
@@ -183,7 +181,7 @@ struct ReplyBar: View, Equatable {
     }
 
     private var submit: (() -> Void)? {
-        if macOff != nil { return { asleepNote.open = true } }
+        if session.away != nil { return { awayNote.open = true } }
         return switch button {
         case .answer: answer
         case .send(let mode): { send(mode) }
@@ -241,11 +239,11 @@ struct ReplyBar: View, Equatable {
     #endif
 
     @ViewBuilder private var sendControl: some View {
-        if let macOff {
-            Button { asleepNote.toggle() } label: { SendGlyph(.asleep) }
+        if let away = session.away {
+            Button { awayNote.toggle() } label: { SendGlyph(.away(remoteOff: away.remoteOff)) }
                 .buttonStyle(PressStyle(.button))
-                .bubble($asleepNote) { MacAsleepNote(off: macOff) }
-                .accessibilityLabel(macOff.title)
+                .bubble($awayNote) { AwayNote(away: away) }
+                .accessibilityLabel(away.title)
         } else {
             sendButton
         }
@@ -320,14 +318,14 @@ struct ReplyBar: View, Equatable {
     }
 }
 
-private struct MacAsleepNote: View {
-    let off: MacUnreachable
+private struct AwayNote: View {
+    let away: MacAway
     @Environment(\.palette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.tight) {
-            Text(verbatim: off.title).font(Typography.secondaryBold).foregroundStyle(palette.ink)
-            Text(verbatim: off.next).font(Typography.meta).foregroundStyle(palette.ink2)
+            Text(verbatim: away.title).font(Typography.secondaryBold).foregroundStyle(palette.ink)
+            Text(verbatim: away.next).font(Typography.meta).foregroundStyle(palette.ink2)
         }
         .fixedSize()
         .padding(Spacing.block)

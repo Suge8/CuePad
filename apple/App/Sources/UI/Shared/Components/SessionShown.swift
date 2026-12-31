@@ -82,12 +82,13 @@ nonisolated extension Question {
 extension SessionShown {
     /// 光与颗粒用哪一套颜色（`Palette.grain`）
     var tone: CueNow.Tone {
-        switch status {
+        guard !still else { return .quiet }
+        return switch status {
         case .asking: .asks
         case .unread, .awaitsReply: .reply
         case .failed, .delivery(.failed): .failed
         case .working, .cueAsking, .delivery: .moving
-        case .idle, .resting, .fresh, .interrupted, .unknown, .offline, .ended: .quiet
+        case .idle, .resting, .fresh, .interrupted, .unknown, .ended: .quiet
         }
     }
 }

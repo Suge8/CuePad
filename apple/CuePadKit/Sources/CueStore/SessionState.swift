@@ -13,7 +13,7 @@ public struct SessionState: Identifiable, Equatable, Sendable {
   public internal(set) var stranded: Date?
   /// 从什么时候起停在他这里。
   public var waitsSince: Date { stranded ?? stateSince }
-  /// 这个会话所在的 Mac 关了手机遥控（`RemoteControl`）时它的名字：别的设备上不能对它发话、批准（`remoteOff(at:)`）。
+  /// 这个会话所在的 Mac 关了手机遥控（`RemoteControl`）时它的名字：别的设备上不能对它发话、批准（`away(at:)`）。
   public internal(set) var remoteOffMac: String?
   /// 这一轮是叫它来的那条会话开的（`calledBy`），不是他直接对它说的：由开这一轮的那句话的来源认（`CueStore.runtimeProjection` 盖上）。
   var servesCaller = false

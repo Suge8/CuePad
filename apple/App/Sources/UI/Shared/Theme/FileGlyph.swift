@@ -1,4 +1,3 @@
-#if os(iOS)
 import CueStore
 import SwiftUI
 
@@ -18,11 +17,9 @@ struct FileGlyph: View {
     @Environment(\.palette) private var palette
     @Environment(\.displayScale) private var scale
 
-    private static let row: CGFloat = 20
+    static let row: CGFloat = 20
 
     init(_ art: Art, side: CGFloat = Self.row) { (self.art, self.side) = (art, side) }
-
-    init(file name: String, side: CGFloat = Self.row) { self.init(Self.art(of: name), side: side) }
 
     var body: some View {
         let job = Self.job(art, side: side, scale: scale, palette)
@@ -45,6 +42,11 @@ struct FileGlyph: View {
             art: art, side: Int((side * scale).rounded()), cell: Int(GrainGPU.pixels(scale)),
             ramp: GrainGPU.ramp(palette.grain([.folder, .opened, .fork, .forkOpened].contains(art) ? .moving : .quiet)), dark: palette.dark)
     }
+}
+
+#if os(iOS)
+extension FileGlyph {
+    init(file name: String, side: CGFloat = Self.row) { self.init(Self.art(of: name), side: side) }
 
     private static func art(of name: String) -> Art {
         switch PreviewKind(fileName: name) {

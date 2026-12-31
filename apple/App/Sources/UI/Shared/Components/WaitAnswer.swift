@@ -52,7 +52,8 @@ struct WaitAnswer: View {
     private var multiple: Bool { question.multiple == true }
 
     private var values: [AnswerValue] { question.choices }
-    private var off: MacUnreachable? { MacUnreachable(session, at: services.speech) }
+    /// 此刻发不过去：先选上留着，哪台、怎么办写在回复框的发送钮上
+    private var away: Bool { session.away(at: services.speech) != nil }
 
     @ViewBuilder var body: some View {
         let card = AskScroll(endsPaper: !answersBelow) {
@@ -152,7 +153,6 @@ struct WaitAnswer: View {
         if ask.trip == .sending, !services.speech.reaches(session.hostID) { return (SyncSummary(services.syncing.state.status).held, false) }
         if let failure = ask.failure { return (failure, true) }
         if ask.picks.isEmpty, let progress { return (progress, false) }
-        if !ask.answered, let off { return (Dotted(off.title, off.next).visible, false) }
         return question.behind.map { (String(localized: "后面还有 \($0) 条"), false) }
     }
 
@@ -181,7 +181,7 @@ struct WaitAnswer: View {
 
     private func choose(_ value: AnswerValue) {
         guard !ask.answered else { return }
-        guard multiple || off != nil else {
+        guard multiple || away else {
             if let arrived, arrived.duration(to: .now) >= Self.settle { answer(value) }
             return
         }

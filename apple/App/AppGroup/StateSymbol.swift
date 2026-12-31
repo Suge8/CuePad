@@ -13,7 +13,6 @@ nonisolated enum StateSymbol: String, Sendable {
     case done = "done"
     case ended = "ended"
     case unknown = "unknown"
-    case offline = "mac"
 
     var image: Image { Image(decorative: "cue.\(rawValue)") }
 }
@@ -30,7 +29,6 @@ nonisolated extension SessionShown.Status {
         case .idle, .resting, .fresh: .done
         case .ended: .ended
         case .unknown: .unknown
-        case .offline: .offline
         }
     }
 }

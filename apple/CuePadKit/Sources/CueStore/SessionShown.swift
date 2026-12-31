@@ -12,9 +12,10 @@ import Foundation
 /// - 开工：thinking/tool/delegating/reviewing/compacting → `.working`；在等你答 → `.asking`，Cue 值班且这题归它 → `.cueAsking`
 /// - 做完：settled → 留给你的（`awaitsReply`）`.awaitsReply`，问了 Cue 在等回话 `.cueAsking`，在等别的会话的、Cue 值班其余的 `.resting`，没读过 `.unread`，读过 `.idle`，还没说过话 `.fresh`
 /// - 出错：error → `.failed`；进程中途死了：interrupted → `.interrupted`；会话收起：ended → `.ended`
-/// - 那台 Mac 的在线记录过期或换了开机：状态不再可信（`runtimeState` 读成未确认）→ `.unknown`，看得到那台不在线时 `.offline`；
+/// - 那台 Mac 的在线记录过期或换了开机：状态不再可信（`runtimeState` 读成未确认）→ `.unknown`；
 ///   同一次开机的那台再报到、或桥再认回这个进程 → 回到它报的状态。停下来等他的（`asksYou`、`awaitsReply`）不变：睡着的 Mac 上它不会自己走开，
-///   照停下时的样子写，发不出去另说（`macOff`）
+///   照停下时的样子写
+/// - 话此刻送不到它的 Mac：另记在 `away` 上，不占状态
 /// - 有一句话在路上或没送到：`.delivery` 盖在上面（Agent 已在忙时只带一句 `transit`）；没送到的那句看过之前一直盖着，后来又说的话送到了也不换成已送达；
 ///   最后一句没送到、它停在原处的，看过也还盖着，到他重发、划掉或另说一句为止。停着时盖着它就是在等你（`stranded`）
 public struct SessionShown: Hashable, Sendable {
@@ -32,15 +33,6 @@ public struct SessionShown: Hashable, Sendable {
     case ended
     case interrupted
     case unknown
-    case offline(mac: String)
-
-    /// 它的 Mac 没了音信，说不准它此刻在做什么。
-    public var unsure: Bool {
-      switch self {
-      case .unknown, .offline: true
-      default: false
-      }
-    }
   }
 
   public let status: Status
@@ -50,6 +42,8 @@ public struct SessionShown: Hashable, Sendable {
   public var speaking: Bool
   /// 停着，最近一轮一句话也没说（刚开工就被叫停）：没有新回复可写。
   public var silent: Bool
+  /// 话此刻送不到它的 Mac：离线，或关了手机遥控。界面据此褪掉状态的颜色与动（`still`），只在这里推
+  public private(set) var away: MacAway?
 
   public init(status: Status, transit: DeliveryShown.Transit? = nil, clock: SessionClock? = nil, cue: String? = nil, speaking: Bool = false, silent: Bool = false) {
     self.status = status
@@ -63,7 +57,8 @@ public struct SessionShown: Hashable, Sendable {
   public var agentBusy: Bool {
     switch status {
     case .delivery(.preparing): false
-    case .working, .asking, .delivery, .unknown: true
+    case .working, .asking, .delivery: true
+    case .unknown: away == nil
     default: false
     }
   }
@@ -98,8 +93,7 @@ extension SessionShown {
     let yours = session.waitsForYou(duty), state = yours ? session.state : session.runtimeState
     let own = SessionClock.reading(state, stateSince: session.waitsSince, busySince: session.busySince)
     let busy = state.isWorking || state == .known(.waitingForUser)
-    var reported = session.leaving && state == .known(.waitingForUser) ? .idle : Self.status(of: state, failure: session.failure?.known)
-    if state.known == nil, let mac = session.macOff(at: moment) { reported = .offline(mac: mac) }
+    let reported = session.leaving && state == .known(.waitingForUser) ? .idle : Self.status(of: state, failure: session.failure?.known)
     let asked = state.known != nil && session.waitsForCue(duty) ? Status.cueAsking : reported
     let unseenFailure = DeliveryShown.phase(of: talk.failed, for: session, seen: seen, at: moment).flatMap { if case .failed = $0 { $0 } else { nil } }
     switch unseenFailure ?? DeliveryShown.phase(of: delivery, for: session, seen: seen, at: moment) {
@@ -118,6 +112,7 @@ extension SessionShown {
     case nil:
       self.init(status: asked, clock: own, cue: cue, speaking: speaking)
     }
+    away = session.away(at: moment)
   }
 
   /// 不看送达、已读与那台 Mac 在不在线时的样子（通知、排序）。
@@ -155,26 +150,31 @@ extension SessionShown {
   }
 }
 
+/// 话此刻送不到的那台 Mac：离线（`CueStore.offMacs`），或关了手机遥控。写好的都先留在这台设备上。
+public struct MacAway: Hashable, Sendable {
+  public let mac: String
+  public let remoteOff: Bool
+
+  public init(mac: String, remoteOff: Bool) { (self.mac, self.remoteOff) = (mac, remoteOff) }
+}
+
 extension SessionState {
   /// 那台 Mac 的在线记录还担保着这一行报的状态：同一次开机、还在线（`runtimeUntil`）；已收起、被打断的不靠进程，一直可信。
   public var runtimeConfirmed: Bool { runtimeUntil != nil || state == .known(.ended) || state == .known(.interrupted) }
 
   public var runtimeState: Open<WorkState> { runtimeConfirmed ? state : .unknown("unconfirmed") }
 
-  /// 它所在的 Mac 不在（`CueStore.offMacs`）：那台叫什么。话要等它上线才说得过去。
-  public func macOff(at moment: Speech.Moment) -> String? {
-    moment.seesPresence(of: hostID) ? offlineMac : nil
-  }
-
-  public func remoteOff(at moment: Speech.Moment) -> String? {
-    moment.isLocal(hostID) ? nil : remoteOffMac
+  /// 话此刻送不到它所在的 Mac 的话，是哪台、为什么。
+  public func away(at moment: Speech.Moment) -> MacAway? {
+    if !moment.isLocal(hostID), let remoteOffMac { return MacAway(mac: remoteOffMac, remoteOff: true) }
+    return moment.seesPresence(of: hostID) ? offlineMac.map { MacAway(mac: $0, remoteOff: false) } : nil
   }
 
   /// 停下来问的这一句在等 Cue 答（`CueDuty.answers`）。
   public func waitsForCue(_ cue: CueDuty) -> Bool { answerableQuestion != nil && cue.answers(self) }
 
   /// 停下来问你：不等 Cue 答的都是问你，事已收尾、它要走了的不算（`leaving`）。只看它停在哪、归谁，不看它的 Mac 在不在：
-  /// 睡着了还是你的事，等它醒来才答得出去（`macOff`）。
+  /// 睡着了还是你的事，等它上线才答得出去（`away`）。
   public func asksYou(_ cue: CueDuty) -> Bool { state == .known(.waitingForUser) && !leaving && !waitsForCue(cue) }
 
   /// 停下来留给你的（歇下的、出错的、被打断的）。同样不看它的 Mac 在不在。

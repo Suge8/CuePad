@@ -75,7 +75,6 @@ private struct DotColumn: View {
         ("新开的会话", .fresh),
         ("已休眠", .ended),
         ("状态未确认", .unknown),
-        ("Mac 没开", .offline(mac: "Mac")),
     ]
 }
 #endif

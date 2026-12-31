@@ -10,13 +10,8 @@ nonisolated enum SessionProgress {
         return nil
     }
 
-    /// 停着的照停下时的写：它的 Mac 睡着了，停在哪、问了什么也不变。在干活的要那台 Mac 担保。
-    private static func state(of session: SessionState) -> WorkState? {
-        session.state.known?.isStopped == true ? session.state.known : session.runtimeState.known
-    }
-
     static func line(of session: SessionState) -> String? {
-        switch state(of: session) {
+        switch session.state.known {
         case .waitingForUser: session.awaited?.line
         case .thinking, .tool: session.detail.flatMap(action) ?? firstLine(session.pendingPrompt).map { String(localized: "正在处理：\($0)") }
         case .delegating: SubagentLine.of(session.runtimeSubagents) ?? firstLine(session.detail)
@@ -27,7 +22,7 @@ nonisolated enum SessionProgress {
     }
 
     static func said(of session: SessionState) -> String? {
-        switch state(of: session) {
+        switch session.state.known {
         case .thinking, .tool, .compacting, .reviewing: session.progress ?? firstLine(session.pendingPrompt)
         case .delegating: SubagentLine.of(session.runtimeSubagents) ?? firstLine(session.pendingPrompt)
         case .waitingForUser, .error, .settled, .ended, .interrupted, nil: line(of: session)

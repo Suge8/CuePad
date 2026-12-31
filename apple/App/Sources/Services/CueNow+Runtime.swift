@@ -109,7 +109,7 @@ nonisolated struct RuntimeTimeline {
             }
             for session in states {
                 // 停下来等你的到期了也不变，在跑的没了音信：到点变成什么与到点重读是同一个推导
-                let status = SessionShown(session, cue: digest.duty).status, lost = SessionShown(session.lapsed, cue: digest.duty).status.unsure
+                let status = SessionShown(session, cue: digest.duty).status, lost = SessionShown(session.lapsed, cue: digest.duty).status == .unknown
                 let delegating = status == .working(.delegating) ? 1 : 0
                 let running = if case .working = status { 1 - delegating } else { 0 }
                 let agents = session.runtimeSubagents.count(where: \.isRunning)
@@ -125,7 +125,7 @@ nonisolated struct RuntimeTimeline {
                 entry.delegating += delegating
                 entry.agents += agents
                 if running > 0 { entry.began = max(entry.began ?? .distantPast, session.busySince ?? session.stateSince) }
-                if status.unsure { entry.unknown += 1 }
+                if status == .unknown { entry.unknown += 1 }
                 if let due = session.runtimeUntil, lost || agents > 0 {
                     let runningSince = running > 0 ? session.busySince ?? session.stateSince : nil
                     let delegatingSince = delegating > 0 ? session.stateSince : nil

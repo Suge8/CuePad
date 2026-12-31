@@ -1,4 +1,3 @@
-#if os(iOS)
 import MetalKit
 import SwiftUI
 
@@ -205,4 +204,3 @@ kernel void glyph(constant Glyph &g [[buffer(0)]], device uchar4 *out [[buffer(1
 }
 """#
 }
-#endif

@@ -42,9 +42,6 @@ struct BoardOverview: View {
 
     private var waiting: some View {
         VStack(alignment: .leading, spacing: Spacing.group) {
-            if let off = board.unreachable(at: workspace.services.speech) {
-                DottedLines(off).font(Typography.secondary).foregroundStyle(palette.ink3).padding(.horizontal, Spacing.tight).transition(.opacity)
-            }
             if board.ready.isEmpty {
                 CalmSea().padding(.horizontal, -Self.margin).transition(.opacity)
                 if !board.later.isEmpty { LaterStack(held: board.later).padding(.horizontal, Spacing.tight) }

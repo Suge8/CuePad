@@ -54,7 +54,7 @@ struct SendGlyph: View {
         case idle, ready, stop, busy
         case save(enabled: Bool)
         case start, retry
-        case asleep
+        case away(remoteOff: Bool)
         case call(enabled: Bool)
         case hangUp
     }
@@ -74,6 +74,7 @@ struct SendGlyph: View {
                     // 发出：飞机往右上飞走淡出（减弱动态效果时只淡出）；离开时用的是离开前那一刻的这一句，所以只有发送飞走
                     glyph.transition(.asymmetric(insertion: .opacity,
                                                  removal: phase == .ready && !Motion.reduced ? .offset(Self.flight).combined(with: .opacity) : .opacity))
+                case .away(let remoteOff): AwayGlyph(remoteOff: remoteOff, side: Self.awaySide).transition(.opacity)
                 default: glyph.transition(.opacity)
                 }
             }
@@ -85,7 +86,7 @@ struct SendGlyph: View {
 
     private var disc: Color? {
         switch phase {
-        case .idle, .busy, .save(enabled: false), .call, .asleep: nil
+        case .idle, .busy, .save(enabled: false), .call, .away: nil
         case .ready, .save(enabled: true), .start, .retry, .stop, .hangUp: palette.action
         }
     }
@@ -99,7 +100,6 @@ struct SendGlyph: View {
         case .call(let enabled): (.call, enabled ? palette.ink : palette.ink3, 18)
         case .hangUp: (.close, palette.onAction, 14)
         case .ready: (.send, palette.onAction, Self.sendSide)
-        case .asleep: (.mac, palette.ink3, 17)
         default: (.send, palette.ink3, Self.sendSide)
         }
         return Image(icon)
@@ -111,5 +111,6 @@ struct SendGlyph: View {
     }
 
     private static let sendSide: CGFloat = 22
+    private static let awaySide: CGFloat = 24
     private static let flight = CGSize(width: 14, height: -14)
 }

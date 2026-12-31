@@ -115,7 +115,7 @@ extension FileDraft {
     fileprivate var sendPhase: SendGlyph.Phase? {
         switch state {
         case .idle, .failed: unsent ? .ready : nil
-        case .saving: awaitsMac ? .asleep : .busy
+        case .saving: awaitsMac ? .away(remoteOff: false) : .busy
         case .saved: .save(enabled: false)
         case .conflict, .followed: nil
         }

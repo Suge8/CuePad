@@ -25,7 +25,9 @@ struct ProgressScreen: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .boardBlank(blank)
                 // 页头只写此刻看的是哪个项目，点开换一个：这一页是"进展"由底栏选中的那格说，页头再写一遍、项目名挤成第二行小字，被说多余
-                .floatingHeader(.verbatim(scopeName), menu: { ProjectScopePicker() }, detail: { HeaderDetail(text: nil) }) { if !abreast { BoardAdd() } }
+                .floatingHeader(.verbatim(scopeName), menu: { ProjectScopePicker() }, detail: {
+                    if !abreast { AwayMark(macs: self.board.only(workspace.scopedProject).away(at: workspace.services.speech)).font(Typography.toolbarSubtitle) }
+                }) { if !abreast { BoardAdd() } }
         }
     }
 
