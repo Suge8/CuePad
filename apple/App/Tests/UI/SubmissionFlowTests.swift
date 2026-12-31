@@ -66,7 +66,7 @@ struct SubmissionFlowTests {
         workspace.importFiles([.file(url)], into: box)
         #expect(!draft.importing.isEmpty)
         let sending = try #require(submit(draft))
-        #expect(launching.sending)
+        #expect(launching.sending != nil)
         #expect(submit(draft) == nil)
         await sending.value
         let first = try #require(launching.launch)

@@ -18,7 +18,7 @@ struct DeliveryLaunchTests {
         let task = try await store.createTask("检查发布结果")
         let workspace = Workspace(services: app.services)
         let launching = workspace.sessionLaunching(.card(task.id))
-        await workspace.handOff(task)?.value
+        await workspace.handOff(task.id)?.value
         let request = try #require(try await store.deliveryRequests().first)
         try await app.services.executor.start()
         let result = try await store.outcome(of: request)
@@ -30,7 +30,7 @@ struct DeliveryLaunchTests {
         default: Issue.record("创建后的未知结果不能显示正在开会话")
         }
         #expect(try await store.launchingLeaves([task.id]) == [task.id])
-        #expect(workspace.handOff(task) == nil && launching.confirmingAgain, "再点开始先问")
+        #expect(workspace.handOff(task.id) == nil && launching.confirmingAgain, "再点开始先问")
         await workspace.resend(.request(result), restoringInto: app.services.settings.replyDraftBinding(for: task.id)).value
         #expect(workspace.notice?.isError == true)
         #expect(try await store.deliveryRequests().map(\.id) == [request.id])

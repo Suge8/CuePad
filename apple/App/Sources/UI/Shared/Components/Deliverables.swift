@@ -14,7 +14,6 @@ struct DeliverableTile: View {
     enum Shape {
         /// 回答里、作品页上的一份：照它自己的比例，多宽由 `WorkRows` 定，最高 `tallest`
         case work(tallest: CGFloat)
-        case strip(height: CGFloat)
         case shot(side: CGFloat)
         /// 成果墙的一格：填满这一格的宽，高矮都一样（`DoneFace`）
         case wall
@@ -76,7 +75,7 @@ struct DeliverableTile: View {
         let raw = thumb?.aspect ?? shown?.aspect ?? (preview.kind == .pdf ? 3 / 4 : 4 / 3)
         return switch shape {
         case .work: min(max(raw, Self.narrowest), Self.widestWork)
-        case .strip, .shot: raw
+        case .shot: raw
         case .wall: Self.wall
         }
     }
@@ -99,26 +98,17 @@ struct DeliverableTile: View {
         }
     }
 
-    private var radius: CGFloat {
-        switch shape {
-        case .strip(let height) where height < 80: Radius.chip
-        default: Radius.block
-        }
-    }
-
     @ViewBuilder private var framed: some View {
         switch shape {
         case .work, .wall:
             picture.aspectRatio(aspect, contentMode: .fit)
-        case .strip(let height):
-            picture.frame(width: (height * aspect).rounded(), height: height)
         case .shot:
             picture.aspectRatio(1, contentMode: .fit)
         }
     }
 
     private var picture: some View {
-        let shape = RoundedRectangle(cornerRadius: radius)
+        let shape = RoundedRectangle(cornerRadius: Radius.block)
         let waiting = blank && !slow
         let crop: Alignment = isShot ? .center : .top
         let ground: Color = switch (pictured, isShot, waiting) {
@@ -135,7 +125,7 @@ struct DeliverableTile: View {
                         .transition(.opacity)
                 } else if !waiting {
                     VStack(spacing: Spacing.tight) {
-                        Image(kindIcon).font(radius < Radius.block ? Glyph.control : Glyph.large)
+                        Image(kindIcon).font(Glyph.large)
                         if preview.isMissing { Text(label).font(Typography.caption).lineLimit(1) }
                         if preview.kind == .audio, let detail = shown?.detail { Text(detail).font(Typography.caption) }
                     }
@@ -146,7 +136,7 @@ struct DeliverableTile: View {
             .overlay(alignment: .bottomLeading) { mark.padding(Spacing.item) }
             .clipShape(shape)
             .overlay(shape.strokeBorder(isShot ? palette.mediaEdge : palette.hair, lineWidth: 1))
-            .previewSource(zoom, cornerRadius: radius, aspect: isShot ? nil : thumb?.aspect ?? shown?.aspect, crop: isShot ? .detail : .aligned(crop)) { [services, preview, box, whole] in
+            .previewSource(zoom, cornerRadius: Radius.block, aspect: isShot ? nil : thumb?.aspect ?? shown?.aspect, crop: isShot ? .detail : .aligned(crop)) { [services, preview, box, whole] in
                 await whole?() ?? DeliverableLooks.cached(preview, box: box)?.image ?? services.thumbs[preview.key]?.image
             }
     }
@@ -179,10 +169,7 @@ struct DeliverableTile: View {
     }
 
     private var whole: (() async -> CGImage?)? {
-        guard case .shot(let side) = shape else { return nil }
-        return { [services, key = preview.key, scale] in
-            await AttachmentLooks.picture(key, pixels: Thumbnail.pixels(height: side, scale: scale), services)
-        }
+        isShot ? { [services, preview, box, scale] in await DeliverableLooks.whole(preview, box: box, scale: scale, services) } : nil
     }
 
     private var caption: some View {
@@ -195,7 +182,6 @@ struct DeliverableTile: View {
         let pixels = { (points: CGFloat) in Int(points * scale) }
         return switch shape {
         case .work(let tallest): LookBox(width: pixels(tallest * 2), height: pixels(tallest), fills: false, dark: palette.dark)
-        case .strip(let height): LookBox(width: 0, height: pixels(height), fills: true, dark: palette.dark)
         case .wall: LookBox(width: pixels(Self.widest), height: pixels(Self.widest / Self.wall), fills: true, dark: palette.dark)
         case .shot(let side): LookBox(width: pixels(side), height: pixels(side), fills: true, framed: true)
         }

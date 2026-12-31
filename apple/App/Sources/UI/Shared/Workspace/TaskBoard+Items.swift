@@ -41,7 +41,7 @@ extension TaskBoard {
             var done = item(task)
             guard let result = results[task.id] else { return done }
             done.evidence = result.evidence
-            done.shot = result.shots.lazy.compactMap { shot in previews[shot.preview].map { CueShown(preview: $0, look: shot.look) } }.first
+            done.shot = result.shots.shown(in: previews).first
             return done
         }
     }

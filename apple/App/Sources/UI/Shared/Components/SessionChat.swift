@@ -29,7 +29,7 @@ struct SessionChat: View {
         }
         .environment(\.works, SessionWorks(session: session.id, digest.previews, in: digest.messages))
         .overlay {
-            BlankChat(shown: items.isEmpty && !digest.deliveries.contains { $0.mode.known?.landsAsMessage == true } && !session.hasStarted && session.state != .known(.ended)
+            BlankChat(shown: items.isEmpty && !digest.spoken.contains { $0.mode.known?.landsAsMessage == true } && !session.hasStarted && session.state != .known(.ended)
                 && session.pendingPrompt == nil && session.lastPrompt == nil, readingWidth: readingWidth, inset: inset)
         }
     }
@@ -42,7 +42,7 @@ struct SessionChat: View {
 
     private func conversation(window: ChatWindow) -> Conversation {
         var conversation = Conversation(
-            session: session, items: chat.items, rounds: chat.rounds, messages: digest.messages, window: window,
+            session: session, items: chat.items, rounds: chat.rounds, messages: digest.messages, opening: digest.opening != nil, window: window,
             fetching: digest.fetchingTranscript(at: services.speech))
         #if os(macOS)
         conversation.slot = slot

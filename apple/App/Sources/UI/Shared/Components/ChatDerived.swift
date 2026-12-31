@@ -19,7 +19,8 @@ final class ChatDerived {
         let origins: [UUID: DeliveryOrigin]
         let callers: [String: String]
         let calls: [HelperCall]
-        let deliveries: [DeliveryRequest]
+        let finished: [FinishedTask]
+        let spoken: [DeliveryRequest]
         let moment: Speech.Moment
         let noted: Set<UUID>
         let sought: UUID?
@@ -45,11 +46,11 @@ final class ChatDerived {
         guard let digest else { return Facts() }
         defer { if let tools = digest.session?.pendingTools { running = Chat.keys(tools) } }
         let key = Key(
-            messages: digest.messages, origins: digest.origins, callers: digest.callers, calls: digest.calls, deliveries: digest.deliveries, moment: moment,
+            messages: digest.messages, origins: digest.origins, callers: digest.callers, calls: digest.calls, finished: digest.finished, spoken: digest.spoken, moment: moment,
             noted: noted, sought: sought, away: away)
         guard key != self.key else { return facts }
         self.key = key
-        let outgoing = Chat.outgoing(digest.deliveries, messages: digest.messages)
+        let outgoing = Chat.outgoing(digest.spoken, messages: digest.messages)
         let entries = Chat.entries(
             digest.messages, outgoing: outgoing, origins: key.origins, callers: key.callers, calls: key.calls, at: moment)
         var (items, folded) = Chat.folded(entries, keeping: (away || shown.isEmpty ? noted : shown).union(sought.map { [$0] } ?? []))
@@ -63,6 +64,7 @@ final class ChatDerived {
         items.removeAll { drops.contains($0.id) }
         for index in items.indices where spoken.contains(items[index].id) { items[index].spoken = true }
         shown = Set(entries.lazy.map(\.id)).subtracting(folded)
+        items = Chat.marking(digest.finished, in: items)
         let trips = outgoing.map { Speech.trip($0, at: moment) }
         facts = Facts(
             items: items, drops: outgoing.filter { drops.contains($0.id) }, rounds: RoundEnds(items.lazy.map { ($0.id, $0.role.speaker) }), mine: Set(items.lazy.filter(\.isMine).map(\.id)), trips: trips, lastSaid: Chat.lastSaid(digest.messages), tidied: tidied)

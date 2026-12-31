@@ -11,6 +11,7 @@ final class EditorHandle {
 
     var text: String? { textView?.storedText }
     var composing: Bool { textView?.hasMarkedText() == true }
+    func insert(_ files: [IncomingFile]) { textView?.insert(files) }
     func focus() {
         if let textView { textView.window?.makeFirstResponder(textView) }
     }

@@ -21,6 +21,9 @@ struct BoardTaskCard: View {
     @Binding var opened: PreviewOpening?
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
+    #if os(iOS)
+    @Environment(\.zoomNamespace) private var zoom
+    #endif
 
     private var task: Card { item.task }
     private var project: Project? { workspace.named(item.project) }
@@ -47,9 +50,8 @@ struct BoardTaskCard: View {
             }
         }
         .help(tip)
-        .taskSpoken(task, title: Dotted(name.title, name.step).spoken, subtasks: item.steps, next: next, aside: aside(pulse), open: open, follow: { follow(next) }, activate: tap) { menu }
+        .taskSpoken(task, title: Dotted(name.title, name.step).spoken, subtasks: item.steps, next: next, aside: aside(pulse), open: tap, follow: { follow(next) }, ringed: false) { menu }
         .completionAsks(claiming: task.id)
-        .taskBubbleAnchor(task.id, column: column)
     }
 
     /// 看的是做到哪了：那一句（`BoardNow`）最大最深，名字只用来认是哪件，小一档、浅一档、只占一行，有那一句时步骤名也不写（悬停看全）；名字前面是填着状态的 Agent 图标（`AgentGrain`）。
@@ -107,6 +109,9 @@ struct BoardTaskCard: View {
         }
         .padding(.vertical, Self.rowGap)
         .contentShape(.rect)
+        #if os(iOS)
+        .zoomSource(task.id, in: zoom, on: palette.desk)
+        #endif
     }
 
     #if os(iOS)
@@ -121,7 +126,7 @@ struct BoardTaskCard: View {
     }
 
     private func finished(spread: Bool, alone: Bool) -> some View {
-        DoneFace(item: item, title: name.title, project: project, spread: spread, alone: alone) { opened = $0 }
+        DoneFace(item: item, title: name.title, project: project, spread: spread, alone: alone)
     }
 
     private var note: String? {
@@ -149,8 +154,6 @@ struct BoardTaskCard: View {
         Dotted(task.isPinned ? String(localized: "已置顶") : nil, pulse.handoff?.waiting).nonEmpty?.spoken
     }
 
-    private func open() { workspace.openTask(task) }
-
     private func tap() {
         #if os(macOS)
         enter(NSApp.currentEvent?.modifierFlags.contains(.command) == true)
@@ -159,16 +162,19 @@ struct BoardTaskCard: View {
         #endif
     }
 
-    private func enter(_ beside: Bool) { workspace.enter(task, session: item.agent?.state, in: beside ? .aside : .main) }
+    private func enter(_ beside: Bool) { workspace.enter(task: task.id, in: beside ? .aside : .main, grows: column == .todo) }
 
     private func follow(_ next: TaskNext?) {
         if let next { workspace.follow(next) }
     }
 
     @ViewBuilder private var menu: some View {
-        let session = item.agent?.state
-        CardActions(card: task, session: session)
+        if let shot { Section { Button(LocalizedStringResource("查看图片", table: "Menu"), icon: .photo) { opened = BoardShot.opening(shot, group: item.id.uuidString) } } }
+        CardActions(card: task, session: item.agent?.state)
     }
+
+    /// 做完的那几件，墙上的那张图
+    private var shot: CueShown? { column == .done ? item.shot : nil }
 
     #if os(macOS)
     private func framed(@ViewBuilder _ card: () -> some View) -> some View {
@@ -184,8 +190,29 @@ struct BoardTaskCard: View {
             else { card().onTapGesture { tap() } }
         }
             .contentShape(.contextMenuPreview, .rect(cornerRadius: Radius.card))
-            .taskOrigin(task.id)
-            .contextMenu { menu }
+            .modifier(HeldMenu(items: menu, shot: shot))
     }
     #endif
 }
+
+#if os(iOS)
+/// 长按出菜单；带图的，那张图同时照它自己的比例放大了看。
+private struct HeldMenu<Items: View>: ViewModifier {
+    let items: Items
+    let shot: CueShown?
+
+    func body(content: Content) -> some View {
+        if let shot {
+            content.contextMenu { items } lifting: {
+                DeliverableTile(preview: shot.preview, label: shot.look, shape: .work(tallest: Self.tallest), captioned: false, zoom: PreviewZoomKey(group: "held", preview: shot.id)) { _ in }
+                    .frame(width: Self.width)
+            }
+        } else {
+            content.contextMenu { items }
+        }
+    }
+
+    private static var width: CGFloat { 360 }
+    private static var tallest: CGFloat { 560 }
+}
+#endif

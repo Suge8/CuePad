@@ -138,7 +138,7 @@ struct HistoryRulesTests {
         try await idleExit(rig, sessionID)
         let answered = try await expectResting(rig, sessionID, after: rested)
 
-        Workspace(services: rig.services).send("本机来的话", to: AgentTarget(session: sessionID))
+        Workspace(services: rig.services).send("本机来的话", to: sessionID)
         try await eventually("本机发话得到回复") { try await rig.replies(of: sessionID).last == "ECHO 本机来的话" }
         try await idleExit(rig, sessionID)
         let resting = try await expectResting(rig, sessionID, after: answered)

@@ -143,7 +143,6 @@ enum Typography {
     static let documentHeading = Font.title2.weight(.semibold)
     #endif
 
-    static let taskLineSpacing: CGFloat = 5
     static let editorHeadingSpacing: CGFloat = 10
 
     /// 界面字只有两档（圆体-简只有常规与粗）。

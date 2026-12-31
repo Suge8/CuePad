@@ -35,11 +35,7 @@ extension View {
             // 玻璃也因此不在菜单钮里：系统给菜单钮的框只有 36 高，收起的那段动画会把 44 高的玻璃上下各裁掉一截。
             center: TitleStack(title: title, opens: true, detail: detail()).padding(.horizontal, Spacing.block)
                 .frame(height: FloatingHeaderLayout.height)
-                .overlay {
-                    GeometryReader { box in
-                        Menu { items } label: { Color.clear.frame(width: box.size.width, height: box.size.height) }.accessibilityLabel(Text(title))
-                    }
-                }
+                .overlay { TitleMenu(title: title, items: items) }
                 .headerPiece()
                 .opacity(String(localized: title).isEmpty ? 0 : 1),
             trailing: trailing()))
@@ -259,6 +255,23 @@ private struct HeaderPiece: ViewModifier {
             if grown { piece } else { piece.opacity(givesWay ? 0 : 1).glass(in: .capsule, drawn: !givesWay) }
         }
         .contentShape(.capsule)
+    }
+}
+
+/// 盖在标题上的那层菜单钮。系统一摆上它就把整张菜单（每个项目、每条会话各一行）建好，条目等页面画出来再给，不压在点下去的那一拍里。
+private struct TitleMenu<Items: View>: View {
+    let title: LocalizedStringResource
+    let items: Items
+    @State private var drawn = false
+
+    var body: some View {
+        GeometryReader { box in
+            Menu { if drawn { items } } label: { Color.clear.frame(width: box.size.width, height: box.size.height) }.accessibilityLabel(Text(title))
+        }
+        .task {
+            await NextFrame.drawn()
+            drawn = true
+        }
     }
 }
 

@@ -84,10 +84,10 @@ nonisolated final class ChatOffset: Sendable {
     var near: Bool { now.near }
     var container: CGFloat { now.container }
 
-    /// 露着 `seen` 这一片、内容高 `total`（其中浮着的那块占 `floating`），从 `start` 那一条看起：记下来，报出读数
-    func reading(_ seen: CGRect, of total: CGFloat, floating: CGFloat, room: CGFloat, wrap: Wrap, anchor: ChatAnchor, keeping: Bool, start: UUID?) -> Reading {
+    /// 露着 `seen` 这一片、内容高 `total`（其中浮着的那块占 `floating`），从 `start` 那一条看起（停在可见区的 `share` 成处）：记下来，报出读数
+    func reading(_ seen: CGRect, of total: CGFloat, floating: CGFloat, room: CGFloat, wrap: Wrap, anchor: ChatAnchor, keeping: Bool, start: UUID?, share: CGFloat) -> Reading {
         var now = Place(seen: seen, total: total, floating: floating, room: room, wrap: wrap)
-        now.start = start.flatMap(anchor.start)
+        now.start = start.flatMap { anchor.start(of: $0, share: share, in: seen.height) }
         now.tracked = anchor.track(read: seen.minY, height: seen.height, bottom: now.bottom, newest: now.newest, keeping: keeping)
         place.withLock { $0 = now }
         return Reading(

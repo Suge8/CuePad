@@ -90,13 +90,13 @@ extension AppServices {
 
     func launchSession(
         in project: UUID, prompt: String?, title: String, on host: String, card: UUID?, agent: AgentKind,
-        model: ModelKey? = nil, thinking: ThinkingLevel? = nil, fast: Bool = false, intent: SessionLaunchIntent = .new
+        model: ModelKey? = nil, thinking: ThinkingLevel? = nil, fast: Bool = false, intent: SessionLaunchIntent = .new, as id: UUID = UUID()
     ) async throws -> SessionLaunch {
         let token = UUID().uuidString
         let request = try await request(on: host) {
             try await store.requestLaunch(
                 LaunchRequest(project: project, prompt: prompt, token: token, agent: agent, model: model, thinking: thinking, fast: fast),
-                title: title, on: host, card: card, intent: intent)
+                title: title, on: host, card: card, intent: intent, id: id)
         }
         return SessionLaunch(request: request.id, token: token)
     }

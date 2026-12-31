@@ -1,4 +1,3 @@
-import Synchronization
 import SwiftUI
 
 extension EnvironmentValues {
@@ -7,58 +6,18 @@ extension EnvironmentValues {
 
 nonisolated enum BubbleSource: Equatable {
     case control(CGRect, inset: CGFloat = 0)
-    case press(CGPoint, left: CGFloat? = nil)
+    case press(CGPoint)
     case unanchored
-    case bottom(from: SheetOrigin?)
-
-    var sheet: Bool {
-        if case .bottom = self { true } else { false }
-    }
-
-    var origin: SheetOrigin? {
-        if case .bottom(let origin) = self { origin } else { nil }
-    }
 
     /// 浮层从哪长出来（`Growth`）：控件的框，或按下处一行高的方块；没有触发处的是 nil。
     var rect: CGRect? {
         switch self {
         case .control(let frame, _): frame
-        case .press(let point, _):
+        case .press(let point):
             CGRect(x: point.x - BubblePlacement.reach, y: point.y - BubblePlacement.reach, width: BubblePlacement.reach * 2, height: BubblePlacement.reach * 2)
-        case .unanchored, .bottom: nil
+        case .unanchored: nil
         }
     }
-}
-
-/// 手机上从一行点开的纸从那一行长出（`from`）；点外面收起时那一行还在屏上就收回那一行（`retreat`），别的收法照常往下收。
-/// 转场在渲染线程上求值（`boardFlight`），收回到哪是主线程上量好、加锁存的一份。收的途中那一行还会挪（纸里的键盘收下去，底下那页跟着回落），
-/// 所以收起后的一段里每帧重量一次，纸追着它此刻的位置收。框都是窗口坐标。
-nonisolated final class SheetOrigin: Sendable, Equatable {
-    let from: CGRect
-    private let onScreen: @MainActor @Sendable () -> CGRect?
-    private let back = Mutex<CGRect?>(nil)
-
-    init(from: CGRect, onScreen: @escaping @MainActor @Sendable () -> CGRect?) {
-        self.from = from
-        self.onScreen = onScreen
-    }
-
-    var to: CGRect? { back.withLock { $0 } }
-
-    @MainActor func retreat() -> Bool {
-        guard let frame = onScreen() else { return false }
-        back.withLock { $0 = frame }
-        Task {
-            let end = ContinuousClock.now + .seconds(Motion.Spring.travel.settlingDuration)
-            while ContinuousClock.now < end {
-                await NextFrame.wait()
-                if let frame = onScreen() { back.withLock { $0 = frame } }
-            }
-        }
-        return true
-    }
-
-    static func == (a: SheetOrigin, b: SheetOrigin) -> Bool { a === b }
 }
 
 nonisolated struct BubblePlacement: Equatable {
@@ -75,14 +34,11 @@ nonisolated struct BubblePlacement: Equatable {
     var maxHeight: CGFloat
     var tailEdge: VerticalEdge?
     var side: CGFloat = -1
-    var sheet = false
-    var radius: CGFloat { sheet ? Radius.screen : Self.radius }
     var minX: CGFloat
     var maxX: CGFloat
     var width: BubblePlacement.Width
     var anchor: CGFloat?
     var leads = false
-    var left: CGFloat?
     /// 触发它的控件在容器里的框，气泡从这里长出来（`BubbleGrow`）。
     var source: CGRect?
 
@@ -100,20 +56,13 @@ nonisolated struct BubblePlacement: Equatable {
             top = bounds.minY + Self.unanchoredTop
             maxHeight = bounds.height - Self.unanchoredTop
             return
-        case .bottom:
-            bottom = bounds.maxY
-            maxHeight = bounds.height - Self.unanchoredTop
-            side = 1
-            sheet = true
-            return
         case .control(let frame, let inset):
             target = frame.offsetBy(dx: -container.minX, dy: -container.minY)
             minX += inset
             maxX -= inset
-        case .press(let point, let lane):
+        case .press(let point):
             target = CGRect(x: point.x - container.minX, y: point.y - container.minY - Self.reach, width: 0, height: Self.reach * 2)
             leads = true
-            left = lane.map { $0 - container.minX }
         }
         anchor = target.midX
         let gap = BubbleTail.length
@@ -138,7 +87,6 @@ nonisolated struct BubblePlacement: Equatable {
 
     var narrowest: CGFloat {
         let room = maxX - minX
-        if sheet { return room }
         return switch width {
         case .fitting: min(BubblePlacement.minWidth, room)
         case .fixed(let fixed): min(fixed, room)
@@ -155,7 +103,6 @@ nonisolated struct BubblePlacement: Equatable {
 
     func frame(ideal: CGFloat) -> (x: CGFloat, width: CGFloat) {
         let room = maxX - minX
-        if sheet { return (minX, room) }
         let wanted = switch width {
         case .fitting: min(max(ideal, BubblePlacement.minWidth), BubblePlacement.maxWidth)
         case .fixed(let fixed): fixed
@@ -165,9 +112,8 @@ nonisolated struct BubblePlacement: Equatable {
     }
 
     private func x(width: CGFloat) -> CGFloat {
-        if sheet { return minX }
         guard let anchor else { return (minX + maxX - width) / 2 }
-        let left = left ?? (leads ? anchor - Self.lead : anchor - width / 2)
+        let left = leads ? anchor - Self.lead : anchor - width / 2
         return min(max(left, minX), maxX - width)
     }
 
@@ -182,8 +128,7 @@ nonisolated struct BubblePlacement: Equatable {
     }
 
     @MainActor var transition: AnyTransition {
-        if sheet, !Motion.reduced { return .move(edge: .bottom) }
-        return Motion.spatial(.modifier(active: BubbleGrow(placement: self, progress: 0), identity: BubbleGrow(placement: self, progress: 1)))
+        Motion.spatial(.modifier(active: BubbleGrow(placement: self, progress: 0), identity: BubbleGrow(placement: self, progress: 1)))
     }
 
     static let radius = Radius.field
@@ -287,7 +232,7 @@ nonisolated struct BubbleShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         let tail = placement.tail(width: rect.width)
-        let r = min(placement.radius, rect.width / 2, rect.height / 2)
+        let r = min(BubblePlacement.radius, rect.width / 2, rect.height / 2)
         let (minX, minY, maxX, maxY) = (rect.minX, rect.minY, rect.maxX, rect.maxY)
         var path = Path()
         path.move(to: CGPoint(x: minX + r, y: minY))
@@ -335,7 +280,7 @@ struct BubbleFrame<Content: View, Area: View>: View {
     @ViewBuilder var area: Area
 
     var body: some View {
-        let card = RoundedRectangle(cornerRadius: placement.radius)
+        let card = RoundedRectangle(cornerRadius: BubblePlacement.radius)
         Group(subviews: content) { parts in
             let feet = parts.filter(\.containerValues.bubbleFoot)
             // 钉着的那块排在滚动区下面、不压在它上面；滚着的内容到它跟前那一小截淡出，不被一条直线切断（不滚时这一截是内容自己的下边距）。
@@ -343,10 +288,7 @@ struct BubbleFrame<Content: View, Area: View>: View {
             // 有没有脚都是这一个结构：脚晚一拍出现时换结构，滚动区连同里面的文字区会被重建一份（编辑器的句柄指向被扔掉的那份）
             VStack(spacing: 0) {
                 ScrollView { ForEach(parts.filter { !$0.containerValues.bubbleFoot }) { $0 } }
-                    // 底部的纸里内容短到不用滚时也要拖得动：往下滑收键盘靠滚动区的拖动
-                    .scrollBounceBehavior(placement.sheet ? .always : .basedOnSize)
-                    .scrollDismissesKeyboard(placement.sheet ? .interactively : .automatic)
-                    .debugScrollsToMiddle()
+                    .scrollBounceBehavior(.basedOnSize)
                     .mask {
                         VStack(spacing: 0) {
                             Rectangle()

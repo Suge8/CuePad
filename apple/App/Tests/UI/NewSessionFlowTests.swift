@@ -6,18 +6,10 @@ import Testing
 @MainActor
 @Suite(.releasesLibraries)
 struct NewSessionFlowTests {
-    nonisolated enum Entry: Sendable, CustomTestStringConvertible {
-        case form, task, input
+    /// `page`：开着那件任务的一页发出去；`task`：没开着，从别处开始它
+    nonisolated enum Entry: Sendable, CaseIterable, CustomTestStringConvertible {
+        case form, task, page
         var testDescription: String { "\(self)" }
-        #if os(macOS)
-        static let all: [Entry] = [.form, .task]
-        static let forCards: [Entry] = [.task]
-        static let closable: [Entry] = [.form]
-        #else
-        static let all: [Entry] = [.input]
-        static let forCards: [Entry] = [.input]
-        static let closable: [Entry] = [.input]
-        #endif
     }
 
     let app = TestApp()
@@ -36,28 +28,29 @@ struct NewSessionFlowTests {
         let task = try await store.createTask("修乱序\n先复现")
         let choice = AgentModelChoice(agents: [], agent: .pi, model: nil, thinking: nil)
         switch entry {
-        #if os(macOS)
         case .form:
             workspace.openNewSession()
-            let start = try #require(workspace.newSession)
-            let project = try #require(try await store.project(Project.defaultID))
-            let place = ProjectFolders.launchPlaces(projects: [project], bindings: [], host: host, workMac: nil).first
+            let start = try #require(workspace.newSession), place = try await place
             return (task, workspace.sessionLaunching(.form), {
                 workspace.submitSession(in: place, draft: ComposerDraft(text: "修乱序"), choice: choice, opened: Workspace.entering(start))
             })
-        case .task:
+        case .task, .page:
+            #if os(macOS)
             try await app.offersPi()
-            return (task, workspace.sessionLaunching(.card(task.id)), { workspace.handOff(task) })
-        #else
-        case .input:
-            workspace.handOff(task)
-            return (task, workspace.sessionLaunching(.card(task.id)), {
-                workspace.outbox.flatMap { workspace.launchHandOff($0) }
-            })
-        #endif
-        default:
-            Issue.record("\(entry) 不在这一端")
-            throw CancellationError()
+            #endif
+            if entry == .page { workspace.enter(task: task.id) }
+            return (task, workspace.sessionLaunching(.card(task.id)), { workspace.handOff(task.id) })
+        }
+    }
+
+    private var place: ProjectFolders.LaunchPlace? {
+        get async throws {
+            let project = try #require(try await store.project(Project.defaultID))
+            #if os(macOS)
+            return ProjectFolders.launchPlaces(projects: [project], bindings: [], host: host, workMac: nil).first
+            #else
+            return ProjectFolders.launchPlaces(projects: [project], bindings: [], host: nil, workMac: host).first
+            #endif
         }
     }
 
@@ -68,32 +61,22 @@ struct NewSessionFlowTests {
         await executor.stop()
     }
 
-    private func close(_ entry: Entry, in workspace: Workspace) -> () -> Void {
-        #if os(macOS)
-        let start = workspace.newSession
-        workspace.newSession = nil
-        return { workspace.newSession = start }
-        #else
-        let outbox = workspace.outbox
-        workspace.outbox = nil
-        return { workspace.outbox = outbox }
-        #endif
-    }
-
-    private func unconfirmedThenClosed(_ entry: Entry, in workspace: Workspace) async throws -> (SessionLaunching, SessionLaunch, () -> Void, () -> Task<Void, Never>?) {
-        let (_, launching, submit) = try await open(entry, in: workspace)
+    private func unconfirmedThenClosed(in workspace: Workspace) async throws -> (SessionLaunching, SessionLaunch, () -> Void, () -> Task<Void, Never>?) {
+        let (_, launching, submit) = try await open(.form, in: workspace)
         await submit()?.value
         let first = try #require(launching.launch)
         try await mac(answers: .unconfirmed(.verbatim("不知道开没开")), launching) { if case .unconfirmed = $0 { true } else { false } }
-        return (launching, first, close(entry, in: workspace), submit)
+        let start = workspace.newSession
+        workspace.newSession = nil
+        return (launching, first, { workspace.newSession = start }, submit)
     }
 
     private var requests: Set<UUID> { get async throws { Set(try await store.deliveryRequests().map(\.id)) } }
 
-    @Test(arguments: Entry.all)
+    @Test(arguments: Entry.allCases)
     func 首次开_没开成直接重试替换旧请求_认领后各回各处(entry: Entry) async throws {
         let workspace = Workspace(services: app.services)
-        let (_, launching, submit) = try await open(entry, in: workspace)
+        let (task, launching, submit) = try await open(entry, in: workspace)
         await submit()?.value
         let first = try #require(launching.launch)
         #expect(try await requests == [first.request])
@@ -114,19 +97,15 @@ struct NewSessionFlowTests {
         case .form:
             #expect(workspace.newSession == nil)
             #expect(route?.sessionID == "s1", "输入框收起，进入新会话")
-        case .task: #expect(route == nil, "任务的开始不换页")
-        case .input:
-            #if os(iOS)
-            #expect(workspace.outbox == nil)
-            #endif
-            #expect(route?.id == SessionState.recordID(sessionID: "s1"), "输入框收起，进入新会话")
+        case .task: #expect(route == nil, "没开着它那一页，不换页")
+        case .page: #expect(route?.sessionID == "s1" && route?.page == task.id, "还是那一页，就地成为那条对话")
         }
     }
 
-    @Test(arguments: Entry.forCards, ["", "先看日志"])
-    func 没开成后改了正文再开_说的是现在的(entry: Entry, body: String) async throws {
+    @Test(arguments: ["", "先看日志"])
+    func 没开成后改了正文再开_说的是现在的(body: String) async throws {
         let workspace = Workspace(services: app.services)
-        let (task, launching, submit) = try await open(entry, in: workspace)
+        let (task, launching, submit) = try await open(.task, in: workspace)
         await submit()?.value
         try await mac(answers: .failed(.verbatim("没登录")), launching) { $0 == .failed(.reported("没登录")) }
         try await store.updateCard(task.id) { $0.body = body }
@@ -135,7 +114,7 @@ struct NewSessionFlowTests {
         #expect(try await store.deliveryRequest(again.request)?.launch?.prompt == body.nonEmpty)
     }
 
-    @Test(arguments: Entry.all)
+    @Test(arguments: [Entry.form, .task])
     func 未确认先问_取消不动原请求与草稿_确认后另开(entry: Entry) async throws {
         let workspace = Workspace(services: app.services)
         let (_, launching, submit) = try await open(entry, in: workspace)
@@ -145,17 +124,10 @@ struct NewSessionFlowTests {
 
         #expect(submit() == nil)
         #expect(launching.confirmingAgain, "可能已开过，先问")
-        #if os(iOS)
-        let draft = workspace.handOffDraft
-        #endif
         launching.confirmingAgain = false
         #expect(try await requests == [first.request])
         #expect(launching.launch == first)
-        #if os(macOS)
-        if entry == .form { #expect(workspace.newSession != nil) }
-        #else
-        #expect(workspace.outbox != nil && workspace.handOffDraft.stored == draft.stored, "输入框和草稿都还在")
-        #endif
+        if entry == .form { #expect(workspace.newSession != nil, "输入框还在") }
 
         await launching.launchAgain()?.value
         let second = try #require(launching.launch)
@@ -164,34 +136,28 @@ struct NewSessionFlowTests {
         #expect(try await store.deliveryRequest(first.request)?.status == .known(.unconfirmed), "原请求保留")
     }
 
-    #if os(macOS)
     @Test func 新会话的输入框空着不开会话() async throws {
         let workspace = Workspace(services: app.services)
         workspace.openNewSession()
         let start = try #require(workspace.newSession)
-        let project = try #require(try await store.project(Project.defaultID))
-        let place = ProjectFolders.launchPlaces(projects: [project], bindings: [], host: host, workMac: nil).first
         let choice = AgentModelChoice(agents: [], agent: .pi, model: nil, thinking: nil)
-        #expect(workspace.submitSession(in: place, draft: ComposerDraft(text: " \n"), choice: choice, opened: Workspace.entering(start)) == nil)
+        #expect(workspace.submitSession(in: try await place, draft: ComposerDraft(text: " \n"), choice: choice, opened: Workspace.entering(start)) == nil)
         #expect(try await requests.isEmpty)
         #expect(workspace.newSession != nil, "输入框留着")
     }
-    #endif
 
-    @Test(arguments: Entry.forCards)
-    func 任务已有没收尾的请求_接上它不另开(entry: Entry) async throws {
+    @Test func 任务已有没收尾的请求_接上它不另开() async throws {
         let workspace = Workspace(services: app.services)
-        let (task, launching, submit) = try await open(entry, in: workspace)
+        let (task, launching, submit) = try await open(.task, in: workspace)
         let other = try await store.requestLaunch(LaunchRequest(project: Project.defaultID, prompt: nil, token: "elsewhere"), title: "修乱序", on: host, card: task.id)
         #expect(submit() == nil)
         #expect(launching.launch?.request == other.id, "先查这件任务有没有没收尾的请求（重启过、在别的设备上发的）：接上它，不另开")
         #expect(try await requests == [other.id])
     }
 
-    @Test(arguments: Entry.closable)
-    func 未确认后关上_晚到的认领照样收尾(entry: Entry) async throws {
+    @Test func 未确认后关上_晚到的认领照样收尾() async throws {
         let workspace = Workspace(services: app.services)
-        let (launching, first, _, _) = try await unconfirmedThenClosed(entry, in: workspace)
+        let (launching, first, _, _) = try await unconfirmedThenClosed(in: workspace)
         #expect(launching.launch == first, "可能已开过：关上也接着等")
 
         let token = try #require(try await store.deliveryRequest(first.request)?.launch?.token)
@@ -201,14 +167,13 @@ struct NewSessionFlowTests {
         #if os(macOS)
         #expect(route?.sessionID == "s1", "Mac 的输入框关了也进入新会话")
         #else
-        #expect(route == nil && workspace.outbox == nil, "手机的输入框关了就留在原处")
+        #expect(route == nil, "手机的输入框关了就留在原处")
         #endif
     }
 
-    @Test(arguments: Entry.closable)
-    func 未确认后关上再开_再开照样先问(entry: Entry) async throws {
+    @Test func 未确认后关上再开_再开照样先问() async throws {
         let workspace = Workspace(services: app.services)
-        let (launching, first, reopen, submit) = try await unconfirmedThenClosed(entry, in: workspace)
+        let (launching, first, reopen, submit) = try await unconfirmedThenClosed(in: workspace)
         reopen()
         #expect(launching.outcome(at: app.services.speech)?.text == "不知道开没开", "重开写着上一次的原因")
         #expect(submit() == nil)
@@ -225,7 +190,7 @@ struct NewSessionFlowTests {
         let flow = try await store.createProject(name: "Flow", color: "#000000")
         func started(in project: UUID) async throws -> AgentKind? {
             let task = try await store.createTask("修乱序", in: project)
-            await workspace.handOff(task)?.value
+            await workspace.handOff(task.id)?.value
             return try await store.deliveryRequests().first { $0.cardID == task.id }?.launch?.agent
         }
 

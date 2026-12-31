@@ -47,7 +47,7 @@ struct FloatingReply<Chat: View, Reply: View>: View {
                     .padding(.horizontal, Spacing.replySide)
                     .yieldsToLine()
                     .padding(.bottom, Spacing.replyBottom)
-                    .environment(\.chatHeight, visible)
+                    .environment(\.chatHeight, visible).environment(\.replyRoom, page - Spacing.replyBottom)
                     .environment(\.glassDepth, .thick)
                     .frame(maxWidth: .infinity)
                     .backgroundPreferenceValue(ReplyParts.Key.self) { parts in
@@ -94,6 +94,8 @@ extension EnvironmentValues {
     @Entry var dropRoom: CGFloat = 0
     /// 回复那一块此刻多高：跟着它上沿走的（两步、滚动条、选字的那一条）按它，对话的末尾按 `chatBottomInset`
     @Entry var replyHeight: CGFloat = 0
+    /// 回复那一块最高能到多高：从页头底下到它自己的底边
+    @Entry var replyRoom: CGFloat = .infinity
 }
 
 extension View {

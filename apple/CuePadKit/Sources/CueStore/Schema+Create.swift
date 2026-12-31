@@ -43,6 +43,7 @@ extension Schema {
     CREATE INDEX cueMessages_createdAt ON cueMessages(createdAt);
     \(toDeliverIndex)
     \(unheardIndex)
+    \(reportsIndex)
     CREATE INDEX cueLines_order ON cueLines(createdAt, id);
     CREATE INDEX cueLines_remindAt ON cueLines(remindAt) WHERE remindAt IS NOT NULL;
     CREATE INDEX marks_kind ON marks(kind, subject, modifiedAt);

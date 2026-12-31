@@ -72,7 +72,8 @@ final class Workspace {
         // 页那一块一直挂着，换下它或换上它都不用垫
         let replaced = was.panes.indices.prefix(now.panes.count).filter { index in
             let old = was.panes[index], new = now.panes[index]
-            return old.page == nil && new.page == nil && !now.panes.contains(old) && !was.panes.contains(new)
+            // 任务有了会话、就地换过去的还是那一块（`SessionRoute.page`）
+            return old.page == nil && new.page == nil && !now.panes.contains(old) && !was.panes.contains(new) && (old.session == nil || old.session?.page != new.session?.page)
         }
         leave(out.map { Leaving(pane: $0, under: nil) } + replaced.map { Leaving(pane: was.panes[$0], under: $0) })
         let moved = was.panes[was.host] != now.panes[now.host]
@@ -121,16 +122,12 @@ final class Workspace {
     #if os(iOS)
     var projectFolders: [FolderPlace: ProjectFolder] = [:]
     #endif
-    var openTask: TaskBubble.Request? {
-        didSet { if openTask == nil, let oldValue { closedTask = (oldValue.task, .now) } }
-    }
     var sessionAsk: SessionAsk?
     /// 在别的设备上重新登录那台 Mac 上的一家（`LoginPanel`）
     var login: LoginAsk?
     var answering = 0
     var dropDeclines = 0
     @ObservationIgnored var completionClaims: [UUID: [UUID]] = [:]
-    @ObservationIgnored var closedTask: (task: UUID, at: ContinuousClock.Instant)?
     @ObservationIgnored var press = PressPoint()
     @ObservationIgnored let cardFlight = CardFlight()
     @ObservationIgnored var apps = ExternalApps.system
@@ -155,15 +152,6 @@ final class Workspace {
     var hoveredProject: UUID?
     #else
     var menuOpen = false
-    var outbox: Outbox? {
-        didSet {
-            guard outbox?.id != oldValue?.id else { return }
-            if let oldValue { settleLaunch(oldValue.launchKey) }
-            guard let outbox else { return }
-            handOffDraft = ComposerDraft(attachments: [outbox])
-        }
-    }
-    var handOffDraft = ComposerDraft()
     var searchFocusRequests = 0
     #endif
     var projectScope: UUID?

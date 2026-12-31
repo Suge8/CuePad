@@ -153,7 +153,7 @@ private struct Drop: View {
                 .overlay { if drop.stage == .underway, Motion.loops { LoopLayer(kind: .passing, color: palette.signature).mask { words } } }
                 .accessibilityElement(children: .combine)
                 .accessibilityValue(drop.stage == .underway ? Text("发送中") : Text(verbatim: ""))
-                .modifier(Rising(from: leaves ? path?.origin.map { .page(CGPoint(x: $0.x - look.padding.leading, y: $0.y - look.padding.top)) } : nil) { path?.left(drop.id) })
+                .modifier(Rising(from: leaves ? path?.origin.map { .page(CGPoint(x: $0.place.x - look.padding.leading * $0.scale, y: $0.place.y - look.padding.top * $0.scale), scale: $0.scale) } : nil) { path?.left(drop.id) })
         }
     }
 }
@@ -167,8 +167,8 @@ private extension View {
 private struct Rising: ViewModifier {
     enum Start {
         case below(CGFloat)
-        /// 按 `floatingReplyPage` 量的左上角
-        case page(CGPoint)
+        /// 按 `floatingReplyPage` 量的左上角，与那时是终位的几倍大
+        case page(CGPoint, scale: CGFloat)
     }
 
     @State private var start: Start?
@@ -204,13 +204,13 @@ private struct Rising: ViewModifier {
 
         func body(content: Content) -> some View {
             content.visualEffect { [start, lifted, drifted] content, place in
-                let away: CGSize = switch start {
-                case nil: .zero
-                case .below(let height): CGSize(width: 0, height: height)
-                case .page(let from):
-                    CGSize(width: from.x - place.frame(in: .named(floatingReplyPage)).minX, height: from.y - place.frame(in: .named(floatingReplyPage)).minY)
+                let (away, scale): (CGSize, CGFloat) = switch start {
+                case nil: (.zero, 1)
+                case .below(let height): (CGSize(width: 0, height: height), 1)
+                case .page(let from, let scale):
+                    (CGSize(width: from.x - place.frame(in: .named(floatingReplyPage)).minX, height: from.y - place.frame(in: .named(floatingReplyPage)).minY), scale)
                 }
-                return content.offset(x: away.width * (1 - drifted), y: away.height * (1 - lifted))
+                return content.scaleEffect(1 + (scale - 1) * (1 - lifted), anchor: .topLeading).offset(x: away.width * (1 - drifted), y: away.height * (1 - lifted))
             }
         }
     }

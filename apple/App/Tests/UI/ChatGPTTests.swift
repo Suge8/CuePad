@@ -23,7 +23,7 @@ struct ChatGPTTests {
         if !oauth {
             // API 密钥可以指向任何地址：这个进程里第一次成功回复之前扩展不报它的额度状态
             let live = try #require(rig.bridge.session(id: id))
-            Workspace(services: rig.services).send("normal", to: AgentTarget(session: live.sessionID))
+            Workspace(services: rig.services).send("normal", to: live.sessionID)
             _ = try await eventually(rig.store, { try $0.allSessionStates().first }) { $0?.lastReply == "PARTIAL_REPLY" && $0?.state.known?.isWorking == false }
         }
 
@@ -51,7 +51,7 @@ struct ChatGPTTests {
         let live = try #require(rig.bridge.session(id: id))
         let workspace = Workspace(services: rig.services)
 
-        workspace.send(prompt, to: AgentTarget(session: live.sessionID))
+        workspace.send(prompt, to: live.sessionID)
 
         let messages = try await eventually(rig.store, { try $0.chatMessages(of: live.sessionID) }) { $0.contains { $0.text == "PARTIAL_REPLY" } }
         let state = try #require(try await eventually(rig.store, { try $0.allSessionStates().first }) {

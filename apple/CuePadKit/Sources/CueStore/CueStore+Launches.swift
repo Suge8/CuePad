@@ -20,7 +20,7 @@ extension CueStore {
   /// 开新会话：说的是那张卡此刻的正文，加上他这次另外说的（`LaunchRequest.said`）。
   /// 接着上一次（`intent`）的是再开一次：不带卡的接着用上一次为那句话建的任务；换下的那一条（`replacing`）随之撤掉。
   public func requestLaunch(
-    _ launch: LaunchRequest, title: String, on host: String, card: UUID? = nil, cue: Bool = false, intent: SessionLaunchIntent = .new
+    _ launch: LaunchRequest, title: String, on host: String, card: UUID? = nil, cue: Bool = false, intent: SessionLaunchIntent = .new, id: UUID = UUID()
   ) throws -> DeliveryRequest {
     try write {
       let earlier = try intent.earlier.flatMap(deliveryRequest)
@@ -43,7 +43,7 @@ extension CueStore {
       let parts = [try opening(of: leaf, true), launch.said].filter { !$0.isEmpty }
       launch.prompt = parts.isEmpty ? nil : parts.joined(separator: "\n\n")
       let request = try insertDelivery(
-        launch.stored, to: SendTarget(kind: .piSession, name: title, ref: nil), on: host, mode: .start, card: card, origin: cue ? .cue : nil)
+        launch.stored, to: SendTarget(kind: .piSession, name: title, ref: nil), on: host, mode: .start, card: card, origin: cue ? .cue : nil, id: id)
       if case .replacing(let previous) = intent, try !removeFailedDelivery(previous), try !removeUnstartedDelivery(previous, locallyOn: nil) {
         throw CueStoreError.deliveryAlreadyHanded
       }
@@ -96,6 +96,14 @@ extension CueStore {
   private func latestUnresolvedLaunches(where clause: String, _ arguments: [any SQLBindable]) throws -> [UUID: DeliveryRequest] {
     let requests = try select(DeliveryRequest.self, where: "\(clause) AND \(Self.unresolvedLaunch)", arguments, orderBy: "createdAt DESC, rowid DESC")
     return Dictionary(requests.compactMap { request in request.cardID.map { ($0, request) } }, uniquingKeysWith: { newer, _ in newer })
+  }
+
+  /// 开出这条会话的那次请求，头一句还没落进对话：同别的还没读到的话一样摆着。只问头一轮还没答完、对话空着的：早先的对话清掉了的不算。
+  public func opening(of session: SessionState) throws -> DeliveryRequest? {
+    guard let token = session.launchToken, session.lastPrompt == nil else { return nil }
+    return try select(
+      DeliveryRequest.self, where: "mode = '\(DeliveryMode.start.rawValue)' AND \(Self.launchToken("deliveryRequests")) = ?", [token], limit: 1
+    ).first { $0.launch?.prompt?.isEmpty == false }
   }
 
   /// 删掉任务卡时，为它开会话的请求还没被 Mac 领走的一并撤回，那句话写回卡上（撤销删除时还在）。这台撤不掉的（已传上去、不在这台执行）
