@@ -136,7 +136,7 @@ struct LiveRound: View {
         let open = session.pendingTools
         let agents = session.runtimeSubagents, helpers = SubagentSummary(agents)
         VStack(alignment: .leading, spacing: Conversation.spacing) {
-            RoundProcess(tools: open, draft: draft, speaking: speaking, session: session, fadesIn: !swapsInPlace)
+            RoundProcess(tools: open, draft: draft, speaking: speaking, session: session, fadesIn: !swapsInPlace).chatRow(nil)
                 .transition(swapsInPlace ? .asymmetric(insertion: .entry, removal: .identity) : .entry)
             ChatLiveSlot(spacing: Conversation.spacing, floating: floating, taken: taken) {
                 RisingFold(open: $rosterOpen, toggles: helpers != nil, press: .mark) {
