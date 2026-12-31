@@ -101,6 +101,8 @@ enum Schema {
     """ + tokenLedger,
     // 125：会话断在哪（`fault`，`Fault`）代替只有种类的 `failure`。Cue 自己断在哪也记（`cueState`）。升级前就停着的没有它，写成「出错」与原话
     "ALTER TABLE piSessionStates ADD COLUMN fault TEXT; ALTER TABLE piSessionStates DROP COLUMN failure; ALTER TABLE cueState ADD COLUMN fault TEXT;",
+    // 126：在跑的这一轮说完了的各拍自成一条，收进回答时删掉它们，对话还是整段（`transcriptBroken`）
+    "DROP TRIGGER piSessions_transcribed_broken;\n" + transcriptBroken,
   ]
 
   static let syncRecordsTable = """

@@ -20,6 +20,7 @@ import Testing
         + step.matches(of: /ALTER TABLE (\w+) DROP COLUMN (\w+)/).map { "ALTER TABLE \($0.1) ADD COLUMN \($0.2) TEXT;" }
         + step.matches(of: /DROP TABLE (\w+)/).map { "CREATE TABLE \($0.1) (gone);" }
         + step.matches(of: /DROP INDEX (\w+)/).map { "CREATE INDEX \($0.1) ON cards(id);" }
+        + step.matches(of: /DROP TRIGGER (\w+)/).map { "CREATE TRIGGER \($0.1) AFTER DELETE ON cards BEGIN SELECT 1; END;" }
     }
     for rig in rigs {
       try RawDB(rig.fixture.url).exec(undo.joined() + "PRAGMA user_version = 110;")

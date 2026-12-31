@@ -183,8 +183,13 @@ extension HistoryCheckpoint {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         var current = round ?? Round(startedAt: nil)
-        current.tools.say(transcript.spoke(self, entry, text: text))
+        let over = current.tools.say(transcript.spoke(self, entry, text: text))
         round = current
+        // 编号只看是哪一轮、排第几：重读一遍切在同样的地方，还是同样几条
+        if let over {
+            let beat = History.Entry(id: "beat/\(current.startedAt?.stored ?? 0)/\(over.earlier ?? 0)", seq: entry.seq, at: entry.at)
+            transcript.add(self, beat, role: .beat, text: "", tools: over, roundStartedAt: current.startedAt)
+        }
         reply = Reply(text: text, id: entry.id, seq: entry.seq, at: entry.at)
     }
 
@@ -218,7 +223,7 @@ extension HistoryCheckpoint {
         guard let reply else { return }
         let current = round ?? Round(startedAt: nil)
         transcript.add(
-            self, History.Entry(id: reply.id, seq: reply.seq, at: reply.at), role: .pi, text: reply.text, tools: current.tools.summary(),
+            self, History.Entry(id: reply.id, seq: reply.seq, at: reply.at), role: .pi, text: reply.text, tools: transcript.landed(current.tools.summary()),
             roundStartedAt: current.startedAt)
         recap = Recap(
             lastPrompt: recap.pendingPrompt ?? recap.lastPrompt, lastReply: History.clip(reply.text, .max)?.clippedReply(Recap.replyLimit), pendingPrompt: nil,

@@ -86,7 +86,7 @@ extension CueStore {
     } ?? []
     let origins = try deliveryOrigins(among: (recent + before).compactMap(\.deliveryID))
     return CueSessionDetail(
-      session: session, recent: Array(recent), origins: origins, earlier: before.filter { $0.saidByCue(origins) })
+      session: try withProcess(session), recent: Array(recent), origins: origins, earlier: before.filter { $0.saidByCue(origins) })
   }
 
   /// 按 id（或前几位）、或名字认会话。叫来帮忙的和叫它的那条同名（都随那件任务，`titling`），按名字认的是做这件事的那条。

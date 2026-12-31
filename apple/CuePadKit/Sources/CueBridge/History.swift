@@ -197,6 +197,13 @@ public enum History {
                 roundStartedAt: roundStartedAt, deliveryID: deliveryID.flatMap(UUID.init(uuidString:))))
         }
 
+        /// 这一轮落成了回答：这一趟读出的各拍收进它的过程，更早存进库的由写库时接上（`CueStore.landing`）
+        mutating func landed(_ tools: ChatMessage.Tools?) -> ChatMessage.Tools? {
+            let beats = messages.filter { $0.role == .known(.beat) }
+            messages.removeAll { $0.role == .known(.beat) }
+            return tools?.following(beats.compactMap(\.tools))
+        }
+
         mutating func spoke(_ cp: HistoryCheckpoint, _ entry: Entry, text: String) -> ChatMessage.Spoken {
             let session = cp.sessionID ?? fallbackID, spoken = ChatMessage.Spoken(id: ChatMessage.recordID(sessionID: session, entryID: entry.id), text: text, at: entry.at)
             if let files { works += files.works(in: spoken, of: session, from: cp.cwd) }

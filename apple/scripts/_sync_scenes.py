@@ -2,7 +2,7 @@
 另可在 extra 里放不是时延的数（开销）。指标名就是报告里的行名，按"场景·段"写，A/B 两边同名的行对比。
 时刻都是同一台机器的墙钟：写下取记录的 createdAt，其余取实例读到那一刻（库的订阅送到主线程），上屏取画进页面后的那次提交。
 """
-import json, os, re, subprocess, time
+import json, mmap, os, re, sqlite3, struct, subprocess, threading, time
 from collections import Counter
 
 from _sync_run import PEER, Metrics, kind
@@ -235,4 +235,53 @@ def island(checkout, out, args):
     return m, {}
 
 
-SCENES = {"send": scene_send, "cold": scene_cold, "fg": scene_fg, "idle": scene_idle}
+class Written:
+    """这个实例的库写进预写日志多少字节：每 10 毫秒看一眼写到第几帧（`-shm` 头里的 mxFrame，清空后从头数）。
+    不用进程的写盘总数：里头混着模拟云自己那个库的。"""
+
+    def __init__(self, inst):
+        self.bytes, self.over = 0, threading.Event()
+        shm = open(f"{inst.home}/library/cuepad.db-shm", "rb")
+        self.header = mmap.mmap(shm.fileno(), 136, access=mmap.ACCESS_READ)
+        self.thread = threading.Thread(target=self._watch, daemon=True); self.thread.start()
+
+    def _watch(self):
+        page, last = struct.unpack_from("=HI", self.header, 14)
+        while not self.over.wait(0.01):
+            now = struct.unpack_from("=I", self.header, 16)[0]
+            self.bytes += (now - last if now >= last else now) * (page + 24)
+            last = now
+
+    def stop(self): self.over.set(); self.thread.join(); return self.bytes
+
+
+def scene_steps(run, args):
+    """M10 在跑的长任务：steps [先有几项=1400] [再走几步=40] [隔几秒=2] [open]。Mac 的一个会话跑着一轮，已经做了这么多项，隔几秒又走一步。
+    量每一步从写下到手机入库；走这几步期间两端各收发多少字节（各字段的值，不算协议开销）、几个请求、写库多少、执行多少指令，都按一步算。open 是手机开着这条会话。"""
+    numbers = [a for a in args if a != "open"]
+    before, count, every = [type_(numbers[i]) if len(numbers) > i else default for i, (type_, default) in enumerate(((int, 1400), (int, 40), (float, 2)))]
+    a, b, m = run.a, run.b, run.metrics
+    b.send("steps-watch" + (" open" if "open" in args else ""))
+    t = a.send(f"steps-begin {before}")
+    if not b.wait(lambda e: e["e"] == "step-seen" and e["n"] >= before, ROUND_LIMIT, after=t): raise SystemExit("手机 60 秒没收到这一轮已有的过程")
+    time.sleep(5)
+    pids, written = {"Mac": a.pid, "手机": b.pid}, {"Mac": Written(a), "手机": Written(b)}
+    start, was = time.time(), {role: usage(pid) for role, pid in pids.items()}
+    a.send(f"steps-go {count} {every}")
+    for n in range(before + 1, before + count + 1):
+        wrote = a.wait(lambda e: e["e"] == "step-wrote" and e["n"] == n, every + 30, after=start)
+        m.span("每一步·写下→手机入库", wrote, b.wait(lambda e: e["e"] == "step-seen" and e["n"] >= n, ROUND_LIMIT, after=start))
+    end, now = time.time(), {role: usage(pid) for role, pid in pids.items()}
+    db = sqlite3.connect(f"file:{run.out}/cloud/cloud.sqlite?mode=ro", uri=True)
+    sent = {(pid, kind): (n, size or 0) for pid, kind, n, size in db.execute(
+        "SELECT pid, kind, COUNT(*), SUM(bytes) FROM requests WHERE t BETWEEN ? AND ? AND result = 'ok' GROUP BY 1, 2", (start, end))}
+    extra = {}
+    for role, pid in pids.items():
+        (ups, up), (downs, down) = sent.get((pid, "upload"), (0, 0)), sent.get((pid, "fetch"), (0, 0))
+        d = lambda k: (now[role][k] - was[role][k]) / count
+        extra[role] = {"上传 KB/步": round(up / count / 1e3, 2), "下载 KB/步": round(down / count / 1e3, 2), "请求/步": round((ups + downs) / count, 2),
+                       "写库 KB/步": round(written[role].stop() / count / 1e3, 1), "指令 M/步": round(d("instructions") / 1e6, 1), "CPU 毫秒/步": round((d("user") + d("system")) * NS / 1e6, 1)}
+    return m, extra
+
+
+SCENES = {"send": scene_send, "cold": scene_cold, "fg": scene_fg, "idle": scene_idle, "steps": scene_steps}

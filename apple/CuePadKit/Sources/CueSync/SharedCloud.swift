@@ -82,7 +82,7 @@ struct SharedCloud: SyncCloud {
     }
     let landed = Date.now.timeIntervalSince1970
     try? await Task.sleep(for: .seconds(total * 0.4))
-    finish(row, landed: landed, names: batch.modifications.map { "\($0.recordType):\($0.recordID.recordName)" } + batch.deletions.map { "\($0.recordType):\($0.id.recordName)" })
+    finish(row, landed: landed, names: batch.modifications.map { "\($0.recordType):\($0.recordID.recordName)" } + batch.deletions.map { "\($0.recordType):\($0.id.recordName)" }, carrying: batch.modifications)
     return batch
   }
 
@@ -174,7 +174,7 @@ struct SharedCloud: SyncCloud {
     }
     let landed = Date.now.timeIntervalSince1970
     try? await Task.sleep(for: .seconds(total * 0.4))
-    finish(row, landed: landed, names: saved.map { "\($0.recordType):\($0.recordID.recordName)" } + deleted.map { "-:\($0.recordName)" } + failing.keys.map { "!:\($0.recordName)" })
+    finish(row, landed: landed, names: saved.map { "\($0.recordType):\($0.recordID.recordName)" } + deleted.map { "-:\($0.recordName)" } + failing.keys.map { "!:\($0.recordName)" }, carrying: saved)
     return SentRecords(
       saved: saved, failedSaves: saving.compactMap { record in failing[record.recordID].map { (record, $0) } },
       deleted: deleted, failedDeletes: deleting.compactMap { id in failing[id].map { (id, $0) } })
@@ -313,9 +313,17 @@ struct SharedCloud: SyncCloud {
     return row
   }
 
-  private func finish(_ row: Int64, landed: Double, names: [String]) {
+  /// `carrying`：这个请求带着的记录，记下它们各字段的值一共多少字节（文件不算）。
+  private func finish(_ row: Int64, landed: Double, names: [String], carrying records: [CKRecord] = []) {
     try? database {
-      try $0.run("UPDATE requests SET done = ?, landed = ?, names = ? WHERE rowid = ?", Date.now.timeIntervalSince1970, landed, names.joined(separator: ","), row)
+      try $0.run("UPDATE requests SET done = ?, landed = ?, names = ?, bytes = ? WHERE rowid = ?",
+                 Date.now.timeIntervalSince1970, landed, names.joined(separator: ","), Int64(records.reduce(0) { $0 + Self.valueBytes($1) }), row)
+    }
+  }
+
+  private static func valueBytes(_ record: CKRecord) -> Int {
+    (record.allKeys().map { record[$0] as Any } + record.encryptedValues.allKeys().map { record.encryptedValues[$0] as Any }).reduce(0) { sum, value in
+      sum + ((value as? String)?.utf8.count ?? (value as? Data)?.count ?? 8)
     }
   }
 
