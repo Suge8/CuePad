@@ -45,38 +45,34 @@ extension CueHostTests {
         await rig.stop()
     }
 
-    @Test func 会话歇下后Cue什么都没做_写明谁叫醒的() async throws {
+    @Test func 会话歇下后Cue什么都没做_留给他的那件写成一行_又停下还是那一行() async throws {
         let rig = try await Rig()
         try await rig.settleTask(titled: "修好登录页 只看看")
         func woke(_ count: Int) -> Bool { rig.rounds.filter { $0.wake.isSessionActivity && $0.finishedAt != nil }.count == count }
         try await eventually("被叫醒的那一轮做完") { woke(1) }
         let session = try #require(rig.app.host.extensions.values.first)
         let title = "修好登录页 只看看"
-        func notes() async throws -> [CueNoteRound] {
-            let rows = try await CueThread.read(from: rig.store).rows
-            guard case .notes(let rounds)? = rows.last else { return [] }
-            return rounds
+        func matter() async throws -> CueMatter {
+            guard case .notes(let notes)? = try await CueThread.read(from: rig.store).rows.last else { throw CancellationError() }
+            #expect(notes.matters.count == 1, "\(notes)")
+            return try #require(notes.matters.first)
         }
-        func glanced(_ round: CueNoteRound) -> Bool {
-            guard let place = round.header?.places.first, round.header?.places.count == 1 else { return false }
-            return round.outcome?.kind == .leave && place.title == title && place.kind == .settled
-                && place.target == .session(SessionState.recordID(sessionID: session.sessionID), sessionID: session.sessionID)
-        }
-        let first = try await notes()
-        #expect(first.count == 1 && first.allSatisfy(glanced), "\(first)")
+        let first = try await matter()
+        #expect(first.title == title && first.said == "有新回复" && first.target == .session(SessionState.recordID(sessionID: session.sessionID), sessionID: nil), "\(first)")
+        #expect(try await TaskBoard.read(from: rig.store).waiting([first]) == [first.id], "留给他的还在等他")
 
         session.setState(["kind": "thinking"])
         try await eventually("又在干活") { try await rig.store.sessions(matching: session.sessionID).first?.state.isWorking == true }
+        #expect(try await TaskBoard.read(from: rig.store).waiting([first]).isEmpty)
         session.setState(["kind": "idle"])
         try await rig.answered(session.sessionID)
         try await eventually("又被叫醒的那一轮做完") { woke(2) }
-        let both = try await notes()
-        #expect(both.count == 2 && both.allSatisfy(glanced), "\(both)")
+        let again = try await matter()
+        #expect(again.id == first.id && again.at > first.at, "同一件事还是一行，写最近一次")
 
         session.sendInfo(["name": "改过名的会话"])
         try await eventually("改了名") { try await rig.store.sessions(matching: session.sessionID).first?.title == "改过名的会话" }
-        let renamed = try await notes()
-        #expect(renamed.count == 2 && renamed.allSatisfy(glanced), "\(renamed)")
+        #expect(try await matter() == again)
         await rig.stop()
     }
 

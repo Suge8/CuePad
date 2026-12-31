@@ -42,13 +42,13 @@ extension CueActivity {
     func item(_ kind: ChatMessage.Tools.Kind, _ target: String, at place: Named? = nil) -> ChatMessage.Tools.Item {
       .init(
         kind: kind, target: target.clipped(ChatMessage.Tools.targetLimit), failed: failed, task: place?.task, name: place?.name,
-        session: place?.session)
+        session: place?.session, note: place == nil ? nil : args.line("note")?.clipped(ChatMessage.Tools.targetLimit))
     }
     switch tool {
     case "task":
       let action = args.action
       guard let words = action?.words(named.quoted, board: args.board, starts: args.raw["start"] as? Bool == true) else { return item(.other, "task") }
-      guard let kind = action?.kind else { return item(.other, words) }
+      guard let kind = action?.kind else { return item(.other, words, at: action == .wait ? named : nil) }
       let place = action == .add && !failed ? await named.added(args, store: store) : named
       return item(kind, action == .say ? "\(words)：\(args.line("text") ?? "")" : words, at: place)
     case "tell": return item(.said, args.line("text") ?? "")

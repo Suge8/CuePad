@@ -1,5 +1,10 @@
 import Foundation
 
+public struct TaskHome: Equatable, Sendable {
+  public let task: UUID
+  public let project: UUID
+}
+
 extension CueStore {
   static func subtree(from seed: String, includingDeleted: Bool = false) -> String {
     """
@@ -37,6 +42,18 @@ extension CueStore {
 
   func top(of id: UUID) throws -> UUID {
     try db.first(Self.tops(of: "SELECT ?"), [id]) { $0.uuid(1) } ?? id
+  }
+
+  /// 这几处各在哪件整事（顶层任务）、哪个项目里：任务给它的编号，会话给它记录的编号（`SessionState.recordID`），会话按它在做的那件算。
+  public func homes(tasks: [UUID], sessions: [UUID]) throws -> [UUID: TaskHome] {
+    let held = try sessionOwners(
+      db.query("SELECT sessionID FROM piSessionStates WHERE id IN (SELECT value FROM json_each(?))", [Self.idList(sessions)]) { $0.text(0) })
+    let homes = try db.query(
+      "SELECT t.start, t.top, c.projectID FROM (\(Self.tops(of: "SELECT value FROM json_each(?)"))) t JOIN cards c ON c.id = t.top", [Self.idList(tasks)]
+    ) { ($0.uuid(0), TaskHome(task: $0.uuid(1), project: $0.uuid(2))) }
+    return held.reduce(into: Dictionary(homes) { first, _ in first }) { homes, held in
+      homes[SessionState.recordID(sessionID: held.key)] = TaskHome(task: held.value.task.id, project: held.value.task.projectID)
+    }
   }
 
   func taskHeight(of id: UUID) throws -> Int {

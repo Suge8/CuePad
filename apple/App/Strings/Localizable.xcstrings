@@ -47,17 +47,6 @@
       },
       "shouldTranslate" : false
     },
-    "%@  %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@  %2$@"
-          }
-        }
-      },
-      "shouldTranslate" : false
-    },
     "%@ %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -936,34 +925,6 @@
         }
       }
     },
-    "%@ 等 %lld 条" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%1$@ and %2$lld more"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%1$@ and %2$lld more"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ 等 %2$lld 条"
-          }
-        }
-      }
-    },
     "%@ 等你回答" : {
       "localizations" : {
         "en" : {
@@ -1664,6 +1625,34 @@
         }
       }
     },
+    "%lld 件有进展" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld task updated"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tasks updated"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 件有进展"
+          }
+        }
+      }
+    },
     "%lld 件等你" : {
       "localizations" : {
         "en" : {
@@ -2088,34 +2077,6 @@
         }
       }
     },
-    "%lld 条更新" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld update"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld updates"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 条更新"
-          }
-        }
-      }
-    },
     "%lld 条未送达" : {
       "localizations" : {
         "en" : {
@@ -2384,22 +2345,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 项"
-          }
-        }
-      }
-    },
-    "+%lld 处" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+%lld"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "+%lld 处"
           }
         }
       }
@@ -7076,22 +7021,6 @@
         }
       }
     },
-    "会话有更新" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Session activity"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "会话有更新"
-          }
-        }
-      }
-    },
     "会话正在休眠，完成后才能关联或发送" : {
       "localizations" : {
         "en" : {
@@ -7264,22 +7193,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你"
-          }
-        }
-      }
-    },
-    "你发来消息" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "You sent a message"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你发来消息"
           }
         }
       }
@@ -7744,6 +7657,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "做个番茄钟网页，截图给我"
+          }
+        }
+      }
+    },
+    "做完一步" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Step done"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "做完一步"
           }
         }
       }
@@ -9764,6 +9693,34 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "变量取值，共 %lld 个"
+          }
+        }
+      }
+    },
+    "另 %lld 件有进展" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more task updated"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld more tasks updated"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另 %lld 件有进展"
           }
         }
       }
@@ -13826,22 +13783,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已解除绑定"
-          }
-        }
-      }
-    },
-    "已让它继续" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kept going"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已让它继续"
           }
         }
       }
@@ -18322,6 +18263,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有改动未同步，本机内容都在。点「查看」了解原因"
+          }
+        }
+      }
+    },
+    "有新回复" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New reply"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有新回复"
           }
         }
       }
@@ -22873,22 +22830,6 @@
         }
       }
     },
-    "空闲时例行查看" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Checked in while idle"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "空闲时例行查看"
-          }
-        }
-      }
-    },
     "窗口太窄，放不下并排" : {
       "localizations" : {
         "en" : {
@@ -23245,22 +23186,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "等待回应"
-          }
-        }
-      }
-    },
-    "等待回答" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Needs an answer"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "等待回答"
           }
         }
       }

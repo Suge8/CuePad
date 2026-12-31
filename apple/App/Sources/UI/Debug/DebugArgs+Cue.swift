@@ -11,6 +11,8 @@ nonisolated struct CueArgs: Decodable, DebugArgGroup {
     let face: String?
     /// `-CuePadCueFocus YES`（配 cue 画面）：Cue 页的输入框一出现就聚焦
     let focus: Bool
+    /// `-CuePadCueNotes YES`（配演示库、cue 画面）：动静走一遍，录屏用：来新的、收成一行、你回了一件（`cueNotesIfAsked`）
+    let notes: Bool
     /// `-CuePadCueNow <hearing|failed|woke|delegating|asks|done|doneExpiring|afterDone|crowded|quiet|away|four|fourAsks|fourWorking|awayBusy|busy|reply>`：Cue 此刻钉成这份样例，页头、侧栏、小组件与实时活动都按它画
     let now: String?
     /// `-CuePadCueOverdue YES`（配演示库）：演示的定时里周会那条摆成到点还没做完（过点未做）

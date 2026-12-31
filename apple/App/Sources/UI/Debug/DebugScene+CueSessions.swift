@@ -3,7 +3,7 @@ import CueStore
 import Foundation
 
 /// `-CuePadTaskLines changed` 再把它与结果卡的"README 截图"改名（标题后加"（改过）"）、换状态（前者做完、后者重开），核对对话里的任务行定格在写下那一刻。
-/// `-CuePadAtlas`、`-CuePadAtlasTitle`：核对醒来那几行定格在写下那一刻，不跟着会话变。
+/// `-CuePadAtlas`、`-CuePadAtlasTitle`：核对动静那几行的名字定格在写下那一刻，不跟着会话变。
 extension DebugScene {
     static func taskLinesIfAsked(_ store: CueStore) async throws {
         guard let mode = args.taskLines else { return }

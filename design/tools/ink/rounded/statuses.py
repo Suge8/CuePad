@@ -7,7 +7,7 @@ from .shared import box, contours, ring, smooth
 
 NAMES = (
     "waiting", "failure", "undelivered", "unknown", "question", "picked", "ended", "gone", "spring",
-    "relay", "relay.stalled", "cursor", "agent", "reload", "cloud", "cloud.done", "cloud.sync", "cloud.alert",
+    "relay", "cursor", "agent", "reload", "cloud", "cloud.done", "cloud.sync", "cloud.alert",
     "cloud.pause", "cloud.up", "cloud.down", "cloud.off", "cloud.lock", "bell", "bell.on", "bell.off", "cold",
 )
 
@@ -93,10 +93,9 @@ def centerlines(name):
             centre = (-2 * span + (k + 0.5) * span, up * -r * math.cos(math.radians(bulge)))
             coil += arcs(centre, r, -90 - bulge, 2 * bulge) if up < 0 else arcs(centre, r, 90 + bulge, -2 * bulge)
         opened.append(coil)
-    elif name in ("relay", "relay.stalled"):
-        # 等子代理：一个方脑袋小机器人；卡住了的那只眼睛是两道横线
-        eyes = [poly([(-3,1),(-3,3)]), poly([(3,1),(3,3)])] if name == "relay" else [poly([(-4.2,2),(-1.8,2)]), poly([(1.8,2),(4.2,2)])]
-        o, c = bot(eyes); opened.extend(o); closed.extend(c)
+    elif name == "relay":
+        # 等子代理：一个方脑袋小机器人
+        o, c = bot([poly([(-3,1),(-3,3)]), poly([(3,1),(3,3)])]); opened.extend(o); closed.extend(c)
     elif name == "cursor":
         line((-10,0),(-4,0)); line((1,-9),(9,-9)); line((5,-9),(5,9)); line((1,9),(9,9))
     elif name == "agent": pass

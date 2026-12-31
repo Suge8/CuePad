@@ -94,8 +94,8 @@ struct CueRow: View, Equatable {
             CueSays(message: message, task: task, shots: shots, open: { opened = $0 }, joined: joined, bar: bar, reveal: settled ? .landed : .newest)
         case .result(let message, let task):
             CueSays(message: message, task: task, shots: shots, open: { opened = $0 }, card: true, bar: bar)
-        case .notes(let rounds):
-            CueNoteLog(rounds: rounds, settled: settled && !unread, stamp: stamp).padding(.trailing, besideSteps)
+        case .notes(let notes):
+            CueNoteLog(notes: notes, settled: settled && !unread, stamp: stamp).padding(.trailing, besideSteps)
         case .process(_, let touches):
             CueTrace(touches: touches, stamp: stamp).frame(maxWidth: .infinity, alignment: .leading).onSky().padding(.trailing, besideSteps)
         }
