@@ -13,7 +13,8 @@ struct ChatStack<Content: View>: View {
                 runs.append(ChatAnchor.Span(id: tag.id, top: top, height: height))
                 if tag.real { real.insert(tag.id) }
             }
-            anchor?.laid(runs: runs, real: real, live: placed.last?.top ?? 0, to: placed.last.map { $0.top + $0.height } ?? 0, width: width)
+            anchor?.laid(
+                runs: runs, real: real, live: placed.last?.top ?? 0, to: placed.last.map { $0.top + $0.height } ?? 0, round: placed.last?.subview[ChatRound.self], width: width)
         }) {
             content
         }
@@ -40,7 +41,7 @@ struct ChatRows<Item, Row: View>: View {
         let ids = items.map { $0[keyPath: id] }, unrolled = Set(ids.prefix { anchor?.laid($0) == false })
         RecordingStack(spacing: spacing, laid: { [anchor, run] placed, width in
             guard let run else { return }
-            anchor?.laid(rows: zip(ids, placed).map { ChatAnchor.Span(id: $0, top: $1.top, height: $1.height) }, of: ids, in: run, width: width)
+            anchor?.laid(rows: zip(ids, placed).map { ChatAnchor.Span(id: $0, top: $1.top, height: $1.height, answers: $1.subview[ChatAnswer.self]) }, of: ids, in: run, width: width)
         }) {
             ForEach(items, id: id) { item in
                 let enters = enters(item)
@@ -93,6 +94,16 @@ nonisolated struct ChatRun: LayoutValueKey, Equatable {
     let real: Bool
 
     static let defaultValue: ChatRun? = nil
+}
+
+/// 对话最末在跑的是哪一轮，歇着的没有（`Chat.round`）
+nonisolated struct ChatRound: LayoutValueKey {
+    static let defaultValue: String? = nil
+}
+
+/// 说完了的一条回答
+nonisolated struct ChatAnswer: LayoutValueKey {
+    static let defaultValue = false
 }
 
 /// 从头看时要停的那段话：回答的正文（`ChatAnchor.leads`）；在跑的那一轮里最新说的那段（`speaks`）

@@ -7,8 +7,6 @@ nonisolated struct DoneDays: Equatable, Sendable, Identifiable {
         let date: Date
         let count: Int
         let tokens: Int
-
-        var spent: String { String(localized: "消耗 \(DoneDays.short(tokens)) token") }
     }
 
     /// “13 亿”、“1.3B”
@@ -17,6 +15,9 @@ nonisolated struct DoneDays: Equatable, Sendable, Identifiable {
         guard let unit = short.firstIndex(where: { !$0.isASCII }) else { return short }
         return "\(short[..<unit].trimmingCharacters(in: .whitespaces)) \(short[unit...])"
     }
+
+    static func done(_ count: Int) -> String { String(localized: "\(count) 个任务") }
+    static func spent(_ tokens: Int) -> String { String(localized: "\(short(tokens)) token") }
 
     let days: [Day]
     var id: Date? { days.last?.date }
@@ -43,7 +44,7 @@ nonisolated struct DoneDays: Equatable, Sendable, Identifiable {
     /// 只拿今天跟过去比出好的那一面：是两周里最多的就说，不是就说一周一共几件。
     var line: String {
         let most = days.dropLast().map(\.count).max() ?? 0
-        return today > max(1, most) ? String(localized: "两周里最多的一天") : String(localized: "近 7 天 \(last(7).days.reduce(0) { $0 + $1.count }) 件")
+        return today > max(1, most) ? String(localized: "两周里最多的一天") : String(localized: "近 7 天 \(last(7).days.reduce(0) { $0 + $1.count }) 个任务")
     }
 }
 

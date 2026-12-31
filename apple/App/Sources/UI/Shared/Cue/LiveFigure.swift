@@ -78,9 +78,6 @@ struct LiveFigure: View {
     @State private var laid = false
     @State private var visible = false
     @State private var pin: CGFloat = 0
-    /// 上面插进一行、它的位置在屏上往下挪了：离新位置还差多少，看着它走下去，不是换个地方出现
-    @State private var slip: CGFloat = 0
-    @State private var pushed = Pushed()
 
     private struct Last {
         var live: FigureLive
@@ -120,35 +117,11 @@ struct LiveFigure: View {
     /// 走了，再空一下，还有活才重新来
     private static let clears: Duration = .seconds(Motion.Hop.gone + 0.6)
 
-    /// 位置在对话内容里、在滚动区里各多高
-    private nonisolated struct Spot: Equatable {
-        let content, seen: CGFloat
-        let holds: Bool
-    }
-
-    /// 上面长出来的把它往下推了多少。内容里的位置与屏上的位置同挪一截才算：他滚着时只有屏上的变，整段上滑让位时只有内容里的变。
-    /// 两样不在同一次读数里变：滚动区先跟着贴底，隔一两帧留白收了才退回来（iOS 27 模拟器）。所以把挨着的几次合起来看。
-    private final class Pushed {
-        private var content: CGFloat = 0, seen: CGFloat = 0
-        private var until = Date.distantPast
-
-        func take(content moved: CGFloat, seen shown: CGFloat) -> CGFloat? {
-            if Date.now > until { (content, seen) = (0, 0) }
-            if abs(moved) > 0.5 { until = .now.addingTimeInterval(0.1) }
-            content += moved
-            guard abs(content) > 0.5 else { return nil }
-            seen += shown
-            guard abs(content - seen) < 0.5 else { return nil }
-            defer { (content, seen) = (0, 0) }
-            return content
-        }
-    }
-
     /// 不占位时（交给回复、一轮做完）原地跳走：画在占位时最后的位置（`pin`），不跟着这一块挪——回复从它头上长出来把这一块往下推，
     /// 对话这时也不动（让出的高留成留白，`ChatScroll.keep`），跟着挪的话它一下跳到字上、再随每一行往下掉。
     /// 位置量在对话内容里（`chatContentSpace`）：对话整段上滑是渲染端的平移，它照样跟着走。此刻的位置在画的这一遍里读（`visualEffect`）：
     /// 经状态回报的话回复长出来的那一帧还按旧位置画，它先跳到字上、下一帧才回来。
-    /// 它头上长出东西（工具、思考的字、再说的一句）时对话整段上滑，它留在原处、上面的让开（`Unlifted`）。
+    /// 它头上长出东西（工具、思考的字、再说的一句）时对话整段上滑，它留在原处、上面的让开；对话没滑、它被推下去的，从原处走下去（`Unlifted`、`ContentLift.push`）。
     /// 来去都不带动画改这一块的高：对话的长高、变矮由滚动区统一滑（`ContentLift`、`ChatScroll.keep`），
     /// 这里再带一段弹簧的话，对话不满一屏时整段的位置是排版算的、也跟着弹，两段相加先往下掉一截再升上来。来是弹出来，去是一缩一跳。
     var body: some View {
@@ -168,16 +141,7 @@ struct LiveFigure: View {
         .visualEffect { [holds, pin] content, place in
             content.offset(y: holds ? 0 : pin - place.frame(in: .named(chatContentSpace)).minY)
         }
-        .offset(y: holds ? slip : 0)
-        .onGeometryChange(for: Spot.self) { [holds] in
-            Spot(content: $0.frame(in: .named(chatContentSpace)).minY, seen: $0.frame(in: .scrollView).minY, holds: holds)
-        } action: { old, new in
-            guard new.holds else { return }
-            pin = new.content
-            guard old.holds, let moved = pushed.take(content: new.content - old.content, seen: new.seen - old.seen), !Motion.reduced else { return }
-            slip -= moved
-            withAnimation(Motion.travel) { slip = 0 }
-        }
+        .onGeometryChange(for: CGFloat?.self) { [holds] in holds ? $0.frame(in: .named(chatContentSpace)).minY : nil } action: { if let place = $0 { pin = place } }
         .onAppear { laid = true }
         .onScrollVisibilityChange(threshold: 0.4) { visible = $0 }
         .onChange(of: holds && drawn && visible, initial: true) { appears($1) }

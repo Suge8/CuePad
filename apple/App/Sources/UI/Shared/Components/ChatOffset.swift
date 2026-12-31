@@ -85,7 +85,7 @@ nonisolated final class ChatOffset: Sendable {
         now.shift = tracked.shift
         place.withLock { $0 = now }
         return Reading(
-            nearNewest: now.near, below: now.below, placed: now.placed, nearOldest: seen.minY + now.shift < seen.height, height: now.height, floating: floating,
+            nearNewest: now.near && !tracked.waits, below: now.below, placed: now.placed, nearOldest: seen.minY + now.shift < seen.height, height: now.height, floating: floating,
             anchor: tracked)
     }
 

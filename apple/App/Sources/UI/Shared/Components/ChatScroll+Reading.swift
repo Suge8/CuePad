@@ -62,9 +62,12 @@ extension ChatScroll {
             let from = anchor.place
             if holds { anchor.ends(at: place.bottom) } else { anchor.put(place.newest) }
             if eased { return lift.eases() }
-            let way = anchor.place - from
+            let way = anchor.place - from, slid = holds ? max(0, min(grown, short - moved)) : place.newest - last.newest - moved
             lift.eases(past: place.total - last.total, by: moved + way)
-            if glides, !holds { lift.slide(by: way) }
+            if glides {
+                lift.slide(by: slid)
+                lift.push(by: grown - slid)
+            }
             return
         }
         if holds, moved != 0 { lift.scroll(by: spare > 0 ? max(0, moved - spare) : moved) }
@@ -75,15 +78,22 @@ extension ChatScroll {
         let rising = fill(grown)
         guard following, !next.deferred else {
             // 没在跟着：画面留在原处，长出来的在底下。只有顶上空着的那截照样先填，整段滑上去
-            if glides, grown > 0 { lift.slide(by: min(rising, max(0, short - moved))) }
+            let slid = max(0, min(rising, short - moved))
+            if glides {
+                lift.slide(by: slid)
+                lift.push(by: grown - slid)
+            }
             return lift.keep()
         }
+        if hung != 0, follow.wrappedValue.arrival != .owed { lift.mark.unjump() }
+        // 填进留白的、收走了留成空白的那一截，底下跟着收掉、添上同样高
+        let newest = min(place.bottom + blank - (grown - rising), place.start ?? .infinity)
+        // 内容长了多少减去该停的那一处挪了多少，两样都和上次交出去的比：不按屏上画着的，漏报过读数时那里早就在新位置上了
+        if glides, grown != 0 || hung != 0 { lift.push(by: moved + grown - (newest - last.newest)) }
         // 新内容、正在说的话在下面长出来：跟到新的最新处，整段滑上去。最新处自己挪了（回复框长高收矮、可见区变了、上面的变了），或系统把画面挪远了：直接放到最新处
         // 水滴来了、走了，让出的高（`hung`）也算：同是末尾那一头变的。这一帧里已经安排往下走的（`told`）不算离远了：滚动视图的高还没长到，位置挪不过去
-        if hung != 0, follow.wrappedValue.arrival != .owed { lift.mark.unjump() }
         if glides, grown > 0 || hung != 0 || grown == 0 && moved != 0, reading.nearNewest || place.end - place.read <= grown + hung + max(0, lift.mark.told) + ChatFollow.slack {
-            // 填进留白的那一截，底下跟着收掉同样高。顶上空着的少了多少，正在读的就自己往上挪了多少
-            let newest = min(place.bottom - (grown - rising), place.newest)
+            // 顶上空着的少了多少，正在读的就自己往上挪了多少
             lift.follow(to: newest, above: moved + max(0, -newest) - spare, rising: rising + hung)
         } else if !place.near || before?.end != place.end {
             lift.stays()

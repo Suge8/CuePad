@@ -47,6 +47,7 @@ struct CueRow: View, Equatable {
             if let stamp, !railed { SkyStamp(date: stamp).onSky().padding(.top, CuePage.stampAbove) }
             item
         }
+        .layoutValue(key: ChatAnswer.self, value: row.speaker == .leading)
     }
 
     /// 动静与经过挂在轨上，时间是它们那条轨的头一个节点（各自画，同下面的接上）；气泡前面的时间单独一行。
@@ -115,12 +116,14 @@ struct CueEnding: View {
     @Environment(AppServices.self) private var services
 
     var body: some View {
+        #if os(macOS)
+        let draft = services.cue.keeper?.speech.draft, said = draft.flatMap { $0.landed(newestReply: newestSaid, record: nil) ? nil : $0 }
+        #endif
         VStack(alignment: .leading, spacing: 0) {
             #if os(macOS)
-            let draft = services.cue.keeper?.speech.draft
-            if let draft, !draft.landed(newestReply: newestSaid, record: nil) {
+            if let said {
                 BubbleWidth(fraction: CueBubble.cueWidth, edge: .leading) {
-                    MarkdownText(source: draft.text, reveal: services.cue.keeper?.speech.speaking == true ? .speaking : .landed).equatable().cueBubble(joined: joined)
+                    MarkdownText(source: said.text, reveal: services.cue.keeper?.speech.speaking == true ? .speaking : .landed).equatable().cueBubble(joined: joined)
                 }
                 .padding(.top, CuePage.gap(before: .leading, joined: joined))
                 .transition(.asymmetric(insertion: .arrival, removal: .identity))
@@ -130,6 +133,9 @@ struct CueEnding: View {
             ChatLiveSlot(gap: CuePage.gap(before: nil, joined: false), font: Typography.secondary, floating: 0, taken: taken) { figure(speaking: false) }
             #endif
         }
+        #if os(macOS)
+        .layoutValue(key: ChatRound.self, value: Chat.round(nil, speaking: said != nil))
+        #endif
     }
 
     private func figure(speaking: Bool) -> some View {

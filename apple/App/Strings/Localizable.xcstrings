@@ -167,34 +167,6 @@
         }
       }
     },
-    "%@ %lld 件" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%@: %lld"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%@: %lld"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ %2$lld 件"
-          }
-        }
-      }
-    },
     "%@ %lld 点" : {
       "localizations" : {
         "en" : {
@@ -1151,6 +1123,22 @@
         }
       }
     },
+    "%@完成" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@完成"
+          }
+        }
+      }
+    },
     "%@更新" : {
       "localizations" : {
         "en" : {
@@ -1577,22 +1565,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 个附件没有导出：这台设备上没有，也无法从 iCloud 下载。请等同步完成后重新导出"
-          }
-        }
-      }
-    },
-    "%lld 件" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld done"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 件"
           }
         }
       }
@@ -5635,6 +5607,22 @@
         }
       }
     },
+    "上线后再发，草稿会保留" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send once it’s back online. Your draft stays."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上线后再发，草稿会保留"
+          }
+        }
+      }
+    },
     "上面说到的作品，用户看的那一版在这里（只读，几份的按说到的先后）：%@。你手上同名的文件之后可能改过：先打开它看，他说的以那一版为准，要改就从它改起，写进你自己的文件。" : {
       "localizations" : {
         "en" : {
@@ -6355,34 +6343,6 @@
         }
       }
     },
-    "今天 %lld 件" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld done today"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld done today"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今天 %lld 件"
-          }
-        }
-      }
-    },
     "今天%@ 重置，余量作废" : {
       "localizations" : {
         "en" : {
@@ -6411,22 +6371,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "今天完成"
-          }
-        }
-      }
-    },
-    "今日暂无" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing done today"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今日暂无"
           }
         }
       }
@@ -10449,22 +10393,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "唤醒会话"
-          }
-        }
-      }
-    },
-    "唤醒后再发，草稿会保留" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Send once it wakes. Your draft stays."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "唤醒后再发，草稿会保留"
           }
         }
       }
@@ -17283,6 +17211,38 @@
         }
       }
     },
+    "无法连接 iCloud，恢复后自动下载" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t reach iCloud. Downloads once it’s back"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接 iCloud，恢复后自动下载"
+          }
+        }
+      }
+    },
+    "无法连接 iCloud，恢复后自动发送" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t reach iCloud. Sends once it’s back"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接 iCloud，恢复后自动发送"
+          }
+        }
+      }
+    },
     "无法连接 iCloud，未删除任何内容。请联网后重试" : {
       "localizations" : {
         "en" : {
@@ -20993,6 +20953,22 @@
         }
       }
     },
+    "没有完成任务" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No tasks done"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有完成任务"
+          }
+        }
+      }
+    },
     "没有定时" : {
       "localizations" : {
         "en" : {
@@ -21358,22 +21334,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "消耗"
-          }
-        }
-      }
-    },
-    "消耗 %@ token" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ tokens used"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "消耗 %@ token"
           }
         }
       }
@@ -22474,54 +22434,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "磁盘写入异常"
-          }
-        }
-      }
-    },
-    "离线" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Offline"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "离线"
-          }
-        }
-      }
-    },
-    "离线，联网后自动下载" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Offline. Downloads when you’re back online"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "离线，联网后自动下载"
-          }
-        }
-      }
-    },
-    "离线，联网后自动发送" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Offline. Sends when you’re back online"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "离线，联网后自动发送"
           }
         }
       }
@@ -25256,7 +25168,7 @@
         }
       }
     },
-    "近 7 天 %lld 件" : {
+    "近 7 天 %lld 个任务" : {
       "localizations" : {
         "en" : {
           "variations" : {
@@ -25264,13 +25176,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld in 7 days"
+                  "value" : "%lld task in 7 days"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld in 7 days"
+                  "value" : "%lld tasks in 7 days"
                 }
               }
             }
@@ -25279,7 +25191,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "近 7 天 %lld 件"
+            "value" : "近 7 天 %lld 个任务"
           }
         }
       }
@@ -25508,6 +25420,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "还有 %lld 条"
+          }
+        }
+      }
+    },
+    "还没完成任务" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No tasks done yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没完成任务"
           }
         }
       }
@@ -27554,7 +27482,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "That Mac is off. This message will be delivered once it’s back on"
+            "value" : "That Mac is offline. This message will be delivered once it’s back online"
           }
         },
         "zh-Hans" : {

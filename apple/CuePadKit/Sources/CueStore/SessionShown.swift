@@ -161,7 +161,7 @@ extension SessionState {
 
   public var runtimeState: Open<WorkState> { runtimeConfirmed ? state : .unknown("unconfirmed") }
 
-  /// 它所在的 Mac 没开（睡着、关机、退出了 CuePad）：那台叫什么。话要等它醒来才说得过去。
+  /// 它所在的 Mac 不在（`CueStore.offMacs`）：那台叫什么。话要等它上线才说得过去。
   public func macOff(at moment: Speech.Moment) -> String? {
     moment.seesPresence(of: hostID) ? offlineMac : nil
   }

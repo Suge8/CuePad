@@ -263,7 +263,7 @@ final class FileDraft {
     var shownState: String? {
         #if os(iOS)
         if awaitsMac { return String(localized: "Mac 上线后自动保存") }
-        if state == .saving, workspace?.services.syncing.fileWait == .offline { return String(localized: "离线，联网后自动发送") }
+        if state == .saving, workspace?.services.syncing.fileWait == .offline { return String(localized: "无法连接 iCloud，恢复后自动发送") }
         #endif
         return Self.shown(state, unsent: unsent)
     }

@@ -95,7 +95,7 @@ extension CueStoreError: LocalizedError {
     case .cannotChangeModel(let title): "会话「\(title)」换不了模型（它的记录还没到）"
     case .cannotStop(let title): "会话「\(title)」现在停不了：没在跑一轮，或在等回答"
     case .macOffline(let title, let mac):
-      "会话「\(title)」所在的「\(mac)」此刻不在线（睡着、关机或 CuePad 没开）：这次没有发出，那台开机前对它做什么都送不到"
+      "会话「\(title)」所在的「\(mac)」离线（睡着、关机、断网或 CuePad 没开）：这次没有发出，那台上线前对它做什么都送不到"
     case .sessionUnconfirmed(let title):
       "会话「\(title)」此刻在做什么还没确认（它所在的 Mac 这次开机后还没报过它，或报的状态这个版本不认识）：这次没有发出"
     case .sessionEnding: String(localized: "会话正在休眠，完成后才能关联或发送")

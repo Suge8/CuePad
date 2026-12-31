@@ -54,12 +54,12 @@ extension AppServices {
         return try await write()
     }
 
-    /// 发给那台 Mac 之前：它关了手机遥控（`RemoteControl`）就不发；它没开就先拉一次，确认还没开才不发。
+    /// 发给那台 Mac 之前：它关了手机遥控（`RemoteControl`）就不发；它离线就先拉一次，确认还离线才不发。
     func requireAwake(_ host: String) async throws {
         try await requireRemote(host)
-        guard try await store.macKnownOff(host, at: speech) != nil else { return }
+        guard try await store.macOff(host, at: speech) != nil else { return }
         await syncing.syncNow()
-        if let mac = try await store.macKnownOff(host, at: speech) { throw SendError.macOff(mac) }
+        if let mac = try await store.macOff(host, at: speech) { throw SendError.macOff(mac) }
     }
 
     func requireRemote(_ host: String) async throws {
