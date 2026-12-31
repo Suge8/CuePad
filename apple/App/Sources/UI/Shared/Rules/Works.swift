@@ -80,7 +80,7 @@ nonisolated struct WorkLog: Equatable, Sendable {
                 return kept.isEmpty ? nil : Group(entry: entry, at: spoken.at, said: said, works: kept)
             }
         }
-        let running = (Chat.running(session.pendingTools, after: messages)?.spoken ?? []).reversed().flatMap { groups($0, entry: $0.id) }
+        let running = (session.pendingTools?.spoken ?? []).reversed().flatMap { groups($0, entry: $0.id) }
         let answered = messages.reversed().flatMap { message in message.spoken.reversed().flatMap { groups($0, entry: message.id) } }
         let days = Dictionary(grouping: running + answered) { Calendar.current.startOfDay(for: $0.at) }
         return WorkLog(session: session, days: days.keys.sorted(by: >).map { Day(id: $0, groups: days[$0]!) })

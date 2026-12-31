@@ -6,6 +6,7 @@ import Foundation
 typealias Tools = ChatMessage.Tools
 
 /// 调用在助手消息里，成败在后面的工具结果行里，所以调用先挂起，结果到了再落进 `ChatMessage.Tools`（只记是什么、用了多久，不记工具输出）。一轮结束时没等到结果的（被中止）按成功算。
+/// 只留着最后两拍，说完了的自成一条（`ChatMessage.Tools.say`）。
 struct ToolLog: Codable, Equatable {
     private var activity = Tools()
     private var running: [Tools.Item] = []
@@ -38,12 +39,7 @@ struct ToolLog: Codable, Equatable {
         activity.cache = Tools.Cache(recached: missed > 0 ? missed : nil, context: context, warmUntil: warmUntil, estimated: estimated ? true : nil)
     }
 
-    mutating func say(_ spoken: ChatMessage.Spoken) {
-        var said = Tools.Item(kind: .said, target: spoken.text)
-        said.at = spoken.at
-        said.record = spoken.id
-        activity.record(said)
-    }
+    mutating func say(_ spoken: ChatMessage.Spoken) -> Tools? { activity.say(spoken) }
 
     /// 还没有结果的排在最后，都列出来
     var soFar: Tools? {

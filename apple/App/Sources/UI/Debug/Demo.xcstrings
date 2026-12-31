@@ -7383,6 +7383,22 @@
         }
       }
     },
+    "第 %lld 步看完了：重连那条路径没有走新的时间戳，先把这处改掉再跑一遍，确认两边的先后一致。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Step %lld read: the reconnect path never picks up the new timestamp. Fixing that first, then running it again to check both sides agree on the order."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 步看完了：重连那条路径没有走新的时间戳，先把这处改掉再跑一遍，确认两边的先后一致。"
+          }
+        }
+      }
+    },
     "第 %lld 行" : {
       "localizations" : {
         "en" : {

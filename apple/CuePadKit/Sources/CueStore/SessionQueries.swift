@@ -69,7 +69,7 @@ extension CueStore {
   /// 会话页的那一个会话：整行都读，这一轮的过程要摆。
   public func sessionItem(_ id: UUID) throws -> SessionListItem? {
     let states = try narrow(.piSessionStates, column: "id", candidates: "id = ?", arguments: [id], to: { _ in true }) { _ in
-      try select(SessionState.self, where: "id = ?", [id])
+      try select(SessionState.self, where: "id = ?", [id]).map(withProcess)
     }
     return try listItems(states).first
   }

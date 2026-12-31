@@ -70,7 +70,7 @@ final class ProgressWriter {
 
     private func write(_ id: CueBridge.Session.ID, sessionID: String, began: Date) async {
         do {
-            guard let session = try await store.sessionState(sessionID), session.state.isWorking, session.calledBy == nil,
+            guard let session = try await store.sessionWithProcess(sessionID), session.state.isWorking, session.calledBy == nil,
                   let material = OneLiner.material(session, language: AppLanguage.name) else { return }
             let last = asked[sessionID].flatMap { $0.began == began ? $0 : nil }
             let asksModel = settings.progress.asksModel

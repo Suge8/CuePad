@@ -43,6 +43,6 @@ for line in sys.stdin:
     out({"type": "response", "command": kind, "success": True, "id": cid})
     with lock:
         start, busy = not busy, True
-    if start:
-        out({"type": "agent_start"})
-        threading.Thread(target=turn, daemon=True).start()
+    if start: out({"type": "agent_start"})
+    out({"type": "message_start", "message": {"role": "user", "content": [{"type": "text", "text": command.get("message")}]}})  # 接走了这句（PiBrain 按它报 received）
+    if start: threading.Thread(target=turn, daemon=True).start()

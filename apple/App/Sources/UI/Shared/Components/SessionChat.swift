@@ -36,7 +36,7 @@ struct SessionChat: View {
 
     /// 从哪看起：最新那条回答；停下来等他定时，是它刚说的那段。
     private var start: UUID? {
-        guard let running = Chat.running(session.pendingTools, after: digest.messages) else { return chat.rounds.latest }
+        guard let running = session.pendingTools else { return chat.rounds.latest }
         return session.runtimeState == .known(.waitingForUser) ? running.lastSaid?.record : nil
     }
 

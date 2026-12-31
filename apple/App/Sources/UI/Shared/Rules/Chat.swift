@@ -81,7 +81,7 @@ private nonisolated extension ChatEntry.Role {
         case .machine: self = .machine
         case .answer: self = .answer
         case .system: guard let notice = message.notice else { return nil }; self = .notice(notice)
-        case nil: return nil
+        case .beat, nil: return nil
         }
     }
 }
@@ -206,16 +206,10 @@ nonisolated enum Chat {
             case .pi:
                 guard stopped else { return message }
                 stopped = false
-            case .answer, nil: break
+            case .answer, .beat, nil: break
             }
         }
         return nil
-    }
-
-    /// 在跑的这一轮做到哪了。手机上状态与对话分两条队列同步，回答先到时，已经落进回答的那份不算在跑。
-    static func running(_ pending: ChatMessage.Tools?, after messages: [ChatMessage]) -> ChatMessage.Tools? {
-        guard let pending, let reply = messages.last(where: { $0.role == .known(.pi) }) else { return pending }
-        return keys(pending).isDisjoint(with: keys(reply.tools).union([reply.id.uuidString])) ? pending : nil
     }
 
     static func diffLabel(added: Int?, removed: Int?) -> String {
