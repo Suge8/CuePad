@@ -168,7 +168,7 @@ extension CueStore {
 }
 
 extension CueStore {
-  func process(of sessionID: String) throws -> SessionProcess? {
+  public func process(of sessionID: String) throws -> SessionProcess? {
     try db.first("SELECT pid, startedAt FROM piProcesses WHERE sessionID = ?", [sessionID]) { SessionProcess(pid: Int32($0.int(0)), startedAt: $0.int(1)) }
   }
 }

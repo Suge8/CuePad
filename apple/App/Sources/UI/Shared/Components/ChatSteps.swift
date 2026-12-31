@@ -11,18 +11,23 @@ struct ChatSteps<Key: Equatable>: View {
     let reading: ChatReading
     let below: (() -> Void)?
     @Binding var follow: ChatFollow
-    @State private var leftAt: Key?
+    /// 离开最新处那一刻：到了哪，底下是不是已经攒着没看的
+    @State private var left: (at: Key, missed: Bool)?
     @Environment(\.replyHeight) private var replyHeight
 
     private var previous: UUID? {
-        guard let above = reading.above, let at = ids.firstIndex(of: above) else { return nil }
-        return ids[...at].last(where: mine.contains)
+        let at = switch reading.edge {
+        case .unlaid: 0
+        case .before(let row): ids.firstIndex(of: row) ?? 0
+        case .end: ids.count
+        }
+        return ids[..<at].last(where: mine.contains)
     }
 
-    private var unseen: Bool { leftAt.map { $0 != followKey } ?? false }
+    private var unseen: Bool { follow.deferred || left.map { $0.missed || $0.at != followKey } ?? false }
 
     var body: some View {
-        let previous = previous, away = follow.away, down = away || below != nil
+        let previous = previous, away = reading.away, down = away || below != nil
         ZStack {
             if previous != nil || down {
                 VStack(spacing: 0) {
@@ -35,7 +40,7 @@ struct ChatSteps<Key: Equatable>: View {
         }
         .animation(Motion.glide, value: Shown(up: previous != nil, down: down))
         .animation(Motion.fade, value: unseen)
-        .onChange(of: Left(atNewest: follow.atNewest, landed: follow.arrival == .landed)) { leftAt = follow.atNewest ? nil : followKey }
+        .onChange(of: Left(atNewest: follow.atNewest, landed: follow.arrival == .landed)) { left = follow.atNewest ? nil : (followKey, follow.deferred) }
         .onChatStep(at: place, take)
     }
 
@@ -43,7 +48,7 @@ struct ChatSteps<Key: Equatable>: View {
         switch step {
         case .previous: if let previous { follow.seek(previous, landing: .step) }
         // 刚点了 ↑、还没动身就改主意的也算
-        case .latest: if follow.away || follow.flying { follow.jumpToNewest() } else { below?() }
+        case .latest: if reading.away || follow.flying { follow.jumpToNewest() } else { below?() }
         }
     }
 
@@ -124,10 +129,12 @@ private struct KeyedStep: ViewModifier {
     }
 }
 
-/// 滚动区写、只有 `ChatSteps` 读：对话不跟着重算。
+/// 画面此刻真停在哪。只由 `ContentLift` 写；`ChatSteps` 照它显示，对话不跟着重算。
 @Observable final class ChatReading {
-    /// 在可见区上沿以上起头的最后一条
-    var above: UUID?
+    /// 上一条从哪往上找
+    var edge = ChatAnchor.Edge.unlaid
+    /// 离开最新处了，底下还有没露出来的
+    var away = false
 }
 
 nonisolated enum ChatPlace: Hashable {

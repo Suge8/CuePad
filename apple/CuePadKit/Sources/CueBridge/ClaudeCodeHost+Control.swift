@@ -12,18 +12,17 @@ extension ClaudeHostedSession {
         return process
     }
 
-    func send(_ message: SessionMessage, in _: Session.ID) async throws -> SendOutcome {
+    func send(_ message: SessionMessage, in _: Session.ID) async throws {
         guard !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !message.images.isEmpty else {
             throw BridgeError.rejected(.empty)
         }
         let line = line(message)
-        if try await turns.join(message, hand: { [self] in try live.write(line); return true }) { return .joined }
+        if try await turns.join(message, hand: { [self] in try live.write(line); return true }) { return }
         try await deliver(line, opener: turns.opener(of: message), opens: true)
         // stream-json 不报首条消息，由这里记
         if !message.text.isEmpty, let id {
             bridge?.update(id) { if $0.firstMessage == nil { $0.firstMessage = message.text } }
         }
-        return .opened
     }
 
     private func line(_ message: SessionMessage) -> JSONValue {

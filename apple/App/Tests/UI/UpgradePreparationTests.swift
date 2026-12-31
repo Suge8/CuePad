@@ -136,8 +136,8 @@ struct UpgradePreparationTests {
         await app.services.executor.beginStop()()
     }
 
-    @Test func 已开始操作再报升级不能回退准备重做() async throws {
-        let app = TestApp(), store = app.services.store
+    @Test func 交出后才报升级_旧扩展不认编号就不再交_到时限说没送到() async throws {
+        let clock = ManualTiming(), app = TestApp(timing: clock.timing), store = app.services.store
         let id = "compound.1", sessionID = "compound"
         let link = StartedOperation(bridge: app.bridge, id: id)
         app.bridge.attach(Session(id: id, sessionID: sessionID, agent: .pi, sessionFile: nil, pid: 1,
@@ -147,12 +147,12 @@ struct UpgradePreparationTests {
         let target = try #require(try await store.allSessionStates().first { $0.sessionID == sessionID })
         let request = try await Workspace(services: app.services).said(ComposerDraft(text: "不能把整个操作重做"), to: target, mode: .send)
         try await app.services.executor.start()
-        let result = try await store.outcome(of: request)
-        #expect(result.status == .known(.unconfirmed))
+        try await eventually("接着对账") { try await store.deliveryRequest(request.id)?.status == .known(.confirming) }
         app.bridge.update(id) { $0.upgrading = false }
         try await sendOther(in: app)
+        let result = try await clock.outlast(request, in: store)
+        #expect(result.status == .known(.failed) && result.reason == DeliveryRequest.lostReason)
         #expect(link.operations == 1)
-        #expect(try await store.deliveryRequest(request.id)?.status == .known(.unconfirmed))
         await app.services.executor.beginStop()()
     }
 }
@@ -162,7 +162,7 @@ private final class StartedOperation: SessionLink {
     let id: String
     private(set) var operations = 0
     init(bridge: Bridge, id: String) { self.bridge = bridge; self.id = id }
-    func send(_ message: SessionMessage, in _: String) async throws -> SendOutcome {
+    func send(_ message: SessionMessage, in _: String) async throws {
         operations += 1
         bridge.update(id) { $0.upgrading = true }
         throw BridgeError.upgradingExtension

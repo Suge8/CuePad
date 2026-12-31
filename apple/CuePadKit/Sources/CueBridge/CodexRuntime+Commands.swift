@@ -4,12 +4,11 @@ import CueText
 import Foundation
 
 extension CodexRuntime {
-    public func send(_ message: SessionMessage, in id: Session.ID) async throws -> SendOutcome {
+    public func send(_ message: SessionMessage, in id: Session.ID) async throws {
         guard let session = tracked[id] else { throw BridgeError.unknownSession(id) }
         let input = Self.input(message.text, images: message.images, skills: session.skills), client = CodexHistory.clientID(for: message.deliveryID)
-        if try await session.turns.join(message, hand: { try await session.driver.steer(input, client: client) }) { return .joined }
+        if try await session.turns.join(message, hand: { try await session.driver.steer(input, client: client) }) { return }
         try await deliver(input, clientID: client, opener: session.turns.opener(of: message), to: session)
-        return .opened
     }
 
     public func remind(_ note: String, in id: Session.ID) async throws {

@@ -134,7 +134,7 @@ extension CueStore {
     try db.first("SELECT 1 FROM deliveryRequests AS r WHERE r.id = ?1 AND \(Self.overdueDelivery(at: "?2"))", [id, timing.now()]) { _ in true } ?? false
   }
 
-  func isDeliveryAbandoned(_ id: UUID) throws -> Bool {
+  public func isDeliveryAbandoned(_ id: UUID) throws -> Bool {
     try db.first("SELECT 1 FROM deliveryRequests AS r WHERE r.id = ? AND (\(Self.abandonedDelivery))", [id]) { _ in true } ?? false
   }
 

@@ -56,6 +56,8 @@ nonisolated final class FakeExtension: @unchecked Sendable {
         /// 同真扩展：最后落成的那句 CuePad 交的话，Agent 自己开的轮不换。假扩展收到就算落成
         var opener: [String: Any]? { openerData.map(FakeExtension.object) }
         var openerData: Data?
+        /// 收过的投送编号与当时回的
+        var taken: [String: Data] = [:]
     }
     private let shared = Mutex(Shared())
     private var source: DispatchSourceRead?
@@ -176,22 +178,29 @@ nonisolated final class FakeExtension: @unchecked Sendable {
 
     private func handle(line: Data, from index: Int) {
         guard let json = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return }
-        let opener = (json["t"] as? String == "send" ? json["deliveryId"] as? String : nil).map { delivery in
+        let delivery = json["t"] as? String == "send" ? json["deliveryId"] as? String : nil
+        // 同一个编号再交：不再收一遍，回当时回的（扩展的 `takeAgain`）；当时没回的还是不回
+        if let delivery, let answered = shared.withLock({ $0.taken[delivery] }) {
+            let again = Self.object(answered).merging(["id": json["id"] ?? NSNull()]) { $1 }
+            if again["ok"] != nil, let conn = shared.withLock({ $0.connections[safe: index] }) { write(again, to: conn) }
+            return
+        }
+        let opener = delivery.map { delivery in
             try! JSONSerialization.data(withJSONObject: ["delivery": delivery, "cue": json["cue"] as? Bool ?? false])
         }
         // 记下命令与换开轮者在同一次加锁里：用例看到收到这句就接着让它开轮，开轮时开轮者得已经换好。
-        // Cue 的话在忙时并进去，不换开轮者，回 `joined`（扩展的 `startRound`）
-        let (state, joins) = shared.withLock { shared in
+        // Cue 的话在忙时并进去，不换开轮者（扩展的 `startRound`）
+        let state = shared.withLock { shared in
             shared.commands.append((index, line))
-            guard let opener else { return (nil as [String: Any]?, false) }
+            guard let opener else { return nil as [String: Any]? }
             let state = Self.object(shared.state)
-            if json["cue"] as? Bool == true, !["idle", "error"].contains(state["kind"] as? String) { return (nil, true) }
+            if json["cue"] as? Bool == true, !["idle", "error"].contains(state["kind"] as? String) { return nil }
             shared.openerData = opener
-            return (state, false)
+            return state
         }
         if let state { setState(state) }
-        let answer: [String: Any] = joins ? ["t": "ack", "joined": true] : ["t": "ack"]
-        let ack = (json["id"] as? String).flatMap { id in onCommand(index, json)?.merging(answer.merging(["id": id]) { $1 }) { $1 } }
+        let ack = (json["id"] as? String).flatMap { id in onCommand(index, json)?.merging(["t": "ack", "id": id]) { $1 } }
+        if let delivery, ack?["ok"] as? Bool != false { shared.withLock { $0.taken[delivery] = try? JSONSerialization.data(withJSONObject: ack ?? [:]) } }
         if let ack, let conn = shared.withLock({ $0.connections[safe: index] }) { write(ack, to: conn) }
     }
 

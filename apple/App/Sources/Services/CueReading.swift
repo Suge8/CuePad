@@ -11,6 +11,9 @@ nonisolated enum CueReading {
             try read(from: store, widget: widget, tally: try store.cueTally(), done: try store.tasksDoneByDay())
         }
 
+        /// 小组件自己读的那份。
+        static func lastHeard(from store: isolated CueStore) throws -> Read { try store.asLastHeard { try read(from: store, widget: true) } }
+
         /// 个数与做完的那几件取传进来的那份（共用的那次读取，`SessionFeed.Page`），不另读。
         static func read(from store: isolated CueStore, widget: Bool, tally: CueTally, done: DoneByDay) throws -> Read {
             let destinations = widget ? [] : try store.activityDestinations()

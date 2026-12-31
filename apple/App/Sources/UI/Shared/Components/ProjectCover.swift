@@ -34,7 +34,7 @@ struct ProjectCoverImage: View {
                 .debugSettling(Self.prints[print] == nil)
                 .background { Color.clear.onAppear { Self.prints.want(print) }.id(print) }
         }
-        .accessibilityHidden(true) // 合并项目卡内排除装饰，另包容器会把封面挡在合并之外。
+        .accessibilityHidden(true) // 合并项目卡内排除装饰，另包容器会把它挡在合并之外。
         .allowsHitTesting(false)
     }
 }

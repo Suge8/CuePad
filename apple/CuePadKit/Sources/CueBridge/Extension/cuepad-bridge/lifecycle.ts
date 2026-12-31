@@ -73,6 +73,8 @@ const ENTRY = path.join(OWN_DIRECTORY, "index.ts");
 export class SelfReload {
 	private requested = false;
 	private scheduled: ReturnType<typeof setImmediate> | undefined;
+	/** 已经开始重新载入：这之后交给 Pi 的话由下一个扩展实例看着落下，它认不出编号，所以不交（`Session.dispatchNext`） */
+	running = false;
 
 	private readonly ctx: ExtensionContext;
 	private readonly version: number;
@@ -120,7 +122,9 @@ export class SelfReload {
 		this.scheduled = undefined;
 		if (!this.requested || !this.canReload() || !command.isIdle()) return;
 		this.requested = false;
-		await command.reload();
+		this.running = true;
+		try { await command.reload(); }
+		finally { this.running = false; }
 	}
 
 	close() {

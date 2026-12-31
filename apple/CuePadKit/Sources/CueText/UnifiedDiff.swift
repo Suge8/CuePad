@@ -3,20 +3,21 @@ import Foundation
 /// 认不出文件抬头的（只贴了几段 `@@`）整份算一个没有路径的文件；`diff --git` 之后、第一段之前的 index、mode 等行不画。
 /// 一对 `--- `/`+++ ` 只在段外才是文件抬头（`diff --git` 之后第一段之前、第一个文件之前，或上一段按 `@@` 的行数已经走完——
 /// 不带 `diff --git` 的多文件 `diff -u`）：段里删去的一行以 "-- " 开头、接着加的一行以 "++ " 开头时，带上前缀也是这样一对，仍是改动。
-nonisolated struct UnifiedDiff: Sendable {
-    struct Line: Sendable, Identifiable {
-        enum Kind: Sendable { case file(added: Int, removed: Int), hunk, context, added, removed, note }
-        let id: Int
-        let kind: Kind
-        let text: String
-        var old: Int?
-        var new: Int?
+public struct UnifiedDiff: Sendable {
+    public struct Line: Sendable, Identifiable {
+        public enum Kind: Sendable { case file(added: Int, removed: Int), hunk, context, added, removed, note }
+        public let id: Int
+        public let kind: Kind
+        public let text: String
+        public var old: Int?
+        /// 一段的开头（`hunk`）带着它从新的第几行起
+        public var new: Int?
     }
 
-    let lines: [Line]
-    let widest: Int
+    public let lines: [Line]
+    public let widest: Int
 
-    init(_ source: String) {
+    public init(_ source: String) {
         var lines: [Line] = []
         var file: Int?, added = 0, removed = 0, old = 0, new = 0
         var oldLeft = 0, newLeft = 0
@@ -28,7 +29,8 @@ nonisolated struct UnifiedDiff: Sendable {
             added = 0
             removed = 0
         }
-        let rows = source.split(separator: "\n", omittingEmptySubsequences: false).map { $0.hasSuffix("\r") ? String($0.dropLast()) : String($0) }
+        // 按字节切：按字切时 "\r\n" 是一个字，切不开
+        let rows = source.utf8.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: false).map { String(Substring($0.last == UInt8(ascii: "\r") ? $0.dropLast() : $0)) }
         var index = 0
         func startFile(_ path: String) {
             closeFile()
@@ -50,7 +52,7 @@ nonisolated struct UnifiedDiff: Sendable {
                 if file == nil { startFile("") }
                 (old, oldLeft, new, newLeft) = Self.ranges(line)
                 let context = line.split(separator: "@@", maxSplits: 2, omittingEmptySubsequences: false)
-                add(.hunk, context.count > 2 ? context[2].trimmingCharacters(in: .whitespaces) : "")
+                add(.hunk, context.count > 2 ? context[2].trimmingCharacters(in: .whitespaces) : "", new: new)
             } else if file == nil || inHeader {
                 continue
             } else if line.hasPrefix("+") {
@@ -79,6 +81,33 @@ nonisolated struct UnifiedDiff: Sendable {
         widest = lines.lazy.map { Self.cells($0.text) }.max() ?? 0
     }
 
+    /// 各份改了哪几处
+    public var changes: [String: [TextChange]] {
+        var changes: [String: [TextChange]] = [:], path = "", line = 1, added = 0, removed: [String] = []
+        func close() {
+            if added > 0 || !removed.isEmpty { changes[path, default: []].append(TextChange(line: line - added, count: added, before: removed)) }
+            (added, removed) = (0, [])
+        }
+        for row in lines {
+            switch row.kind {
+            case .added: (line, added) = (line + 1, added + 1)
+            case .removed: removed.append(row.text)
+            case .note: break
+            case .context:
+                close()
+                line += 1
+            case .hunk:
+                close()
+                line = row.new ?? 1
+            case .file:
+                close()
+                path = row.text
+            }
+        }
+        close()
+        return changes
+    }
+
     private static func path(fromGit line: String) -> String {
         guard let b = line.range(of: " b/", options: .backwards) else { return String(line.dropFirst("diff --git ".count)) }
         return String(line[b.upperBound...])
@@ -93,7 +122,9 @@ nonisolated struct UnifiedDiff: Sendable {
         func range(_ marker: Character) -> (Int, Int) {
             guard let at = line.firstIndex(of: marker) else { return (1, 1) }
             let spec = line[line.index(after: at)...].prefix { $0.isNumber || $0 == "," }.split(separator: ",", omittingEmptySubsequences: false)
-            return (spec.first.flatMap { Int($0) } ?? 1, spec.count > 1 ? Int(spec[1]) ?? 1 : 1)
+            let start = spec.first.flatMap { Int($0) } ?? 1, count = spec.count > 1 ? Int(spec[1]) ?? 1 : 1
+            // 这一边一行都没有的，写的是它前面那一行
+            return (count == 0 ? start + 1 : start, count)
         }
         let (old, new) = (range("-"), range("+"))
         return (old.0, old.1, new.0, new.1)

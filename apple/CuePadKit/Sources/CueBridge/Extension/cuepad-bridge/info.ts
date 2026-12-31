@@ -161,6 +161,11 @@ export function commandInfo(pi: ExtensionAPI): Pick<Info, "commands"> {
 	return { commands: [...builtin, ...resources] };
 }
 
+/** 会话里有没有 CuePad 以这个投送编号交来的那句（落成时记在消息上，见 `events.ts`） */
+export function hasLanded(ctx: ExtensionContext, delivery: string): boolean {
+	return ctx.sessionManager.getEntries().some((entry) => entry.type === "message" && "cuepadDelivery" in entry.message && entry.message.cuepadDelivery === delivery);
+}
+
 export async function findModel(ctx: ExtensionContext, reference: string): Promise<Model | undefined> {
 	const slash = reference.indexOf("/");
 	const exact = slash > 0 ? await registeredModel(ctx, reference.slice(0, slash), reference.slice(slash + 1)) : undefined;

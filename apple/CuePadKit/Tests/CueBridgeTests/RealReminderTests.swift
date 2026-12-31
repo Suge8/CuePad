@@ -78,7 +78,7 @@ extension RealLiveAgentTests {
             if agent == .grok {
                 await #expect(throws: BridgeError.rejected(.busy)) { try await task.bridge.send(cue, to: task.id) }
             } else {
-                #expect(try await task.bridge.send(cue, to: task.id) == .joined)
+                try await task.bridge.send(cue, to: task.id)
             }
             try await task.finishes()
             #expect(task.ran(), "命令没被打断")
@@ -92,7 +92,7 @@ extension RealLiveAgentTests {
             }
 
             // 歇着的由它开新一轮
-            #expect(try await task.bridge.send(SessionMessage(text: "LONG-TASK again", deliveryID: UUID().uuidString, policy: .cue), to: task.id) == .opened)
+            try await task.bridge.send(SessionMessage(text: "LONG-TASK again", deliveryID: UUID().uuidString, policy: .cue), to: task.id)
             try await eventually("Cue 开的一轮答完") { task.log.settles == 2 && task.session?.state == .settled }
             #expect(task.session?.turnOpener?.cue == true)
         }
@@ -105,7 +105,7 @@ extension RealLiveAgentTests {
     func whatCueSaidBeforeYouCutInIsReadInYourNextTurn(_ agent: AgentKind, _ cutIn: CutIn) async throws {
         try await duringALongTask(agent, noticing: "CUE-SAYS") { task in
             let cue = SessionMessage(text: "CUE-SAYS one more thing", deliveryID: UUID().uuidString, policy: .cue)
-            #expect(try await task.bridge.send(cue, to: task.id) == .joined)
+            try await task.bridge.send(cue, to: task.id)
             let stop = cutIn == .stopsAndSays ? Task { try await task.bridge.abort(task.id) } : nil
             if stop != nil { try await Task.sleep(for: .milliseconds(2)) }
             if cutIn == .stops {
@@ -114,8 +114,8 @@ extension RealLiveAgentTests {
                 let before = task.asked
                 try await Task.sleep(for: .seconds(2))
                 #expect(task.asked == before && task.session?.state == .settled, "停下之后又开了一轮：\(task.log.states)")
-                if let file = task.session?.sessionFile {
-                    #expect(try String(contentsOf: file, encoding: .utf8).contains(cue.text), "没落进会话文件，CuePad 一退就丢")
+                if agent.deliveryProof == .record {
+                    #expect(try task.messages()?.contains { $0.deliveryID?.uuidString == cue.deliveryID } == true, "没落进会话记录，CuePad 一退就丢")
                 }
             }
             let next = SessionMessage(text: "LONG-TASK again", deliveryID: UUID().uuidString)

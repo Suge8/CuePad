@@ -10,6 +10,10 @@ public struct SettledRegistrar: ~Copyable, Sendable {
   private let registrar = ObservationRegistrar()
   private let notifying = Atomic(0)
   private let rereads = Atomic(0)
+  private static let changing = Atomic(0)
+
+  /// 有值正要变。这时 SwiftUI 可能当场画界面，画的那一趟里跑的（`onChange`、`task`）就插在改值的那一件中间：要改同一样东西的先记着，等它办完。
+  public static var isChanging: Bool { changing.load(ordering: .relaxed) > 0 }
 
   public init() {}
 
@@ -20,7 +24,11 @@ public struct SettledRegistrar: ~Copyable, Sendable {
 
   public func willSet<Subject: Observable, Member>(_ subject: Subject, keyPath: KeyPath<Subject, Member>) {
     notifying.add(1, ordering: .relaxed)
-    defer { notifying.subtract(1, ordering: .relaxed) }
+    Self.changing.add(1, ordering: .relaxed)
+    defer {
+      notifying.subtract(1, ordering: .relaxed)
+      Self.changing.subtract(1, ordering: .relaxed)
+    }
     var heard: Int
     repeat {
       heard = rereads.load(ordering: .relaxed)

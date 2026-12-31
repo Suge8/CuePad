@@ -42,6 +42,8 @@ public final class DshRuntime: AgentRuntime {
         return try await configure(opened: id, name: name, model: nil, thinking: thinking, on: bridge)
     }
 
+    public func released(_ sessionID: String, last: SessionProcess?) async { await host.released(sessionID, last: last) }
+
     public func resume(_ session: IndexedSession) async throws -> Session.ID { try await host.resume(session) }
 }
 

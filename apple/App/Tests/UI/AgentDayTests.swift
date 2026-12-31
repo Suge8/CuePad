@@ -120,11 +120,11 @@ struct AgentDayTests {
 
     /// 对没任务的已结束会话说一句没送到，点"重发"：先撤回那句（为它建的那件没用上，一起删：进回收站、不列），再照原样发一句，原样里带着
     /// 那件的编号。原来新的一句挂在已删掉的卡上、不再建任务，这件事从看板与侧栏上消失；现在带的卡已不在（回收站里的也算）就当没带，
-    /// 新的一句再建一件。另一种先后："再说一次"（原请求保留，新的一句带着还在的那件），之后划掉没送到的那句：那件有新的一句指着，不删。
+    /// 新的一句再建一件。连点两下"重发"，第二下收不到原来那句，不再发。
     /// `sameMoment`：App 的钟停住，撤回与再说落在同一毫秒（"重发"一个动作里两步挨着，系统时钟下约三分之一如此）。原来同一毫秒时新的一句
     /// 被当成事离开之前说的，不建那件，这件事又从看板上消失。
-    @Test(arguments: ["重发", "再说一次后划掉"], [false, true])
-    func 对没任务的已结束会话说话没送到_重发_看板上仍有这件事且只一件(path: String, sameMoment: Bool) async throws {
+    @Test(arguments: [1, 2], [false, true])
+    func 对没任务的已结束会话说话没送到_重发_看板上仍有这件事且只一件(taps: Int, sameMoment: Bool) async throws {
         let app = sameMoment ? TestApp(timing: ManualTiming().timing) : app
         let store = app.services.store, workspace = Workspace(services: app.services)
         try await (app.runtimeRecorder(on: "mac-c")).update(sessionID: "gone", state: .ended, title: "gone")
@@ -138,13 +138,8 @@ struct AgentDayTests {
         let failed = Said.request(try #require(try await store.deliveryRequest(said.id)))
         let session = try #require(try await store.sessionPage(SessionQuery(limit: .max)).items.first { $0.state.sessionID == "gone" })
         let box = app.services.settings.replyDraftBinding(for: session.state.id)
-        if path == "重发" {
-            await workspace.resend(failed, restoringInto: box).value
-        } else {
-            await workspace.sayAgain(failed, restoringInto: box).value
-            try await app.services.withdraw(failed)
-        }
-        #expect(workspace.notice?.isError != true, "\(String(describing: workspace.notice))")
+        for _ in 0..<taps { await workspace.resend(failed, restoringInto: box).value }
+        #expect((workspace.notice?.isError == true) == (taps > 1), "\(String(describing: workspace.notice))")
 
         let open = try await store.tasks(.todo, .inProgress).flatMap(\.tasks).filter { $0.piSessionID == "gone" }
         #expect(open.count == 1, "这条会话名下有 \(open.count) 件")

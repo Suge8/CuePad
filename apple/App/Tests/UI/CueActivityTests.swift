@@ -87,7 +87,7 @@ struct CueActivityTests {
         #expect(asked.island == "等你在浏览器里登录" && asked.island == asked.rail, "\(asked)")
     }
 
-    @Test func Cue话未确认不沿用旧忙碌也不结束活动_迟到回执后按真实状态继续() async throws {
+    @Test func 对Cue说的话没交到之前活动一直在路上_交到后按真实状态继续() async throws {
         let clock = ManualTiming()
         let app = TestApp(timing: clock.timing)
         let workspace = Workspace(services: app.services), store = app.services.store
@@ -103,8 +103,8 @@ struct CueActivityTests {
         func now() async throws -> CueNow {
             CueNow(try await CueDigest.read(from: store), at: .always(at: clock.now), local: .init(waiting: nil, here: nil))
         }
-        let uncertain = try await now()
-        #expect(!uncertain.isBusy && uncertain.unconfirmed && uncertain.isLive && !uncertain.hasConfirmedActivity)
+        let waiting = try await now()
+        #expect(waiting.isBusy && !waiting.unconfirmed && waiting.isLive)
         #expect(try await store.cueMessagesToDeliver().map(\.id) == [message.id])
         try await store.markCueMessagesDelivered([message.id], at: clock.now)
         try await cueRecorder.updateCue(.tool, detail: "read · deploy.log")

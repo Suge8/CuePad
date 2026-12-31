@@ -115,7 +115,7 @@ struct SpeakTests {
         #expect(try await youSaid().isEmpty)
     }
 
-    @Test func 对Cue说_超时不假报未送达_明确离线不被未知覆盖() async throws {
+    @Test func 对Cue说_没交到之前一直在路上_那台离线照写离线() async throws {
         try await enableCue()
         let workspace = Workspace(services: app.services)
         workspace.cue.draft = ComposerDraft(text: "顺便看看登录回调那个超时")
@@ -124,7 +124,7 @@ struct SpeakTests {
         let late = message.createdAt.addingTimeInterval(Speech.sendLimit + 1)
 
         try backdate(message, by: Speech.sendLimit + 1)
-        #expect(try await presence().isUnconfirmed)
+        #expect(try await presence().isSending)
         #expect(try await store.cueDuty().shift == .on)
 
         try await store.recordMacPresence(host: "mac-cue") { false }

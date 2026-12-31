@@ -4,16 +4,15 @@ import Foundation
 
 /// 斜杠命令就是 `/` 开头的一句话（ACP 的约定）。
 extension ACPSession: SessionLink {
-    func send(_ message: SessionMessage, in _: Session.ID) async throws -> SendOutcome {
+    func send(_ message: SessionMessage, in _: Session.ID) async throws {
         guard !message.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !message.images.isEmpty else {
             throw BridgeError.rejected(.empty)
         }
-        if try await turns.join(message, hand: { [self] in try await steer(message.text, images: message.images, deliveryID: message.deliveryID) }) { return .joined }
+        if try await turns.join(message, hand: { [self] in try await steer(message.text, images: message.images, deliveryID: message.deliveryID) }) { return }
         try await hand(ACPContent.prompt(text: message.text, images: message.images), deliveryID: message.deliveryID, opener: turns.opener(of: message), opens: true)
         if !message.text.isEmpty, let id {
             bridge?.update(id) { if $0.firstMessage == nil { $0.firstMessage = message.text } }
         }
-        return .opened
     }
 
     func remind(_ note: String, in _: Session.ID) async throws {

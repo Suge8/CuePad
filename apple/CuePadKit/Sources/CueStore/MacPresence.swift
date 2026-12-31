@@ -62,12 +62,15 @@ extension CueStore {
   public func macOnline(_ host: String) throws -> Bool { try macOnlineUntil(host) != nil }
 
   public func macKnownOff(_ host: String, at moment: Speech.Moment) throws -> String? {
-    guard moment.seesPresence(of: host), try find(MacPresence.self, MacPresence.recordID(host: host))?.saidGoodbye == true else { return nil }
+    guard moment.seesPresence(of: host), try asLastHeard({ try macSaidGoodbye(host) }) else { return nil }
     return try macAgents(on: host).shownName
   }
 
-  /// 说过再见的几台（睡了、退出了）
-  public func macsSaidGoodbye() throws -> Set<String> { Set(try select(MacPresence.self).filter { $0.saidGoodbye && !isOnline($0) }.map(\.hostID)) }
+  /// 不在的几台：睡了、退出了，或断了电、过了租期没有音信
+  public func offMacs() throws -> Set<String> { Set(try select(MacPresence.self).filter { !isOnline($0) }.map(\.hostID)) }
 
-  public func macSaidGoodbye(_ host: String) throws -> Bool { try macsSaidGoodbye().contains(host) }
+  /// 说过再见的（睡了、退出了）
+  public func macSaidGoodbye(_ host: String) throws -> Bool {
+    try find(MacPresence.self, MacPresence.recordID(host: host)).map { $0.saidGoodbye && !isOnline($0) } == true
+  }
 }

@@ -1329,6 +1329,34 @@
       },
       "shouldTranslate" : false
     },
+    "%lld 个任务" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld task"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld tasks"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个任务"
+          }
+        }
+      }
+    },
     "%lld 个任务未完成" : {
       "localizations" : {
         "en" : {
@@ -5399,18 +5427,18 @@
         }
       }
     },
-    "上一条可能已经执行，重发可能让 Agent 重复操作。原消息会保留。" : {
+    "上一条可能已经执行，重发可能让 Agent 重复操作。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The last message may have been acted on already. Sending again could repeat it. The original is kept."
+            "value" : "The last message may have been acted on already. Sending again could repeat it."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "上一条可能已经执行，重发可能让 Agent 重复操作。原消息会保留。"
+            "value" : "上一条可能已经执行，重发可能让 Agent 重复操作。"
           }
         }
       }
@@ -5571,22 +5599,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "上次磁盘写入异常"
-          }
-        }
-      }
-    },
-    "上次请求未确认，不能重发" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delivery unconfirmed. Can’t submit again."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "上次请求未确认，不能重发"
           }
         }
       }
@@ -5964,29 +5976,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In two weeks"
+            "value" : "Done in two weeks"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "两周做完"
-          }
-        }
-      }
-    },
-    "两周做完 %lld 件" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld done in two weeks"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "两周做完 %lld 件"
           }
         }
       }
@@ -6531,22 +6527,6 @@
         }
       }
     },
-    "件" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "done"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "件"
-          }
-        }
-      }
-    },
     "任务" : {
       "localizations" : {
         "en" : {
@@ -7085,6 +7065,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "会话记录：%@"
+          }
+        }
+      }
+    },
+    "会话里没有这句，没有送到，可以重发" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not sent: this message isn’t in the session. You can resend."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "会话里没有这句，没有送到，可以重发"
           }
         }
       }
@@ -21382,6 +21378,38 @@
         }
       }
     },
+    "消耗" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "消耗"
+          }
+        }
+      }
+    },
+    "消耗 %@ token" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tokens used"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "消耗 %@ token"
+          }
+        }
+      }
+    },
     "深色" : {
       "localizations" : {
         "en" : {
@@ -26267,6 +26295,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这份资料库由更早版本的 CuePad 创建，当前版本无法升级。你的内容没有改动，请导出诊断并发给开发者。"
+          }
+        }
+      }
+    },
+    "这句没有送到，后面说的已经送到了，可以重发" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not sent, but what you said after it was. You can resend."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这句没有送到，后面说的已经送到了，可以重发"
           }
         }
       }

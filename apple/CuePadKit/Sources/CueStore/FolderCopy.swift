@@ -20,7 +20,7 @@ public struct FolderSight: StoredJSON, Hashable, Sendable {
 /// 项目的文件夹在手机上的那份。看是状态，改是命令：手机只报自己正看着哪个（`FolderSight`），那台 Mac 让这份是新的（`FolderKeeper`，只有它写）；
 /// 改动经 `DeliveryMode.libraryEdit` 回去、写进文件，再照文件送来。在手机上打开过一次才有，没打开过的，内容不离开 Mac。
 /// 内容分三段，后面的盖过前面的：底包、底包以后改的（这两包是附件，在 `packs`）、最新改的那一点（`top`，就在这条记录里，送得最快）。只带 git 不忽略的。
-/// 同一个仓库另开的工作目录（git worktree），带上还没合进来的那几份，路径从项目文件夹走过去（`FolderFile.Kind.branch`）：对这份记录来说和别的文件一样。
+/// 同一个仓库另开的工作目录（git worktree），带上还没合进来的那几份（`FolderFile`）：对这份记录来说和别的文件一样。
 public struct FolderCopy: Equatable, Sendable {
   public let place: FolderPlace
   public var packs: [String]

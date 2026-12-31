@@ -164,6 +164,16 @@ extension CueStore {
     throw CancellationError()
   }
 
+  /// 等到它有结论；途中知道那台 Mac 不在（刚回到前台才拉到的、等着时睡了的）就不等，交回 nil。
+  public nonisolated func outcome(of request: DeliveryRequest, whileOnline host: String) async throws -> DeliveryRequest? {
+    let answered = observe { store in
+      guard let current = try store.latest(of: request) else { throw CueStoreError.notFound }
+      return try !current.isOpen || !store.macOnline(host) ? current : nil
+    }
+    for try await current in answered { if let current { return current.isOpen ? nil : current } }
+    throw CancellationError()
+  }
+
   public func latest(of request: DeliveryRequest) throws -> DeliveryRequest? {
     if var current = try deliveryRequest(request.id) {
       guard current.isOpen else { return current }
@@ -189,8 +199,9 @@ extension CueStore {
       orderBy: "createdAt, rowid")
   }
 
+  /// 收走没送到的一条，或对会话说的、说不准送到没有的一句，交回是不是这一次收走的：重发先收走再写新的，连点两下第二下收不到、不会再发。
   public func withdrawFailedDelivery(_ id: UUID) throws -> Bool {
-    try write { try removeFailedDelivery(id, withdrawn: true) }
+    try write { try removeDeliveries(where: "id = ? AND (status = '\(DeliveryStatus.failed.rawValue)' OR (status = '\(DeliveryStatus.unconfirmed.rawValue)' AND mode = '\(DeliveryMode.send.rawValue)'))", [id], withdrawn: true) }
   }
 
   func removeFailedDelivery(_ id: UUID, withdrawn: Bool = false) throws -> Bool {

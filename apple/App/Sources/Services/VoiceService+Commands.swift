@@ -69,9 +69,6 @@ extension VoiceService {
             case .recover(.recorded(let original)):
                 guard let row = try await services.store.cueMessages([original]).first else { return .rejected(reason: .originalMissing) }
                 guard row.deliveredAt == nil else { return .rejected(reason: .alreadyHandled) }
-                guard Said.cue(row, host: services.hostID).trip(at: services.speech).unconfirmedReason == nil else {
-                    return .rejected(reason: .unconfirmed)
-                }
                 let message = try await services.store.recoverCueMessage(original, host: services.hostID)
                 call?.record.recovered(message.id)
                 return .recorded(message: message.id)

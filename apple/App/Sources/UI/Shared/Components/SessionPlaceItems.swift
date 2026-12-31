@@ -113,7 +113,7 @@ extension Workspace {
                 let request = try await self.services.end(session)
                 if let failure = try await self.services.store.outcome(of: request).failure { throw SendError.notDelivered(failure) }
             }
-            await self.services.runtimes[kind]?.released(session.sessionID)
+            await self.services.runtimes[kind]?.released(session.sessionID, last: try await self.services.store.process(of: session.sessionID))
             try await self.services.agents.resumeInTerminal(kind, id: session.sessionID, file: file, in: directory)
         }
     }

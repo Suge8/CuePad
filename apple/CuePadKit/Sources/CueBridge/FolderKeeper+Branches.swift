@@ -1,5 +1,6 @@
 #if os(macOS)
 import CueStore
+import CueText
 import Foundation
 
 /// 同一个仓库另开的几处工作目录（git worktree）：Agent 常在那里干活。只送从分出来起改过、还没合进项目文件夹的几份。
@@ -7,7 +8,7 @@ extension FolderKeeper {
     struct Worktrees {
         struct Place: Equatable {
             let root: URL
-            /// 从项目文件夹怎么走过去：它里面的几份，路径接在这后面
+            /// 从项目文件夹怎么走过去
             let path: String
             let name: String
         }
@@ -22,10 +23,10 @@ extension FolderKeeper {
         let place: Worktrees.Place
         fileprivate let trunk: [String]
         fileprivate let seen: Seen
-        /// 改过的几份，路径从项目文件夹走过去
-        let found: [String: Stamp]
+        /// 改过、删掉的几份
+        let found: [String: Found]
 
-        fileprivate var touched: Int { found.values.lazy.map(\.modified).max() ?? 0 }
+        fileprivate var touched: Int { found.values.lazy.compactMap(\.stamp?.modified).max() ?? 0 }
 
         func same(as other: Self) -> Bool { place == other.place && found == other.found }
     }
@@ -33,11 +34,11 @@ extension FolderKeeper {
     // MARK: 有哪几处
 
     /// 要挂着分支的，或者有会话就开在里面的（Codex 开的不挂分支）；别的是核对用的临时副本，用完就扔。变基到一半的也不挂分支，还叫上次的名字。
-    static func worktrees(of root: URL, _ last: FolderView, session: (String) async throws -> String?) async throws -> Worktrees {
+    static func worktrees(of root: URL, _ last: [String: String], session: (String) async throws -> String?) async throws -> Worktrees {
         var worktrees = Worktrees()
         for other in try await checkouts(of: root) {
             let path = way(from: root, to: other.root)
-            guard let name = if let branch = other.branch { branch } else { try await session(other.root.path) ?? last.branches.first(where: { $0.path == path })?.name } else { continue }
+            guard let name = if let branch = other.branch { branch } else { try await session(other.root.path) ?? last[path] } else { continue }
             worktrees.places.append(.init(root: other.root, path: path, name: name))
         }
         // 没有对着远端哪一支的，只答得出前一个
@@ -87,45 +88,51 @@ extension FolderKeeper {
         let seen = try await see(place.root, last?.seen)
         if let last, seen.same(as: last.seen), trunk == last.trunk { return Branch(place: place, trunk: trunk, seen: seen, found: last.found) }
         async let fork = git(["merge-base", "HEAD"] + trunk, in: place.root, answers: 0...1), added = git(["ls-files", "-z", "-o", "--exclude-standard"], in: place.root)
-        var changed: [String: [ClosedRange<Int>]] = [:]
+        var changed: [String: [TextChange]?] = [:]
         // 没有共同历史的（比如只放网页的那一支）没什么可比
         if let fork = try await fork.split(separator: "\n").first {
             changed = try await changes(since: String(fork), in: place.root)
-            for path in try await added.split(separator: "\0") { changed[String(path)] = [] }
+            for path in try await added.split(separator: "\0").map(String.init) { changed[path] = .some(whole(place.root.appending(path: path))) }
         }
-        let stamps = seen.found
+        let all = seen.found
         return Branch(place: place, trunk: trunk, seen: seen, found: changed.reduce(into: [:]) { found, file in
-            // 和项目文件夹里那份一样了的，就是合进来了：压成一个提交合的，git 认不出
-            guard var stamp = stamps[file.key], !FileManager.default.contentsEqual(atPath: folder.appending(path: file.key).path, andPath: place.root.appending(path: file.key).path) else { return }
-            stamp.lines = Array(file.value.prefix(markLimit))
-            found["\(place.path)/\(file.key)"] = stamp
+            let (path, changes) = file, here = folder.appending(path: path).path
+            if let changes {
+                // 和项目文件夹里那份一样了的，就是合进来了：压成一个提交合的，git 认不出
+                guard let stamp = all[path]?.stamp, !FileManager.default.contentsEqual(atPath: here, andPath: place.root.appending(path: path).path) else { return }
+                found["\(place.path)//\(path)"] = Found(stamp: stamp, changes: changes)
+            } else if FileManager.default.fileExists(atPath: here) {
+                found["\(place.path)//\(path)"] = Found(stamp: nil)
+            }
         })
     }
 
-    /// 从那个提交起改了哪几份、各是哪几行。答的先是名单（`-z`，名字照原样），空一格，再是补丁。
-    /// 补丁里只取行号，正文照它说的行数跳过：加进去的字可能长得像下一份的开头。大到正文不进包的，也不叫 git 逐行比。
-    private static func changes(since fork: String, in root: URL) async throws -> [String: [ClosedRange<Int>]] {
+    /// 从那个提交起改了哪几份、各是哪几处；删掉的是 nil，原文不带，项目文件夹里还有。大到正文不进包的，也不叫 git 逐行比。
+    /// 答的先是名单（`-z`，名字照原样，一份占状态与名字两格），空一格，再是补丁。
+    private static func changes(since fork: String, in root: URL) async throws -> [String: [TextChange]?] {
         let answer = try await git(
             [
-                "-c", "core.quotePath=false", "-c", "core.bigFileThreshold=\(textLimit)", "diff", "--raw", "-z", "-p", "-U0", "--inter-hunk-context=0", "--relative", "--dst-prefix=",
-                "--no-renames", "--no-color", "--no-ext-diff", "--no-textconv", fork,
+                "-c", "core.quotePath=false", "-c", "core.bigFileThreshold=\(textLimit)", "diff", "--raw", "-z", "-p", "-U0", "--inter-hunk-context=0", "--relative",
+                "--src-prefix=a/", "--dst-prefix=b/", "--irreversible-delete", "--no-renames", "--no-color", "--no-ext-diff", "--no-textconv", fork,
             ], in: root)
-        let parts = answer.split(separator: "\0", omittingEmptySubsequences: false), names = parts.prefix { !$0.isEmpty }
-        var changed = Dictionary(names.enumerated().filter { !$0.offset.isMultiple(of: 2) }.map { (String($0.element), [ClosedRange<Int>]()) }) { $1 }
-        var file = "", body = 0
-        for line in parts.dropFirst(names.count + 1).first?.split(separator: "\n") ?? [] {
-            if body > 0 {
-                if !line.hasPrefix("\\") { body -= 1 }
-            } else if line.hasPrefix("+++ ") {
-                // 名字里有空格的，git 在后面添一个制表符
-                file = String(line.dropFirst(4).prefix { $0 != "\t" })
-            } else if let hunk = line.prefixMatch(of: /@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/), let first = Int(hunk.2) {
-                let removed = hunk.1.flatMap { Int($0) } ?? 1, added = hunk.3.flatMap { Int($0) } ?? 1
-                body = removed + added
-                if added > 0 { changed[file]?.append(first...first + added - 1) }
-            }
-        }
-        return changed
+        let parts = answer.split(separator: "\0", omittingEmptySubsequences: false), list = parts.prefix { !$0.isEmpty }
+        let patch = UnifiedDiff(parts.dropFirst(list.count + 1).joined(separator: "\0")).changes
+        return Dictionary(stride(from: 0, to: list.count - 1, by: 2).map { at in
+            let path = String(list[at + 1])
+            return (path, list[at].last == "D" ? nil : sealed(patch[path] ?? []))
+        }) { $1 }
+    }
+
+    /// 原来就是私钥的，换掉的那几行也不送，只说是第几行。
+    private static func sealed(_ changes: [TextChange]) -> [TextChange] {
+        guard let first = changes.first?.before.first, isPrivateKey(Data(first.utf8)) else { return changes }
+        return changes.map { TextChange(line: $0.line, count: $0.count) }
+    }
+
+    /// 还没入库的，整份都是新的
+    private static func whole(_ file: URL) -> [TextChange] {
+        guard let size = try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= textLimit, let text = try? Data(contentsOf: file), !text.isEmpty else { return [] }
+        return [TextChange(line: 1, count: text.count { $0 == UInt8(ascii: "\n") } + (text.last == UInt8(ascii: "\n") ? 0 : 1))]
     }
 }
 #endif

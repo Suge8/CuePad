@@ -140,7 +140,7 @@ struct ConflictBar: View {
     }
 
     private func shown(_ clash: TextMerge.Clash, _ side: KeyPath<TextMerge.Clash, String>) -> AttributedString {
-        let runs = clash.runs(of: side, limit: 800)
+        let runs = TextMerge.runs(clash[keyPath: side], beside: side == \TextMerge.Clash.mine ? clash.theirs : clash.mine, limit: 800)
         return runs.enumerated().reduce(into: AttributedString()) { shown, run in
             var piece = AttributedString(run.element.differs ? run.element.text : Self.near(run.element.text, opens: run.offset == 0, closes: run.offset == runs.count - 1))
             piece.foregroundColor = run.element.differs ? palette.ink : palette.ink3

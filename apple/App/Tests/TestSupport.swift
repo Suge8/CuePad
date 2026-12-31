@@ -41,7 +41,7 @@ final class TestApp {
     let socketDirectory = URL(filePath: "/tmp/cat-\(UUID().uuidString.prefix(8))", directoryHint: .isDirectory)
     lazy var bridge = Bridge(socketDirectory: socketDirectory, timing: timing)
     lazy var host = RecordingHost(bridge: bridge, socketDirectory: socketDirectory, sessions: piPaths.sessionsDirectory)
-    lazy var claude = PipedHostedAgent(bridge: bridge, agent: .claudeCode)
+    lazy var claude = PipedHostedAgent(bridge: bridge, agent: .claudeCode, sessions: directory.appending(path: "claude/projects"))
     #else
     /// 整个测试进程共用这一块，不按实例建、也不删：建或删一块命名剪贴板会广播"剪贴板变了"，UIKit 随之重新同步它拿着的剪贴板，
     /// 本进程刚写进去、还没同步完的条目这时被作废，正在取内容的粘贴报 "Cannot load representation"（#589：上一条用例收尾删它那块就撞上）。

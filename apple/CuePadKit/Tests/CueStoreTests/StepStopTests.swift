@@ -91,7 +91,8 @@ import Testing
     #expect(try await store.sessionState("x")?.state == .known(.interrupted), "没开工就没了")
     let sent = try #require(try await store.deliveryRequests().first)
     await nextMillisecond()
-    try await store.writeDeliveryReceipts([ChatMessage(sessionID: "x", entryID: "e", seq: 1, role: .user, text: "补一条证据", at: .now, deliveryID: sent.id)])
+    try await store.writeDeliveryReceipts(SessionTranscript(
+      sessionID: "x", messages: [ChatMessage(sessionID: "x", entryID: "e", seq: 1, role: .user, text: "补一条证据", at: .now, deliveryID: sent.id)], recap: Recap()))
     #expect(try await store.deliveryRequest(sent.id)?.status == .known(.succeeded))
     #expect(try await store.startLeaf(second, host: "mac", cue: true).target.ref == "x")
   }

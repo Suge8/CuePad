@@ -1,5 +1,6 @@
 #if DEBUG && os(iOS)
 import CueStore
+import CueText
 import Foundation
 
 extension DebugSceneEntry {
@@ -34,7 +35,7 @@ extension DebugScene {
         let fresh = read.filter { $0.body != nil }.sorted { $0.date > $1.date }.prefix(3).map(\.path), now = Date.now.timeIntervalSince1970
         return try FolderPack.build(read.map { file in
             let order = fresh.firstIndex(of: file.path), ago = order.map { [8, 64, 190][$0] } ?? 9 * 86_400
-            return (FolderFile(path: file.path, kind: file.body == nil ? .other : .text, bytes: file.size, stamp: Int((now - Double(ago)) * 1e9), lines: order == nil ? nil : [4...4]), file.body ?? Data())
+            return (FolderFile(path: file.path, kind: file.body == nil ? .other : .text, bytes: file.size, stamp: Int((now - Double(ago)) * 1e9), changes: order == nil ? nil : [TextChange(line: 4, count: 1, before: ["import Combine"])]), file.body ?? Data())
         })
     }
 }

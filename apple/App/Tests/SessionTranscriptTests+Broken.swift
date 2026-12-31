@@ -30,8 +30,8 @@ extension SessionTranscriptTests {
         try append(
             #"{"type":"model_change","id":"m1","parentId":"a2","timestamp":"\#(Date.now.formatted(Self.iso))","provider":"anthropic","modelId":"claude"}"#, to: file)
         _ = try await eventually(store, { try $0.indexedSession("s1")?.model?.id }, until: { $0 == "claude" })
-        try await store.writeDeliveryReceipts([ChatMessage(
-            sessionID: "s1", entryID: "u3", seq: 6, role: .user, text: "第三问", at: .now, deliveryID: UUID())])
+        try await store.writeDeliveryReceipts(SessionTranscript(sessionID: "s1", messages: [ChatMessage(
+            sessionID: "s1", entryID: "u3", seq: 6, role: .user, text: "第三问", at: .now, deliveryID: UUID())], recap: Recap()))
         try append(asked, to: file)
         try await shows("第一问", "第一答", "第二问", "第二答", "第三问", in: "s1")
     }

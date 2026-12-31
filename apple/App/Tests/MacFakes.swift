@@ -129,12 +129,19 @@ final class PipedHostedAgent: AgentRuntime, SessionLink {
     private(set) var messages: [SessionMessage] = []
     private(set) var commands: [String] = []
     var refusal: String?
+    /// 收下了、还没读到：读到才写进会话文件
+    var unread = false
+    /// 收下了、一直不回
+    var silent = false
     private let bridge: Bridge
     private let agent: AgentKind
+    private let sessions: URL
+    private var launches = 0
 
-    init(bridge: Bridge, agent: AgentKind) {
+    init(bridge: Bridge, agent: AgentKind, sessions: URL) {
         self.bridge = bridge
         self.agent = agent
+        self.sessions = sessions
     }
 
     func start() {}
@@ -142,13 +149,14 @@ final class PipedHostedAgent: AgentRuntime, SessionLink {
     func open(in directory: URL, launchToken: String, name: String?, model: ModelKey?, thinking: ThinkingLevel?) async throws -> String {
         throw AgentRuntimeError.notInstalled(agent)
     }
-    func resume(_ session: IndexedSession) async throws -> String { throw AgentRuntimeError.notInstalled(agent) }
+    func resume(_ session: IndexedSession) async throws -> String { host(session.id, state: .settled, cwd: session.cwd) }
     func transcript(of session: IndexedSession, files: AttachmentFiles) async throws -> SessionTranscript { throw AgentRuntimeError.notInstalled(agent) }
 
     @discardableResult
-    func host(_ sessionID: String, state: WorkState) -> Session.ID {
+    func host(_ sessionID: String, state: WorkState, cwd: String? = nil) -> Session.ID {
+        launches += 1
         var session = Session(
-            id: "\(sessionID).1", sessionID: sessionID, agent: agent, sessionFile: nil, pid: 1, cwd: URL(filePath: "/work/\(sessionID)"),
+            id: "\(sessionID).\(launches)", sessionID: sessionID, agent: agent, sessionFile: file(sessionID), pid: 1, cwd: URL(filePath: cwd ?? "/work/\(sessionID)"),
             state: state, stateSince: Date())
         session.commands = [SlashCommand(name: "review", summary: nil, source: .known(.builtin))]
         bridge.attach(session, via: self)
@@ -157,12 +165,29 @@ final class PipedHostedAgent: AgentRuntime, SessionLink {
 
     func set(_ id: Session.ID, _ state: WorkState) { bridge.update(id) { $0.state = state } }
 
-    func send(_ message: SessionMessage, in id: Session.ID) async throws -> SendOutcome {
+    func send(_ message: SessionMessage, in id: Session.ID) async throws {
         if let refusal { throw BridgeError.refused(refusal) }
         messages.append(message)
+        if !unread { try read(message, in: id) }
+        if silent { try await Task.sleep(for: .seconds(3600)) }
         if let opener = message.opener { bridge.update(id) { $0.turnOpener = opener } }
-        return .opened
     }
+    private func file(_ sessionID: String) -> URL { sessions.appending(path: "-work/\(sessionID).jsonl") }
+
+    /// 照 Claude Code 的会话文件写
+    func read(_ message: SessionMessage, in id: Session.ID) throws {
+        let session = bridge.session(id: id)!, file = file(session.sessionID)
+        let line = try JSONSerialization.data(withJSONObject: [
+            "type": "user", "uuid": message.deliveryID ?? UUID().uuidString, "promptSource": "sdk", "sessionId": session.sessionID, "cwd": session.cwd.path,
+            "timestamp": Date.now.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)), "message": ["role": "user", "content": message.text],
+        ])
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let written = (try? Data(contentsOf: file)) ?? Data()
+        try (written + line + Data("\n".utf8)).write(to: file)
+    }
+
+    func quit(_ id: Session.ID) { bridge.detach(id, reason: .closed(reason: "quit")) }
+
     func command(_ line: String, opener: TurnOpener?, in id: Session.ID) async throws {
         if let refusal { throw BridgeError.refused(refusal) }
         commands.append(line)

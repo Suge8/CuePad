@@ -31,8 +31,8 @@ struct ProjectStylePicker: View {
                 }
             }
             LazyVGrid(columns: columns, spacing: Self.spacing) {
-                ForEach(Palette.projectColors, id: \.stored) { choice in
-                    let stored = choice.stored, selected = color == stored
+                ForEach(ProjectColor.allCases, id: \.self) { choice in
+                    let stored = choice.rawValue, selected = color == stored
                     Button { color = stored } label: {
                         Circle().fill(palette.project(stored)).frame(width: cell * 0.66, height: cell * 0.66)
                             .frame(width: cell, height: cell)

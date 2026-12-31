@@ -11,8 +11,23 @@ public enum AgentKind: String, CaseIterable, Sendable, Identifiable, Codable {
 
   public var id: Self { self }
 
-  /// 交出后收没收下只看会话文件里有没有这句话（App 的 `DeliveryConfirmation`，重开后接着核对也按它）：Pi 的回执先于写会话文件。
-  public var confirmsFromHistory: Bool { self == .pi }
+  /// 对它说的一句到了没有，凭什么说（App 的 `DeliveryConfirmation`）。
+  public enum DeliveryProof: Sendable {
+    /// 会话记录里有这句的编号，读到了才写。没有、当时接它的进程也走了，就是没读到
+    case record
+    /// 它的回执：回之前已写进它自己的库，崩了重开也会读到；同一个编号再交只算一句
+    case receipt
+    /// 都没有：会话记录不带编号，回执只说开跑
+    case unknowable
+  }
+
+  public var deliveryProof: DeliveryProof {
+    switch self {
+    case .pi, .claudeCode, .codex, .grok: .record
+    case .opencode, .dsh: .receipt
+    case .agy: .unknowable
+    }
+  }
 
   /// 会话的标题它自己请模型起，CuePad 不再起一遍
   public var titlesSessions: Bool { self != .pi && self != .codex }

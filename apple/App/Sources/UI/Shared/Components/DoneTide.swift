@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 做完那一列顶上的浪：日期是水面，上面是每天做完几件，底下是每天用掉多少 token，今天在最右；没有用量就只有上面那道。
-/// 两道各按自己最高的那天画，不标刻度，准确的数写在上面。按着横着划、指针移到哪天，就写哪天的数；松手或点一下翻到那天做完的。
+/// 两道各按自己最高的那天画，不标刻度，准确的数写在各自那一侧：几件在山的上方，用掉多少在水下。按着横着划、指针移到哪天，就写哪天的数；松手或点一下翻到那天做完的。
 /// 单独一页时是两周，上面写着今天几件；四列并排时矮一截、只画一周，今天几件在列头上写着。
 struct DoneTide: View {
     let days: DoneDays
@@ -12,17 +12,26 @@ struct DoneTide: View {
     @State private var held: Date?
 
     #if os(macOS)
-    private static let low: CGFloat = 54, lowDeep: CGFloat = 40
+    private static let low: CGFloat = 54, lowDeep: CGFloat = 40, brow: CGFloat = 0
     #else
-    private static let low: CGFloat = 64, lowDeep: CGFloat = 44
+    /// `brow`：山的上方留给划到那天的几件；Mac 的列头底下本来就空着这么多
+    private static let low: CGFloat = 64, lowDeep: CGFloat = 44, brow: CGFloat = noted
     #endif
 
     var body: some View {
         VStack(spacing: 0) {
-            if paged { line.padding(.bottom, days.hasTokens ? Spacing.tight : -Spacing.tight) } else if days.hasTokens { note }
-            if !days.isEmpty { tide }
+            VStack(spacing: 0) {
+                if paged { line.padding(.bottom, days.hasTokens ? Spacing.tight : -Spacing.tight) }
+                if !days.isEmpty { tide }
+            }
+            .frame(height: days.isEmpty ? nil : (paged ? LaneRoom.crown : Self.low + Self.axis) + deep + (paged && days.hasTokens ? Spacing.item : 0))
+            if days.hasTokens { if paged { LaneLine(lead: shown.spent, ink: palette.signature).padding(.bottom, Spacing.item) } else { note(shown.spent, palette.signature).padding(.top, Spacing.tight) } }
         }
-        .frame(height: days.isEmpty ? nil : (paged ? LaneRoom.crown : Self.low + Self.axis) + deep + (paged && days.hasTokens ? Spacing.item : 0))
+        // 四列并排时几件在列头上写着；划到哪天，那天几件浮在山的上方
+        .overlay(alignment: .topLeading) {
+            if !paged, held != nil { note(String(localized: "\(shown.count) 件"), palette.finished).offset(y: Spacing.tight - Self.noted) }
+        }
+        .padding(.top, paged ? 0 : Self.brow)
         .sensoryFeedback(.selection, trigger: held) { $1 != nil }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: lead))
@@ -31,7 +40,7 @@ struct DoneTide: View {
     }
 
     private var tide: some View {
-        let days = paged ? days : days.last(7), under = max(0, deep - (paged ? 0 : Self.noted))
+        let days = paged ? days : days.last(7), under = deep
         return GeometryReader { box in
             let cell = (box.size.width - 2 * Self.edge) / CGFloat(days.days.count)
             VStack(spacing: Spacing.hair) {
@@ -67,18 +76,13 @@ struct DoneTide: View {
     private var shown: DoneDays.Day { days.days.first { $0.date == held } ?? days.days.last ?? .init(date: .distantPast, count: 0, tokens: 0) }
 
     private var line: some View {
-        LaneLine(lead: lead, tail: days.isEmpty ? nil : days.hasTokens ? shown.spent : days.line, inks: days.hasTokens ? (palette.finished, palette.signature) : nil)
+        LaneLine(lead: lead, tail: days.isEmpty || days.hasTokens ? nil : days.line, ink: days.hasTokens ? palette.finished : nil)
     }
 
-    /// 四列并排时几件在列头上写着，这里只写用掉多少；划到哪天两样都写，是哪天看底下加粗的
-    private var note: some View {
-        HStack(spacing: Spacing.item) {
-            if held != nil { Text("\(shown.count) 件").foregroundStyle(palette.finished) }
-            Text(verbatim: shown.spent).foregroundStyle(palette.signature)
-            Spacer(minLength: 0)
-        }
-        .font(Typography.metaBold).lineLimit(1).minimumScaleFactor(0.7).contentTransition(.numericText())
-        .padding(.horizontal, Self.edge).frame(height: Self.noted)
+    private func note(_ text: String, _ ink: Color) -> some View {
+        Text(verbatim: text).font(Typography.metaBold).foregroundStyle(ink)
+            .lineLimit(1).minimumScaleFactor(0.7).contentTransition(.numericText())
+            .padding(.horizontal, Self.edge).frame(maxWidth: .infinity, minHeight: Self.noted, alignment: .leading)
     }
 
     private var lead: String {
@@ -94,11 +98,11 @@ struct DoneTide: View {
             .frame(height: Self.axis)
     }
 
-    /// 水面底下多高，连四列并排时顶上那一行小字
-    private var deep: CGFloat { !days.hasTokens ? 0 : paged ? 84 : Self.lowDeep + Self.noted }
+    /// 水面底下多高
+    private var deep: CGFloat { !days.hasTokens ? 0 : paged ? 84 : Self.lowDeep }
 
     /// 一件两件、几百万 token 不顶到头：最高的那天不到这么多时，照这么多算
-    static let full = 4, fullTokens = 10_000_000
+    private static let full = 4, fullTokens = 10_000_000
     private static let edge = Spacing.item
     private static let axis: CGFloat = 16, noted: CGFloat = 18
 

@@ -16,7 +16,8 @@
 // 不报错。会话记录只读不写：往对话里插一条不是 dsh 写的，它会认定整份记录坏了，再也打不开这个会话（系统提示没写下时就插进一句，实测如此）。
 
 /** 排着时他按了停止，没有办（`DshDialect.dropped`）；开始办了，会话记录却写不进去（`DshDialect.unsaved`） */
-const dropped = -32002, unsaved = -32003;
+const dropped = -32002;
+export const unsaved = -32003;
 /** 停止是一条 dsh 命令（不列给他）：办过哪条命令 dsh 都记着，重开后也认得他停过。`DshHistory` 也认它 */
 export const stopping = "cuepad-stop";
 
@@ -24,6 +25,7 @@ export const stopping = "cuepad-stop";
 const his = ({ source }) => source.cuepadDelivery !== undefined;
 /** 旧版 CuePad 交来的话没有记号 */
 const marked = (message) => his(message) || message.source.cuepadNote === true;
+const sameDelivery = (one, other) => Boolean(one.source.cuepadDelivery) && one.source.cuepadDelivery === other.source.cuepadDelivery;
 /** CuePad 交来的：他的话，插进在跑那一轮的（任务改了的提醒）。别的是 dsh 自己放进来的：子代理交回的结果、后台命令做完的通知、各种说明 */
 const spoken = ({ source }) => source.kind === "user";
 /** 目标的一轮：定下目标、让目标接着做，dsh 就一轮接一轮排进来 */
@@ -64,6 +66,8 @@ function unread() {
           // 旧版 CuePad 开的那次进程里丢下的不记：都了结了，不翻出来
           if (spoken(message)) ours = marked(message);
           if (!ours) continue;
+          // 同一个投送编号又交来，换下没看到的那份
+          for (const [id, each] of pending) if (id !== message.id && sameDelivery(each.message, message)) pending.delete(id);
           if (asks) for (const each of pending.values()) if (each.due === "later") each.due = "now";
           pending.set(message.id, { message, due: asks || turning ? "now" : known?.due ?? "later" });
         }
@@ -293,7 +297,11 @@ export function inProgress(ctx, report) {
     get steerable() { return main.status === "running" && line.size === 0; },
     /** 在办的这一段收得下一句话：它歇着等子代理交回时也叫醒它来看，还是这一段 */
     get joinable() { return run?.asks === true && line.size === 0; },
-    say: (compose, by) => takeOver(compose, (message) => main.steer(message), by),
+    say: (compose, by) => takeOver(compose, (message) => {
+      // 上一个进程收下、没看就断了的同一句还排着
+      for (const queued of [...main.inbox.nextStep, ...main.inbox.nextTurn]) if (sameDelivery(queued, message)) main.inbox.remove(queued.id);
+      main.steer(message);
+    }, by),
     command: (execute, by) => takeOver(async () => {}, execute, by),
     async stop() {
       // 歇着、也没有排着的，没什么可停；不往记录里添（进程歇久了退出前也会来一次）

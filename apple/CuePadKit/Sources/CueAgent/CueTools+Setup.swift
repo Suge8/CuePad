@@ -113,8 +113,6 @@ extension CueTools {
     return "\(profile.runtime.known?.name ?? profile.runtime.rawValue) · \(model) · 强度 \(effort) · fast \(profile.fast ? "开" : "关") · 名字 \(profile.name)"
   }
 
-  static let newProjectColor = "#D9774B"
-
   private func setProject(_ args: Args) async throws -> String {
     let ref = try args.required("project").trimmingCharacters(in: .whitespacesAndNewlines)
     let title = args.string("title")?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -126,7 +124,7 @@ extension CueTools {
       if let existing = try await store.projects().first(where: { $0.name.caseInsensitiveCompare(ref) == .orderedSame }) {
         throw Failure("已有项目「\(existing.name)」：去掉 new 就是改它")
       }
-      project = try await store.createProject(name: ref, color: Self.newProjectColor)
+      project = try await store.createProject(name: ref)
       done.append("建好了项目「\(ref)」")
     } else {
       guard title != nil || intro != nil || folder != nil else { throw Failure("project 要给 title、intro 或 folder；新建带 new:true") }

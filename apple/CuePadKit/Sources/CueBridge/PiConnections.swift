@@ -16,12 +16,31 @@ final class PiConnections {
     private let timing: Timing
     private var orphanExitWatchers: [String: ProcessExitWatcher] = [:]
     private var incompatible: [String: SocketDirectory.FileIdentity] = [:]
+    private let returns: PendingReplies<String, Session.ID>
 
     init(directory: URL, brief: SessionBrief?, timing: Timing) {
         self.directory = directory
         self.brief = brief
         self.timing = timing
+        returns = PendingReplies(timeout: AgentTimeouts.launch, timing: timing, timeoutError: PiHostError.notConnected)
     }
+
+    /// 桥上没有、进程还在的（App 刚起来还没认回它，它正在重新载入扩展）：等它连回来，不给同一个会话另起一个进程。
+    /// 没有这样的进程、它退出了、到时限还没回来是 nil。
+    func returning(_ sessionID: String) async -> Session.ID? {
+        guard isAway(sessionID) else { return nil }
+        return try? await returns.request(sessionID) {}
+    }
+
+    private func isAway(_ sessionID: String) -> Bool {
+        let listening = ((try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []).filter { $0.hasSuffix(".sock") }.map { String($0.dropLast(".sock".count)) }
+        return Set(listening).union(orphanExitWatchers.keys).contains { name in
+            guard Self.sessionID(of: name) == sessionID, incompatible[name] == nil, let pid = SocketDirectory.pid(fromSocketName: name + ".sock") else { return false }
+            return !SocketDirectory.processIsDead(pid)
+        }
+    }
+
+    private static func sessionID(of name: String) -> String { name.split(separator: ".").dropLast().joined(separator: ".") }
 
     func start() throws {
         guard watcher == nil, rewatching == nil else { return }
@@ -135,6 +154,7 @@ final class PiConnections {
                 id: name, sessionID: hello.sessionId, agent: .pi, sessionFile: hello.sessionFile.map { URL(filePath: $0) }, pid: hello.pid,
                 cwd: URL(filePath: hello.cwd, directoryHint: .isDirectory), state: work.state, detail: work.detail,
                 errorMessage: hello.state.errorMessage, stateSince: hello.state.sinceDate, busySince: hello.state.busySinceDate)
+            session.extensionTakesAgain = hello.extensionVersion >= PiWire.takesAgain
             session.turnStartedAt = hello.state.turnSinceDate
             session.turnOpener = hello.state.opener?.turnOpener
             session.command = hello.state.command?.turnOpener
@@ -190,7 +210,9 @@ final class PiConnections {
     private func appear(_ session: Session, on link: PiConnection) {
         link.id = session.id
         link.exitWatcher = ProcessExitWatcher(pid: session.pid) { [weak self] in self?.processExited(session.id) }
+        orphanExitWatchers.removeValue(forKey: session.id)?.cancel()
         bridge?.attach(session, via: link)
+        returns.resolve(session.sessionID, with: .success(session.id))
     }
 
     private func reject(_ link: PiConnection, name: String, detail: String) {
@@ -204,13 +226,15 @@ final class PiConnections {
         let path = socketPath(name)
         if SocketDirectory.isOwnSocket(path) { unlink(path) }
         orphanExitWatchers.removeValue(forKey: name)?.cancel()
+        let sessionID = Self.sessionID(of: name)
+        if !isAway(sessionID) { returns.resolve(sessionID, with: .failure(PiHostError.exited(nil))) }
     }
 
     private func finish(_ link: PiConnection, name: String) {
         guard links[name] === link else { return }
         links[name] = nil
         link.replies.closeAll(BridgeError.sessionEnded)
-        if link.bye == nil, link.id != nil, !removeIfStale(name), let watcher = link.exitWatcher {
+        if link.bye.map({ .closed(reason: $0.reason) == SessionEndReason.reload }) ?? true, link.id != nil, !removeIfStale(name), let watcher = link.exitWatcher {
             orphanExitWatchers[name] = watcher
         } else {
             link.exitWatcher?.cancel()

@@ -100,7 +100,7 @@ actor ZonePuller {
     backoff.reset()
     retry?.timer.cancel()
     retry = nil
-    // 先记下再说连上了：反过来，连上的那一瞬还拿断开时的样子说 Mac 离线
+    // 先记下再说连上了：反过来，连上的那一瞬还没有这一次的结论
     if !pulled.scanning { await store.heardMacs(asOf: began) }
     await coordinator.succeeded()
     // 还有下一页：这一次先交回（等着它的推送回调、界面都有时限），叫一声让同步接着拉（`CloudSync` 听着）。出错、被按住的由 `due` 接着

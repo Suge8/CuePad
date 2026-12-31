@@ -4,7 +4,7 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import { account } from "./account.ts";
 import { Draft } from "./draft.ts";
 import { phaseOf, StateTracker, type Asking, type Clock, type Phase } from "./events.ts";
-import { commandInfo, contextInfo, firstUserMessage, INTERNAL_COMMAND, modelInfo, reason, type Info, type Subagent } from "./info.ts";
+import { commandInfo, contextInfo, firstUserMessage, hasLanded, INTERNAL_COMMAND, modelInfo, reason, type Info, type Subagent } from "./info.ts";
 import { IdleExit, SelfReload, takeCarried, type Carried } from "./lifecycle.ts";
 import { preflight } from "./preflight.ts";
 import { QuotaFetcher, type Quota, type QuotaWindow } from "./quota.ts";
@@ -41,7 +41,7 @@ export class Session {
 	private info: Info;
 	/**
 	 * 已交给 Pi、还没观察到对应用户消息事件的那句。message_end 先于文件写入，ACK 不是持久化证明。
-	 * 没有可关联事件时超时或断连都只能表示未知，不能授权自动重投；真实消息由历史读取对账。
+	 * 超时或断连时 CuePad 看会话文件里有没有它，没有就再交（`takeAgain`）。
 	 * 按交出先后排队：交出到落成之间宿主仍是空闲的，下一句照样交出，各认各的（`landed`）。
 	 */
 	readonly starting: Said[] = [];
@@ -60,7 +60,7 @@ export class Session {
 	 * 等着开新一轮的话（CuePad 送来的、会开一轮的命令），按到达先后。不用 Pi 的队列：
 	 * followUp 只在一轮正常做完时读出、steer 等在跑的工具做完才读，停止既不清也不读它们，排着的话会一直卡住。
 	 * 一次交一句：等着的还有下一句时，刚开始的这一轮（`agent_start`）照样先停下，每句都是新的一轮。
-	 * 停下到真正歇下之间（通常不到一秒）会话被关掉（退出、重新载入、换会话）时，等着的话随扩展实例丢掉，`bye` 不报它们。
+	 * 会话被关掉时等着的话随扩展实例丢掉，CuePad 会再交。
 	 */
 	readonly pending: Said[] = [];
 	readonly draft = new Draft((message) => this.broadcast(message));
@@ -169,7 +169,7 @@ export class Session {
 	}
 
 	private canReload() {
-		return !this.lifetime.signal.aborted && (this.phase === "idle" || this.phase === "error") && !this.asking && !this.ctx.hasPendingMessages() && this.held.length === 0;
+		return !this.lifetime.signal.aborted && (this.phase === "idle" || this.phase === "error") && !this.asking && !this.ctx.hasPendingMessages() && this.unlanded.length === 0;
 	}
 
 	/** 只发变了的那几项：模型表（几百个）与命令清单很大，上下文用量每轮都变，不能每次带上整份。
@@ -237,8 +237,21 @@ export class Session {
 		};
 	}
 
+	private get unlanded() { return [...this.pending, ...this.starting, ...this.joining, ...this.held]; }
+
+	/** 同一个编号又交来，不再开一轮（README「协议」） */
+	private takeAgain({ id, ack }: Said) {
+		const mine = id && this.unlanded.find((said) => said.id === id);
+		if (mine && mine.ack) mine.ack = ack;
+		else if (mine) ack?.({ ok: true });
+		else if (id && hasLanded(this.ctx, id)) ack?.({ ok: true });
+		else return false;
+		return true;
+	}
+
 	/** 所有新一轮请求先入同一队列；预检、等待宿主歇下、交出之间不转移到隐形等待队列。 */
 	startRound(said: Said) {
+		if (this.takeAgain(said)) return;
 		this.pending.push(said);
 		if (said.cue && (this.working || !this.ctx.isIdle() || this.starting.length > 0)) this.accept(said);
 		this.submitPending();
@@ -251,7 +264,7 @@ export class Session {
 
 	/** Cue 的话收下就回：轮到它要等会话手上那一步、那次压缩做完，可能要几分钟 */
 	private accept(said: Said) {
-		said.ack?.({ ok: true, joined: true });
+		said.ack?.({ ok: true });
 		said.ack = undefined;
 	}
 
@@ -266,7 +279,7 @@ export class Session {
 	}
 
 	private async dispatchNext() {
-		if (this.dispatching || this.lifetime.signal.aborted) return;
+		if (this.dispatching || this.reload.running || this.lifetime.signal.aborted) return;
 		const said = this.next();
 		if (!said) return;
 		const take = () => this.pending.splice(this.pending.indexOf(said), 1);
@@ -274,7 +287,7 @@ export class Session {
 		try {
 			const failure = await preflight(this.ctx);
 			// 等预检时可能已停止、结束或换了会话；被移出的请求已经收尾，不能再确认或交出。
-			if (this.lifetime.signal.aborted || !this.pending.includes(said)) return;
+			if (this.reload.running || this.lifetime.signal.aborted || !this.pending.includes(said)) return;
 			if (failure) {
 				take();
 				this.reportFailure(failure.detail);
@@ -290,6 +303,7 @@ export class Session {
 		} finally {
 			this.dispatching = false;
 			if (this.next() !== said) this.submitPending();
+			this.reload.whenIdle();
 		}
 	}
 
