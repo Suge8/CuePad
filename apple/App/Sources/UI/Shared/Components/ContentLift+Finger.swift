@@ -23,8 +23,7 @@ extension ContentLift {
                 other.isEnabled = false
                 other.isEnabled = true
             }
-            lift.taken(false)
-            lift.halt()
+            lift.grab(leaves: false)
         }
 
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { state = .ended }

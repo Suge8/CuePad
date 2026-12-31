@@ -78,7 +78,11 @@ nonisolated struct ChatFollow: Equatable {
     mutating func pass(_ start: UUID?) { passed = start }
 
     /// `start`：停在它的头一行上，末尾还没露出来；停在末尾的没有
-    mutating func land(on start: UUID?) { if arrival == .owed { (arrival, stands) = (.landed, start) } }
+    mutating func land(on start: UUID?) {
+        guard arrival == .owed else { return }
+        (arrival, stands) = (.landed, start)
+        if start != nil { atNewest = false }
+    }
 
     /// 停着的那一句认不出来了（在跑的那一轮又说了下一段）：他还在读，留在原处
     mutating func unstand() { stands = nil }

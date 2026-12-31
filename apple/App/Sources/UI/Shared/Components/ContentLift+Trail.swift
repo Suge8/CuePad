@@ -2,7 +2,7 @@ import QuartzCore
 import SwiftUI
 
 /// 滚动位置当场就到，画面从此刻看到的地方追上去，由渲染端走：连着点、途中又长出内容都从终点接着算，不会弹回上一次要去的地方。
-/// 两种追法：末尾长出来的（`slide`），去某一处的（`travel`）；曲线与时长都是 `Motion.Glide`。
+/// 三种追法：末尾长出来的（`slide`）；当时没跟、之后补滑的（`catchUp`：他滚着按着时长出来的，和 iCloud 对着时攒下的）；去某一处的（`travel`）。曲线与时长都是 `Motion.Glide`。
 /// 每次只添一段，不改正走着的：叠加（`additive`）、各用各的键、从这次更新上屏那一刻起算。几段相加，屏上的位置与快慢都接得上，主线程忙、提交晚了也一样。
 /// 否决的方案：SwiftUI 带动画的滚动（`withAnimation` 里 `scrollTo`）——每帧要主线程更新、把路过的都真排一遍，忙时只画出几帧；滑到一半读数报的都是路过的位置，
 /// 又没有可靠的"滑完了"，"回到最新"停在半路、连着跳弹回去、半路伸手被拽走都出在这里。
@@ -41,9 +41,10 @@ extension ContentLift {
 
     /// 去内容里的 `y`（停在可见区上沿，滚不到那么远就到头）。`row`：冲着哪条去的。
     /// 滑过的地方不能露出离屏的空白（`ChatSegments`），太远的也不必一路画出来：出发与到达两头各只走真排着的那一截，连不上的中间一段在走得最快的那一刻略过，看不出断。
-    func travel(to y: CGFloat, for row: UUID? = nil) {
+    func travel(to y: CGFloat, for row: UUID? = nil, as kind: Trail = .travel) {
         guard let content, let shown else { return }
         anchor.leaves()
+        strayed = 0
         let to = bounded(y)
         guard abs(to - shown.minY) > 0.5 else { return rests(at: inside(to), for: row) }
         if !Motion.reduced {
@@ -55,7 +56,7 @@ extension ContentLift {
             let arriving = min(back, max(reach * (1 - Motion.Glide.fastest), reach - ahead)), leaving = min(ahead, reach - arriving), seen = leaving + arriving
             if seen >= 1 {
                 let duration = Motion.Glide.duration(screens: seen / shown.height), skipped = sign * (abs(way) - seen)
-                trail(sign * seen, over: duration, in: content, as: .travel)
+                trail(sign * seen, over: duration, in: content, as: kind)
                 if leaving > 0 { trail(skipped, to: skipped, over: duration * Motion.Glide.time(passing: leaving / seen), in: content, as: .skip) }
             }
         } else {
@@ -89,26 +90,40 @@ extension ContentLift {
         }, in: content)
     }
 
-    /// 他滚着、按着的时候，底下长出来的没有跟。停下了还归最新处管、画面却不在那里，就滑过去。
-    func catchUp() { if !scrolled, rest != nil, !offset.near { travel(to: offset.goal) } }
+    /// 离最新处还差的，不只是他自己往上挪的那一点
+    private var short: Bool { offset.left > strayed + 1 }
 
-    /// 他伸手接过去：画面停在此刻看到的地方，从这里跟手。提交上屏还要一帧，渲染端这一帧里仍在走，停在它走到的地方。
-    /// 留在原处的那几块（`Unlifted`）反着的那段照走完：跟着停的话它一下掉到末尾。
-    func halt() {
+    /// 他松手了。滚着、按着的时候，底下长出来的没有跟：还归最新处管、又没到，就滑过去
+    func catchUp() {
+        guard !scrolled else { return }
+        anchor.released()
+        guard rest != nil, short else { return }
+        // 滑到之前他又往上拨，接着这一回算：从头算的话滚轮一格格怎么拨都走不了
+        let far = strayed
+        travel(to: offset.goal, as: .catchUp)
+        strayed = far
+    }
+
+    /// 他伸手了：滚起来，或按住正滑着的画面（`Finger`）。跟着最新、画面还没到那里的只停一停，他滚开了才算走（`shifted`）；其余的这就归他。`leaves`：点了状态栏回顶、翻页
+    func grab(leaves: Bool) {
+        let asked = !trails([.travel]).isEmpty, catching = rest != nil && !asked && (behind() > 1 || short)
+        if leaves || !catching { taken(leaves) }
+        // 画面停在此刻看到的地方，从这里跟手。提交上屏还要一帧，渲染端这一帧里仍在走，停在它走到的地方。
+        // 留在原处的那几块（`Unlifted`）反着的那段照走完：跟着停的话它一下掉到末尾
         guard let shown, !trails().isEmpty else { return }
-        let y = shown.minY - behind(ahead: frame), travelled = travels
+        let left = behind(ahead: frame)
         arrive()
-        goes(to: y)
-        // 去最新处的半路上按住的是想停在这里。末尾长出来的那种滑不算：他只是搭了一下手
-        if travelled { strays(by: shown.minY - y) }
+        caught(at: shown.minY - left)
+        // 他要去的，半路上按住就是想停在这里；自己滑的离那里还有一屏多，也当他想停下来看
+        if asked || left > shown.height { strays(by: strayed + left) }
     }
 
     private var frame: TimeInterval { (probe?.window?.screen).map { 1 / Double($0.maximumFramesPerSecond) } ?? 0 }
 
-    var travels: Bool { !trails([.travel]).isEmpty }
+    var travels: Bool { !trails([.catchUp, .travel]).isEmpty }
 
-    /// 末尾长出来的、去某一处的、去某一处时等着略过的那一截
-    private enum Trail: String, CaseIterable { case slide, travel, skip }
+    /// `skip`：`catchUp`、`travel` 等着略过的那一截
+    enum Trail: String, CaseIterable { case slide, catchUp, travel, skip }
 
     /// 正走着哪几段。渲染端走完就把动画摘掉，只看层上还挂着的，不另记、不另定时。
     private func trails(_ kinds: [Trail] = Trail.allCases) -> [String: CABasicAnimation] {
@@ -118,7 +133,7 @@ extension ContentLift {
     }
 
     /// 画面落在滚动位置后面多远，往下走为正。
-    private func behind(ahead: TimeInterval = 0) -> CGFloat {
+    func behind(ahead: TimeInterval = 0) -> CGFloat {
         guard let content, let layer = layer(of: content) else { return 0 }
         let now = layer.convertTime(CACurrentMediaTime() + ahead, from: nil)
         return down(trails().values.reduce(0) { sum, trail in

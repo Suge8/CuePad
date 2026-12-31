@@ -67,11 +67,16 @@ nonisolated extension ChatAnchor {
         var gone = false
         /// 可见区跟着读到的那一处走，还是停在最新处
         var keeping = false
+        /// 他手搭着：跟着最新的也先停在他手底下，松开才过去
+        var held = false
         /// 停在最新处时露着的从哪起
         var newest: CGFloat = 0
         /// 跟过去之后露着的从哪起。跟着最新的按马上要停的那一处认，不按读数：放过去之前的那次读数里，那里还是别的几条
-        var top: CGFloat { keeping ? max(place + pending, highest) : newest }
+        var top: CGFloat { keeping || held ? max(place + pending, highest) : newest }
         var eased = false
+
+        /// 可见区在 `read`，离该在的那一处还差多少。不到一点的是平台对齐到像素差的
+        func shift(from read: CGFloat) -> CGFloat { keeping || held ? (top - read).rounded(.toNearestOrEven) : 0 }
 
         /// 留在原处的那一处到最近一次排版挪了多少，攒着等取走
         mutating func settle() {

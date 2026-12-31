@@ -162,19 +162,24 @@ nonisolated final class ChatAnchor: Sendable {
     /// 他去了内容的 `y`，按最近一次排版算的：在这之前攒着的挪动不再算他的。`row`：冲着哪条去的
     func put(_ y: CGFloat, for row: UUID? = nil) {
         state.withLock { state in
-            (state.place, state.pending, state.seen, state.mark, state.aim) = (y, 0, state.layout, nil, row.map { ($0, 0) })
+            (state.place, state.pending, state.seen, state.mark, state.aim, state.held) = (y, 0, state.layout, nil, row.map { ($0, 0) }, false)
             state.remark()
         }
     }
 
-    /// 他自己滚到了 `y`
+    /// 他自己滚到了 `y`，或在那里按住了
     func scrolled(to y: CGFloat) {
         state.withLock { state in
             state.settle()
-            (state.place, state.mark, state.aim) = (y, nil, nil)
+            (state.place, state.mark, state.aim, state.held) = (y, nil, nil, true)
             state.remark()
         }
     }
+
+    /// 他松手了
+    func released() { state.withLock { $0.held = false } }
+
+    func shift(from read: CGFloat) -> CGFloat { state.withLock { $0.shift(from: read) } }
 
     /// 正在读的那一处挪了多少（取走就清掉），他该在哪跟着挪。`keeps`：滚动区要跟过去；停在最新处时不跟，它就是上面长出、收走的那一截，不算末尾的。
     /// 按此刻攒下的取，不按某次读数报的——两次读数可能报着同一段挪动、各调一次 action，按读数取就跟了两遍。`gone`：正在读的那一处没了。
@@ -191,6 +196,9 @@ nonisolated final class ChatAnchor: Sendable {
     /// 他最多在 `end`：内容收短了，底下没有原处可留的停到底
     func ends(at end: CGFloat) { state.withLock { $0.place = min($0.place, end) } }
 
+    /// 跟着最新的放回了 `y`。攒着的挪动还没取走，不动它
+    func returned(to y: CGFloat) { state.withLock { ($0.place, $0.held) = (y, false) } }
+
     func track(read: CGFloat, height: CGFloat, bottom: CGFloat, newest: CGFloat, keeping: Bool) -> Tracked {
         state.withLock { state in
             state.keeping = keeping
@@ -198,8 +206,7 @@ nonisolated final class ChatAnchor: Sendable {
             if let ends = state.hold?.ends, ends != state.layout { state.hold = nil }
             (state.height, state.highest, state.newest) = (height, min(read, 0, bottom), newest)
             state.remark()
-            // 不到一点的是平台对齐到像素差的
-            let shift = keeping ? (state.top - read).rounded(.toNearestOrEven) : 0
+            let shift = state.shift(from: read)
             return Tracked(
                 shift: shift, layout: shift == 0 ? 0 : state.layout, onScreen: state.onScreen, edge: state.edge(state.top), waits: keeping && state.waits)
         }

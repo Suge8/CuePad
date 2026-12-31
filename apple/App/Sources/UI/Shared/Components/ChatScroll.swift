@@ -51,7 +51,7 @@ struct ChatScroll<Content: View>: View {
                         .onGeometryChange(for: ChatOffset.Reading.self) { [offset, anchor, room, typeSize, typeWeight] proxy in
                             let seen = proxy.bounds(of: .scrollView) ?? .zero, wrap = ChatOffset.Wrap(width: seen.width.rounded(), size: typeSize, weight: typeWeight)
                             return offset.reading(seen, of: proxy.size.height, floating: padding, room: room, wrap: wrap, anchor: anchor, keeping: keeping, start: start)
-                        } action: { take($0) }
+                        } action: { _ in take() }
                 }
             }
                 // 空白当场留、当场填：同一次更新里外面正起着动画（气泡落下）时，滚动区的高会被一起带着变，整段先窜上去再落回来
@@ -69,14 +69,20 @@ struct ChatScroll<Content: View>: View {
                 .onScrollPhaseChange { was, phase in
                     // 带动画的滚动只有系统的（点状态栏回顶、旁白翻页），也是他要滚的
                     if phase == .interacting || phase == .animating {
-                        follow.wrappedValue.steer(past: self.start, away: lift.reading.away, leaves: phase == .animating)
-                        lift.halt()
+                        lift.grab(leaves: phase == .animating)
                     } else if phase == .idle, was != .idle {
                         lift.catchUp()
                     }
                 }
                 .onChange(of: self.start, initial: true) {
-                    lift.taken = { [follow, reading = lift.reading, start = self.start] in follow.wrappedValue.steer(past: start, away: reading.away, leaves: $0) }
+                    // 从哪条看起、还跟不跟都当场改，不等下一次排版：滚起来的头一下常和它同一拍到，照之前的认就是还停在那条的头一行上，松手被带到最底
+                    lift.taken = { [follow, offset, anchor, reading = lift.reading, start = self.start] in
+                        var next = follow.wrappedValue
+                        next.steer(past: start, away: reading.away, leaves: $0)
+                        follow.wrappedValue = next
+                        offset.pass()
+                        if !next.pinned { anchor.keeps() }
+                    }
                 }
                 .onChange(of: holding) { follow.wrappedValue.holdingChanged(holding) }
                 // 对话还没挂上就要去的（对 Cue 说第一句时还是欢迎语）也接：没人接的话它一直挂着，之后来的都不跟
