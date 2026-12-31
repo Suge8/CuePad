@@ -8,7 +8,6 @@ struct ProjectTasks: View {
     let anchor: TaskFoldAnchor
     @State private var fold = DebugHooks.taskFold
     @State private var collapses = 0
-    @State private var lane: ClosedRange<CGFloat>?
     @Environment(Workspace.self) private var workspace
     /// `lazyFrom`：折起时列出的那几行之后还有这么多行时，后面的按需建：全展开时普通栈要在点开的那一圈把每行都建出、量一遍（150 条约 130ms，Release）。
     /// 触屏上一行高矮不一（标题一两行），按需建的这一截得比最高的屏幕（13 英寸 iPad 竖放）还高，理由见 `BoardColumn.cards`；Mac 上每行一样高。
@@ -60,13 +59,7 @@ struct ProjectTasks: View {
                 }
             }
             .padding(.leading, -TaskMetrics.ringInset)
-            .onGeometryChange(for: ClosedRange<CGFloat>.self) {
-                let frame = $0.frame(in: .global)
-                return frame.minX...frame.maxX
-            } action: { lane = $0.lowerBound - BubbleMetrics.leading - BubbleMetrics.stepLead...$0.upperBound }
         }
-        .onChange(of: active ? lane : nil, initial: true) { workspace.press.lane = $1 }
-        .onDisappear { workspace.press.lane = nil }
         .frame(maxWidth: Spacing.reading, alignment: .topLeading)
         .frame(maxWidth: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .contain)

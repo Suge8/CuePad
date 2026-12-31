@@ -3,9 +3,13 @@ import enum CueStore.Table
 import SwiftUI
 
 nonisolated struct SessionDigest: Sendable, Equatable {
+    /// 照哪条会话读的（`SessionState.id`）：还没有对话的任务有了会话，同一页接着读那条会话，之前读的不算
+    let id: UUID
     var session: SessionState?
     var project: Project?
-    var deliveries: [DeliveryRequest]
+    var deliveries: [DeliveryRequest] = []
+    /// 开出这条会话的那一句，还没落进对话（`CueStore.opening`）
+    var opening: DeliveryRequest?
     var messages: [ChatMessage] = []
     var previews: [PreviewItem] = []
     var origins: [UUID: DeliveryOrigin] = [:]
@@ -17,7 +21,14 @@ nonisolated struct SessionDigest: Sendable, Equatable {
     var catalog: AgentCatalog?
     var defaultModel: ModelOption?
     var task: SessionTask?
+    /// 它那件事分了几步时，各步与它在做第几步
+    var steps: TaskSteps?
+    /// 在这条对话里做完的别的事
+    var finished: [FinishedTask] = []
     var tier: CueTier?
+
+    /// 对它说的、还没落进对话的都在里面
+    var spoken: [DeliveryRequest] { (opening.map { [$0] } ?? []) + deliveries }
 
     func fetchingTranscript(at moment: Speech.Moment) -> Bool {
         deliveries.contains { $0.mode == .known(.transcript) && Speech.trip($0, at: moment).inTransit }
@@ -60,9 +71,10 @@ nonisolated struct SessionDigest: Sendable, Equatable {
         let deliveries = try ref.map { try store.deliveryRequests(toSession: $0) } ?? []
         let origins = try messages.isEmpty ? [:] : store.deliveryOrigins(among: messages.compactMap(\.deliveryID))
         return SessionDigest(
-            session: session,
+            id: id, session: session,
             project: try session?.projectID.flatMap { try store.project($0) },
             deliveries: deliveries,
+            opening: try session.flatMap { try store.opening(of: $0) },
             messages: messages,
             previews: try ref.map { try store.previews(of: $0) } ?? [],
             origins: origins,
@@ -72,6 +84,8 @@ nonisolated struct SessionDigest: Sendable, Equatable {
             catalog: try session.flatMap { try store.catalog(of: $0) },
             defaultModel: try session.flatMap { try $0.model == nil ? store.defaultModel(of: $0) : nil },
             task: item?.task,
+            steps: try (item?.task).flatMap { try store.steps(of: $0) },
+            finished: try ref.map { try store.finishedTasks(in: $0, titled: item?.task?.leaf) } ?? [],
             tier: try session.flatMap { session in
                 try session.calledBy != nil || store.cueProfile()?.activeHost == nil ? nil : store.chosenTiers()[session.sessionID] ?? .yours
             })

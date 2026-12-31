@@ -10,32 +10,30 @@ struct AgentCapsule: View {
 
     var body: some View {
         if !pick.choosable {
-            label.accessibilityElement(children: .ignore).accessibilityLabel("用 \(pick.current.name)")
+            label.accessibilityElement(children: .ignore).accessibilityLabel("用 \(pick.name)")
         } else {
             #if os(macOS)
             Button { if let view = anchor.view { ChoiceMenu.popUp(pick.menu, below: view) } } label: { label }
                 .buttonStyle(PressStyle())
                 .popUpAnchor(anchor)
                 .accessibilityLabel("Agent")
-                .accessibilityValue(pick.current.name)
+                .accessibilityValue(pick.name)
             #else
-            MenuButton(sections: pick.menu, accessibilityLabel: "Agent", value: pick.current.name) { label }
+            MenuButton(sections: pick.menu, accessibilityLabel: "Agent", value: pick.name) { label }
             #endif
         }
     }
 
     private var label: some View {
-        let kind = pick.current
+        let badge = ModelBadge(mark: pick.current.mark, binding: nil).readerHidden(true), name = Text(verbatim: pick.name).lineLimit(1).contentTransition(.opacity)
         return ViewThatFits(in: .horizontal) {
-            HStack(spacing: ModelPick.gap) {
-                ModelBadge(mark: kind.mark, binding: nil).readerHidden(true)
-                Text(kind.name).lineLimit(1).contentTransition(.opacity)
-            }.fixedSize()
-            ModelBadge(mark: kind.mark, binding: nil).readerHidden(true)
+            HStack(spacing: ModelPick.gap) { badge; name }.fixedSize()
+            if pick.session != nil { HStack(spacing: ModelPick.gap) { badge; name } }
+            badge
         }
         .chip(menu: pick.choosable)
-        .help(kind.name)
-        .animation(Motion.fade, value: kind)
+        .help(pick.name)
+        .animation(Motion.fade, value: pick.name)
     }
 }
 

@@ -307,6 +307,15 @@ extension Workspace {
         await reply(to: SessionAddress(session), commands: [], from: binding, accepting: .reply, mode: mode, card: card).value
         return try #require(try await services.store.deliveryRequests().first)
     }
+
+    #if os(macOS)
+    /// 对这台 Mac 上的会话说一句
+    @discardableResult
+    func send(_ text: String, to session: String, card: UUID? = nil) -> Task<Void, Never> {
+        let target = services.bridge.session(sessionID: session)?.sendTarget ?? SendTarget(kind: .piSession, name: "Agent", ref: session)
+        return speak(text, to: .session(target, host: services.hostID, mode: .send, card: card))
+    }
+    #endif
 }
 
 extension CueStore {

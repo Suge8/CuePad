@@ -31,13 +31,14 @@ extension CueStore {
 
   func insertCueMessage(
     _ author: CueAuthor, text: String = "", shown: ShownText? = nil, shots: [CueShot] = [],
-    urgent: Bool = false, task: UUID? = nil, tools: ChatMessage.Tools? = nil, wake: CueWake? = nil, at time: Date? = nil, answeredRequests: [UUID]? = [], id: UUID = UUID()
+    urgent: Bool = false, task: UUID? = nil, tools: ChatMessage.Tools? = nil, wake: CueWake? = nil, solved: CueSolved? = nil, at time: Date? = nil,
+    answeredRequests: [UUID]? = [], id: UUID = UUID()
   ) throws -> CueMessage {
     let now = stamp
     var message = CueMessage(
       id: id, author: .known(author), text: shown?.text ?? text, shownText: shown, shots: shots, urgent: urgent, taskID: task,
       deliveredAt: nil, createdAt: try time ?? after("1", now), modifiedAt: now, tools: tools, answeredRequests: author == .cue ? answeredRequests : nil, wake: wake,
-      places: try places(task: task, wake: wake), notify: nil)
+      places: try places(task: task, wake: wake, solved: solved), notify: nil)
     if author == .cue { message.notify = try message.alerts && reach(.cue) != .wake ? .alert : .wake }
     try insert(message)
     try registerAttachments(in: text)

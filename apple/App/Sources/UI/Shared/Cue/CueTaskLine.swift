@@ -22,9 +22,6 @@ struct CueTaskLine: View {
             .frame(minHeight: Self.lineHeight).contentShape(.rect)
         }
         .buttonStyle(PressStyle())
-        #if os(iOS)
-        .taskOrigin(task)
-        #endif
         .accessibilityLabel("关于 \(title)")
         .accessibilityValue(done ? "" : place?.progress.map(TaskCopy.progress) ?? "")
     }

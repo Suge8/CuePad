@@ -5,8 +5,7 @@ import Foundation
 extension DebugSceneEntry {
     /// session：整页打开 `-CuePadSession <会话名>`（iOS 默认 homepage；`-CuePadNotify YES` 走点锁屏通知的那条路进去；`-CuePadStream YES` 像真 Agent 一轮一轮追加）。
     /// 配 `-CuePadDemo YES` 写入 Mac 同步来的演示会话（`DebugScene+SessionDemo.swift`）；长对话见 `DebugScene+LongChat.swift`。
-    /// send（iOS）：从卡片"发到 Mac"先选会话；给了 `-CuePadSession` 就当已选好，直接进它的近况页（卡片预填在回复框里）；
-    /// 给了 `-CuePadTask <标题开头>` 是点那条任务的"开始"（交给新会话时带用哪家、哪个模型的那一排）。
+    /// send（iOS）：带着一张卡进 `-CuePadSession <会话名>` 的那条会话，卡已经附在回复框里。
     static let session = DebugSceneEntry("session", "send") { workspace, project in
         try await DebugScene.openSession(workspace, project: project)
     }
@@ -25,29 +24,10 @@ extension DebugScene {
         }
         #else
         if scene == "send" {
-            if let prefix = args.task {
-                if let task = try await store.tasks(.todo, .inProgress).flatMap(\.tasks).first(where: { $0.title.hasPrefix(prefix) }) {
-                    workspace.handOff(task)
-                    // `-CuePadLaunch YES`：已经替你交给新会话（看发出后的进度写在同一个输入框上）
-                    if args.launch, let outbox = workspace.outbox {
-                        workspace.launchHandOff(outbox)
-                    }
-                }
-                return
-            }
-            try await openCard(workspace, project: project)
-            if let id = try await card(in: project ?? Project.defaultID, store: store), let card = try await store.card(id) {
-                let outbox = Outbox(content: card.handout, card: id, project: project)
-                if let title = args.session, let session = try await store.sessionState(title) {
-                    let settings = workspace.services.settings
-                    var reply = settings.replyDraft(for: session.id)
-                    reply.attachments = [outbox]
-                    settings.setReplyDraft(reply, for: session.id)
-                    workspace.openSession(session.id, sessionID: session.sessionID)
-                } else {
-                    workspace.outbox = outbox
-                }
-            }
+            guard let id = try await card(in: project ?? Project.defaultID, store: store), let card = try await store.card(id) else { throw Unmet("这个项目里没有灵感") }
+            guard let title = args.session, let session = try await store.sessionState(title) else { throw Unmet("send 画面要带 -CuePadSession") }
+            workspace.services.settings.replyDraftBinding(for: session.id).wrappedValue.attach(card)
+            workspace.openSession(session.id, sessionID: session.sessionID)
             return
         }
         let title = args.session ?? "homepage"

@@ -33,7 +33,7 @@ struct SendTests {
         let body = try await bodyWithImage()
         let task = try await services.store.createTask(body)
 
-        Workspace(services: services).send(body, to: AgentTarget(session: ext.sessionID), card: task.id)
+        Workspace(services: services).send(body, to: ext.sessionID, card: task.id)
 
         let request = try await settled()
         #expect(request.status == .known(.succeeded))

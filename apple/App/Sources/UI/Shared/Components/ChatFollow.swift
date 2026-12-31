@@ -16,11 +16,15 @@ nonisolated struct ChatFollow: Equatable {
     private var passed: UUID?
     /// 正停在它的头一行上、末尾还在下面的那条：他没动之前一直停在那里，上面的变了、底下又来了都不挪
     private var stands: UUID?
+    /// 冲着哪一条来的（点一件做完的任务进来，停在它做完的那一行）：摆在正中，他自己动之前底下来了什么都不挪开
+    private(set) var toward: UUID?
     private var opened: Set<UUID> = []
     private var revealed = false
     private(set) var deferred = false
     private var unheld = false
     static let slack: CGFloat = 24
+
+    init(toward: UUID? = nil) { self.toward = toward }
 
     var wantsEarlier: Bool { nearOldest && !prepending }
 
@@ -54,10 +58,14 @@ nonisolated struct ChatFollow: Equatable {
         let request = UUID()
 
         /// 那一条的几成处对着可见区的几成处
-        var share: CGFloat { landing == .flash ? 0.5 : 0 }
+        var share: CGFloat { landing.share }
     }
 
-    enum Landing { case flash, step }
+    enum Landing {
+        case flash, step
+
+        var share: CGFloat { self == .flash ? 0.5 : 0 }
+    }
 
     struct ToNewest: Equatable {
         /// `caught`：和 iCloud 对着时来的先没跟（`deferred`），对完了
@@ -71,11 +79,14 @@ nonisolated struct ChatFollow: Equatable {
 
     /// 跟着最新时从哪条看起
     func start(_ latest: UUID?) -> UUID? {
-        stands ?? ((atNewest || arrival == .owed) && latest != passed && toNewest?.passes != true ? latest : nil)
+        stands ?? toward ?? ((atNewest || arrival == .owed) && latest != passed && toNewest?.passes != true ? latest : nil)
     }
 
+    /// 从 `start` 看起时它停在可见区的几成处：同跳过去的一样
+    func share(of start: UUID?) -> CGFloat { (start != nil && start == toward ? Landing.flash : .step).share }
+
     /// `start` 看过去了
-    mutating func pass(_ start: UUID?) { passed = start }
+    mutating func pass(_ start: UUID?) { (passed, toward) = (start, nil) }
 
     /// `start`：停在它的头一行上，末尾还没露出来；停在末尾的没有
     mutating func land(on start: UUID?) {
@@ -166,7 +177,7 @@ nonisolated struct ChatFollow: Equatable {
 
     private mutating func returnToNewest(_ cause: ToNewest.Cause) {
         toNewest = ToNewest(cause: cause, passes: cause == .sent || rests)
-        arrival = .steered
+        (arrival, toward) = (.steered, nil)
         settle()
         opened = []
         deferred = false
@@ -193,7 +204,7 @@ nonisolated struct ChatFollow: Equatable {
     }
 
     mutating func seek(_ id: UUID, work: UUID? = nil, landing: Landing = .flash) {
-        arrival = .steered
+        (arrival, toward) = (.steered, nil)
         seeking = Target(id: id, work: work, landing: landing)
     }
 

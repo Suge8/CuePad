@@ -3,42 +3,25 @@ import Foundation
 
 enum HandOffTargets {
     nonisolated struct Options: Equatable, Sendable {
-        var plan: HandOffPlan?
-        var bound: SessionListItem?
-        var fresh: HandOffPlan?
-        var taken: Set<String> = []
-        var noMac = false
+        /// 不挑时交给哪条会话（`CueStore.handOffPlan`）；要新开一条的没有
+        private(set) var planned: String?
+        /// 新会话开在哪台 Mac；没有能开的就是没有
+        private(set) var host: String?
+        /// 正在做别的有名任务的会话：挑了必然被拒
+        let taken: Set<String>
 
-        init(_ card: UUID?, in store: isolated CueStore) throws {
-            guard let card else { return }
-            taken = try store.sessionsTaken(besides: card)
-            let plan: HandOffPlan
+        init(_ leaf: UUID, here: String?, in store: isolated CueStore) throws {
+            taken = try store.sessionsTaken(besides: leaf)
             do {
-                plan = try store.handOffPlan(card, host: nil)
-            } catch CueStoreError.noMac {
-                noMac = true
-                return
-            }
-            self.plan = plan
-            guard case .session(let id, _, _) = plan.destination else { fresh = plan; return }
-            bound = try store.sessionItems(sessionIDs: [id])[id]
-            fresh = try store.handOffPlan(card, host: nil, fresh: true)
+                if case .session(let id, _, _) = try store.handOffPlan(leaf, host: here).destination, try store.sessionItems(sessionIDs: [id])[id] != nil { planned = id }
+                if case .launch(_, let host) = try store.handOffPlan(leaf, host: here, fresh: true).destination { self.host = host }
+            } catch CueStoreError.noMac {}
         }
     }
 
-    /// 能交给的开着的会话：去掉正在做别的有名任务的（`taken`），选了必然被拒。
-    static func sessions(
-        _ live: [SessionListItem], project: UUID?, bound: SessionListItem? = nil, taken: Set<String> = [], shown: (SessionListItem) -> SessionShown
-    ) -> [SessionListItem] {
-        func key(_ item: SessionListItem) -> (Int, Int) {
-            (item.state.projectID == project && project != nil ? 1 : 0, shown(item).urgency)
-        }
-        let sorted = live.filter { !taken.contains($0.state.sessionID) }.sorted { key($0) > key($1) }
-        guard let bound, !sorted.contains(where: { $0.state.sessionID == bound.state.sessionID }) else { return sorted }
-        return [bound] + sorted
-    }
-
-    static func title(_ item: SessionListItem, project: Project?, shown: SessionShown, at moment: Speech.Moment) -> Dotted {
-        Dotted(item.name(at: moment).title, item.state.agentMark, SessionPlace.name(of: item.state, project: project), shown.label)
+    /// 能交给的、本项目开着的会话，要他看的在前。
+    static func sessions(_ live: [SessionListItem], project: UUID, taken: Set<String>, shown: (SessionListItem) -> SessionShown) -> [SessionListItem] {
+        live.filter { ($0.state.projectID ?? Project.defaultID) == project && !taken.contains($0.state.sessionID) }
+            .map { ($0, shown($0).urgency) }.sorted { $0.1 > $1.1 }.map(\.0)
     }
 }

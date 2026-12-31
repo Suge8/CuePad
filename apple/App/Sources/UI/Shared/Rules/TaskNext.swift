@@ -51,13 +51,6 @@ extension Workspace {
         #endif
         return (shown(agent), agent.state)
     }
-
-    func lead(of steps: [Card], in agents: AgentLinks) -> TaskNext? {
-        let nexts = steps.compactMap { next(for: $0, in: agents, steps: nil) }
-        func needsYou(_ next: TaskNext) -> Bool { if case .agent(let shown, _) = next { shown.needsYou } else { false } }
-        func agent(_ next: TaskNext) -> Bool { if case .agent = next { true } else { false } }
-        return nexts.first(where: needsYou) ?? nexts.first(where: agent) ?? nexts.first
-    }
 }
 
 extension TaskNext {

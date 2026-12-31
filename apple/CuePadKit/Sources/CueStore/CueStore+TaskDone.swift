@@ -2,9 +2,12 @@ import CueText
 import Foundation
 
 extension CueStore {
-  /// Cue 做完一件事，它自己做完的不算要告诉它的变化（`cueChanges`）。`sleeping`：随它休眠的会话（宿主按规则 A 收，在干活的干完这一轮）。
+  /// Cue 做完一件事，它自己做完的不算要告诉它的变化（`cueChanges`）。`solved`：它自己没有会话时，是在哪条会话里做成的；早已完成的补记在它的结果上。
+  /// `sleeping`：随它休眠的会话（宿主按规则 A 收，在干活的干完这一轮）。
   @discardableResult
-  public func finishTask(_ task: UUID, evidence: [String], shots: [CueShot] = [], answeredRequests: [UUID]? = []) throws -> (report: CueMessage?, sleeping: [SessionState]) {
+  public func finishTask(
+    _ task: UUID, evidence: [String], shots: [CueShot] = [], solved: CueSolved? = nil, answeredRequests: [UUID]? = []
+  ) throws -> (report: CueMessage?, sleeping: [SessionState]) {
     try write {
       try checkStepsDone(task)
       try checkShots(shots)
@@ -13,10 +16,24 @@ extension CueStore {
       let sleeping = try sessionsFreed(byCompleting: task)
       _ = try applyStatus(task, .done)
       if finished { try db.run("UPDATE cards SET writeSeq = 0 WHERE id = ?", [task]) }
-      guard finished, card.parentID == nil else { return (nil, sleeping) }
-      let report = try insertCueMessage(.cue, shown: CueReport.text(task: try label(of: card), evidence: evidence), shots: shots, task: task, answeredRequests: answeredRequests)
+      guard finished, card.parentID == nil else {
+        if let solved, !finished { try noteSolved(card, solved) }
+        return (nil, sleeping)
+      }
+      let report = try insertCueMessage(
+        .cue, shown: CueReport.text(task: try label(of: card), evidence: evidence), shots: shots, task: task, solved: solved, answeredRequests: answeredRequests)
       return (report, sleeping)
     }
+  }
+
+  /// 补记早已完成的那件是在哪做成的：写在它最后一次做完时的结果上。
+  private func noteSolved(_ card: Card, _ solved: CueSolved) throws {
+    guard let done = card.completedAt, var report = try select(
+      CueMessage.self, where: "author = 'cue' AND taskID = ? AND shownText IS NOT NULL AND createdAt >= ?", [card.id, done], orderBy: "createdAt DESC, rowid DESC", limit: 1).first
+    else { throw CueStoreError.notFound }
+    report.places = try places(task: card.id, wake: nil, solved: solved)
+    report.modifiedAt = stamp
+    try update(report)
   }
 
   private func checkStepsDone(_ task: UUID) throws {
@@ -96,6 +113,14 @@ extension CueStore {
       let state = try sessionState(session), case .done(let task) = try departure(of: state),
       let done = try find(Card.self, task)?.completedAt, before.map({ done <= $0 }) ?? true else { return }
     try resume(task)
+  }
+
+  /// 做完了、没有对话的那件接着说：说的写在它正文后面，回到待办，再同没开始的一样交出去。话都在任务上，没开成也不丢。
+  public func reopen(_ task: UUID, saying words: String) throws {
+    try write {
+      try reopen([try workingLeaf(of: task).id])
+      _ = try rewrite(try workingLeaf(of: task)) { $0 = $0.adding(words) }
+    }
   }
 
   /// 回到进行中：做完的重开，没开始的开始。

@@ -14,7 +14,7 @@ extension HistoryRulesTests {
         let sessionID = try #require(rig.bridge.session(id: id)).sessionID
         let prompt = "跑一遍"
         rig.model.on(prompt, times: 1, .fail("fake model failure"))
-        workspace.send(prompt, to: AgentTarget(session: sessionID))
+        workspace.send(prompt, to: sessionID)
         try await eventually("出错") { try await rig.records(.live).first?.state == .known(.error) }
         let failed = try #require(try await rig.records(.live).first)
         #expect(SessionRescue.of(failed, needsYou: false) == [.retry])

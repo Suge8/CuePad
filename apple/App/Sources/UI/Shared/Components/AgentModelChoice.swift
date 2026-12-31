@@ -3,12 +3,12 @@ import SwiftUI
 
 extension ConfigControls {
     init(
-        choice: AgentModelChoice, opening: Binding<ConfigPick?> = .constant(nil), chooseAgent: @escaping (AgentKind) -> Void,
+        choice: AgentModelChoice, opening: Binding<ConfigPick?> = .constant(nil), sessions: ChoiceMenu.Section? = nil, chooseAgent: @escaping (AgentKind) -> Void,
         chooseModel: @escaping (ModelKey?) -> Void, chooseThinking: @escaping (ThinkingLevel) -> Void, chooseFast: @escaping (Bool) -> Void = { _ in },
         @ViewBuilder trailing: () -> Trailing = { EmptyView() }
     ) {
         self.init(
-            agent: choice.agent.map { AgentPick(kinds: choice.agents.map(\.kind), current: $0, choose: chooseAgent) },
+            agent: choice.agent.map { AgentPick(kinds: choice.agents.map(\.kind), current: $0, sessions: sessions, choose: chooseAgent) },
             models: choice.menu(choose: chooseModel), shown: ConfigShown(model: choice.current, thinking: choice.shownThinking, fast: choice.fast, pending: false),
             unnamed: "默认模型", levels: choice.levels, opening: opening, chooseThinking: chooseThinking, chooseFast: chooseFast, trailing: trailing)
     }
@@ -46,13 +46,18 @@ nonisolated struct AgentModelChoice: Equatable, Sendable {
 struct LaunchControls: View {
     let mac: MacAgents
     let project: UUID?
+    /// 也能交给的开着的会话（`HandOffControls`）
+    var sessions: ChoiceMenu.Section?
+    /// 挑了哪家之后
+    var chose: () -> Void = {}
     @Environment(AppServices.self) private var services
 
     var body: some View {
         let settings = services.settings, project = project
         if let choice = try? settings.launchChoice(on: mac, in: project), let agent = choice.agent {
-            ConfigControls(choice: choice) { kind in
+            ConfigControls(choice: choice, sessions: sessions) { [chose] kind in
                 settings.setLaunchPreference(for: project) { $0.agent = kind }
+                chose()
             } chooseModel: { model in
                 settings.setLaunchPreference(for: project) { $0.models[agent] = model }
             } chooseThinking: { level in

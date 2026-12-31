@@ -87,7 +87,6 @@ extension Workspace {
     /// `.main`：在最左打开。旁边的块：开在第 `column` 块的位置，那里已有就换掉它，没有就添一块；放满了换掉最右那块。独占的页旁边不并排，照最左打开。
     func openWideSession(_ session: SessionRoute, in column: Column) {
         guard case .wide(var state) = navigation else { return }
-        openTask = nil
         let pane = WideNavigation.Pane.session(session)
         #if os(macOS)
         if state.panes.contains(pane) { replyFocus = session.id }
@@ -104,7 +103,6 @@ extension Workspace {
 
     @discardableResult func drop(_ pane: WideNavigation.Pane, at index: Int, replacing: Bool) -> Bool {
         guard case .wide(let state) = navigation, let next = state.dropping(pane, at: index, replacing: replacing, room: wideRoom) else { return false }
-        openTask = nil
         presentWide(next)
         return true
     }

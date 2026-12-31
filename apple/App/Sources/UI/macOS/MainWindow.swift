@@ -11,7 +11,6 @@ struct MainWindow: View {
         .ignoresSafeArea(.container, edges: .top)
         .previewPresenter(Bindable(workspace).preview, reply: nil)
         .background { WindowPanels(workspace: workspace) }
-        .background { TaskBubbleSlot() }
         .background { CardPressMonitor(workspace: workspace) }
         .overlay { Prewarm().environment(workspace) }
         .overlay { LineSlot() }

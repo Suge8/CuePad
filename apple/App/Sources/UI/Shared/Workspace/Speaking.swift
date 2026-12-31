@@ -28,12 +28,12 @@ extension Workspace {
     @discardableResult
     func reply(
         to session: SessionAddress, commands: [SlashCommand], from box: Binding<ComposerDraft>, accepting kinds: ComposerKinds,
-        mode: DeliveryMode = .send, card: UUID? = nil, saying: Dotted? = nil, as id: UUID = UUID()
+        mode: DeliveryMode = .send, card: UUID? = nil, as id: UUID = UUID()
     ) -> Task<Void, Never> {
         if let line = Slash.line(of: box.wrappedValue.accepting(kinds), in: commands, agent: session.agent) {
-            return speak(to: .session(session, mode: .command, card: card), from: box, keeping: { ComposerDraft(notes: $0.notes) }, saying: saying) { _ in line }
+            return speak(to: .session(session, mode: .command, card: card), from: box, keeping: { ComposerDraft(notes: $0.notes) }) { _ in line }
         }
-        return speak(to: .session(session, mode: mode, card: card), from: box, saying: saying, as: id) { [store = services.store] draft in
+        return speak(to: .session(session, mode: mode, card: card), from: box, as: id) { [store = services.store] draft in
             let draft = draft.accepting(kinds), said = Slash.said(draft, in: commands, agent: session.agent) ?? draft.stored
             // 早已清掉的没有，照样只说名字
             let works = ReplyNote.works(draft.notes).compactMap(\.preview), kept = try await store.previews(works)
@@ -61,9 +61,8 @@ extension Workspace {
     }
 
     @discardableResult
-    func speak(_ stored: String, to listener: Listener, saying: Dotted? = nil) -> Task<Void, Never> {
-        if let saying { say(saying) }
-        return write(stored, to: listener) {}
+    func speak(_ stored: String, to listener: Listener, as id: UUID = UUID()) -> Task<Void, Never> {
+        write(stored, to: listener, as: id) {}
     }
 
     /// 收走旧的、再写新的。按下当场旧的那颗就变回在途（`Launching.drops`）；收不走（已经送到了）的照旧摆着
@@ -77,8 +76,8 @@ extension Workspace {
         attempt { try await services.withdraw(said) }
     }
 
-    private func write(_ stored: String, to listener: Listener, replacing old: Said? = nil, restore: @escaping () -> Void) -> Task<Void, Never> {
-        write(to: listener, as: UUID(), answering: nil, said: stored, replacing: old, taking: { ComposerDraft() }, content: { _ in stored }, restore: { _ in restore() })
+    private func write(_ stored: String, to listener: Listener, as id: UUID = UUID(), replacing old: Said? = nil, restore: @escaping () -> Void) -> Task<Void, Never> {
+        write(to: listener, as: id, answering: nil, said: stored, replacing: old, taking: { ComposerDraft() }, content: { _ in stored }, restore: { _ in restore() })
     }
 
     private func write(

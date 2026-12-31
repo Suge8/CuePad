@@ -8,23 +8,13 @@ extension Workspace {
         case .place(_, nil): break
         case .backToTodo(let id, let move): perform { try await $0.returnToTodo(id, to: move?.slot, after: move?.after) }
         case .start(let task):
-            #if os(macOS)
-            let sent = handOff(task)
+            let sent = start(task)
             answer { _ in await sent?.value }
-            #else
-            handOff(task)
-            #endif
         case .finish(let item): answer { try await $0.confirmComplete(item.id, anchored: false) }
         }
     }
 
-    var asksAboutDrop: Bool {
-        #if os(iOS)
-        sessionAsk != nil || answering > 0 || outbox != nil
-        #else
-        sessionAsk != nil || answering > 0
-        #endif
-    }
+    var asksAboutDrop: Bool { sessionAsk != nil || answering > 0 }
 
     func declineDrop() { dropDeclines += 1 }
 

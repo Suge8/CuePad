@@ -2,14 +2,16 @@ import CueEditor
 import SwiftUI
 
 extension Typography {
+    /// `taskTitleFont` 是对话里的字的几倍：发出去时从这么大缩成气泡里的字
+    static var taskTitleScale: CGFloat { taskTitleFont.pointSize / readingFont.pointSize }
+
     #if os(macOS)
     static let readingFont = NSFont.systemFont(ofSize: readingSize)
     static let editorHeadingFont = NSFont.systemFont(ofSize: readingHeadingSize, weight: .semibold)
     static let editorCodeFont = NSFont.monospacedSystemFont(ofSize: codeSize, weight: .regular)
     static let editorCaptionFont = NSFont.systemFont(ofSize: 12)
-    static let taskBodyFont = NSFont.systemFont(ofSize: bodySize)
-    static let taskTitleFont = NSFont.systemFont(ofSize: 17, weight: .semibold)
-    static let taskBody = body
+    /// 还没发出去的那件任务，头一段的字（`TaskLetter`）
+    static let taskTitleFont = NSFont.systemFont(ofSize: 20)
     static let readingParagraph: NSParagraphStyle = {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineSpacing = readingLineSpacing
@@ -24,9 +26,8 @@ extension Typography {
     static var sourceFont: UIFont { baseFont(.caption1, monospaced: true) }
     static var lineNumberFont: UIFont { baseFont(.caption2, monospaced: true) }
     static var sourceLineHeight: CGFloat { (sourceFont.lineHeight + 4).rounded() }
-    static var taskBodyFont: UIFont { baseFont(.callout) }
-    static var taskTitleFont: UIFont { baseFont(.title3, weight: .semibold) }
-    static let taskBody = Font.callout
+    /// 还没发出去的那件任务，头一段的字（`TaskLetter`）
+    static var taskTitleFont: UIFont { baseFont(.title2) }
 
     private static func baseFont(_ style: UIFont.TextStyle, weight: UIFont.Weight? = nil, monospaced: Bool = false) -> UIFont {
         var descriptor = UIFontDescriptor.preferredFontDescriptor(withTextStyle: style, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large))

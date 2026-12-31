@@ -99,12 +99,14 @@ extension CueStore {
     return agent
   }
 
-  public func opening(of leaf: UUID, _ newSession: Bool) throws -> String {
+  /// 开工时说的头一句由哪几张拼成（`[Card].opening`），末一张是这一步；新会话先带上整件事的标题与正文。
+  public func openers(of leaf: UUID, _ newSession: Bool) throws -> [Card] {
     guard let card = try find(Card.self, leaf) else { throw CueStoreError.notFound }
-    var parts = [card]
-    if newSession, let top = try find(Card.self, try top(of: leaf)), top.id != leaf { parts.insert(top, at: 0) }
-    return parts.map(\.handout).filter { !$0.isEmpty }.joined(separator: "\n\n")
+    guard newSession, let top = try find(Card.self, try top(of: leaf)), top.id != leaf else { return [card] }
+    return [top, card]
   }
+
+  public func opening(of leaf: UUID, _ newSession: Bool) throws -> String { try openers(of: leaf, newSession).opening }
 
   func continuableSession(for leaf: UUID, agent: AgentKind?, ignoringEndOf: String? = nil) throws -> SessionState? {
     let top = try topTask(of: leaf)

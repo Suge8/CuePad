@@ -8,14 +8,18 @@ enum ConfigPick { case model, thinking }
 struct AgentPick {
     let kinds: [AgentKind]
     let current: AgentKind
+    /// 也能交给的开着的会话；挑了其中一条的，是那条的名字
+    var sessions: ChoiceMenu.Section?
+    var session: String?
     let choose: (AgentKind) -> Void
 
-    var choosable: Bool { kinds.count > 1 || !kinds.contains(current) }
+    var name: String { session ?? current.name }
+    var choosable: Bool { kinds.count > 1 || !kinds.contains(current) || sessions != nil }
 
     var menu: [ChoiceMenu.Section] {
         [ChoiceMenu.Section(title: "Agent", choices: kinds.map { kind in
-            ChoiceMenu.Choice(title: .verbatim(kind.name), image: .brand(kind.mark), checked: kind == current) { choose(kind) }
-        })]
+            ChoiceMenu.Choice(title: .verbatim(kind.name), image: .brand(kind.mark), checked: session == nil && kind == current) { choose(kind) }
+        })] + (sessions.map { [$0] } ?? [])
     }
 }
 

@@ -100,7 +100,8 @@ extension CueStore {
     let tasks = Dictionary(uniqueKeysWithValues: owners.map { id, owner in
       let name = TaskName(task: owner.task, step: owner.leaf, session: nil)
       return (id, SessionTask(
-        id: owner.task.id, isPinned: owner.task.isPinned, title: name.title, step: helpers[id] ?? nil ?? name.step, isDone: owner.leaf.completedAt != nil))
+        id: owner.task.id, project: owner.task.projectID, isPinned: owner.task.isPinned, title: name.title,
+        leaf: owner.leaf.id, step: helpers[id].flatMap(\.self) ?? name.step, isDone: owner.leaf.completedAt != nil))
     })
     return states.map {
       SessionListItem(

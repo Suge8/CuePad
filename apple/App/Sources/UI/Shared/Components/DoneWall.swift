@@ -83,7 +83,6 @@ struct DoneFace: View {
     let spread: Bool
     /// 一行一张时：只有字的不照图的高矮留空
     let alone: Bool
-    let open: (PreviewOpening) -> Void
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -111,9 +110,7 @@ struct DoneFace: View {
         }
     }
 
-    private func picture(_ shot: CueShown) -> some View {
-        BoardShot(shot: shot, group: item.id.uuidString, shape: .wall, open: open)
-    }
+    private func picture(_ shot: CueShown) -> some View { BoardShot(shot: shot, group: item.id.uuidString) }
 
     private var words: some View {
         Text(verbatim: (item.evidence.first ?? title).textGlyphs).font(Typography.secondary).foregroundStyle(palette.ink).lineLimit(3)

@@ -15,7 +15,6 @@ extension Workspace {
 
     func turn(to tab: NarrowTab) {
         guard case .narrow(var state) = navigation, state.tab != tab else { return }
-        openTask = nil
         remember(tab.root)
         state.turn(to: tab)
         navigation = .narrow(state)

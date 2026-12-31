@@ -74,7 +74,7 @@ struct TaskFlowTests {
         try await rig.offersPi()
         let first = try await store.createTask("复现乱序\n先复现，别改代码", in: project.id)
         let second = try await store.createTask("补重连用例", in: project.id)
-        workspace.handOff(first.id, fresh: true)
+        workspace.handOff(first.id, to: .fresh)
         let launch = try #require(try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil })
         try await StateRecorder(store: store, hostID: "mac-other").update(
             sessionID: "s1", state: .thinking, title: "atlas", projectID: project.id, launchToken: launch.launch?.token, hosted: true)
@@ -102,7 +102,7 @@ struct TaskFlowTests {
         let first = try await store.createTask("加 --lang", under: task.id)
         let second = try await store.createTask("写 README", under: task.id)
         let third = try await store.createTask("发版\n打 tag 再发", under: task.id)
-        workspace.handOff(first.id, fresh: true)
+        workspace.handOff(first.id, to: .fresh)
         let opening = try #require(try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil })
         try await StateRecorder(store: store, hostID: TestApp.hostID).update(
             sessionID: "s1", state: .settled, title: "atlas", projectID: project.id, launchToken: opening.launch?.token, hosted: true)
@@ -116,7 +116,7 @@ struct TaskFlowTests {
 
         try await store.bindSession("s1", to: second.id)
 
-        workspace.handOff(third.id, fresh: true)
+        workspace.handOff(third.id, to: .fresh)
         let launch = try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil }
         #expect(launch?.cardID == third.id && launch?.launch?.project == project.id)
         #expect(launch?.launch?.prompt == "加语言参数\n命令行要能切中英文\n\n发版\n打 tag 再发")
@@ -136,7 +136,7 @@ struct TaskFlowTests {
         let task = try await store.createTask("修发言乱序", in: project.id)
         #expect(try await next(task) == .start(leaf: task))
 
-        workspace.handOff(task)
+        workspace.handOff(task.id)
         let launch = try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil }
         let request = try #require(launch)
         #expect(request.launch?.project == project.id)

@@ -7,6 +7,8 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
         case outgoing(DeliveryRequest)
         /// 照他点的名叫来的一位（`cuepad call`），排在点名的那句话下面
         case call(HelperCall)
+        /// 在这条对话里做完的别的一件事（`Chat.marking`）
+        case finished(FinishedTask)
 
         var isOutgoing: Bool { if case .outgoing = self { true } else { false } }
 
@@ -14,7 +16,7 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
             switch self {
             case .user, .answer, .outgoing: .you
             case .pi: .reply
-            case .notice, .machine, .call: nil
+            case .notice, .machine, .call, .finished: nil
             }
         }
     }
@@ -42,10 +44,10 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
     /// 你自己说的：Cue 代发的、叫它来的会话说的不算
     var isMine: Bool { role.speaker == .you && !fromCue && caller == nil }
 
-    /// 到的时候等上面让开、再在终位淡入（`AnyTransition.arrival`）：别处发来的一句、你答的、叫来的那一位、一轮被停下的那行字。
+    /// 到的时候等上面让开、再在终位淡入（`AnyTransition.arrival`）：别处发来的一句、你答的、叫来的那一位、做完了一件、一轮被停下的那行字。
     var arrivesLate: Bool {
         switch role {
-        case .user, .answer, .call: true
+        case .user, .answer, .call, .finished: true
         case .notice(let notice): !notice.changesContext
         default: false
         }
@@ -135,6 +137,16 @@ nonisolated enum Chat {
         return entries
     }
 
+    /// 在这条对话里做完的几件各排在哪：记着哪一条说到它做成了的，接在那一条后面；没记下的接在做完时的那一轮后面，你下一句话之前。`finished` 先做完的在前。
+    static func marking(_ finished: [FinishedTask], in items: [ChatEntry]) -> [ChatEntry] {
+        finished.reduce(into: items) { items, task in
+            let told = task.passage.flatMap { passage in items.firstIndex { $0.holds(passage) } }.map { $0 + 1 }
+            var place = told ?? items.firstIndex { entry in entry.role.speaker == .you && entry.at.map { $0 > task.at } == true } ?? items.endIndex
+            while items.indices.contains(place), case .finished = items[place].role { place += 1 }
+            items.insert(ChatEntry(id: task.id, role: .finished(task), text: task.name, at: task.at), at: place)
+        }
+    }
+
     /// 过程的一拍：说一句，接着做几步。开头没说就做的那几步没有话；说完没做事的 `steps` 是空的。
     struct Beat: Hashable, Identifiable {
         let said: Int?
@@ -213,7 +225,7 @@ nonisolated enum Chat {
     /// 作答、斜杠命令、设置这些不是你说的话，不算：命令在会话文件里没有带请求 id 的用户消息，挂了永远换不掉。
     static func outgoing(_ deliveries: [DeliveryRequest], messages: [ChatMessage]) -> [DeliveryRequest] {
         let arrived = Set(messages.compactMap(\.deliveryID))
-        return deliveries.filter { $0.mode == .known(.send) && !arrived.contains($0.id) }
+        return deliveries.filter { $0.mode.known?.landsAsMessage == true && !arrived.contains($0.id) }
     }
 
     static func lastSaid(_ messages: [ChatMessage]) -> String? {

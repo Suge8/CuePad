@@ -61,7 +61,7 @@ extension EnvironmentValues {
         #if os(macOS)
         let floating = [panels?.shown.contains(where: \.open) == true]
         #else
-        let floating = [panels?.shown != nil, modals?.modal != nil, workspace.newSession != nil, workspace.newTask != nil, workspace.line.ask != nil, workspace.outbox != nil]
+        let floating = [panels?.shown != nil, modals?.modal != nil, workspace.newSession != nil, workspace.newTask != nil, workspace.line.ask != nil]
         #endif
         return floating + [workspace.searching, workspace.overlay != nil, workspace.railDrawer, workspace.cueDrawer, workspace.sidebarOpen]
     }

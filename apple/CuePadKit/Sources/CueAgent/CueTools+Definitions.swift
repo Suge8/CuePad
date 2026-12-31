@@ -24,7 +24,7 @@ extension CueTools {
         note 是给他在 Cue 页看的一句：这件此刻到了哪、有什么要他定。只写事实、说人话；任务名、是不是在等他，页上已经有了，PR 号、提交号他用不上，都不写。say 只在这件有了他会关心的进展时带，传话、催、让它接着做的不带；
         take{task|session}：收回留给他回的，出了等你；要推进直接 say，不用先收回；
         tier{task|session,tier}：换会话的档位：yours 他自己来，push 你推进，full 你全权；
-        done{task|session,evidence?,show?}：做完。顶层任务要 evidence：1–\(evidenceCount) 条结论，每条宽不过 \(evidenceLimit)（约 20 个汉字，如"\(evidenceExample)"），CuePad 把标题与证据拼成结果告诉他。show 是结果上挂的作品，\(showPicks)，至多 \(CueShot.limit) 份，按要他看的先后，能打开的（网页、文稿、视频）挂它本身、不拿截图代替：file 写 peek 里那份作品的 id，look 写这份看什么（一行、≤\(CueShot.lookLimit) 字）；不带就不挂。下一步还用它的会话就留着，否则结束会话（结束的照样能 say）；已完成的再 done 只结束没人再用的会话，不要 evidence、show。给 session 是收掉那个会话：没做完的事在用、或有话正送进去的不收。
+        done{task|session,evidence?,show?,quote?}：做完。顶层任务要 evidence：1–\(evidenceCount) 条结论，每条宽不过 \(evidenceLimit)（约 20 个汉字，如"\(evidenceExample)"），CuePad 把标题与证据拼成结果告诉他。show 是结果上挂的作品，\(showPicks)，至多 \(CueShot.limit) 份，按要他看的先后，能打开的（网页、文稿、视频）挂它本身、不拿截图代替：file 写 peek 里那份作品的 id，look 写这份看什么（一行、≤\(CueShot.lookLimit) 字）；不带就不挂。这件自己没有会话时带 session 说清是在哪做成的：在别的会话里顺手做成的写那条，quote 从它说到做成了的那段回答里一字不改地摘一句（他点这件任务就停在那句后面）；不是在会话里做成的写 \(cleared)。下一步还用它的会话就留着，否则结束会话（结束的照样能 say）；已完成的再 done 只结束没人再用的会话，不要 evidence、show，没记过在哪做成的可以带 session、quote 补记。只给 session 是收掉那个会话：没做完的事在用、或有话正送进去的不收。
         """,
       "inputSchema": schema(
         [
@@ -34,7 +34,7 @@ extension CueTools {
           "agent": ["type": "string", "enum": AgentKind.allCases.map(\.rawValue)], "model": ["type": "string", "description": "provider/id"],
           "effort": ["type": "string", "enum": ThinkingLevel.allCases.map(\.rawValue)], "text": string, "question": string, "on": string, "note": ["type": "string", "description": "约 20 个汉字，如\"\(noteExample)\""],
           "evidence": ["type": "array", "items": ["type": "string", "description": "宽不过 \(evidenceLimit)"], "maxItems": evidenceCount],
-          "show": show, "fresh": ["type": "boolean"], "reopen": ["type": "boolean"], "start": ["type": "boolean"],
+          "show": show, "quote": string, "fresh": ["type": "boolean"], "reopen": ["type": "boolean"], "start": ["type": "boolean"],
           "tier": ["type": "string", "enum": CueTier.allCases.map(\.rawValue)],
         ], required: ["action"]),
       "annotations": ["readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false],

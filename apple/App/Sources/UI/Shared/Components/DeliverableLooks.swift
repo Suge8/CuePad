@@ -79,6 +79,12 @@ enum DeliverableLooks {
         return look
     }
 
+    /// 没裁过的整张：方格点开时从它飞出去
+    static func whole(_ preview: PreviewItem, box: LookBox, scale: CGFloat, _ services: AppServices) async -> CGImage? {
+        guard let file = services.store.files.fileURL(for: preview.key) else { return services.thumbs[preview.key]?.image }
+        return await image(preview, file: file, box: box, scale: scale, caches: services.store.files.caches) ?? services.thumbs[preview.key]?.image
+    }
+
     @concurrent private static func framed(_ image: CGImage, _ box: LookBox, like thumb: CGImage?) async -> CGImage {
         let measured = thumb ?? image, region = detailRegion(measured, aspect: CGFloat(box.width) / CGFloat(box.height))
         let scale = CGAffineTransform(scaleX: CGFloat(image.width) / CGFloat(measured.width), y: CGFloat(image.height) / CGFloat(measured.height))

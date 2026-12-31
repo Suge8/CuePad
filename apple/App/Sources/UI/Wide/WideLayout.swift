@@ -24,7 +24,7 @@ struct WideMetrics {
         init(_ pane: WideNavigation.Pane) {
             switch pane {
             case .page: self = .page
-            case .session(let route): self = .session(route.id)
+            case .session(let route): self = .session(route.page)
             case .card(let id): self = .card(id)
             case .works, .preview: self = .preview
             }

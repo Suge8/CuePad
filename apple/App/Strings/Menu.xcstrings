@@ -305,6 +305,34 @@
         }
       }
     },
+    "共 %lld 步" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Step"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Steps"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共 %lld 步"
+          }
+        }
+      }
+    },
     "关" : {
       "localizations" : {
         "en" : {
@@ -929,22 +957,6 @@
         }
       }
     },
-    "打开任务" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open Task"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开任务"
-          }
-        }
-      }
-    },
     "打开文件夹" : {
       "localizations" : {
         "en" : {
@@ -1249,22 +1261,6 @@
         }
       }
     },
-    "本项目没有开着的会话" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No Open Sessions in This Project"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "本项目没有开着的会话"
-          }
-        }
-      }
-    },
     "查找…" : {
       "localizations" : {
         "en" : {
@@ -1309,6 +1305,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "查找下一个"
+          }
+        }
+      }
+    },
+    "查看图片" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Image"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看图片"
           }
         }
       }

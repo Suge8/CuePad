@@ -62,7 +62,7 @@ struct TaskCountTests {
         }
         #expect(try await Set(board().todo.map(\.id)) == [task.id, other.id])
 
-        workspace.handOff(task)
+        workspace.handOff(task.id)
         let launch = try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil }
         let opening = try await board()
         #expect(opening.advancing.map(\.item.id) == [task.id] && workspace.shownPulse(of: opening.advancing[0].item).isRunning, "会话还没开出来，已经在进行中、写着状态")
