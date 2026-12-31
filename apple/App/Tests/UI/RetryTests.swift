@@ -14,9 +14,9 @@ struct RetryTests {
         let ext = try await app.host.connect("atlas", cwd: "/work/atlas")
         ext.setState(["kind": "error", "error": "fetch failed"])
         try await StateRecorder(store: store, hostID: TestApp.hostID).update(
-            sessionID: "atlas", state: .error, detail: "fetch failed", failure: .network, title: "atlas", directory: "/work/atlas")
+            sessionID: "atlas", state: .error, detail: "fetch failed", fault: Fault(.other, at: Fault.Source(agent: .pi, provider: "anthropic")), title: "atlas", directory: "/work/atlas")
         let session = try #require(try await store.allSessionStates().first)
-        #expect(session.canRetry)
+        #expect(SessionRescue.of(session, needsYou: false) == [.retry])
 
         let workspace = Workspace(services: app.services)
         workspace.retry(session)

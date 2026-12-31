@@ -20,14 +20,14 @@ nonisolated enum StateSymbol: String, Sendable {
 nonisolated extension SessionShown.Status {
     var symbol: StateSymbol {
         switch self {
-        case .working, .cueAsking, .delivery(.preparing), .delivery(.inTransit), .delivery(.delivered): .running
+        case .working, .cueAsking, .delivery(.preparing), .delivery(.inTransit): .running
         case .asking: .waiting
         case .unread, .awaitsReply: .replied
         case .delivery(.failed): .undelivered
         case .failed: .failure
         case .interrupted: .stop
         case .idle, .resting, .fresh: .done
-        case .ended: .ended
+        case .ended, .halted: .ended
         case .unknown: .unknown
         }
     }

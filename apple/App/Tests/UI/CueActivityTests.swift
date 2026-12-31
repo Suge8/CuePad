@@ -177,15 +177,15 @@ struct CueActivityTests {
             $0.enabledAt = .now
         }
         _ = try await rig.runtimeRecorder(on: "mac-cue")
-        for (id, state, failure) in [("quota", WorkState.error, FailureKind?.some(.quota)), ("cut", .interrupted, nil), ("halt", .settled, nil)] {
+        for (id, state, fault) in [("quota", WorkState.error, Fault?.some(Fault(.quota, at: Fault.Source(agent: .claudeCode, provider: "claude")))), ("cut", .interrupted, nil), ("halt", .settled, nil)] {
             try await recorder.update(sessionID: id, state: .thinking, title: id, turnStartedAt: .now)
             try await store.bindSession(id, to: store.createTask(id).id)
-            try await recorder.update(sessionID: id, state: state, failure: failure)
+            try await recorder.update(sessionID: id, state: state, fault: fault)
         }
         try await store.writeTranscript(SessionTranscript(sessionID: "halt", messages: [], recap: Recap(lastPrompt: "跑", lastReply: "", answeredAt: .now)))
         let sent = try JSONEncoder().encode(try ActivityPush.fitted(CueActivityState(now: try await island())))
         let shown = try JSONDecoder().decode(CueActivityState.self, from: sent).now
-        #expect(Dictionary(uniqueKeysWithValues: shown.items.map { ($0.name, $0.label) }) == ["quota": "已达额度上限", "cut": "已中断", "halt": "已停止"])
+        #expect(Dictionary(uniqueKeysWithValues: shown.items.map { ($0.name, $0.label) }) == ["Claude 额度用完": nil, "quota": "额度用完", "cut": "已中断", "halt": "已停止"])
     }
 
     /// 以后的 Mac 不再算、不再发子代理数（没有界面读它）：装着这一版的手机照样解得出。

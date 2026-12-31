@@ -4,7 +4,7 @@ import SwiftUI
 
 extension DebugSceneEntry {
     /// newsession：新会话的输入框（配 `-CuePadDemo YES` 时 Mac 把演示 Mac 的 Agent 抄给本机：隔离实例里这台一家都不能用，看不到选 Agent 与模型的那一排）。
-    /// iOS 是进展的看板上浮起，`-CuePadProject` 先选中那个项目，`-CuePadLaunch YES` 已经替你在圆桌发出（看送达中）。
+    /// iOS 是进展的看板上浮起，`-CuePadProject` 先选中那个项目，`-CuePadLaunch YES` 已经替你在圆桌发出（看发送中）。
     #if os(macOS)
     static let newSession = DebugSceneEntry("newsession") { workspace, project in
         try await DebugScene.borrowDemoAgents(workspace.services)

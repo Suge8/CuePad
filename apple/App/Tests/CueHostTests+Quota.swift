@@ -17,7 +17,7 @@ extension CueHostTests {
         try await rig.message(.cue, containing: "收到：你好", skippingBackoff: true)
         #expect(rig.model.errors == 3)
         #expect(try await rig.count("收到：你好") == 1)
-        #expect(try await rig.count("已达额度上限") == 1)
+        #expect(try await rig.count("额度用完") == 1)
         await rig.stop()
     }
 
@@ -28,7 +28,7 @@ extension CueHostTests {
         try await remote.update(sessionID: "remote-retry", state: .thinking, title: "旁边的工作", turnStartedAt: .now)
         rig.model.blockQuota(times: 1)
         let reminder = try await rig.store.noteCueLine("核对发布结果", source: .you, remindAt: .now)
-        try await rig.message(.cue, containing: "已达额度上限")
+        try await rig.message(.cue, containing: "额度用完")
         let keeper = try #require(rig.services.cue.keeper)
         try await eventually("一次性定时出错，正在等慢速重试") { keeper.snapshot.state == .stalled }
         #expect(try await rig.store.cueLine(reminder.id)?.deletedAt == nil, "没做完的定时还欠着")
@@ -97,7 +97,7 @@ extension CueHostTests {
         try await eventually("你那句也卡住") { keeper.snapshot.state == .stalled && keeper.snapshot.setbacks.contains { $0.wake == .message } }
         #expect(rig.model.errors == 2)
         #expect(try await rig.store.cueLine(reminder.id)?.deletedAt == nil)
-        #expect(try await rig.store.cueMessages().first { $0.text == "帮我核对发布清单" }?.deliveredAt == nil)
+        #expect(try await rig.store.cueSaidInHand() == ["帮我核对发布清单"])
 
         await rig.services.cue.stop()()
         if elsewhere { try FileManager.default.removeItem(at: rig.app.directory.appending(path: "Library/Cue/keeper.json")) }
@@ -111,7 +111,7 @@ extension CueHostTests {
         try await rig.reconciled()
         #expect(try await rig.count(fired) == 1)
         #expect(try await rig.count("收到：帮我核对发布清单") == 1, "你那句只答一次")
-        #expect(try await rig.count("已达额度上限") == 1)
+        #expect(try await rig.count("额度用完") == 1)
         #expect(rig.model.errors == 2)
         #expect(try await rig.store.cueLine(reminder.id)?.deletedAt != nil)
         await rig.stop()

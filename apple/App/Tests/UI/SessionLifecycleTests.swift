@@ -115,14 +115,14 @@ struct SessionLifecycleTests {
         let changes = app.bridge.changes()
         let recording = Task { try await app.services.consumeSessionChanges(changes) }
         defer { recording.cancel() }
-        try await app.runtimeRecorder(on: TestApp.hostID).update(sessionID: "atlas", state: .error, detail: "fetch failed", failure: .network, title: "atlas")
+        try await app.runtimeRecorder(on: TestApp.hostID).update(sessionID: "atlas", state: .error, detail: "fetch failed", fault: Fault(.other, at: Fault.Source(agent: .pi, provider: "anthropic")), title: "atlas")
         let session = try #require(try await store.sessionState("atlas"))
         refuseLuna()
         try await choose(SessionConfig(model: luna), for: session)
         let refused = try await app.services.retry(session)
         #expect(try await store.outcome(of: refused).status == .known(.failed))
         let left = try #require(try await store.sessionState("atlas"))
-        #expect(SessionRescue.of(left) == .retry && left.detail == "fetch failed")
+        #expect(SessionRescue.of(left, needsYou: false) == [.retry] && left.detail == "fetch failed")
 
         try await choose(SessionConfig(model: ModelKey(provider: "openai", id: "sol")), for: session)
         let again = try await app.services.retry(session)

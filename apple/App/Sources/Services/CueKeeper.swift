@@ -65,6 +65,7 @@ final class CueKeeper {
     @ObservationIgnored var trouble: CueHealth.Failure?
     @ObservationIgnored var failover: CueHealth.Failover?
     @ObservationIgnored var writtenHealth: CueHealth?
+    /// 它读过没答上、要再交一次的。只在内存：重启从库里没答的认回来（`claimUnanswered`）
     @ObservationIgnored var owed: Set<UUID> = []
     @ObservationIgnored var claimed = false
     @ObservationIgnored var unfired: [CueFire] = []
@@ -113,6 +114,13 @@ final class CueKeeper {
     /// 通话里说的、回复要边写边念的那几句（`CueEnvelope.spokenNote`）。只在内存：通话断了就不用念了
     @ObservationIgnored var spoken: Set<UUID> = []
 
+    /// 卡在哪：额度、登录，又没有别家可换。与别的会话断在同一处的，界面上并成一张卡（`CueStore.outages`）
+    private var fault: Fault? {
+        guard stuck, let trouble, let settings = brainSettings, let runtime = settings.runtime.known else { return nil }
+        let model = settings.model.flatMap(runtime.modelKey).map { ModelOption(key: $0, name: "", thinkingLevels: []) }
+        return ErrorSummary(trouble.text).fault(agent: runtime, model: model, at: trouble.at)
+    }
+
     var work: (state: WorkState, detail: String?, step: CueActivity.Touch?, row: UUID?) {
         switch phase {
         case .restarting(let failures, let reason, _) where setup.timing.isDown(after: failures): return (.error, reason.text, nil, nil)
@@ -138,7 +146,7 @@ final class CueKeeper {
     private func publish() async {
         do {
             let work = work
-            try await setup.recorder.updateCue(work.state, detail: work.detail, step: work.step, round: work.row, context: shift?.context)
+            try await setup.recorder.updateCue(work.state, detail: work.detail, fault: fault, step: work.step, round: work.row, context: shift?.context)
         } catch {
             Self.log.error("Cue 此刻的样子没能写进资料库：\(error.localizedDescription, privacy: .public)")
         }

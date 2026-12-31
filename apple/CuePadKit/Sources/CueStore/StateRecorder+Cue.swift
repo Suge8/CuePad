@@ -3,6 +3,7 @@ import Foundation
 struct CueStateContent: Paced {
   var state: WorkState
   var detail: String?
+  var fault: Fault?
   var step: CueActivity.Touch?
   var round: UUID?
   var context: CueContext?
@@ -13,9 +14,9 @@ struct CueStateContent: Paced {
 
 extension StateRecorder {
   public func updateCue(
-    _ state: WorkState, detail: String? = nil, step: CueActivity.Touch? = nil, round: UUID? = nil, context: CueContext? = nil
+    _ state: WorkState, detail: String? = nil, fault: Fault? = nil, step: CueActivity.Touch? = nil, round: UUID? = nil, context: CueContext? = nil
   ) async throws {
-    let content = CueStateContent(state: state, detail: detail, step: step, round: round, context: context)
+    let content = CueStateContent(state: state, detail: detail, fault: fault, step: step, round: round, context: context)
     let now = timing.now()
     switch cue.offer(content, at: now, interval: minInterval) {
     case .skip: return
@@ -48,7 +49,7 @@ extension StateRecorder {
   private func writeCue(_ content: CueStateContent) async throws {
     do {
       try await persist { [store, hostID, bootID] in
-        try await store.setCueState(content.state, detail: content.detail, step: content.step, round: content.round, context: content.context, hostID: hostID, bootID: bootID)
+        try await store.setCueState(content.state, detail: content.detail, fault: content.fault, step: content.step, round: content.round, context: content.context, hostID: hostID, bootID: bootID)
       }
     } catch {
       cue.forget(content)

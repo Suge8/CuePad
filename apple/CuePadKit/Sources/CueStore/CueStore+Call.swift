@@ -188,9 +188,9 @@ extension CueStore {
   }
 
   /// 会话的一轮到了头：从在做（或停下来问他）停下了，开工与停下落在一次写入里，或进程没了、结束了（交到了还没开工的也到头）。
-  /// 是叫来帮忙的，正照着做的那次就停在这里。`stored` 是写之前的那一行；在写下那一停的同一次写入里记，之后不靠推。
+  /// 是叫来帮忙的，正照着做的那次就停在这里；断在源头、等得起的接回来还照着它做，不算到头。`stored` 是写之前的那一行；在写下那一停的同一次写入里记，之后不靠推。
   func concludeCall(of sessionID: String, after stored: SessionState?) throws {
-    guard let helper = try sessionState(sessionID), helper.calledBy != nil, let state = helper.state.known, !state.hasPendingWork else { return }
+    guard let helper = try sessionState(sessionID), helper.calledBy != nil, let state = helper.state.known, !state.hasPendingWork, helper.halt == nil || helper.haltNeedsYou else { return }
     let before = stored?.state.known, newer = (helper.turnStartedAt ?? .distantPast) > (stored?.turnStartedAt ?? .distantPast)
     guard before?.hasPendingWork == true || newer || (WorkState.closed.contains(state) && before != state) else { return }
     for call in try runningCalls(of: helper) {

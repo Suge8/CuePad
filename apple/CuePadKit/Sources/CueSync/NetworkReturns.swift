@@ -14,7 +14,7 @@ public enum NetworkReturns {
 
   static var cost: Cost { Cost(rawValue: monitor.cost.load(ordering: .relaxed)) ?? .free }
 
-  static var isOnline: Bool { monitor.isOnline }
+  public static var isOnline: Bool { monitor.isOnline }
 
   private static let monitor = Monitor()
 

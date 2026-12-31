@@ -21,7 +21,7 @@ nonisolated enum Icon: Hashable, Sendable {
     case rightColumn
     case agent, all, filter, extensionNote
     case skill, instruction
-    case waiting, failure, undelivered, onTheWay, replied, ended, unknown, gone
+    case waiting, failure, undelivered, replied, ended, unknown, gone
     case compacting
     case done, donePending, picked
     case syncStarting, synced, syncing, syncOff, syncRestricted, syncTrouble, syncPaused, uploadLocal, replaceWithCloud, syncNow
@@ -31,7 +31,7 @@ nonisolated enum Icon: Hashable, Sendable {
     case copy, share, annotate, write, rename, close, remove, clear, more
     case forward, back, expand, collapse, choose, conflict
     case duplicate, connect
-    case send, save, checked, stop, endSession, wakeSession, handOff, delivered, retry, toPrevious, toLatest, fetching, renew
+    case send, save, checked, stop, endSession, wakeSession, handOff, retry, toPrevious, toLatest, fetching, renew
     case cold, warm
     case declined, mac, yourAnswer, above, earlier, recent
     case reply, remoteMac
@@ -78,7 +78,6 @@ nonisolated enum Icon: Hashable, Sendable {
         case .stop: .ink("stop")
         case .done, .complete: .ink("done")
         case .donePending: .ink("done.pre")
-        case .onTheWay: .ink("plane")
         case .agent: .ink("agent")
         case .waiting: .ink("waiting")
         case .failure: .ink("failure")
@@ -131,7 +130,6 @@ nonisolated enum Icon: Hashable, Sendable {
         case .save, .checked: .ink("tick")
         case .endSession: .ink("ring.stop")
         case .handOff: .ink("plane")
-        case .delivered: .ink("plane.done")
         case .retry: .ink("reload")
         case .toLatest: .ink("arrow.down")
         case .fetching: .ink("ring.down")

@@ -3,61 +3,63 @@ import CueStore
 import CueText
 import Foundation
 
-/// Pi 上报的模型调用错误（`error` 状态的原文）的人话摘要。Pi 只给出一段文字——常见是
-/// "状态码 + 提供方的 JSON 错误体"，也可能是网络库的报错——这里提取状态码与提供方的错误类型、消息并归类。
+/// 各家报的错归成哪一类（`Fault.Kind`），全 App 只在这里认。报错是一段字："状态码 + 提供方的 JSON 错误体"、网络库的报错，或 Agent 自己的一句话。
+/// 先认原话、认不出才看状态码：中转与 Agent 常把登录失效、额度用完包成 502、429、500，外面那层码说的不是真正的缘故。
+/// 规则从上往下，头一条对上的算数，次序就是哪种说法更确定。说法出自本机真实报错与各家源码（用例在 `ErrorSummaryTests`）。
 public struct ErrorSummary: Sendable, Equatable {
-    public enum Kind: Sendable, Equatable {
-        case authentication
-        /// 额度、余额、订阅用量用完（按消息内容识别，不论状态码：Anthropic 的用量上限与余额不足都是 400）
-        case quota
-        case rateLimited
-        case rejected
-        case server
-        case network
-        case modelUnavailable
-        case outputTooLong
-        case other
-    }
-
-    public let kind: Kind
+    public let kind: Fault.Kind
+    /// 提供方的原话，没有另说的就是整段报错；`max_output_tokens` 这类只是代号的没有
+    public let message: String?
     private let status: Int?
-    private let providerMessage: String?
     private let raw: String
-
-    private static let firstLineLimit = 120
 
     public init(_ raw: String) {
         self.raw = raw
         status = Self.status(in: raw)
-        let error = Self.providerError(in: raw)
-        providerMessage = error.message
-        kind = Self.kind(status: status, type: error.type, text: raw.lowercased())
+        kind = Self.kind(of: raw.lowercased(), status: status)
+        message = kind == .truncated ? nil : Self.message(in: raw)
     }
 
-    public var title: String { shownTitle.text }
-
-    public var shownTitle: ShownText {
-        func coded(_ text: ShownText) -> ShownText { status.map { ShownText("\(text.embedded)（\($0)）") } ?? text }
-        return switch kind {
-        case .authentication: coded(ShownText("认证失败，检查 API 密钥或重新登录"))
-        case .quota: ShownText("已达额度上限")
-        case .rateLimited: ShownText("请求太频繁，稍后再试")
-        case .rejected: coded(ShownText("模型拒绝了请求"))
-        case .server: coded(ShownText("模型服务繁忙或出错，稍后再试"))
-        case .network: ShownText("网络连接中断")
-        case .modelUnavailable: ShownText("模型不存在或没有权限")
-        case .outputTooLong: ShownText("回答未完成：达到输出长度上限")
-        case .other: status == nil ? .verbatim(Self.firstLine(of: raw)) : coded(ShownText("模型调用出错"))
-        }
+    /// 另外报着类型、状态码的几家，照提供方错误体的样子拼成一段：类型也是认得出的原话。
+    static func raw(type: String?, status: Int? = nil, details: String? = nil, message: String?) -> String {
+        let body: JSONValue = ["error": ["type": type.map(JSONValue.string) ?? .null, "message": message.map(JSONValue.string) ?? .null]]
+        return [status.map(String.init), details, String(decoding: body.data, as: UTF8.self)].compactMap { $0 }.joined(separator: " ")
     }
 
-    public var failure: FailureKind {
-        switch kind {
-        case .authentication: .login
-        case .quota: .quota
-        case .rateLimited, .server, .network: .network
-        case .outputTooLong: .truncated
-        case .rejected, .modelUnavailable, .other: .other
+    /// 断在哪：哪家 Agent、用着哪个模型时报的错；`at` 是停下的时刻，"还有几分钟恢复" 从它算起。
+    public func fault(agent: AgentKind, model: ModelOption?, at: Date) -> Fault {
+        let key = model?.key, relayed = [raw, key?.provider ?? ""].contains { $0.localizedCaseInsensitiveContains(Self.magpie) }
+        let vendor = key.flatMap { $0.id.contains("/") ? $0.id.split(separator: "/").first.map(String.init) : nil }
+        let gateway = model?.account?.source != nil || relayed ? Self.magpie : nil
+        let source = Fault.Source(agent: agent, provider: (gateway == nil ? nil : vendor) ?? key?.provider ?? agent.rawValue, gateway: gateway)
+        return Fault(kind, at: source, until: kind == .quota ? ResetTime.find(in: raw, after: at) : nil)
+    }
+
+    private static let magpie = "magpie"
+
+    private static let rules: [(Fault.Kind, String)] = [
+        // 断在换令牌、签名那一步的不是登录没了
+        (.busy, #"oauth.*(timeout|timed out)|token signing is temporarily"#),
+        (.truncated, #"^max_output_tokens$|"max_output_tokens""#),
+        (.full, #"context.?window|context.?length|prompt is too long|input exceeds|request_too_large|maximum (allowed )?size|image exceeds|cannot exceed \d+mb|room in the model"#),
+        (.refused, #"content_filter|usage policy|cyber|biopolicy|safeguard|terms of service|violat|flagged for"#),
+        (.model, #"version_too_old|or newer is required|does not support this model"#),
+        (.quota, #"额度不足|余额不足|insufficient[_ ]?(quota|credits|funds|balance)|insufficient\b.*\bbalance|usage[_ ]?limit|usage_not_included|hit your .*limit|reached your .*limit|run out of credits|usage credits|extra usage|quota[_ ]?exceeded|current quota|credit balance|available balance|billing|out of budget|spend.?limit"#),
+        (.login, #"sign(ing)? in again|not logged in|please run /login|login (expired|reached)|could not (authenticate|be refreshed)|failed to authenticate|authentication[_ ](error|failed)|invalid.?(x-)?api.?key|incorrect api key|no api key|resolve api key|unauthorized|refresh token|oauth refresh failed|token (has been |is |has )?(expired|revoked|invalidated)|invalid authentication|auth_org|oauth_org|account_on_hold|cloud_credential|oauth authentication is currently"#),
+        (.model, #"model.*(not exist|not found|isn.t available|not available for|not supported)|selected model|unsupported model|model_?not_?found|unknown model|invalid model|no endpoints found for|restricted by your organization"#),
+        (.busy, #"rate.?limit|too many (concurrent )?requests|overload|at capacity|high demand|timed? ?out|timeout|aborted|terminated|stream ended|cut short|without an answer|held this request|unable to (complete|verify)|暂无可用账号|request buffer|websocket closed 1012"#),
+        (.offline, #"connect(ion)?\b|connection|socket|network|econn|enotfound|eai_again|getaddrinfo|fetch failed|url or port|transport|\beof\b|certificate|disconnected"#),
+        (.busy, #"server.?(had an )?error|internal.?(server|error)|unavailable|bad gateway|gateway time|an error occurred while processing|error 5\d\d|overloaded_error"#),
+    ]
+
+    private static func kind(of text: String, status: Int?) -> Fault.Kind {
+        if let known = rules.first(where: { text.range(of: $0.1, options: .regularExpression) != nil }) { return known.0 }
+        return switch status ?? 0 {
+        case 401: .login
+        case 402: .quota
+        case 413: .full
+        case 429, 500...599: .busy
+        default: .other
         }
     }
 
@@ -69,78 +71,71 @@ public struct ErrorSummary: Sendable, Equatable {
     /// OpenAI 式提供方 "The model `X` does not exist or you do not have access to it."；Codex 用 ChatGPT 账号 "The 'X' model is not supported…"；
     /// DeepSeek 兼容网关 "…but you passed X"；OpenRouter "No endpoints found for X."（这个模型对这个账号现在没有可用通道）；Pi 起不来时 `Model "X" not found`。不点名时只认明说模型不存在的（DeepSeek 官方 "Model Not Exist"）。
     public func refuses(model ref: String) -> Bool {
-        guard [.modelUnavailable, .rejected, .other].contains(kind) else { return false }
+        guard kind == .model || kind == .other else { return false }
         let text = raw.lowercased(), ref = ref.lowercased()
         // 不点名、只说模型不存在的：DeepSeek 官方（dsh 连的就是它）回 400 "Model Not Exist"。后面跟冒号的点的是哪个模型
         // （"Model not found: <别的模型>"，如辅助模型），是不是他选的这个交给下面点名的那条认
         if text.contains(/\bmodel (does )?not exist\b(?!\s*:)|\bmodel not found\b(?!\s*:)|\bno such model\b(?!\s*:)/) { return true }
         let id = ref.split(separator: "/").last.map(String.init) ?? ref
         guard !id.isEmpty, text.contains(ref) || text.contains(id) else { return false }
-        // Codex、Grok 把状态码写成 "unexpected status 404 Not Found" / "status 404"
-        let status = status ?? text.firstMatch(of: /status (\d{3})\b/).flatMap { Int($0.1) }
-        return kind == .modelUnavailable || status == 404
-            || ["not found", "does not exist", "have access", "isn't available for your account", "not available for your account",
-                "model is not supported", "unsupported model", "unknown model", "invalid model", "restricted by your organization", "but you passed",
-                "no endpoints found for"]
-                .contains { text.contains($0) }
+        return kind == .model || status == 404 || ["have access", "but you passed"].contains { text.contains($0) }
     }
 
-    public var line: String {
-        if kind == .quota, let providerMessage { return providerMessage }
-        return [title, providerMessage].compactMap { $0 }.joined(separator: "：")
-    }
-
-    /// 开头的 `400 …` / `400: …`，Claude Code 的 `API Error: 400 …`（前面可能还有一句，如 `Failed to authenticate. API Error: 401 …`），或 `(400)`。
+    /// 开头的 `400 …` / `400: …`，Claude Code 的 `API Error: 400 …`（前面可能还有一句，如 `Failed to authenticate. API Error: 401 …`），
+    /// Codex、Grok 的 "unexpected status 404 Not Found" / "status 404"，或 `(400)`、`(502: …)`。
     private static func status(in raw: String) -> Int? {
-        let match = raw.firstMatch(of: /^\s*(\d{3})\b/) ?? raw.firstMatch(of: /API Error:\s*(\d{3})\b/) ?? raw.firstMatch(of: /\((\d{3})\)/)
+        let match = raw.firstMatch(of: /^\s*(\d{3})\b/) ?? raw.firstMatch(of: /API Error:\s*(\d{3})\b/) ?? raw.firstMatch(of: /(?i:status|http) (\d{3})\b/)
+            ?? raw.firstMatch(of: /\((\d{3})[):]/)
         return match.flatMap { Int($0.1) }.flatMap { (100...599).contains($0) ? $0 : nil }
     }
 
-    private static func providerError(in raw: String) -> (type: String?, message: String?) {
+    private static let messageLimit = 600
+
+    private static func message(in raw: String) -> String? {
+        let text = provided(in: raw) ?? raw.firstMatch(of: /<title>(.*?)<\/title>/).map { String($0.1) } ?? raw
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed.clipped(messageLimit)
+    }
+
+    private static func provided(in raw: String) -> String? {
         guard let start = raw.firstIndex(of: "{"),
               let object = try? JSONSerialization.jsonObject(with: Data(raw[start...].utf8)) as? [String: Any]
-        else { return (nil, nil) }
+        else { return nil }
         let error = object["error"] as? [String: Any] ?? object
-        let type = error["type"] as? String ?? error["code"] as? String
-        return (type, error["message"] as? String)
+        return error["message"] as? String ?? object["error"] as? String
+    }
+}
+
+/// 报错里说的额度几点恢复。各家的说法：`"resets_at":1790000000`、"Try again in ~42 min"、"resets Nov 9 at 6am (Asia/Singapore)"、
+/// "try again at 6:33 PM"、"not asked again before 14:00 UTC+8"、"regain access on 2026-11-01 at 00:00 UTC"。
+enum ResetTime {
+    static func find(in raw: String, after now: Date) -> Date? {
+        if let at = raw.firstMatch(of: /"resets_at"\s*:\s*(\d{10})\b/).flatMap({ TimeInterval($0.1) }) { return Date(timeIntervalSince1970: at) }
+        if let minutes = raw.firstMatch(of: /(?i)again in ~?(\d+) ?min/).flatMap({ TimeInterval($0.1) }) { return now.addingTimeInterval(minutes * 60) }
+        return clock(in: raw, after: now)
     }
 
-    private static let claudeCodes: [String: Kind] = [
-        "rate_limit": .rateLimited, "overloaded": .server, "server_error": .server,
-        "authentication_failed": .authentication, "oauth_org_not_allowed": .authentication, "account_on_hold": .authentication,
-        "cloud_credential_error": .authentication, "billing_error": .quota, "invalid_request": .rejected,
-        "model_not_found": .modelUnavailable, "max_output_tokens": .outputTooLong,
-    ]
-
-    private static func kind(status: Int?, type: String?, text: String) -> Kind {
-        let type = type?.lowercased() ?? ""
-        if let kind = claudeCodes[type] { return kind }
-        if text == "max_output_tokens" { return .outputTooLong }
-        if status == 401 || type == "authentication_error"
-            || text.contains(/invalid.?(x-)?api.?key|unauthorized/) { return .authentication }
-        // 额度类的各家说法：OpenAI `insufficient_quota`、Anthropic "usage limits" / "credit balance is too low" /
-        // 订阅的 "extra usage"、Codex/ChatGPT 订阅 `usage_limit_reached` / "usage limit" /
-        // `subscription_sharing_usage_limit_exceeded`、OpenRouter "Insufficient credits"，
-        // 网关的 "Insufficient account balance"，以及 Pi 自己判为不可重试额度上限的说法（packages/ai/src/utils/retry.ts：available balance、quota exceeded、billing、out of budget）
-        if status == 402
-            || text.contains(/insufficient[_ ]?(quota|credits|funds|balance)|insufficient\b.*\bbalance|current quota|quota[_ ]?exceeded|credit balance|extra usage|usage[_ ]?limit|usage_not_included|available balance|billing|out of budget/) {
-            return .quota
+    /// 只写了几点的，取停下之后头一个那一刻；写了日子没写年的取之后头一个那一天。
+    private static func clock(in raw: String, after now: Date) -> Date? {
+        let said = /(?i)(?:resets?|again at|again before|access on)\s+(?:(\d{4})-(\d\d)-(\d\d)|([a-z]{3})[a-z]* (\d{1,2}))?(?:,| at)?\s*(\d{1,2})(?::(\d\d))?\s*(am|pm)?\s*\(?([a-z]+\/[a-z_\/]+|utc(?:[+-]\d{1,2})?)?/
+        guard let match = raw.firstMatch(of: said), match.7 != nil || match.8 != nil, var hour = Int(match.6) else { return nil }
+        if let half = match.8?.lowercased() { hour = hour % 12 + (half == "pm" ? 12 : 0) }
+        var calendar = Calendar(identifier: .gregorian)
+        if let zone = match.9.flatMap({ zone($0) }) { calendar.timeZone = zone }
+        var wanted = DateComponents(hour: hour, minute: match.7.flatMap { Int($0) } ?? 0, second: 0)
+        if let month = match.4.flatMap({ months.firstIndex(of: $0.lowercased()) }) { (wanted.month, wanted.day) = (month + 1, match.5.flatMap { Int($0) }) }
+        if let year = match.1.flatMap({ Int($0) }) {
+            (wanted.year, wanted.month, wanted.day) = (year, match.2.flatMap { Int($0) }, match.3.flatMap { Int($0) })
+            return calendar.date(from: wanted)
         }
-        if status == 429 || type == "rate_limit_error" || text.contains(/rate.?limit|too many requests/) { return .rateLimited }
-        if status.map({ (500...599).contains($0) }) == true || type == "overloaded_error" { return .server }
-        if status == 400 || status == 403 || ["invalid_request_error", "permission_error"].contains(type) { return .rejected }
-        if status == nil,
-           text.contains(/connection (error|refused|reset|lost)|fetch failed|network.?error|econnreset|enotfound|eai_again|getaddrinfo|socket hang up|timed? ?out|terminated/) {
-            return .network
-        }
-        return .other
+        return calendar.nextDate(after: now, matching: wanted, matchingPolicy: .nextTime)
     }
 
-    private static func firstLine(of raw: String) -> String {
-        let line = raw.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
-        let text = (line.firstIndex(of: "{").map { String(line[..<$0]) } ?? line).trimmingCharacters(in: .whitespaces)
-        guard !text.isEmpty else { return String(localized: "模型调用出错") }
-        return text.clipped(firstLineLimit)
+    private static let months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+
+    private static func zone(_ name: Substring) -> TimeZone? {
+        guard name.lowercased().hasPrefix("utc") else { return TimeZone(identifier: String(name)) }
+        return TimeZone(secondsFromGMT: (Int(name.dropFirst(3)) ?? 0) * 3600)
     }
 }
 #endif

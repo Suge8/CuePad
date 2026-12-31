@@ -141,7 +141,7 @@ extension CueStore {
 extension StateRecorder {
   @discardableResult
   public func update(
-    sessionID: String, state: WorkState, detail: String? = nil, failure: FailureKind? = nil, title: String? = nil, directory: String? = nil,
+    sessionID: String, state: WorkState, detail: String? = nil, fault: Fault? = nil, title: String? = nil, directory: String? = nil,
     projectID: UUID? = nil, question: Question? = nil, times: SessionTimes? = nil, turnStartedAt: Date? = nil, turnOpener: TurnOpener? = nil, launchToken: String? = nil, hosted: Bool? = nil,
     subagents: [SubagentState]? = nil, modelState: ModelState? = nil, context: ContextUsage? = nil, commands: [SlashCommand]? = nil,
     agent: AgentKind? = nil, process: SessionProcess? = nil
@@ -150,7 +150,7 @@ extension StateRecorder {
     if snapshot.state != state { snapshot.times.stateSince = timing.now() }
     snapshot.state = state
     snapshot.detail = detail
-    snapshot.failure = failure
+    snapshot.fault = fault
     snapshot.question = question
     if let title { snapshot.title = title }
     if let directory { snapshot.directory = directory }

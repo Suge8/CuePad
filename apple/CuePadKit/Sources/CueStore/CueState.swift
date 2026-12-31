@@ -8,6 +8,8 @@ public struct CueState: Equatable, Sendable {
   public var runtimeUntil: Date?
   public var runtimeState: Open<WorkState> { runtimeUntil == nil ? .unknown("unconfirmed") : state }
   public var detail: String?
+  /// 它自己断在哪，没有别家可换
+  public var fault: Fault?
   public var step: CueActivity.Touch?
   public var round: UUID?
   public var context: CueContext?
@@ -15,7 +17,7 @@ public struct CueState: Equatable, Sendable {
   public var modifiedAt: Date
 
   public init(
-    state: Open<WorkState>, detail: String? = nil, step: CueActivity.Touch? = nil, round: UUID? = nil, context: CueContext? = nil, left: [CueLeft] = [],
+    state: Open<WorkState>, detail: String? = nil, fault: Fault? = nil, step: CueActivity.Touch? = nil, round: UUID? = nil, context: CueContext? = nil, left: [CueLeft] = [],
     modifiedAt: Date, hostID: String? = nil, bootID: String? = nil, runtimeUntil: Date? = nil
   ) {
     self.hostID = hostID
@@ -24,6 +26,7 @@ public struct CueState: Equatable, Sendable {
     self.left = left
     self.state = state
     self.detail = detail
+    self.fault = fault
     self.step = step
     self.round = round
     self.context = context
@@ -219,7 +222,7 @@ public struct CueDuty: Equatable, Sendable {
   /// 这一停哪一刻起轮到 Cue：归它的、问了它的当场就是，他自己在聊的那一轮先等他一阵；轮不到的、在等别的会话的（`CueStore.owed` 看等到了没有）是 nil。
   /// 当场的不拿停下那一刻与钟比：会话那台的钟快一点，就成了还没停下，两头都不管它。
   func turn(of session: SessionState) -> Date? {
-    guard session.state.known?.isStopped == true else { return nil }
+    guard session.state.known?.isStopped == true, session.halt == nil || session.halt?.kind == .quota else { return nil }
     if let wait = wait(of: session) { return wait == .cue ? .distantPast : nil }
     guard handedOver(session) else { return nil }
     return yourRound(session) ? session.stateSince + Self.patience : .distantPast
@@ -233,6 +236,12 @@ public struct CueDuty: Equatable, Sendable {
 
   /// 轮到了 Cue，它还没留给他：叫醒它的就是这些。
   public func owes(_ session: SessionState, at now: Date) -> Bool { reaches(session, at: now) && !leftByCue(session) }
+
+  /// 额度用完的由 Cue 换个有余量的模型，它接得了、没留给他就不找他。断在别的源头上（登录、没网）换不了，也不叫醒它。
+  func reroutes(_ session: SessionState) -> Bool { session.halt?.kind == .quota && inTime(for: session) && turn(of: session) != nil && !leftByCue(session) }
+
+  /// 断在源头的这一条要他动手，Cue 也接不了。界面、个数与提示都问这一句
+  func leavesHalt(_ session: SessionState) -> Bool { session.haltNeedsYou && !reroutes(session) }
 
   func leftByCue(_ session: SessionState) -> Bool { left.contains { $0.holds(for: session) } }
 
@@ -259,7 +268,8 @@ public struct CueDuty: Equatable, Sendable {
   public func stoppedByYou(_ session: SessionState) -> Bool { stops[session.sessionID]?.contains(session.turnOpener?.delivery) == true }
 
   /// 停在他手里：Cue 记下留给他的，或本来就归他、Cue 没说过不用他回的。
-  public func leftToYou(_ session: SessionState) -> Bool { leftByCue(session) || (stopsWithYou(session) && !tookBack(session)) }
+  /// 断在源头的不在这里，在那一处的卡上（`Outage`）。
+  public func leftToYou(_ session: SessionState) -> Bool { session.halt == nil && (leftByCue(session) || (stopsWithYou(session) && !tookBack(session))) }
 
   /// 它问的那一句由 Cue 答：归 Cue、没留给他，Cue 也来得及答。
   func answers(_ session: SessionState) -> Bool { inTime(for: session) && covers(session) && !leftToYou(session) }
@@ -282,7 +292,7 @@ public struct CueDuty: Equatable, Sendable {
 
   /// 归他的停下了；歇下的要等回答读到，替叫它来的那条做完的不算。
   func stopsWithYou(_ session: SessionState) -> Bool {
-    guard let stop = session.state.known, SessionState.leftStops.contains(stop), !covers(session), wait(of: session) == nil else { return false }
+    guard let stop = session.state.known, SessionState.leftStops.contains(stop), session.halt == nil, !covers(session), wait(of: session) == nil else { return false }
     return stop != .settled || (session.answered && !session.servesCaller)
   }
 }
@@ -293,13 +303,14 @@ extension CueState: Record {
   static let columns = RecordColumns<CueState>(
     .id(\.rowID), .plain("state", \.state), .encrypted("detail", \.detail), .plain("modifiedAt", \.modifiedAt), .plain("round", \.round),
     .plain("context", \.context), .plain("leftToYou", \.left), .encrypted("step", \.step), .plain("hostID", \.hostID), .plain("bootID", \.bootID),
+    .encrypted("fault", \.fault),
   )
 
   private var rowID: UUID { Self.recordID }
 
   init(row: RecordRow<CueState>) {
     self.init(
-      state: row[\.state], detail: row[\.detail], step: row[\.step], round: row[\.round], context: row[\.context], left: row[\.left],
+      state: row[\.state], detail: row[\.detail], fault: row[\.fault], step: row[\.step], round: row[\.round], context: row[\.context], left: row[\.left],
       modifiedAt: row[\.modifiedAt], hostID: row[\.hostID], bootID: row[\.bootID])
   }
 }

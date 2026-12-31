@@ -101,17 +101,20 @@ extension CueStore {
 
   static let toDeliver = "author = 'you' AND deliveredAt IS NULL"
 
-  /// 别的设备写来的（`arrived`）只在这台开着手机遥控时交（`RemoteControl`）。
-  public func cueMessagesToDeliver() throws -> [CueMessage] {
-    try select(CueMessage.self, where: "\(Self.toDeliver) AND (arrived IS NULL OR (arrived = 1 AND ?))", [remote.allowed], orderBy: "createdAt, rowid")
+  /// 别的设备写来的（`arrived`）只在这台开着手机遥控时交（`RemoteControl`）。`again`：读过、没答上，要再交一次的。
+  public func cueMessagesToDeliver(again: Set<UUID> = []) throws -> [CueMessage] {
+    try select(
+      CueMessage.self, where: "((\(Self.toDeliver)) OR (author = 'you' AND id IN (SELECT value FROM json_each(?)))) AND (arrived IS NULL OR (arrived = 1 AND ?))",
+      [Self.idList(again), remote.allowed], orderBy: "createdAt, rowid")
   }
 
+  /// 它读到了（`TurnEvent.received`）。只记不抹：没答上再交一次，读到的时刻往后挪。
   public func markCueMessagesDelivered(_ ids: [UUID], at time: Date? = nil) throws {
     guard !ids.isEmpty else { return }
     let now = stamp
     try write {
       try db.run(
-        "UPDATE cueMessages SET deliveredAt = ?1, modifiedAt = ?2 WHERE id IN (SELECT value FROM json_each(?3)) AND \(Self.toDeliver)",
+        "UPDATE cueMessages SET deliveredAt = ?1, modifiedAt = ?2 WHERE id IN (SELECT value FROM json_each(?3)) AND author = 'you'",
         [time ?? now, now, Self.idList(ids)])
     }
   }
@@ -123,7 +126,7 @@ extension CueStore {
     }
   }
 
-  /// 交了没答的话。一句话答了 = 交出之后，有一轮在收尾时把它记成自己答的（`answeredRequests`）：记在答复上，
+  /// 读了没答的话。一句话答了 = 读到之后，有一轮在收尾时把它记成自己答的（`answeredRequests`）：记在答复上，
   /// 或者这一轮没说话时记在它的经过那一行（round）上。没说话的一轮记不记由值班收尾时判：做了他看得到的事才记，
   /// 不然写一条出错的答复来答。值班认领、混沌用例的判定、
   /// 各台设备上它是不是还在想（`CuePresence`）都读这里。`since`：只看这一刻起说的，答它的都排在它后面（`after`），不用扫整张表。
@@ -141,24 +144,15 @@ extension CueStore {
     ) { $0.uuid(0) }
   }
 
+  /// 他说了、还没答的话，不论记没记上它读到：Cue 读了就动手，它的工具会赶在那一笔前面来问。
   public func cueSaidInHand() throws -> [String] {
-    try select(
-      CueMessage.self, where: "id IN (SELECT value FROM json_each(?))", [Self.idList(try cueMessagesUnanswered())], orderBy: "createdAt, rowid")
-      .map(\.text)
+    let ids = try cueMessagesUnanswered() + cueMessagesToDeliver().map(\.id)
+    return try select(CueMessage.self, where: "id IN (SELECT value FROM json_each(?))", [Self.idList(ids)], orderBy: "createdAt, rowid").map(\.text)
   }
 
   /// 他对 Cue 说过的话，新的在前。
   public func cueHeard() throws -> [String] {
     try db.query("SELECT text FROM cueMessages WHERE author = 'you' ORDER BY createdAt DESC, rowid DESC") { $0.text(0) }
-  }
-
-  public func unmarkCueMessagesDelivered(_ ids: [UUID]) throws {
-    guard !ids.isEmpty else { return }
-    try write {
-      try db.run(
-        "UPDATE cueMessages SET deliveredAt = NULL, modifiedAt = ?1 WHERE id IN (SELECT value FROM json_each(?2)) AND deliveredAt IS NOT NULL",
-        [stamp, Self.idList(ids)])
-    }
   }
 
   public func cueMessages(limit: Int = 200) throws -> [CueMessage] {

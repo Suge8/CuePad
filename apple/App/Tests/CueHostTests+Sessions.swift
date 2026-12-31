@@ -95,7 +95,7 @@ extension CueHostTests {
             session.setState(["kind": "idle"])
             try await rig.answered(session.sessionID)
         case "interrupted": session.crash()
-        default: session.setState(["kind": stop, "title": "要换个做法吗？", "error": "500 Internal server error"])
+        default: session.setState(["kind": stop, "title": "要换个做法吗？", "error": "Unsupported parameter: tools"])
         }
         try await eventually("他那一轮的停下留给他回") {
             guard let state = try await rig.store.sessionState(session.sessionID) else { return false }

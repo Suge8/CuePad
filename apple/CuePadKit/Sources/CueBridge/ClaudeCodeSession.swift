@@ -8,11 +8,6 @@ enum ClaudeCode {
     /// 模型的提供方写成 Agent 自己：Claude Code 的模型名（`opus`、`sonnet`）在它自己的命名空间里
     static let provider = AgentKind.claudeCode.modelProvider!
 
-    static func failure(code: String, status: Int? = nil, details: String? = nil, message: String?) -> String {
-        let body: JSONValue = ["error": ["type": .string(code), "message": message.map(JSONValue.string) ?? .null]]
-        return [status.map(String.init), details, String(decoding: body.data, as: UTF8.self)].compactMap { $0 }.joined(separator: " ")
-    }
-
     static func model(_ id: String, name: String? = nil, levels: [ThinkingLevel] = [], resolved: String? = nil) -> ModelOption {
         ModelOption(key: ModelKey(provider: provider, id: id), name: name ?? id, thinkingLevels: levels, account: AgentKind.claudeCode.quotaAccount, resolved: resolved)
     }

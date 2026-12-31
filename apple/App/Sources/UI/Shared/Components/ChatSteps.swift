@@ -14,6 +14,7 @@ struct ChatSteps<Key: Equatable>: View {
     /// 离开最新处那一刻：到了哪，底下是不是已经攒着没看的
     @State private var left: (at: Key, missed: Bool)?
     @Environment(\.replyHeight) private var replyHeight
+    @Environment(\.dropRoom) private var room
 
     private var previous: UUID? {
         let at = switch reading.edge {
@@ -40,6 +41,7 @@ struct ChatSteps<Key: Equatable>: View {
         }
         .animation(Motion.glide, value: Shown(up: previous != nil, down: down))
         .animation(Motion.fade, value: unseen)
+        .animation(Motion.reduced ? nil : Motion.Send.lift, value: room)
         .onChange(of: Left(atNewest: follow.atNewest, landed: follow.arrival == .landed)) { left = follow.atNewest ? nil : (followKey, follow.deferred) }
         .onChatStep(at: place, take)
     }

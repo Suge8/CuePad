@@ -5,6 +5,10 @@ nonisolated struct CueThread: Equatable, Sendable {
     let messages: [CueMessage]
     let shots: [UUID: [CueShown]]
     let rows: [Row]
+    /// 它还没读到的几句：摆成输入框上的水滴（`DropTray`），不在对话里
+    let drops: [CueMessage]
+    /// 他最后说的那句它读到了、还没答（`CueDigest.LastYou.owed`）。不按先后认：它答着上一句时他说的，读到后排在那句回答的前面
+    let owed: Bool
     let joined: Set<UUID>
     /// 下一条紧挨着它（`joined`），底下没有空
     let joinedBelow: Set<UUID>
@@ -16,13 +20,18 @@ nonisolated struct CueThread: Equatable, Sendable {
     static let limit = 200
 
     init(
-        messages: [CueMessage], shots: [UUID: [CueShown]],
+        messages: [CueMessage], owed: Bool, shots: [UUID: [CueShown]],
         unread: Set<UUID>, lines: [UUID: CueMemoryLine], homes: [UUID: TaskHome]
     ) {
         self.messages = messages
+        self.owed = owed
         self.shots = shots
         self.unread = unread
-        let rows = Self.rows(messages, shots: shots, lines: lines, homes: homes)
+        let drops = messages.filter {
+            $0.author == .known(.you) && Speech.trip(delivered: $0.deliveredAt, reachedServer: $0.reachedServer, host: nil, at: .always()).inTransit
+        }.suffix(SpokenDrop.most)
+        self.drops = Array(drops)
+        let waiting = Set(drops.map(\.id)), rows = Self.rows(messages.filter { !waiting.contains($0.id) }, shots: shots, lines: lines, homes: homes)
         self.rows = rows
         let stamps = Self.stamps(rows)
         self.stamps = stamps
@@ -46,7 +55,7 @@ nonisolated struct CueThread: Equatable, Sendable {
         }
         let fired = messages.flatMap { message -> [UUID] in if case .schedule(let fires)? = message.wake { fires.map(\.line) } else { [] } }
         return CueThread(
-            messages: messages, shots: shots, unread: Set(try store.cueUnread()),
+            messages: messages, owed: try CueDigest.LastYou.read(from: store)?.owed == true, shots: shots, unread: Set(try store.cueUnread()),
             lines: Dictionary(try store.cueLines(fired).map { ($0.id, $0) }) { first, _ in first },
             homes: try homes(messages, in: store))
     }

@@ -80,7 +80,7 @@ extension CueKeeper {
             (shift.handed, shift.taken) = ([:], [])
             shift.turn?.delivered = []
         }
-        await giveBack(shift.unanswered)
+        owed.formUnion(shift.unanswered)
     }
 
     func handle(_ event: TurnEvent) async {
@@ -100,8 +100,10 @@ extension CueKeeper {
                 }
             }
         case .received(let id):
+            guard let ids = shift?.handed[id] else { return }
+            do { try await store.markCueMessagesDelivered(ids) } catch { return await broke(ShownText(error)) }
             updateShift { shift in
-                guard let ids = shift.handed.removeValue(forKey: id), !ids.isEmpty else { return }
+                shift.handed[id] = nil
                 guard shift.turn != nil else { return shift.taken += ids }
                 shift.turn?.answersYou = true
                 shift.turn?.delivered += ids
@@ -121,7 +123,7 @@ extension CueKeeper {
             trouble = CueHealth.Failure(at: now, text: raw)
             let summary = ErrorSummary(raw)
             if let settings = brainSettings, let model = settings.model, summary.refuses(model: model),
-               let reverted = await revertUnusable(settings, why: summary.line) {
+               let reverted = await revertUnusable(settings, why: summary.message ?? raw) {
                 updateShift { $0.turn?.replay = true }
                 if let turn, turn.answersYou { await reply(reverted, in: turn) } else { await say(.cue, reverted) }
                 return
@@ -136,8 +138,8 @@ extension CueKeeper {
             }
             if let woke = turn?.selfStarted, firstError(woke), !Self.blocking(summary) { return }
             if let turn, !Self.retriesLater(turn, after: raw) { return }
-            guard !stuck, summary.line != toldFailure else { return }
-            toldFailure = summary.line
+            guard !stuck, summary.message != toldFailure else { return }
+            toldFailure = summary.message
             if Self.blocking(summary) { outage = .down }
             if let turn, turn.answersYou { await reply(Self.failed(raw), in: turn) } else { await say(.cue, Self.failed(raw)) }
         case .turnFinished:
@@ -150,15 +152,15 @@ extension CueKeeper {
             if finished.round.failure == nil, !said, !finished.delivered.allSatisfy(shown.contains) { finished.round.failure = Self.noAnswer }
             let later = finished.round.failure.map { Self.retriesLater(finished, after: $0) } ?? false
             if let failure = finished.round.failure, !later,
-               !finished.delivered.isEmpty || !stuck && ErrorSummary(failure).line != toldFailure {
-                toldFailure = ErrorSummary(failure).line
+               !finished.delivered.isEmpty || !stuck && ErrorSummary(failure).message != toldFailure {
+                toldFailure = ErrorSummary(failure).message
                 await self.reply(Self.failed(failure), in: finished)
             }
             do {
                 finished.round.row = try await finish(finished, reply: reply, answered: !later)
             } catch {
                 Self.log.error("Cue 这一轮的收尾没能写进资料库：\(error.localizedDescription, privacy: .public)")
-                await giveBack(finished.delivered)
+                owed.formUnion(finished.delivered)
             }
             close(finished.round)
             updateShift {
@@ -171,7 +173,7 @@ extension CueKeeper {
                 } else if later {
                     if let woke = finished.selfStarted { setBack(failure, told: finished.told, retrying: woke, stops: finished.stops) }
                     if !finished.delivered.isEmpty { setBack(failure, told: finished.told, retrying: .message, holding: finished.delivered) }
-                    await giveBack(finished.delivered)
+                    owed.formUnion(finished.delivered)
                 }
             } else {
                 setbacks = setbacks.filter { $0.wake != finished.round.wake && ($0.stuck || !$0.supersedable) }.map { held in
@@ -216,7 +218,12 @@ extension CueKeeper {
 
     static func failed(_ raw: String) -> ShownText {
         let summary = ErrorSummary(raw)
-        return summary.kind == .other ? ShownText("这一轮出错了：\(raw)") : ShownText("这一轮出错了：\(summary.shownTitle.embedded)\n\(raw)")
+        return switch summary.kind {
+        case .login: ShownText("我的登录过期了，登录好就接着回你")
+        case .quota: ShownText("我的额度用完了，恢复后就接着回你")
+        case .other: ShownText("这一轮出错了：\(summary.message ?? raw)")
+        default: ShownText("这一轮出错了：\(summary.kind.words.embedded)")
+        }
     }
 
     func began(_ id: String, _ name: String, _ arguments: String) async {
@@ -308,7 +315,7 @@ extension CueKeeper {
     private func replay(_ turn: Turn, failure: String) async {
         retrying = failure
         if let woke = turn.selfStarted { setBack(failure, told: turn.told, retrying: woke, now: true) }
-        await giveBack(turn.delivered + (shift?.unanswered ?? []))
+        owed.formUnion(turn.delivered)
     }
 }
 

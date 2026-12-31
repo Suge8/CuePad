@@ -44,7 +44,7 @@ struct ChatGPTTests {
     }
 
     @Test(arguments: ["[[length]]", "[[quota]]", "[[403]]", "normal"])
-    func 回答结果保留部分文字_截断不完成_限额能管理_权限不误报登录(prompt: String) async throws {
+    func 回答结果保留部分文字_截断不完成_限额等他_权限不误报登录(prompt: String) async throws {
         let rig = try await rig()
         defer { rig.shutdown() }
         let id = try await rig.host.open(in: rig.cwd, launchToken: "reply", name: nil, model: nil, thinking: nil)
@@ -63,7 +63,7 @@ struct ChatGPTTests {
         let digest = try await SessionDigest.read(SessionState.recordID(sessionID: live.sessionID), sessionID: live.sessionID, from: rig.store)
         let realtime = try #require(digest.hosted(rig.bridge.session(id: id), hostID: TestApp.hostID, project: nil).session)
         #expect(workspace.shownOnPage(realtime, delivery: nil).label == workspace.shownOnPage(state, delivery: nil).label)
-        #expect(realtime.usageURL == state.usageURL)
+        #expect(realtime.fault == state.fault)
         #expect(workspace.shownOnPage(state, delivery: delivery).status == workspace.shownOnPage(state, delivery: nil).status)
         #expect(workspace.shownOnPage(realtime, delivery: delivery).status == workspace.shownOnPage(state, delivery: nil).status)
         if prompt == "[[length]]" {
@@ -74,12 +74,11 @@ struct ChatGPTTests {
             #expect(history.messages.contains { $0.text == "PARTIAL_REPLY" })
         }
         if prompt == "[[quota]]" {
-            #expect(workspace.shownOnPage(state, delivery: nil).label == "已达额度上限")
-            #expect(state.usageURL?.absoluteString == "https://chatgpt.com/settings/usage")
+            #expect(workspace.shownOnPage(state, delivery: nil).label == "额度用完")
+            #expect(workspace.shownOnPage(state, delivery: nil).status == .halted(state.fault!, needsYou: true) && state.fault?.request == "OpenAI 额度用完")
         }
         if prompt == "[[403]]" {
-            #expect(state.failure?.known == .other)
-            #expect(state.usageURL == nil)
+            #expect(state.fault?.kind == .other)
         }
     }
 }

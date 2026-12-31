@@ -11,7 +11,7 @@ import Foundation
 /// 转移（状态列 `WorkState` 由 Agent 报、`StateRecorder` 写）：
 /// - 开工：thinking/tool/delegating/reviewing/compacting → `.working`；在等你答 → `.asking`，Cue 值班且这题归它 → `.cueAsking`
 /// - 做完：settled → 留给你的（`awaitsReply`）`.awaitsReply`，问了 Cue 在等回话 `.cueAsking`，在等别的会话的、Cue 值班其余的 `.resting`，没读过 `.unread`，读过 `.idle`，还没说过话 `.fresh`
-/// - 出错：error → `.failed`；进程中途死了：interrupted → `.interrupted`；会话收起：ended → `.ended`
+/// - 出错：error → 断在源头的（登录、额度、繁忙、没网，`Fault`）`.halted`，别的 `.failed`；进程中途死了：interrupted → `.interrupted`；会话收起：ended → `.ended`
 /// - 那台 Mac 的在线记录过期或换了开机：状态不再可信（`runtimeState` 读成未确认）→ `.unknown`；
 ///   同一次开机的那台再报到、或桥再认回这个进程 → 回到它报的状态。停下来等他的（`asksYou`、`awaitsReply`）不变：睡着的 Mac 上它不会自己走开，
 ///   照停下时的样子写
@@ -25,7 +25,9 @@ public struct SessionShown: Hashable, Sendable {
     case asking
     case awaitsReply
     case cueAsking
-    case failed(FailureKind)
+    case failed(Fault.Kind)
+    /// 断在源头，等它接回来（`Outage`）；进行中的样子，只是停着
+    case halted(Fault, needsYou: Bool)
     case unread
     case idle
     case resting
@@ -93,7 +95,7 @@ extension SessionShown {
     let yours = session.waitsForYou(duty), state = yours ? session.state : session.runtimeState
     let own = SessionClock.reading(state, stateSince: session.waitsSince, busySince: session.busySince)
     let busy = state.isWorking || state == .known(.waitingForUser)
-    let reported = session.leaving && state == .known(.waitingForUser) ? .idle : Self.status(of: state, failure: session.failure?.known)
+    let reported = session.leaving && state == .known(.waitingForUser) ? .idle : Self.status(of: state, fault: session.fault, needsYou: duty.leavesHalt(session))
     let asked = state.known != nil && session.waitsForCue(duty) ? Status.cueAsking : reported
     let unseenFailure = DeliveryShown.phase(of: talk.failed, for: session, seen: seen, at: moment).flatMap { if case .failed = $0 { $0 } else { nil } }
     switch unseenFailure ?? DeliveryShown.phase(of: delivery, for: session, seen: seen, at: moment) {
@@ -129,19 +131,19 @@ extension SessionShown {
     case .preparing(let reason): phase = .preparing(reason)
     case .unconfirmed: phase = .inTransit(.unconfirmed)
     // 那台 Mac 已经领去开了，或开好了、会话那一行还没到
-    case .sending, .sent, .delivered: phase = .inTransit(launch.isWithdrawable ? .of(launch, session: nil, trip: trip) : .waking)
+    case .sending, .sent, .delivered: phase = .inTransit(launch.isWithdrawable ? .sending : .waking)
     }
     self.init(status: .delivery(phase), clock: .sent(since: launch.createdAt))
   }
 
   /// 只有一个状态值时（子代理、锁屏通知读到的那一行）。
-  public init(state: Open<WorkState>, failure: FailureKind? = nil) { self.init(status: Self.status(of: state, failure: failure)) }
+  public init(state: Open<WorkState>, fault: Fault? = nil) { self.init(status: Self.status(of: state, fault: fault, needsYou: true)) }
 
-  private static func status(of state: Open<WorkState>, failure: FailureKind?) -> Status {
+  private static func status(of state: Open<WorkState>, fault: Fault?, needsYou: Bool) -> Status {
     switch state.known {
     case .thinking, .tool, .delegating, .reviewing, .compacting: .working(state.known!)
     case .waitingForUser: .asking
-    case .error: .failed(failure ?? .other)
+    case .error: fault.map { $0.kind.isShared ? .halted($0, needsYou: needsYou) : .failed($0.kind) } ?? .failed(.other)
     case .settled: .idle
     case .ended: .ended
     case .interrupted: .interrupted
@@ -205,6 +207,11 @@ extension SessionState {
       || (request.mode == .known(.command) && now >= delivered.addingTimeInterval(DeliveryRequest.startGrace))
   }
 
+  /// 交给它了，还没读：Cue 说的并进别人开的那一轮（`SendPolicy.cue`），做完手上这一步才读。他自己说的一到就开新一轮，不排
+  public func queues(_ request: DeliveryRequest) -> Bool {
+    request.isFromCue && [.known(.confirming), .known(.succeeded)].contains(request.status) && runtimeState.isWorking && turnOpener?.delivery != request.id
+  }
+
   /// 这句话写下之后答过一轮，或它开的那一轮已经开始了。
   func ran(_ request: DeliveryRequest) -> Bool {
     answered(since: request.createdAt) || (turnOpener?.delivery == request.id && (turnStartedAt ?? .distantPast) > request.createdAt)
@@ -222,21 +229,12 @@ extension SessionState {
 public enum DeliveryShown: Hashable, Sendable {
   case preparing(String)
   case inTransit(Transit)
-  case delivered
   case failed(Speech.Failure)
 
   public enum Transit: Hashable, Sendable {
     case sending
-    case sent
-    case delivering
     case waking
     case unconfirmed
-
-    public static func of(_ request: DeliveryRequest, session: SessionState?, trip: Speech.Trip) -> Transit {
-      if session?.state == .known(.ended) { return .waking }
-      if !request.isWithdrawable { return .delivering }
-      return trip == .sent ? .sent : .sending
-    }
   }
 
   public static func phase(of request: DeliveryRequest?, for session: SessionState, seen: Date? = nil, at moment: Speech.Moment) -> DeliveryShown? {
@@ -247,9 +245,10 @@ public enum DeliveryShown: Hashable, Sendable {
     case .unconfirmed: return mode == .retry ? nil : .inTransit(.unconfirmed)
     case .sending, .sent:
       if session.runtimeState.isWorking && session.stateSince > request.createdAt { return nil }
-      return .inTransit(.of(request, session: session, trip: trip))
+      return .inTransit(session.state == .known(.ended) ? .waking : .sending)
+    // 送到了，会话还没动：同水滴一样仍算在路上（`SpeechStage`）
     case .delivered:
-      return session.caughtUp(with: request, at: moment.now) ? nil : .delivered
+      return session.caughtUp(with: request, at: moment.now) ? nil : .inTransit(session.state == .known(.ended) ? .waking : .sending)
     case .failed(let failure):
       return (seen ?? .distantPast) > (Speech.failedAt(request, at: moment) ?? moment.now) ? nil : .failed(failure)
     }

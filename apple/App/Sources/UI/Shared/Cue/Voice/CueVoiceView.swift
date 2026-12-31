@@ -93,7 +93,7 @@ struct CueVoiceView: View {
     }
 
     private var hangUpButton: some View {
-        Button { action(.hangUp) } label: { SendGlyph(closing ? .stopping : .hangUp) }
+        Button { action(.hangUp) } label: { SendGlyph(closing ? .busy : .hangUp) }
             .buttonStyle(PressStyle(.button))
             .accessibilityLabel("结束通话")
             .help(Text("结束通话"))

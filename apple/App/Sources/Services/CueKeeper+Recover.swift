@@ -12,7 +12,7 @@ extension CueKeeper {
         case .running(let shift) where shift.turn != nil: now + (setup.timing.silence - quiet).seconds
         case .starting, .running: nil
         }
-        let retry = owed.isEmpty && unfired.isEmpty && claimed ? nil : now + setup.timing.returnRetry.seconds
+        let retry = unfired.isEmpty && claimed ? nil : now + setup.timing.returnRetry.seconds
         return [brain, retry, detour?.nextReset(after: now)].compactMap(\.self).min()
     }
 
@@ -32,7 +32,7 @@ extension CueKeeper {
 
     func failOver(_ failure: String) async -> ShownText? {
         let summary = ErrorSummary(failure)
-        guard !summary.failure.retries, let settings = brainSettings, let from = settings.runtime.known else { return nil }
+        guard Self.blocking(summary), let settings = brainSettings, let from = settings.runtime.known else { return nil }
         let now = self.now
         do {
             let agents = try await store.macAgents(on: setup.recorder.hostID)
@@ -43,9 +43,9 @@ extension CueKeeper {
             let home = try await store.cueProfile()?.runtime.known
             guard let (to, open) = detour.next(from: from, home: home, among: agents.brains, at: now), open, to != from else { return nil }
             use(to)
-            failover = CueHealth.Failover(from: from, to: to, reason: summary.title, at: now)
+            failover = CueHealth.Failover(from: from, to: to, reason: summary.kind.words.text, at: now)
             outage = outage ?? .switched
-            let why = summary.shownTitle.embedded
+            let why = summary.kind.words.embedded
             guard let resets else { return ShownText("\(from.name) \(why)，我已换到 \(to.name) 继续。") }
             let at = resets.formatted(Calendar.current.isDateInToday(resets) ? .dateTime.hour().minute() : .dateTime.month().day().hour().minute())
             return ShownText("\(from.name) \(why)（\(at) 重置），我已换到 \(to.name) 继续。")
@@ -53,6 +53,14 @@ extension CueKeeper {
             Self.log.error("Cue 没能换大脑：\(error.localizedDescription, privacy: .public)")
             return nil
         }
+    }
+
+    /// 这几类多半好了（`Recovery.hurry`）：卡着的当场重来，绕开过的那一家也重新算能用。
+    func hurry(_ kinds: (Fault.Kind) -> Bool) {
+        guard setbacks.contains(where: { $0.stuck && $0.failure.map { kinds(ErrorSummary($0).kind) } == true }) else { return }
+        detour?.stuck = [:]
+        for held in setbacks where held.stuck { edit(held.wake) { $0.due(now) } }
+        input.yield(.kick)
     }
 
     func steer(attempt: Bool = false, at now: Date) async -> Bool {

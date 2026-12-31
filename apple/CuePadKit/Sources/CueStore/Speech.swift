@@ -13,6 +13,9 @@ public enum Speech {
 
     public var unconfirmedReason: String? { if case .unconfirmed(let reason) = self { reason } else { nil } }
 
+    /// 停在半路、不会自己往前走了
+    public var stranded: Bool { failure != nil || unconfirmedReason != nil }
+
     public var awaitingResult: Bool {
       if case .preparing = self { return true }
       return inTransit

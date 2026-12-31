@@ -5,41 +5,39 @@ nonisolated struct Provider: Equatable, Identifiable {
     let id: String
     let name: String
     let mark: BrandMark?
-    let account: String
+    var account: String { ModelProvider.account(id) ?? name }
 
     init(id: String) {
         self.id = id
         guard let known = Self.known[id.lowercased()] else {
             (name, mark) = (id.prefix(1).uppercased() + id.dropFirst(), nil)
-            account = name
             return
         }
-        (name, mark) = (known.name, known.mark)
-        account = known.account ?? known.name
+        (name, mark) = known
     }
 
-    private static let known: [String: (name: String, mark: BrandMark, account: String?)] = [
-        "anthropic": ("Anthropic", .claude, "Claude"),
-        "openai": ("OpenAI", .openai, nil),
-        "openai-codex": ("OpenAI Codex", .codex, "Codex"),
-        "claude": ("Anthropic", .claude, "Claude"),
-        "codex": ("OpenAI", .codex, "Codex"),
-        "grok": ("xAI", .grok, "Grok"),
-        "agy": ("Google", .antigravity, "Antigravity"),
-        "google": ("Google", .gemini, nil),
-        "google-vertex": ("Google Vertex", .gemini, nil),
-        "xai": ("xAI", .grok, nil),
-        "deepseek": ("DeepSeek", .deepseek, nil),
-        "deepseek-official": ("DeepSeek", .deepseek, nil),
-        "deepseek-account": ("DeepSeek", .deepseek, nil),
-        "kimi-coding": ("Kimi", .kimi, nil),
-        "moonshotai": ("Moonshot AI", .kimi, nil),
-        "moonshotai-cn": ("Moonshot AI", .kimi, nil),
-        "xiaomi": ("Xiaomi MiMo", .mimo, nil),
-        "xiaomi-token-plan-cn": ("Xiaomi MiMo", .mimo, nil),
-        "openrouter": ("OpenRouter", .openrouter, nil),
-        "opencode": ("OpenCode", .opencode, nil),
-        "opencode-go": ("OpenCode", .opencode, nil),
+    private static let known: [String: (name: String, mark: BrandMark)] = [
+        "anthropic": ("Anthropic", .claude),
+        "openai": ("OpenAI", .openai),
+        "openai-codex": ("OpenAI Codex", .codex),
+        "claude": ("Anthropic", .claude),
+        "codex": ("OpenAI", .codex),
+        "grok": ("xAI", .grok),
+        "agy": ("Google", .antigravity),
+        "google": ("Google", .gemini),
+        "google-vertex": ("Google Vertex", .gemini),
+        "xai": ("xAI", .grok),
+        "deepseek": ("DeepSeek", .deepseek),
+        "deepseek-official": ("DeepSeek", .deepseek),
+        "deepseek-account": ("DeepSeek", .deepseek),
+        "kimi-coding": ("Kimi", .kimi),
+        "moonshotai": ("Moonshot AI", .kimi),
+        "moonshotai-cn": ("Moonshot AI", .kimi),
+        "xiaomi": ("Xiaomi MiMo", .mimo),
+        "xiaomi-token-plan-cn": ("Xiaomi MiMo", .mimo),
+        "openrouter": ("OpenRouter", .openrouter),
+        "opencode": ("OpenCode", .opencode),
+        "opencode-go": ("OpenCode", .opencode),
     ]
 }
 

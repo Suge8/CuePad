@@ -21,7 +21,6 @@ struct CueRow: View, Equatable {
     let shots: [CueShown]
     let joined: Bool
     let stamp: Date?
-    let delivered: Bool
     let unread: Bool
     let settled: Bool
     let bar: BarReveal?
@@ -29,14 +28,15 @@ struct CueRow: View, Equatable {
     @Binding var opened: PreviewOpening?
     @Binding var seen: [UUID: Date]
     @Environment(Workspace.self) private var workspace
+    @Environment(AppServices.self) private var services
     @Environment(\.chatMargin) private var margin
 
     nonisolated struct Key: Equatable {
-        let row: CueThread.Row, shots: [CueShown], joined: Bool, stamp: Date?, delivered: Bool, unread: Bool, settled: Bool, bar: BarReveal?, acts: Acts
+        let row: CueThread.Row, shots: [CueShown], joined: Bool, stamp: Date?, unread: Bool, settled: Bool, bar: BarReveal?, acts: Acts
     }
 
     nonisolated var key: Key {
-        Key(row: row, shots: shots, joined: joined, stamp: stamp, delivered: delivered, unread: unread, settled: settled, bar: bar, acts: acts)
+        Key(row: row, shots: shots, joined: joined, stamp: stamp, unread: unread, settled: settled, bar: bar, acts: acts)
     }
 
     nonisolated static func == (a: Self, b: Self) -> Bool { a.key == b.key }
@@ -87,10 +87,11 @@ struct CueRow: View, Equatable {
         let cue = workspace.cue
         switch row {
         case .you(let message):
+            let said = Said.cue(message, host: cue.hostID), box = Bindable(cue).draft
             SpeechBubble(
-                id: message.id, text: message.text, underway: SpeechBubble.Underway(said: .cue(message, host: cue.hostID), box: Bindable(cue).draft),
-                showsDelivered: delivered, look: .cue(joined: joined), acts: acts
-            ) { _ in MessageActions(text: message.text, kind: .cue) }
+                id: message.id, text: message.text,
+                underway: said.stage(at: services.speech, cueBusySince: cue.busySince).map { SpeechBubble.Underway(said: said, stage: $0, box: box) },
+                look: .cue(joined: joined), acts: acts, actions: MessageActions(text: message.text, kind: .cue))
         case .cue(let message, let task):
             CueSays(message: message, task: task, shots: shots, open: { opened = $0 }, joined: joined, bar: bar, reveal: settled ? .landed : .newest)
         case .result(let message, let task):
@@ -107,6 +108,7 @@ struct CueRow: View, Equatable {
 }
 
 struct CueEnding: View {
+    let presence: CuePresence
     let newestSaid: Date?
     let joined: Bool
     let taken: CGFloat
@@ -137,6 +139,6 @@ struct CueEnding: View {
     }
 
     private func figure(speaking: Bool) -> some View {
-        LiveFigure(live: speaking ? nil : FigureLive(cue: workspace.cue.presence, now: workspace.cue.now), handoff: FigureHandoff(reply: newestSaid, speaking: speaking), onSky: true, drawn: workspace.cue.face == .talk) { workspace.cue.working = $0 }
+        LiveFigure(live: speaking ? nil : FigureLive(cue: presence, now: workspace.cue.now), handoff: FigureHandoff(reply: newestSaid, speaking: speaking), onSky: true, drawn: workspace.cue.face == .talk) { workspace.cue.working = $0 }
     }
 }

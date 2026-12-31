@@ -56,7 +56,6 @@ enum InkSymbols {
         "cue.choose",
         "cue.puzzle",
         "cue.tick",
-        "cue.plane.done",
         "cue.arrow.up",
         "cue.arrow.down",
         "cue.ring.down",

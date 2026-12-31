@@ -226,7 +226,7 @@ extension CodexRuntime {
         case "turn/completed":
             let turn = params["turn"]
             let phase = Self.phase(of: turn)
-            settle(child, phase, summary: phase == .failed ? CodexModel.failure(of: turn) : session.lastWords[child], in: session)
+            settle(child, phase, summary: phase == .failed ? ErrorSummary(CodexModel.failure(of: turn)).message : session.lastWords[child], in: session)
         case "thread/status/changed":
             switch params["status"]?["type"]?.string {
             case "systemError": settle(child, .failed, summary: session.lastWords[child], in: session)

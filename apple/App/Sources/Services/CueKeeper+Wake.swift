@@ -32,7 +32,7 @@ extension CueKeeper {
                     $0.lastRequest = nil
                 }
             }
-            if let view = CueView.render(try await store.cueMessages(limit: CueView.fetched)) { parts.insert(view, at: 0) }
+            if let view = CueView.render(try await store.cueMessages(limit: CueView.fetched).filter { !owed.contains($0.id) }) { parts.insert(view, at: 0) }
         }
         if opens || memory.map(\.id) != shift.memory { parts.insert(try await CueMemoryView.read(memory, from: store), at: 0) }
         if let said { parts.append(said) }
@@ -64,12 +64,7 @@ extension CueKeeper {
         guard let shift else { return false }
         if !ids.isEmpty {
             updateShift { $0.handed[sending] = ids }
-            do {
-                try await store.markCueMessagesDelivered(ids)
-            } catch {
-                updateShift { $0.handed[sending] = nil }
-                throw error
-            }
+            owed.subtract(ids)
             unfetchable.subtract(ids)
         }
         do {
@@ -138,7 +133,7 @@ extension CueKeeper {
 
     func reply(_ text: ShownText, in turn: Turn) async {
         do {
-            try await store.replyCueRound(startedAt: turn.round.startedAt, reply: text, as: turn.author, answersYou: turn.answersYou, answeredRequests: turn.delivered)
+            try await store.replyCueRound(startedAt: turn.round.startedAt, reply: text, as: turn.author, answersYou: turn.answersYou, answeredRequests: turn.replay ? [] : turn.delivered)
         } catch {
             Self.log.error("Cue 这一轮的话没能写进资料库：\(error.localizedDescription, privacy: .public)")
         }
@@ -170,19 +165,8 @@ extension CueKeeper {
         }
     }
 
-    func giveBack(_ ids: [UUID]) async {
-        owed.formUnion(ids)
-        guard !owed.isEmpty else { return }
-        do {
-            try await store.unmarkCueMessagesDelivered(Array(owed))
-            owed = []
-        } catch {
-            Self.log.error("Cue 没答上的消息没能退回，过一阵再试：\(error.localizedDescription, privacy: .public)")
-        }
-    }
-
     /// 额度、登录这类：马上再试也不会好，要等它解开（Cue 卡住、慢速重来）
-    static func blocking(_ summary: ErrorSummary) -> Bool { !summary.failure.retries }
+    static func blocking(_ summary: ErrorSummary) -> Bool { [.login, .quota].contains(summary.kind) }
 
     static func firstLine(_ raw: String) -> String {
         String((raw.split(whereSeparator: \.isNewline).first ?? "").prefix(200))

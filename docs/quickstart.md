@@ -28,9 +28,11 @@ Cue turns it into a task, opens a session with an agent in the project's folder,
 
 The level is set per session. A session you start yourself begins at Mine. A session Cue starts for a task begins at Cue decides.
 
+Network loss, a busy service, an expired sign-in and used-up quota work the same at every level: the session stops where it is and resumes once the cause is gone. When you have to act (sign in again, or quota that won't reset soon), "Needs you" shows one card per cause, however many sessions stopped on it. You can sign in from the phone too.
+
 **Mine.** Cue stays out. It is not woken when the session stops and it sends the session nothing. It talks to the session only when you ask Cue to pass on a message or report progress. When the session stops, it waits for you.
 
-**Cue nudges.** "Keeps it moving, makes no calls." Cue resumes an interrupted session. It retries after an error or switches model. When quota runs out it moves to another agent or waits for the reset. It reminds a subagent that has gone quiet. When the agent says it is done, Cue checks the evidence against the task text or your standard and asks for what is missing. It does not make calls. What the agent asks you, plans and explanations it hands back, and a finished result all go to "Needs you". A session waiting for your answer goes straight to you.
+**Cue nudges.** "Keeps it moving, makes no calls." Cue resumes an interrupted session. It retries after an error or switches model. When quota runs out it moves to another agent. It reminds a subagent that has gone quiet. When the agent says it is done, Cue checks the evidence against the task text or your standard and asks for what is missing. It does not make calls. What the agent asks you, plans and explanations it hands back, and a finished result all go to "Needs you". A session waiting for your answer goes straight to you.
 
 **Cue decides.** "Decides like you would, until done." Cue makes the calls: technical approach, trade-offs, which project, whether it is done, routine questions the session asks. It follows your rules and what it remembers about you. With no rule it follows industry practice and prefers the choice that is easy to undo. It writes its reason in what it says to the session, so you can read it later.
 

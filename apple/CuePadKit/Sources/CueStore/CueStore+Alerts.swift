@@ -43,7 +43,7 @@ extension CueStore {
   func push(_ alert: AlertKind, _ state: SessionState) throws -> AlertPush? {
     let cue = try cueDuty()
     let yours = switch alert {
-    case .waitingForUser: try state.asksYou(cue) && !notEnding([state]).isEmpty
+    case .waitingForUser: try (state.asksYou(cue) || outages().contains { $0.asker?.id == state.id }) && !notEnding([state]).isEmpty
     case .awaitsReply: try state.awaitsReply(cue) && !notEnding([state]).isEmpty
     // 归 Cue、它睡着了接不了的才在停下时报；归他的等回答读到，报成 `.awaitsReply`
     case .settled: cue.shift == .asleep && cue.covers(state) && !state.settledForCaller

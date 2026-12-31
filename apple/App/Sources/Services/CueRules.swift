@@ -7,32 +7,42 @@ nonisolated enum CuePresence: Equatable, Sendable {
     case asleep
     case unconfirmed(String)
     case idle
-    case sending(DeliveryShown.Transit)
+    case sending
     case working(WorkState, detail: String?, step: CueActivity.Touch?)
     case unreachable(String)
 
     static func derive(_ digest: CueDigest, at moment: Speech.Moment) -> CuePresence {
         guard digest.enabled else { return .disabled }
-        let trip = digest.lastYou.map {
-            Speech.trip(delivered: $0.delivered, reachedServer: $0.reachedServer, host: digest.hostID, at: moment)
-        }
         if !digest.hostOnline && moment.hears(digest.hostID) { return .asleep }
         if digest.remoteOff, !moment.isLocal(digest.hostID) {
             return .unreachable(String(localized: "「\(digest.hostName ?? MacAgents.unnamed)」已关闭手机遥控"))
         }
-        if let trip, trip.inTransit { return .sending(trip == .sent ? .sent : .sending) }
+        let work = digest.state?.runtimeState.known
+        let trip = digest.lastYou.map { Speech.trip(delivered: $0.delivered, reachedServer: $0.reachedServer, host: digest.hostID, at: moment) }
+        // 它正忙着别的：照写它在做什么，话还没读到由水滴说
+        if trip?.inTransit == true, work?.isWorking != true { return .sending }
         if !digest.hostOnline { return .unconfirmed(String(localized: "状态未确认")) }
         // 「送达」「在忙」「歇着」是几条各自同步的记录，先后不定；话在它手里、还没答，它就是在想，不等「在忙」那条到
         let rest = digest.lastYou?.owed == true ? CuePresence.working(.thinking, detail: nil, step: nil) : .idle
         guard let state = digest.state else { return rest }
-        guard let work = state.runtimeState.known else { return .unconfirmed(String(localized: "状态未确认")) }
+        guard let work else { return .unconfirmed(String(localized: "状态未确认")) }
         if work == .error { return .unreachable(state.detail ?? String(localized: "\(digest.name) 无法启动")) }
         return work.isWorking ? .working(work, detail: state.detail, step: state.step) : rest
     }
 
+    /// 对话里最后那句已经在它手里、还没答（`CueThread.owed`）：对话与这里各读各的，对话先读到就按它的，不等这边。
+    /// 等的话气泡先落下、小人晚几帧才来，对话先往下让、再往上顶
+    func caughtUp(owed: Bool) -> CuePresence { self == .sending && owed ? .working(.thinking, detail: nil, step: nil) : self }
+
     var isUnconfirmed: Bool { if case .unconfirmed = self { true } else { false } }
 
-    var isSending: Bool { if case .sending = self { true } else { false } }
+    /// 说给它的话此刻到不了、或说不准
+    var isAway: Bool {
+        switch self {
+        case .asleep, .unconfirmed, .unreachable: true
+        case .disabled, .idle, .sending, .working: false
+        }
+    }
 
     var isUnreachable: Bool { if case .unreachable = self { true } else { false } }
 
@@ -40,7 +50,7 @@ nonisolated enum CuePresence: Equatable, Sendable {
 
     var shown: SessionShown? {
         switch self {
-        case .sending(let transit): SessionShown(status: .delivery(.inTransit(transit)))
+        case .sending: SessionShown(status: .delivery(.inTransit(.sending)))
         case .working(let state, _, _): SessionShown(status: .working(state))
         case .disabled, .asleep, .unconfirmed, .idle, .unreachable: nil
         }
@@ -93,11 +103,16 @@ nonisolated struct CueDigest: Equatable, Sendable {
 
     struct LastYou: Equatable, Sendable {
         var id: UUID?
-        var said: Date
         var delivered: Date?
         var reachedServer: Bool
         /// 交到它手里了，还没答（`CueStore.cueMessagesUnanswered`）：答了话、只做事没说话、出错、被打断退回来，都不算
         var owed: Bool
+
+        static func read(from store: isolated CueStore) throws -> LastYou? {
+            guard let last = try store.cueLastYou() else { return nil }
+            let owed = try last.delivered != nil && last.id.map(store.cueMessagesUnanswered(since: last.said).contains) == true
+            return LastYou(id: last.id, delivered: last.delivered, reachedServer: last.reachedServer, owed: owed)
+        }
     }
 
     static func read(from store: isolated CueStore) throws -> CueDigest {
@@ -115,11 +130,7 @@ nonisolated struct CueDigest: Equatable, Sendable {
             unread: try store.cueUnread().count,
             hostUntil: try profile?.activeHost.flatMap { try store.macOnlineUntil($0) },
             remoteOff: try profile?.activeHost.map { try store.remoteOffMac($0) != nil } ?? false,
-            lastYou: try store.cueLastYou().map { last in
-                LastYou(
-                    id: last.id, said: last.said, delivered: last.delivered, reachedServer: last.reachedServer,
-                    owed: try last.delivered != nil && last.id.map(store.cueMessagesUnanswered(since: last.said).contains) == true)
-            },
+            lastYou: try LastYou.read(from: store),
             settled: try store.cueTalkSettled(),
             state: try store.cueState(),
             woke: try store.cueWaking().map { row in

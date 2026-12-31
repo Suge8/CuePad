@@ -11,9 +11,9 @@ nonisolated extension CueNow {
     init(_ digest: CueDigest, at moment: Speech.Moment, local: Local, rows: Int = itemLimit) {
         let presence = CuePresence.derive(digest, at: moment)
         // 他对 Cue 说的还没交到、那台又睡着或连不上：活动留着，等它回来
-        let held = digest.lastYou.map { $0.delivered == nil } == true && !presence.isSending
+        let held = digest.lastYou.map { $0.delivered == nil } == true && presence.isAway
         var runtime = RuntimeTimeline(digest, at: moment)
-        let items = Self.limited(Self.items(digest, waiting: runtime.waiting, works: runtime.items, at: moment.now), to: rows).enumerated().map { index, item in
+        let items = Self.limited(Self.items(digest, outages: runtime.outages, waiting: runtime.waiting, works: runtime.items, at: moment.now), to: rows).enumerated().map { index, item in
             var item = item
             item.slot = index
             return item
@@ -58,11 +58,11 @@ nonisolated extension CueNow {
         }
     }
 
-    private static func items(_ digest: CueDigest, waiting: [CueTally.WaitingWork], works: [Item], at now: Date) -> [Item] {
+    private static func items(_ digest: CueDigest, outages: [Outage], waiting: [CueTally.WaitingWork], works: [Item], at now: Date) -> [Item] {
         let done = digest.done.compactMap { item in
             item.task.completedAt.map { Item(id: "done/\(item.id.uuidString)", kind: .done, name: title(item.name), since: $0, subagents: 0) }
         }.filter { $0.isFresh(at: now) }
-        return Item.Kind.allCases.flatMap { kind in (waiting.map(row) + works + done).filter { $0.kind == kind } }
+        return Item.Kind.allCases.flatMap { kind in (outages.map(row) + waiting.map(row) + works + done).filter { $0.kind == kind } }
     }
 
     /// 等你的一件一行，同会话条的一张卡：写最先等你的那一步（在问你的在前，其后是停下来留给你的）的状态与它等了多久。
@@ -73,11 +73,16 @@ nonisolated extension CueNow {
             stop: stop(of: session))
     }
 
+    /// 断了要他动手的一处一行，写要他做的那件事。
+    static func row(_ outage: Outage) -> Item {
+        Item(id: "outage/\(outage.id.host)/\(outage.id.kind.rawValue)/\(outage.fault.source.provider)", kind: .asks, name: outage.fault.request, since: outage.since, subagents: 0, stop: Item.outage)
+    }
+
     /// 等你的那一停不是答完的：你的话没送到、出错、被打断，或一句没说。照它停下时的样子认，它的 Mac 睡着也一样。
     private static func stop(of session: SessionState) -> String? {
         if session.stranded != nil { return Item.undelivered }
         return switch session.state.known {
-        case .error: (session.failure?.known ?? .other).rawValue
+        case .error: (session.fault?.kind ?? .other).rawValue
         case .interrupted: Item.interrupted
         default: session.saidNothing ? Item.silent : nil
         }
@@ -94,5 +99,9 @@ nonisolated extension CueNow {
     /// 点开的是最先问你的那一步的会话，写的是它问的那句。
     static func wait(_ work: CueTally.WaitingWork) -> Wait? {
         work.asking.first.map { Wait(title: title(work.name), detail: $0.awaited?.line ?? String(localized: "等你回答"), open: DeepLink.session($0.id).url) }
+    }
+
+    static func wait(_ outage: Outage) -> Wait {
+        Wait(title: outage.fault.request, detail: outage.sessions.isEmpty ? nil : String(localized: "停了 \(outage.sessions.count) 件"), open: (outage.sessions.first.map { DeepLink.session($0.id) } ?? .cueSaid).url)
     }
 }

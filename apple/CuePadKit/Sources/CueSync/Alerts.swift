@@ -50,12 +50,14 @@ public enum AlertText {
       state: state, question: (fields["question"] as? String).flatMap(Question.init(stored:)), detail: detail,
       reply: answered ? fields["lastReply"] as? String : nil)
     let failure = state == .known(.error) ? detail.flatMap(MarkdownBlock.opening) : nil
-    return content(title: title, body: failure ?? awaited?.notice, kind: kind, status: SessionShown(state: state).status)
+    return content(title: title, body: failure ?? awaited?.notice, kind: kind, status: SessionShown(state: state, fault: (fields["fault"] as? String).flatMap(Fault.init(stored:))).status)
   }
 
   /// `status` 是会话此刻的样子（`SessionShown`）：留给你的不都是答完了，被打断、出错的照实说。`body` 是出错的原因或要你定的那句（`AwaitedLine`）。
   public static func content(title: String, body: String?, kind: AlertKind, status: SessionShown.Status) -> (title: String, body: String) {
     switch (kind, status) {
+    // 断在源头的几条只报一次，说的是要他做的那件事
+    case (_, .halted(let fault, _)): (fault.request, String(localized: "\(title) 停在这里"))
     case (.waitingForUser, _): (String(localized: "\(title) 等你回答"), body ?? String(localized: "点按查看问题"))
     case (_, .interrupted): (String(localized: "\(title) 已中断"), String(localized: "点按查看进展"))
     case (_, .failed): (String(localized: "\(title) 出错了"), body ?? String(localized: "点按查看原因"))

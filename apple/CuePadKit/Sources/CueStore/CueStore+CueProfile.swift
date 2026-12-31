@@ -90,7 +90,7 @@ extension CueStore {
     let left = others.filter { entry in live.contains { entry.holds(for: $0) || entry.waiting($0) != nil } } + given
     guard Set(left) != Set(current?.left ?? []) else { return false }
     let next = CueState(
-      state: current?.state ?? .known(.settled), detail: current?.detail, step: current?.step, round: current?.round, context: current?.context,
+      state: current?.state ?? .known(.settled), detail: current?.detail, fault: current?.fault, step: current?.step, round: current?.round, context: current?.context,
       left: left, modifiedAt: stamp)
     try upsert(next, updating: ["leftToYou", "modifiedAt"])
     return true
@@ -102,22 +102,23 @@ extension CueStore {
   }
 
   public func setCueState(
-    _ state: WorkState, detail: String? = nil, step: CueActivity.Touch? = nil, round: UUID? = nil, context: CueContext? = nil,
+    _ state: WorkState, detail: String? = nil, fault: Fault? = nil, step: CueActivity.Touch? = nil, round: UUID? = nil, context: CueContext? = nil,
     hostID: String? = nil, bootID: String? = nil
   ) throws {
-    try write { try putCueState(state, detail: detail, step: step, round: round, context: context, hostID: hostID, bootID: bootID) }
+    try write { try putCueState(state, detail: detail, fault: fault, step: step, round: round, context: context, hostID: hostID, bootID: bootID) }
   }
 
   func putCueState(
-    _ state: WorkState, detail: String?, step: CueActivity.Touch?, round: UUID?, context: CueContext?, hostID: String?, bootID: String?
+    _ state: WorkState, detail: String?, fault: Fault? = nil, step: CueActivity.Touch?, round: UUID?, context: CueContext?, hostID: String?, bootID: String?
   ) throws {
     let current = try cueState()
     let next = CueState(
-      state: .known(state), detail: detail, step: step, round: round, context: context, left: current?.left ?? [], modifiedAt: stamp, hostID: hostID, bootID: bootID)
+      state: .known(state), detail: detail, fault: fault, step: step, round: round, context: context, left: current?.left ?? [], modifiedAt: stamp, hostID: hostID, bootID: bootID)
     if let current, (current.state, current.detail, current.step, current.round, current.context) == (next.state, next.detail, next.step, next.round, next.context),
+      current.fault == next.fault,
       current.hostID == next.hostID, current.bootID == next.bootID {
       return
     }
-    try upsert(next, updating: ["state", "detail", "step", "modifiedAt", "round", "context", "hostID", "bootID"])
+    try upsert(next, updating: ["state", "detail", "fault", "step", "modifiedAt", "round", "context", "hostID", "bootID"])
   }
 }

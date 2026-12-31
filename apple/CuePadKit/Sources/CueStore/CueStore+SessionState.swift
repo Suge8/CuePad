@@ -10,13 +10,19 @@ extension CueStore {
       let stored = try sessionState(sessionID)
       let previous = stored?.state.known
       record.catalogID = catalog?.id
+      // 同一停只归一次类：之后它断在哪由 `Recovery` 改（`refault`、`strand`），进程再报这一停的别的变化时不盖回去
+      if let stored, record.state == stored.state, record.stateSince.stored == stored.stateSince.stored, let fault = stored.fault {
+        (record.fault, record.detail) = (fault, stored.detail)
+      } else if let fault = record.fault {
+        record.fault?.until = try resetsAt(fault, model: record.model, on: hostID, at: now)
+      }
       if writesCatalog, let catalog { try writeCatalog(catalog) }
       let assignments = SessionState.columns.names.dropFirst()
         .filter { $0 != "createdAt" && $0 != "createdForTaskID" && $0 != "calledBy" && $0 != "restoredAt" && $0 != "notify" && !SessionState.recapColumns.contains($0) }
         .map {
           switch $0 {
           case "turnStartedAt", "turnDelivery", "turnByCue", "launchToken": "\($0) = COALESCE(excluded.\($0), piSessionStates.\($0))"
-          case "progress": "progress = CASE WHEN excluded.busySince = piSessionStates.busySince THEN piSessionStates.progress END"
+          case "progress": "progress = CASE WHEN excluded.busySince = piSessionStates.busySince OR excluded.fault IS NOT NULL THEN piSessionStates.progress END"
           default: "\($0) = excluded.\($0)"
           }
         }
@@ -136,13 +142,13 @@ extension CueStore {
       UPDATE piSessionStates SET stateSince = CASE WHEN \(kept) THEN stateSince ELSE ?1 END,
         state = CASE WHEN \(hadWork) THEN '\(WorkState.interrupted.rawValue)' WHEN \(failed) THEN state
           WHEN hosted = 1 THEN '\(WorkState.settled.rawValue)' ELSE '\(WorkState.ended.rawValue)' END,
-        bootID = ?2, \(Self.cleared), detail = CASE WHEN \(failed) THEN detail END, modifiedAt = ?3
+        bootID = ?2, \(Self.cleared), detail = CASE WHEN \(failed) THEN detail END, fault = CASE WHEN \(failed) THEN fault END, modifiedAt = ?3
       WHERE \(WorkState.outsideSQL(WorkState.closed)) AND sessionID IN (SELECT value FROM json_each(?5))
       """, [now, boot, stamp, holding, JSONColumn.encode(sessions.map(\.sessionID).sorted())])
     for stored in sessions { try concludeCall(of: stored.sessionID, after: stored) }
   }
 
-  private static let cleared = "detail = NULL, question = NULL, notify = NULL, busySince = NULL, progress = NULL, subagents = NULL, failure = NULL"
+  private static let cleared = "detail = NULL, question = NULL, notify = NULL, busySince = NULL, progress = NULL, subagents = NULL, fault = NULL"
 
   func deleteUnindexedHostedStates(host: String, agent: AgentKind, except live: Set<String>) throws {
     let arguments: [any SQLBindable] = [host, agent.rawValue, JSONColumn.encode(live.sorted())]
@@ -224,7 +230,7 @@ extension SessionState {
     agent = .known(content.agent)
     turnStartedAt = content.turnStartedAt ?? stored?.turnStartedAt
     turnOpener = content.turnOpener ?? stored?.turnOpener
-    failure = content.state == .error ? content.failure.map(Open.known) : nil
+    fault = content.fault
     self.bootID = bootID
   }
 
@@ -243,7 +249,7 @@ public struct SessionSnapshot: Paced {
   public var directory: String?
   public var projectID: UUID?
   public var question: Question?
-  public var failure: FailureKind?
+  public var fault: Fault?
   public var times: SessionTimes
   public var turnStartedAt: Date?
   public var turnOpener: TurnOpener?
