@@ -48,6 +48,9 @@ extension AppServices {
         }
         follow(stopping: { String(localized: "项目文件夹里的内容已停止同步到手机与 iPad") }) { [folders] in try await folders.keep() }
         startCue()
+        follow(stopping: { String(localized: "因断网、登录或额度停下的会话，不会再自动继续") }, restartable: true) { [recovery, wakeNotifications] in
+            try await recovery.follow(wakes: wakeNotifications)
+        }
         startSync()
         startRelay()
         startActivityPushes()

@@ -125,6 +125,8 @@ final class Workspace {
         didSet { if openTask == nil, let oldValue { closedTask = (oldValue.task, .now) } }
     }
     var sessionAsk: SessionAsk?
+    /// 在别的设备上重新登录那台 Mac 上的一家（`LoginPanel`）
+    var login: LoginAsk?
     var answering = 0
     var dropDeclines = 0
     @ObservationIgnored var completionClaims: [UUID: [UUID]] = [:]

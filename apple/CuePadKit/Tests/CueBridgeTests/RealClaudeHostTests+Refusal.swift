@@ -6,8 +6,8 @@ import Testing
 @testable import CueBridge
 
 extension RealClaudeHostTests {
-    /// #58：没登录的托管 Claude Code 也先报收下（`command_lifecycle` 的 started）再取消。
-    @Test func aSignedOutHostedSessionRefusesWithItsOwnReason() async throws {
+    /// 没登录也收下了那句（在它的对话里），会话停在登录上：登录好了接着做，不叫他重发。
+    @Test func aSignedOutHostedSessionTakesTheMessageAndStopsAtTheSignIn() async throws {
         try await ClaudeTestbed.run(signedIn: false) { testbed in
             let commands = testbed.work.appending(path: ".claude/commands", directoryHint: .isDirectory)
             try FileManager.default.createDirectory(at: commands, withIntermediateDirectories: true)
@@ -15,15 +15,17 @@ extension RealClaudeHostTests {
             try testbed.startConnected()
             let id = try await testbed.runtime.open(in: testbed.work, launchToken: "t", name: nil, model: nil, thinking: nil)
             #expect(testbed.bridge.session(id: id)?.commands.contains { $0.name == "hello" } == true)
-            let notLoggedIn = BridgeError.refused("Not logged in · Please run /login")
 
             try await testbed.bridge.command("/rename 未登录也能改名", opener: TurnOpener(delivery: UUID(), cue: false), in: id)
             #expect(testbed.bridge.session(id: id)?.displayName == "未登录也能改名")
-            let hello = TurnOpener(delivery: UUID(), cue: true)
-            await #expect(throws: notLoggedIn) { try await testbed.bridge.command("/hello", opener: hello, in: id) }
-            #expect(!testbed.log.openers.contains(hello), "它拒收之前也报过在请求模型：那一刻算成开了一轮，卡就挪走了")
-            await #expect(throws: notLoggedIn) { try await testbed.bridge.send(SessionMessage(text: "只回复 OK", deliveryID: UUID().uuidString, policy: .cue), to: id) }
-            #expect(testbed.bridge.session(id: id)?.turnOpener == nil, "改名不开轮，拒收的话也不算开轮")
+            #expect(testbed.bridge.session(id: id)?.turnOpener == nil, "改名不开轮")
+            try await testbed.bridge.command("/hello", opener: TurnOpener(delivery: UUID(), cue: true), in: id)
+            let said = UUID()
+            try await testbed.bridge.send(SessionMessage(text: "只回复 OK", deliveryID: said.uuidString, policy: .cue), to: id)
+            #expect(testbed.bridge.session(id: id)?.turnOpener?.delivery == said)
+            let file = try #require(testbed.bridge.session(id: id)?.sessionFile)
+            #expect(try String(contentsOf: file, encoding: .utf8).contains("只回复 OK"))
+            #expect(testbed.bridge.session(id: id)?.fault?.kind == .login)
         }
     }
 }

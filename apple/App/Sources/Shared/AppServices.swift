@@ -30,6 +30,7 @@ final class AppServices {
     let bridge: Bridge
     let cue: CueService
     let lines: LineWriter
+    @ObservationIgnored let recovery: Recovery
     /// 开预览的隧道口（手机远看的入口）
     @ObservationIgnored var openLiveTunnel = LiveTunnel.Server.open
     #endif
@@ -140,6 +141,7 @@ final class AppServices {
         store: store, bridge: bridge, runtimes: runtimes, indexers: indexers, hostID: hostID, workspaces: workspaces, recorder: stateRecorder, library: library, folders: folders,
         brief: SessionBrief(cuepad: commandLineTool.helper), fetchFile: { [sync] key in try await sync.fetchFile(key) },
         refreshQuota: { [weak self] in await self?.refreshQuota(.manual) },
+        logIn: { [weak self] in try await self?.logIn($0) ?? .failed(ShownText("这台 Mac 上的 CuePad 正在退出")) },
         reportIssue: { [weak self] in self?.reportIssue($0) })
 
     @ObservationIgnored lazy var hotkey = GlobalHotkey(
@@ -210,6 +212,7 @@ final class AppServices {
             recorder: stateRecorder, runtimes: runtimes, sync: self.sync, library: location.directory,
             piAgentDirectory: mac.paths.pi.agentDirectory, dependencies: mac.cue)
         lines = LineWriter(setup: cue.setup, settings: settings, ask: mac.cue.ask)
+        recovery = Recovery(setup: cue.setup, ask: mac.cue.ask) { [cue] in cue.keeper }
     }
     #else
     init(

@@ -2,9 +2,11 @@
 import CueStore
 import SwiftUI
 
-/// 总览里等你的几件：最急的那张占满一行、字最大，其余两张一排，单出来的一张占满一行。放不下的收成一条（`Overflow`），与先放着的（`LaterStack`）排在同一行。
+/// 总览里等你的几件：有源头断了时它最大、其余都小（`OutageCard`）；没有时最急的那张占满一行、字最大，其余两张一排，单出来的一张占满一行。放不下的收成一条（`Overflow`），与先放着的（`LaterStack`）排在同一行。
 /// 否决过：横着一张张翻（后面几件要滑才看得到）、浪横贯整屏不要卡（看不出能点）。
 struct WaitCards: View {
+    /// 断了、要他动手的几处，排在最前，一处占满一行
+    let outages: [Outage]
     let ready: [TaskBoard.Held]
     let later: [TaskBoard.Held]
     @State private var open = false
@@ -14,9 +16,10 @@ struct WaitCards: View {
     var body: some View {
         let rest = ready.count - 1, shown = Overflow.shown(rest, open: open), hidden = ready.dropFirst(1 + shown)
         VStack(alignment: .leading, spacing: Spacing.item) {
+            ForEach(outages) { OutageCard(outage: $0, look: .lead(alone: outages.count == 1 && ready.isEmpty)).transition(.opacity) }
             WaitGrid(paired: !typeSize.isAccessibilitySize) {
                 ForEach(Array(ready.prefix(1 + shown).enumerated()), id: \.element.id) { index, held in
-                    BoardWaitCard(held: held, look: index > 0 ? .small : .lead(alone: rest == 0), parking: workspace.parking)
+                    BoardWaitCard(held: held, look: index > 0 || !outages.isEmpty ? .small : .lead(alone: rest == 0), parking: workspace.parking)
                         .boardFlight(held.id, flies: false).benchSpot(held.id)
                         .boardDraggable(.task(held.item.id), flight: held.id, session: held.session.sessionID)
                         .transition(.opacity)

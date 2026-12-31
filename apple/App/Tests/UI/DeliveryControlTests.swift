@@ -55,7 +55,7 @@ struct DeliveryControlTests {
         }
         defer { ext.close(bye: "quit") }
         let recorder = try await app.runtimeRecorder(on: TestApp.hostID)
-        try await recorder.update(sessionID: "atlas", state: .error, detail: "fetch failed", failure: .network)
+        try await recorder.update(sessionID: "atlas", state: .error, detail: "fetch failed", fault: Fault(.other, at: Fault.Source(agent: .pi, provider: "anthropic")))
         let session = try #require(try await store.allSessionStates().first)
         let workspace = Workspace(services: app.services)
         if mode == .retry { await workspace.retry(session).value } else { await workspace.end(session) }
@@ -67,7 +67,7 @@ struct DeliveryControlTests {
         #expect(uncertain.status == .known(.unconfirmed))
         if mode == .retry {
             #expect(DeliveryShown.phase(of: uncertain, for: session, at: .always()) == nil)
-            #expect(workspace.shownOnPage(session, delivery: uncertain).status == .failed(.network))
+            #expect(workspace.shownOnPage(session, delivery: uncertain).status == .failed(.other))
             await workspace.retry(session).value
         } else {
             #expect(MacDelivery.endProgress([uncertain], at: .always())?.inTransit != true)

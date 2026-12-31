@@ -13,9 +13,11 @@ nonisolated struct SessionRailData: Equatable, Sendable {
     /// 等你的会话，一件挨着一件（`CueTally.waitingWorks`）
     var waiting: [Waiting]
     var advancing: [SessionListItem]
+    /// 断了、要他动手的几处，一处一张卡，排在最前面
+    var outages: [Outage] = []
 
     /// 等你的件数：会话条等你分组的标题、手机底栏的角标写它，同看板的列头、Cue 的页头
-    var waitingCount: Int { Set(waiting.filter { !$0.later }.map(\.work)).count }
+    var waitingCount: Int { Set(waiting.filter { !$0.later }.map(\.work)).count + outages.count }
 
     static func read(from store: isolated CueStore, tally: CueTally) throws -> Self {
         let works = tally.waitingWorks, later = Set(works.filter(\.later).map(\.id))
@@ -30,7 +32,7 @@ nonisolated struct SessionRailData: Equatable, Sendable {
             waiting: waiting.map { work, session, deciding in
                 Waiting(agent: items[session.sessionID]!, work: work, deciding: deciding, cache: caches[session.sessionID], later: later.contains(work))
             },
-            advancing: advancing.map { items[$0.sessionID]! })
+            advancing: advancing.map { items[$0.sessionID]! }, outages: tally.outages)
     }
 }
 
@@ -62,6 +64,7 @@ struct SessionRailRows {
 
     let waiting: [Item]
     let advancing: [Item]
+    let outages: [Outage]
     /// 顶上等你的卡：一件一张（`CueTally.waitingWorks`），几步都在等你时同一张里各一行（`RailWaitCard`），按最先等你的那一步排。
     let waitCards: [WaitCard]
     /// 他先放着的几件，排在最后
@@ -87,6 +90,7 @@ struct SessionRailRows {
                 if cards.last?.id == wait.work { cards[cards.count - 1].items.append(item) } else { cards.append(WaitCard(id: wait.work, items: [item])) }
             }
         }
+        outages = data.outages
         waitCards = cards(data.waiting.filter { !$0.later })
         laterCards = cards(data.waiting.filter(\.later))
         waiting = waitCards.flatMap(\.items)

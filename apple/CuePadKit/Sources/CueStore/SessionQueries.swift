@@ -125,7 +125,7 @@ extension CueStore {
 
   /// 停着的几条里，正在结束的、手上的事都收尾了要随任务休眠的（`need`）、手上的事被他收回待办的盖上 `leaving`：它的 Mac 睡着、还没来得及请它休眠时，
   /// 他点完成的那件也当场走开。手上还有事、他的话却没送到的盖上 `stranded`。几件等你、每一行写什么都读盖过的，两边对得上。
-  private func markStops(_ sessions: [SessionState]) throws -> [SessionState] {
+  func markStops(_ sessions: [SessionState]) throws -> [SessionState] {
     let stopped = sessions.filter { $0.state.known?.isStopped == true }, lost = try undelivered(), silent = sessions.filter { lost[$0.sessionID] != nil }
     guard !stopped.isEmpty || !silent.isEmpty else { return sessions }
     let staying = Set(try notEnding(stopped).map(\.sessionID)), work = try openWork(of: (stopped + silent).map(\.sessionID))

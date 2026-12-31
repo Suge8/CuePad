@@ -71,7 +71,7 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
         var since: Date
         var subagents: Int?
         var slot = 0
-        /// 留给你的不是答完、而是出错、被打断、一句没说就停下，或你的话没送到的：出错的种类（`FailureKind`）、`interrupted`、`silent` 或 `undelivered`。
+        /// 留给你的不是答完、而是出错、被打断、一句没说就停下，或你的话没送到的：出错的种类（`Fault.Kind`）、`interrupted`、`silent` 或 `undelivered`。
         /// 不另加 `Kind`：手机上的旧版遇到不认得的 `Kind` 整份解不出，多一个字段它照旧略过。
         var stop: String?
 
@@ -79,20 +79,26 @@ nonisolated struct CueNow: Codable, Hashable, Sendable {
             case slot = "p", stop = "e" }
 
         static let interrupted = WorkState.interrupted.rawValue
+        /// 断了要他动手的一处：名字已经写着要做什么，不另写状态
+        static let outage = "outage"
         static let silent = "silent"
         static let undelivered = "undelivered"
 
         var status: SessionShown.Status? {
             switch stop {
-            case nil, Self.silent: kind.status
+            case nil, Self.silent, Self.outage: kind.status
+            // 停在断了的源头上，还算进行中
+            case _ where kind.isMoving: .idle
             case Self.interrupted: .interrupted
             case Self.undelivered: .delivery(.failed(.reported("")))
-            case let failure?: .failed(FailureKind(rawValue: failure) ?? .other)
+            case let failure?: .failed(Fault.Kind(rawValue: failure) ?? .other)
             }
         }
 
         var label: String? {
-            switch status {
+            if stop == Self.outage { return nil }
+            if kind.isMoving, let halt = stop.flatMap(Fault.Kind.init(rawValue:)) { return halt.waiting }
+            return switch status {
             case .failed(let failure): failure.label
             case .interrupted: String(localized: "已中断")
             case .delivery: String(localized: "未送达")
@@ -287,14 +293,8 @@ nonisolated extension CueNow.Item.Kind {
     }
 }
 
-nonisolated extension FailureKind {
-    var label: String {
-        switch self {
-        case .network: String(localized: "无法连接")
-        case .quota: String(localized: "已达额度上限")
-        case .login: String(localized: "登录失效")
-        case .other: String(localized: "出错")
-        case .truncated: String(localized: "回答未完成")
-        }
-    }
+nonisolated extension Fault.Kind {
+    var label: String { words.text }
+    /// 等得起、自己会接着做时
+    var waiting: String { self == .offline ? String(localized: "等网络") : label }
 }

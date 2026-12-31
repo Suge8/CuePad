@@ -98,6 +98,7 @@ flowchart LR
 | 托管 | hosted | a session CuePad started and keeps alive in the background |
 | 派活 / 投送 | dispatch / delivery | sending a prompt or card to a session (`DeliveryRequest`) |
 | 等你 | needs you | Needs you; a task whose session has stopped and will not move until you act (it asked, replied, failed, was interrupted, or your message did not reach it) and that Cue is not handling |
+| 断在源头 / 一处断 | halted / outage | a session stopped by something outside it: sign-in, quota, a busy service, no network (`Fault`, sorted once by `ErrorSummary` on its Mac). It stays in progress, faded, and isn't in 等你 by itself: every session stopped on the same source is one `Outage`, one card, one alert, and only when it needs you. Its Mac asks the source with a throwaway session and resumes them all when it answers (`Recovery`). Cue is woken only for quota, to switch models (`CueDuty.reroutes`) |
 | 稍后 | later | Later; a waiting task you set aside. It goes last in 等你 and leaves the counts, the badge, alerts, the Dynamic Island and widgets, and comes back by itself the next time the task stops for you (`Mark.later`) |
 | Cue | Cue | the assistant that watches sessions |
 | 大脑 | brain | the agent and model Cue runs on |

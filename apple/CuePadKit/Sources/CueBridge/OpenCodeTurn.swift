@@ -78,7 +78,7 @@ struct OpenCodeTurn {
             return [.turnFinished]
         case "session.execution.failed", "session.execution.interrupted":
             toolNames = [:]
-            let failure = event.type == "session.execution.failed" ? [TurnEvent.failed(data.error?.message ?? data.error?.type ?? Self.unknownFailure)] : []
+            let failure = event.type == "session.execution.failed" ? [TurnEvent.failed(data.error?.raw ?? Self.unknownFailure)] : []
             return clearDraft() + failure + [.turnFinished]
         default:
             return []

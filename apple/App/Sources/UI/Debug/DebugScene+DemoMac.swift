@@ -92,6 +92,19 @@ extension DebugScene {
                 }
             case .quota:
                 if quotaFails { return .failed(ShownText("这台 Mac 上没有接入的 Agent")) }
+            case .login:
+                guard let login = request.login, login.source.gateway == nil else { break }
+                guard login.code == nil else {
+                    Task { await running("演示会话登录后接着做") {
+                        try await Task.sleep(for: .seconds(1))
+                        for session in try await store.outages().filter({ $0.id.kind == .login }).flatMap(\.sessions) {
+                            try await replay(session, as: .thinking, recorder: demoRecorder(store, host: host, minInterval: .zero))
+                        }
+                    } }
+                    break
+                }
+                let returns = login.source.agent == AgentKind.claudeCode.rawValue
+                return .loginPage(LoginPage(url: URL(string: "https://example.com/login")!, code: returns ? .returned : .shown("WLE5-J13HS")))
             case .tidy, .libraryEdit:
                 return await DemoAgentLibrary.apply(request, store: store) ?? .failed(ShownText(SendError.unsupportedMode(request.mode.rawValue)))
             case .end:

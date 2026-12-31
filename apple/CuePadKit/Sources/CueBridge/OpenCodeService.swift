@@ -218,6 +218,8 @@ struct OpenCodeModelRef: Codable, Sendable, Equatable {
 struct OpenCodeFailure: Decodable, Sendable {
     var type: String?
     var message: String?
+
+    var raw: String { ErrorSummary.raw(type: type, message: message ?? type) }
 }
 
 struct OpenCodeTokens: Decodable, Sendable {

@@ -27,7 +27,7 @@ nonisolated extension SessionShown.Status {
         case .failed: .failure
         case .interrupted: .stop
         case .idle, .resting, .fresh: .done
-        case .ended: .ended
+        case .ended, .halted: .ended
         case .unknown: .unknown
         }
     }

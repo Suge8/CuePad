@@ -164,6 +164,8 @@ final class TestApp {
         try executable(kind.facts.command, "#!/bin/sh\n\(probe)echo '\(version)'\n", in: bin)
     }
 
+    func install(_ kind: AgentKind, script: String) throws { try executable(kind.facts.command, "#!/bin/sh\n\(script)\n", in: bin) }
+
     func installClaude() throws {
         try executable(AgentKind.claudeCode.facts.command, Self.fakeClaude(loginFails: false), in: bin)
     }

@@ -145,11 +145,11 @@ struct RailWaitCard: View, Equatable {
 
     /// 浮着的那一条里卡的两边伸到与选中行的底同宽（`RowMetrics.bleed`）：没有板托着，卡比它底下那行的底窄一圈像没对齐。
     /// 伸出去的那一圈就是卡的内边距，行尾与卡外各行同列；会话条的板上卡不伸。
-    fileprivate static func outset(_ afloat: Bool) -> CGFloat { afloat ? RowMetrics.bleed : 0 }
+    static func outset(_ afloat: Bool) -> CGFloat { afloat ? RowMetrics.bleed : 0 }
     static let edge = RowMetrics.bleed + Chrome.railEdge
     /// 触屏的字大一档，行与行、字与卡边跟着多空一点
-    private static let gap = RailInput.touch ? Spacing.glyph : Spacing.tight
-    private static let head: CGFloat = RailInput.touch ? 14 : edge
+    static let gap = RailInput.touch ? Spacing.glyph : Spacing.tight
+    fileprivate static let head: CGFloat = RailInput.touch ? 14 : edge
     /// 名字那一行的左端、半高处从卡的左上角往里多远（浮着的那一条里；会话条都是浮着的）
     static let titleSpot = CGPoint(x: edge, y: head + RowMetrics.height / 4)
 
@@ -167,7 +167,7 @@ struct RailWaitCard: View, Equatable {
     }
 
     /// 底下给浪留的空，与浪自己多高
-    private static let shore: CGFloat = 2
+    fileprivate static let shore: CGFloat = 2
     static let waves: CGFloat = 58
 
     /// 卡上写的字与底下的浪，不带纸与点按：卡收成一行落下去的那一份（`RailTrips`）画的也是它。
@@ -183,7 +183,6 @@ struct RailWaitCard: View, Equatable {
 
         var body: some View {
             let first = items[0], project = workspace.catalog?.project(first.session.projectID ?? Project.defaultID)
-            let edge = RailWaitCard.edge
             VStack(alignment: .leading, spacing: RailWaitCard.gap) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                     Text(verbatim: first.name.title)
@@ -204,10 +203,17 @@ struct RailWaitCard: View, Equatable {
                     #endif
                 }
             }
-            .padding(.horizontal, edge).padding(.vertical, RailWaitCard.head).padding(.bottom, RailWaitCard.shore)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .waves(first.shown, of: first.session.id, radius: Radius.card, depth: RailWaitCard.waves, surges: true)
+            .railWaitWaves(first.shown, of: first.session.id)
         }
+    }
+}
+
+extension View {
+    /// 会话条上等你的卡：字四周留多少、底下的浪
+    func railWaitWaves(_ shown: SessionShown, of id: UUID) -> some View {
+        padding(.horizontal, RailWaitCard.edge).padding(.vertical, RailWaitCard.head).padding(.bottom, RailWaitCard.shore)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .waves(shown, of: id, radius: Radius.card, depth: RailWaitCard.waves, surges: true)
     }
 }
 
@@ -320,7 +326,7 @@ private struct RailTarget: ViewModifier {
 }
 
 /// 等你的卡垫什么：会话条的板上是一张纸；浮着的那一条里（`afloat`）是一层霜，底下的颜色透上来。
-private struct CardSurface: ViewModifier {
+struct CardSurface: ViewModifier {
     let afloat: Bool
     @Environment(\.palette) private var palette
 
@@ -343,6 +349,8 @@ struct SessionRailReadout: View {
                 Text(shown.label).emphasis(.bold).foregroundStyle(shown.labelTint(palette))
             } else if let meter = item.pulse.fullContext {
                 ContextFact(meter: meter)
+            } else if let resumes = item.shown.resumes {
+                Text(verbatim: resumes).foregroundStyle(palette.ink3)
             } else {
                 SessionRailTime(item: item)
             }

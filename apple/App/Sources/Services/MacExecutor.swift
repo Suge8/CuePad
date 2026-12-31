@@ -16,13 +16,14 @@ final class MacExecutor {
     let brief: SessionBrief
     private let fetchFile: FileFetching
     private let refreshQuota: AccountQuotas.Query
+    private let logIn: (LoginRequest) async throws -> DeliveryOutcome
     let reportIssue: @MainActor (AppServices.StartupIssue) -> Void
     private var running: DeliveryExecutor?
 
     init(
         store: CueStore, bridge: Bridge, runtimes: [AgentKind: any AgentRuntime], indexers: [AgentKind: HistoryIndexer], hostID: String,
         workspaces: Workspaces, recorder: StateRecorder, library: AgentLibraryFiles, folders: FolderKeeper, brief: SessionBrief, fetchFile: @escaping FileFetching,
-        refreshQuota: @escaping AccountQuotas.Query,
+        refreshQuota: @escaping AccountQuotas.Query, logIn: @escaping (LoginRequest) async throws -> DeliveryOutcome,
         reportIssue: @escaping @MainActor (AppServices.StartupIssue) -> Void
     ) {
         self.store = store
@@ -37,6 +38,7 @@ final class MacExecutor {
         self.brief = brief
         self.fetchFile = fetchFile
         self.refreshQuota = refreshQuota
+        self.logIn = logIn
         self.reportIssue = reportIssue
     }
 
@@ -95,6 +97,9 @@ final class MacExecutor {
         case .config: try await configure(request, access: access)
         case .command: try await runCommand(request, access: access)
         case .send: return try await deliver(request, access: access)
+        case .login:
+            guard let asked = request.login else { throw SendError.unsupportedMode(request.mode.rawValue) }
+            return try await logIn(asked)
         case .tidy:
             guard let orders = request.tidyOrders else { throw SendError.unsupportedMode(request.mode.rawValue) }
             _ = try await library.tidy(orders)

@@ -103,11 +103,11 @@ extension CueHostTests {
         rig.model.blockQuota(times: 1, containing: "定时到点")
         _ = try await rig.store.noteCueLine("第一次额度", source: .you, remindAt: rig.clock.now)
         try await rig.message(.cue, containing: "已恢复工作", skippingBackoff: true)
-        #expect(try await rig.count("已达额度上限") == 1)
+        #expect(try await rig.count("额度用完") == 1)
 
         rig.model.blockQuota(times: 1, containing: "在吗")
         let said = try await rig.store.addCueMessage(.you, text: "在吗").id
-        try await eventually("不等重试就告诉你额度又用完了") { try await rig.count("已达额度上限") == 2 }
+        try await eventually("不等重试就告诉你额度又用完了") { try await rig.count("额度用完") == 2 }
         try await rig.message(.cue, containing: "收到：在吗", skippingBackoff: true)
         #expect(try await rig.store.cueMessagesUnanswered().contains(said) == false)
         await rig.stop()

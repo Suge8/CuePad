@@ -27,7 +27,11 @@ struct CodexModel {
 
     static func failure(of turn: JSONValue?) -> String {
         let message = [turn?["error"]?["message"]?.string, turn?["error"]?["additionalDetails"]?.string].compactMap { $0 }.filter { !$0.isEmpty }
-        return message.isEmpty ? String(localized: "Codex 这一轮失败了") : message.joined(separator: "\n")
+        // 种类（`codexErrorInfo`）是一个词，或以它为键、带着状态码的一项
+        let info = turn?["error"]?["codexErrorInfo"], named = info?.object?.first
+        return ErrorSummary.raw(
+            type: info?.string ?? named?.key, status: named?.value["httpStatusCode"]?.int,
+            message: message.isEmpty ? String(localized: "Codex 这一轮失败了") : message.joined(separator: "\n"))
     }
 
     @MainActor static func list(_ rpc: CodexRPC, hidden: Bool = false) async throws -> [CodexModel] {

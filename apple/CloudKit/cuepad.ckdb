@@ -103,7 +103,7 @@ DEFINE SCHEMA
         catalogID        STRING,
         turnStartedAt    INT64,
         answeredAt       INT64,
-        failure          STRING,
+        fault            ENCRYPTED STRING,
         bootID           STRING,
         fast             ENCRYPTED INT64,
         createdForTaskID STRING,
@@ -116,6 +116,7 @@ DEFINE SCHEMA
         modifiedAt       INT64,
         models           ENCRYPTED STRING,
         commands         ENCRYPTED STRING,
+        failure          STRING,
         GRANT WRITE TO "_creator",
         GRANT CREATE TO "_icloud"
     );
@@ -286,6 +287,7 @@ DEFINE SCHEMA
         step          ENCRYPTED STRING,
         hostID        STRING,
         bootID        STRING,
+        fault         ENCRYPTED STRING,
         woke          STRING,
         GRANT WRITE TO "_creator",
         GRANT CREATE TO "_icloud"
