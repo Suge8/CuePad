@@ -37,7 +37,7 @@ extension Workspace {
 }
 
 extension View {
-    /// 总览里横着翻的那几张：放到稍后的那张沉进底下那一条。挂在长按菜单里层：菜单收走的那一阵，画着的是系统照着这张卡映出来的一份，挂在外层的淡出、缩小它不跟
+    /// 放到稍后的那张沉进底下那一条。挂在长按菜单里层：菜单收走的那一阵，画着的是系统照着这张卡映出来的一份，挂在外层的淡出、缩小它不跟
     func sinks(_ sinks: Bool) -> some View {
         scaleEffect(sinks ? 0.92 : 1, anchor: .bottom).offset(y: sinks ? 64 : 0).opacity(sinks ? 0 : 1)
     }

@@ -15,7 +15,7 @@ nonisolated enum Route: Hashable, Codable {
     case settings
     case conflicts
     case progress
-    /// 看板单独开成一页的一列（`LanePage`），从总览点进去
+    /// 待办、已完成单独开成一页（`LanePage`），从总览点进去
     case lane(TaskBoard.Column)
     case cue
     case search

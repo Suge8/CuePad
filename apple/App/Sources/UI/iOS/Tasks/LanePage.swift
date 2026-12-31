@@ -2,7 +2,7 @@
 import CueStore
 import SwiftUI
 
-/// 看板的一列单独开成一页（`Route.lane`），从总览点进来：卡、排序与动作同四列并排时的那一列（`BoardColumn`），页头是它的头。
+/// 待办、已完成单独开成一页（`Route.lane`），从总览点进来：卡、排序与动作同四列并排时的那一列（`BoardColumn`），页头是它的头。
 struct LanePage: View {
     let column: TaskBoard.Column
     @Environment(Workspace.self) private var workspace
@@ -20,7 +20,7 @@ struct LanePage: View {
         .boardStage()
         .showingBoard($shown)
         .floatingHeader(.verbatim(column.title)) {
-            if column.light { ProjectScopeSlot() }
+            ProjectScopeSlot()
             LaneTools(column: column, board: board)
         }
     }

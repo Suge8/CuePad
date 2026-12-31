@@ -105,7 +105,7 @@ struct BoardColumn: View {
             content.frame(maxWidth: Spacing.reading, alignment: .leading).padding(.horizontal, side)
         }
         .scrollTargetLayout()
-        .padding(.vertical, room == nil || !column.light ? BoardCardMetrics.inset : 0).padding(.bottom, Spacing.section)
+        .padding(.vertical, room == nil ? BoardCardMetrics.inset : 0).padding(.bottom, Spacing.section)
         .onChange(of: Reading(atEnd: atEnd, read: earlier?.count), initial: true) { if column == .done, atEnd { reach = earlier == nil ? .fortnight : .all } }
     }
 
@@ -207,7 +207,7 @@ struct BoardColumn: View {
     }
 
     private func waitFace(_ held: TaskBoard.Held) -> some View {
-        BoardWaitCard(held: held)
+        BoardWaitCard(held: held, parking: workspace.parking)
     }
 
     #if os(macOS)
