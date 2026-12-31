@@ -18,7 +18,7 @@ nonisolated enum FileStatus {
 
     @MainActor static func trouble(_ key: String, _ syncing: SyncDriver) -> String? {
         switch (syncing.fileTransfers[key], syncing.fileWait) {
-        case (.waiting, .offline): String(localized: "离线")
+        case (.waiting, .offline): String(localized: "无法连接")
         case (.waiting, .notSyncing): String(localized: "未在同步")
         case (.failed(.cleaned), _): String(localized: "已清理")
         case (.failed, _): String(localized: "下载失败")

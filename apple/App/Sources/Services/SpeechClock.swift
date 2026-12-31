@@ -78,7 +78,7 @@ extension AppServices {
                 let waiting = requests.compactMap { request in Speech.deadline(request).map { SpeechClock.Awaited(deadline: $0, host: request.hostID) } }
                 // 不在线的那台回来之前不会有回音，不为它勤拉
                 let active = try requests.contains { try store.macOnline($0.hostID) && Speech.trip($0, at: .always(at: store.timing.now())).inTransit }
-                let asleep = try cueHost.flatMap { try store.macSaidGoodbye($0) ? $0 : nil }
+                let asleep = try cueHost.flatMap { try store.offMacs().contains($0) ? $0 : nil }
                 return OpenSpeech(open: active || !toCue.isEmpty, waiting: waiting, asleep: asleep)
             }) {
                 self.hasOpenDeliveries = open.open

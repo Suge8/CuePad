@@ -11,7 +11,7 @@ nonisolated enum ReplyMode: Equatable {
     case unanswerable
 }
 
-/// 话此刻发不到的那台 Mac：没开（睡着、关机、退出了 CuePad），或关了手机遥控。写好的都先留在这台设备上。
+/// 话此刻发不到的那台 Mac：离线（`CueStore.offMacs`），或关了手机遥控。写好的都先留在这台设备上。
 nonisolated struct MacUnreachable: Hashable {
     let mac: String
     let remoteOff: Bool
@@ -22,7 +22,7 @@ nonisolated struct MacUnreachable: Hashable {
     }
 
     var title: String { remoteOff ? String(localized: "「\(mac)」已关闭手机遥控") : String(localized: "「\(mac)」离线") }
-    var next: String { remoteOff ? String(localized: "请先在那台 Mac 上打开手机遥控，草稿会保留") : String(localized: "唤醒后再发，草稿会保留") }
+    var next: String { remoteOff ? String(localized: "请先在那台 Mac 上打开手机遥控，草稿会保留") : String(localized: "上线后再发，草稿会保留") }
 }
 
 nonisolated enum ReplyButton: Equatable {
