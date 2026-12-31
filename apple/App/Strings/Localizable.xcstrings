@@ -25496,6 +25496,22 @@
         }
       }
     },
+    "还有 %lld 件" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld more"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还有 %lld 件"
+          }
+        }
+      }
+    },
     "还有 %lld 处" : {
       "localizations" : {
         "en" : {

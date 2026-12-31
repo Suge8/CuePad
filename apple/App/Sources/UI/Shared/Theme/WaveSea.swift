@@ -15,6 +15,8 @@ struct Wave: Equatable {
     let start: Double
     /// 从右下角涌上来的一个浪头，左边留空；不是的铺满底
     let surges: Bool
+    /// 底下散成细沙的那一截多高；0 是铺满到底
+    var shore: CGFloat = 0
 }
 
 /// 所有卡底下的浪一起画：一次提交画进一张图，各张卡只取自己那一块，几张一起动与一张动差不多费。
@@ -55,6 +57,7 @@ final class WaveSea {
         var words: UInt32
         var width: Float
         var surges: Bool
+        var shore: Float = 0
     }
 
     func ride(_ host: WaveView.Host, _ rides: Bool) {
@@ -112,7 +115,7 @@ final class WaveSea {
             defer { top += size.height }
             let deep = Int((host.depth(of: wave) * wave.grain).rounded()), words = host.words, padded = words + Array(repeating: .zero, count: GrainGPU.mostWords - words.count)
             var uniforms = Uniforms(
-                origin: SIMD2(0, UInt32(top)), rise: UInt32(size.height - deep), depth: Float(CGFloat(deep) / wave.grain), grain: Float(wave.grain), moment: Float(wave.start + clock), words: UInt32(words.count), width: Float(CGFloat(size.width) / wave.grain), surges: wave.surges)
+                origin: SIMD2(0, UInt32(top)), rise: UInt32(size.height - deep), depth: Float(CGFloat(deep) / wave.grain), grain: Float(wave.grain), moment: Float(wave.start + clock), words: UInt32(words.count), width: Float(CGFloat(size.width) / wave.grain), surges: wave.surges, shore: Float(wave.shore))
             encoder.setBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
             encoder.setBytes(padded, length: padded.count * MemoryLayout<SIMD4<Float>>.stride, index: 1)
             encoder.setBytes(wave.ramp, length: wave.ramp.count * MemoryLayout<SIMD4<Float>>.stride, index: 2)

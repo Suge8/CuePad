@@ -4,32 +4,44 @@ import SwiftUI
 /// 等你列一件任务一张卡（`TaskBoard.Held`）：标题是任务名，它在问你的每一步一块（步骤名、问的那句），块与块之间一道发丝线；
 /// 别的步骤还在跑时，最后一块写一行"那一步 · 在做什么"。最先等你的那一步是什么状态，底下就起什么颜色的浪（`StateGrain`），
 /// 状态不另写字：浪的颜色与它在这一列已经说了，读屏照念；没有话可写的（出错、中断）写状态。点卡进最先等你的那一步，点其余的块进各自的会话。
-/// `great`：占住一大块时（总览里横着翻的、Cue 举着的）只写最先等你的那一步（`BoardWaitGreat`），整张卡是一颗钮。
+/// Cue 举着的（`held`，`BoardWaitGreat`）与手机总览里的（`lead`、`small`，`BoardWaitTile`）只写最先等你的那一步，整张卡是一颗钮。
 struct BoardWaitCard: View {
+    enum Look: Equatable {
+        case column, held
+        /// 总览里最急的那张；`alone`：等你的只有它
+        case lead(alone: Bool)
+        case small
+    }
+
     let held: TaskBoard.Held
-    var great = false
+    var look = Look.column
+    /// 正放到稍后的是哪件（`Workspace.parking`），由摆它的那一处给，不自己读：沉下去的那张从看板上撤掉时还要淡一会儿，自己读的话记号一清它就在原处闪回来
+    let parking: Parking?
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
         link {
-            if great {
-                BoardWaitGreat(ask: held.asks[0], since: held.session.waitsSince, project: project, ebbs: workspace.parking?.task == held.item.id)
-            } else {
+            switch look {
+            case .held: BoardWaitGreat(ask: held.asks[0], since: held.session.waitsSince)
+            case .lead(let alone): BoardWaitTile(ask: held.asks[0], since: held.session.waitsSince, project: project, room: alone ? .whole : .lead, ebbs: ebbs)
+            case .small: BoardWaitTile(ask: held.asks[0], since: held.session.waitsSince, project: project, room: .small, ebbs: ebbs)
+            case .column:
                 BoardWaitFace(held: held, project: project)
                 // 列量完高又照那个高提一次，竖排把它平分给几块：要两行的那句只分到一行、截掉开头，卡底下空出一截
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, BoardCardMetrics.pad).padding(.bottom, BoardCardMetrics.shore)
                 .padding(.horizontal, TaskMetrics.cardPadding)
-                .waves(workspace.shown(held.asks[0].agent), of: held.session.id, radius: Radius.card, depth: BoardCardMetrics.waves, ebbs: workspace.parking?.task == held.item.id)
+                .waves(workspace.shown(held.asks[0].agent), of: held.session.id, radius: Radius.card, depth: BoardCardMetrics.waves, ebbs: ebbs)
                 .paper(cornerRadius: Radius.card).contentShape(.rect(cornerRadius: Radius.card))
                 .rowContainer(RoundedRectangle(cornerRadius: Radius.card), padding: TaskMetrics.cardPadding)
             }
         }
-        .sinks(workspace.parking == Parking(task: held.item.id, sinks: true))
+        .sinks(parking == Parking(task: held.item.id, sinks: true))
         .contextMenu { menu }
         .boardDim(project: held.project)
     }
 
+    private var ebbs: Bool { parking?.task == held.item.id }
     private var project: Project? { workspace.named(held.item.project) }
 
     private var spoken: String {
@@ -43,7 +55,7 @@ struct BoardWaitCard: View {
 
     private func link(@ViewBuilder _ label: () -> some View) -> some View {
         let label = label()
-        return BoardLink(to: held.session, role: !great && (held.asks.count > 1 || !held.running.isEmpty) ? .holder : .card) {
+        return BoardLink(to: held.session, role: look == .column && (held.asks.count > 1 || !held.running.isEmpty) ? .holder : .card) {
             #if os(macOS)
             Moments(next: SessionClock.Waited(since: held.session.waitsSince).discreteInput(after:)) { now in label.help(tip(at: now)) }
             #else
