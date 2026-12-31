@@ -5,7 +5,7 @@ struct TaskNextMark: View {
     let next: TaskNext
     var primary = false
     var retry = false
-    /// 大一号、靠着行尾：看板上待办那几行，一行只有这一颗钮
+    /// 大一号、靠着行尾：看板上待办那几行，一行只有这一颗钮；头一件的（`primary`）再大一号
     var large = false
     @Environment(\.rowHovered) private var lit
     @Environment(Workspace.self) private var workspace
@@ -45,10 +45,10 @@ struct TaskNextMark: View {
         .animation(Motion.fade, value: lit)
     }
 
-    private var disc: CGFloat { large ? Self.largeDisc : Self.disc }
+    private var disc: CGFloat { large ? primary ? Self.leadDisc : Self.largeDisc : Self.disc }
     /// 纸飞机四周留白多，比圆里别的图形大一档
     private var plane: Font { Glyph.at((disc * 0.58).rounded()) }
-    private static let largeDisc: CGFloat = 34
+    private static let largeDisc: CGFloat = 34, leadDisc: CGFloat = 48
 
     #if os(macOS)
     private var edge: Alignment { .leading }

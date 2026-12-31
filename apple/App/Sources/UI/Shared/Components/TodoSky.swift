@@ -3,7 +3,7 @@ import SwiftUI
 
 /// 待办那一列顶上的天：此刻的天色，一件待办一架纸飞机停在云上（`PaperFleet`），下沿散成细沙落进列表。
 /// 单独一页时铺到屏幕顶，上面写着几件；一件都没有时整页都是天。四列并排时只是列顶矮矮的一片，几件在列头上写着。
-/// 否决过：一件一张卡（被说“AI 味”）、头一件放大、顶上放大号数字、标语式的话、在这里放灵感。
+/// 否决过：一件一张卡（被说“AI 味”）、顶上放大号数字、标语式的话、在这里放灵感。
 struct TodoSky: View {
     let board: TaskBoard
     /// 单独一页时这一页的边（`LaneRoom`）；四列并排时没有
@@ -17,16 +17,16 @@ struct TodoSky: View {
     #endif
 
     var body: some View {
-        let period = CueSky.period(dark: palette.dark), above = room?.above ?? 0, height = room == nil ? Self.low : LaneRoom.crown
+        let period = CueSky.period(dark: palette.dark), above = room?.above ?? 0, few = board.todo.count <= Self.pair.count, height = room == nil ? Self.low : few && !board.todo.isEmpty ? Self.tall : Self.high
         GeometryReader { box in
             let sky = CGSize(width: box.size.width, height: height + above)
             ZStack(alignment: .topLeading) {
                 if let room, board.todo.isEmpty {
                     GrainSky(period: period, size: CGSize(width: sky.width, height: room.whole), horizon: 0.47)
                 } else {
-                    GrainSky(period: period, size: sky, horizon: room == nil ? 0.46 : 0.64, fade: room == nil ? 40 : 64)
+                    GrainSky(period: period, size: sky, horizon: room == nil ? 0.46 : 0.60, fade: room == nil ? 40 : 72)
                 }
-                PaperFleet(board: board, period: period, size: sky, seats: room == nil ? Self.near : Self.wide)
+                PaperFleet(board: board, period: period, size: sky, seats: room == nil ? Self.near : few ? Self.pair : Self.wide)
             }
             .frame(width: sky.width, height: sky.height, alignment: .topLeading)
             .modifier(LaneCorners(rounds: room == nil))
@@ -38,18 +38,23 @@ struct TodoSky: View {
         .modifier(SkyReport(room: room, empty: board.todo.isEmpty))
         .overlay(alignment: .top) {
             if room != nil {
-                LaneLine(lead: board.todo.isEmpty ? String(localized: "没有待办") : String(localized: "\(board.todo.count) 件待办"), tail: board.advancing.isEmpty ? nil : String(localized: "\(board.advancing.count) 件进行中")).skyInked()
+                LaneLine(lead: board.todo.isEmpty ? String(localized: "没有待办") : String(localized: "\(board.todo.count) 件待办")).skyInked()
             }
         }
     }
 
+    /// 单独一页时页头以下多高；只有一两件时列表短，天高一截、飞机更大
+    private static let high: CGFloat = 212, tall: CGFloat = 330
+
+    private static let pair = [Fleet.Seat(x: 0.36, y: 0.71, near: 3.125), Fleet.Seat(x: 0.81, y: 0.655, near: 1.25)]
+
     private static let wide: [Fleet.Seat] = [
-        (0.17, 0.80, 1), (0.49, 0.845, 1), (0.81, 0.80, 1), (0.33, 0.715, 0.7), (0.655, 0.715, 0.7), (0.925, 0.685, 0.5),
-        (0.055, 0.69, 0.5), (0.49, 0.675, 0.5), (0.78, 0.655, 0.5), (0.24, 0.65, 0.36), (0.6, 0.64, 0.36), (0.4, 0.635, 0.36),
+        (0.30, 0.745, 1.875), (0.74, 0.79, 1.375), (0.90, 0.655, 0.875), (0.57, 0.655, 0.75), (0.075, 0.665, 0.75), (0.71, 0.60, 0.5),
+        (0.42, 0.59, 0.375), (0.21, 0.585, 0.375), (0.94, 0.575, 0.375),
     ].map { Fleet.Seat(x: $0, y: $1, near: $2) }
 
     private static let near: [Fleet.Seat] = [
-        (0.27, 0.64, 0.7), (0.72, 0.67, 0.7), (0.50, 0.48, 0.5), (0.89, 0.44, 0.5), (0.11, 0.44, 0.5),
+        (0.27, 0.64, 0.75), (0.72, 0.67, 0.75), (0.50, 0.48, 0.5), (0.89, 0.44, 0.375), (0.11, 0.44, 0.375),
     ].map { Fleet.Seat(x: $0, y: $1, near: $2) }
 }
 
@@ -88,7 +93,7 @@ struct LaneRoom: Equatable {
     let above: CGFloat
     let whole: CGFloat
 
-    /// 页头以下，这一页的头占多高：天与那道浪一样高，换页时列表从同一条线起
+    /// 页头以下，已完成那道浪、手机项目页那片颜色占多高
     static let crown: CGFloat = 148
 }
 

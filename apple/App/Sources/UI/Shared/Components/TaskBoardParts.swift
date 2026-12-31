@@ -161,7 +161,7 @@ struct BoardColumn: View {
                 switch cell {
                 case .card(let item):
                     let leads = index == 0 || cells[index - 1].project != item.task.projectID
-                    card(item, look: .row(leads: leads, beside: room != nil))
+                    card(item, look: .row(leads: leads, next: room != nil && index == 0))
                         .padding(.horizontal, Spacing.tight).padding(.top, leads && index > 0 ? Spacing.group : 0)
                         .boardDraggable(.task(item.id), flight: item.flight, session: item.agent?.state.sessionID, chip: { workspace.shownTitle(of: item.task) })
                 case .well(let height): BoardWell().frame(height: height).boardFlight(.well)
@@ -212,7 +212,7 @@ struct BoardColumn: View {
 
     #if os(macOS)
     private func face(_ flight: TaskBoard.Flight) -> AnyView? {
-        if let item = board.todo.first(where: { $0.flight == flight }) { return AnyView(taskFace(item, look: .row(leads: true, beside: false)).padding(.horizontal, Spacing.item).paper()) }
+        if let item = board.todo.first(where: { $0.flight == flight }) { return AnyView(taskFace(item, look: .row(leads: true, next: false)).padding(.horizontal, Spacing.item).paper()) }
         if let work = board.advancing.first(where: { $0.id == flight }) {
             return AnyView(taskFace(work.item, look: .card))
         }

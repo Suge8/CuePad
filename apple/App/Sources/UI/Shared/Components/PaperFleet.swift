@@ -1,7 +1,7 @@
 import CueStore
 import SwiftUI
 
-/// 停在云上的纸飞机：一件待办一架。真开始做的那架（它进了进行中或等你）带着尾迹飞走，最远那架补上空出来的位子，新来的从左上滑进来；删掉的不飞，直接不在了。
+/// 停在云上的纸飞机：一件待办一架，最前面那架是列表的头一件。真开始做的那架（它进了进行中或等你）带着尾迹飞走，空出来的位子由最远那架补、最前面的由新的头一件补，新来的从左上滑进来；删掉的不飞，直接不在了。
 /// 只有这几下在动时才逐帧画，停着时一帧不画。
 struct PaperFleet: View {
     let board: TaskBoard
@@ -24,10 +24,11 @@ private struct Flying: View {
     let size: CGSize
     let seats: [Fleet.Seat]
     @State private var fleet = Fleet()
+    @Environment(\.displayScale) private var scale
 
     var body: some View {
-        TimelineView(.animation(paused: fleet.until == nil)) { [fleet, period] time in
-            Canvas { canvas, size in fleet.draw(on: canvas, size: size, at: time.date.timeIntervalSinceReferenceDate, period: period) }
+        TimelineView(.animation(paused: fleet.until == nil)) { [fleet, period, scale] time in
+            Canvas { canvas, size in fleet.draw(on: canvas, size: size, at: time.date.timeIntervalSinceReferenceDate, period: period, pixel: PaperPlane.pixel(scale)) }
         }
         .frame(width: size.width, height: size.height)
         .onChange(of: todo.map { Fleet.Task(id: $0.id, project: $0.project?.color ?? ProjectColor.gray.rawValue) }, initial: true) { old, new in
@@ -48,7 +49,7 @@ struct Fleet {
         let project: String
     }
 
-    /// 停在哪（占这一片天的几成）、离得多近（最近是 1）
+    /// 停在哪（占这一片天的几成）、离得多近（`PaperPlane.Face`）
     struct Seat: Equatable {
         let x, y, near: Double
     }
@@ -91,16 +92,31 @@ struct Fleet {
         }
         var parked = planes.filter { if case .leaving = $0.move { false } else { true } }.sorted { $0.seat < $1.seat }
         let gone = planes.filter { if case .leaving = $0.move { true } else { false } }
-        let here = Set(parked.map(\.task.id)), count = min(todo.count, seats.count)
-        // 空出来的位子由最远的那几架补，别的不动
+        let count = min(todo.count, seats.count)
+        // 头一件坐最前面，原来坐那儿的换到它的位子
+        if let first = todo.first {
+            let ahead = parked.firstIndex { $0.seat == 0 && $0.task.id != first.id }
+            if let own = parked.firstIndex(where: { $0.task.id == first.id }) {
+                if let ahead { parked[ahead].seat = parked[own].seat }
+                parked[own].seat = 0
+            } else if let ahead {
+                parked[ahead].seat = seats.count
+            }
+        }
+        // 空出来的位子由最远的那几架补，别的不动；补不上的不在了
         var free = Set(0..<count).subtracting(parked.map(\.seat)).sorted()
-        for index in parked.indices where parked[index].seat >= count { parked[index].seat = free.removeFirst() }
+        let opening = todo.first.map { first in !parked.contains { $0.task.id == first.id } } == true ? free.first : nil
+        if opening != nil { free.removeFirst() }
+        for index in parked.indices where parked[index].seat >= count { parked[index].seat = free.isEmpty ? seats.count : free.removeFirst() }
+        parked.removeAll { $0.seat >= count }
+        if let opening { free.insert(opening, at: 0) }
         for index in parked.indices {
             let place = Self.place(parked[index].seat, of: count, in: seats)
             guard place != parked[index].place else { continue }
             parked[index].move = now.map { .shifting(from: parked[index].place, since: $0) } ?? .rest
             parked[index].place = place
         }
+        let here = Set(parked.map(\.task.id))
         for task in todo where !here.contains(task.id) && !free.isEmpty {
             let seat = free.removeFirst()
             parked.append(Plane(task: task, seat: seat, place: Self.place(seat, of: count, in: seats), move: now.map { .landing(since: $0) } ?? .rest))
@@ -115,18 +131,13 @@ struct Fleet {
         until = nil
     }
 
-    /// 只剩一两架时站到正前面
+    /// 只有一架时站到正中
     private static func place(_ seat: Int, of count: Int, in seats: [Seat]) -> Seat {
-        let front = seats[0]
-        return switch count {
-        case 1: Seat(x: 0.46, y: front.y, near: front.near)
-        case 2: Seat(x: [0.25, 0.69][seat], y: front.y, near: front.near)
-        default: seats[seat]
-        }
+        count == 1 ? Seat(x: 0.46, y: seats[0].y, near: seats[0].near) : seats[seat]
     }
 
-    func draw(on canvas: GraphicsContext, size: CGSize, at now: Double, period: SkyPeriod) {
-        let width = size.width / PaperPlane.pixel, height = size.height / PaperPlane.pixel
+    func draw(on canvas: GraphicsContext, size: CGSize, at now: Double, period: SkyPeriod, pixel: CGFloat) {
+        let width = Double(size.width), height = Double(size.height)
         // 尾迹先画，从停着的那几架后面过
         for case let (plane, .leaving(since)) in planes.map({ ($0, $0.move) }) {
             var puffs = Path()
@@ -137,47 +148,33 @@ struct Fleet {
             canvas.fill(puffs, with: .color(Palette.planePaper(period)[0]))
         }
         for plane in planes {
-            guard let (pose, shade) = plane.pose(at: now, width: width, height: height) else { continue }
-            let cut = PaperPlane.cut(pose.near)
-            if shade > 0 { canvas.fill(Self.shade(under: pose, cut: PaperPlane.cuts[cut], depth: shade), with: .color(Palette.planeShade)) }
-            let center = PaperPlane.center(cut), side = CGFloat(PaperPlane.side(cut)) * PaperPlane.pixel
-            let image = PaperPlane.image(cut: cut, turn: pose.turn, project: plane.task.project, period: period)
-            canvas.draw(
-                Image(decorative: image, scale: 1).interpolation(.none),
-                in: CGRect(x: (pose.x - center.x).rounded() * PaperPlane.pixel, y: (pose.y - center.y).rounded() * PaperPlane.pixel, width: side, height: side))
+            guard let (pose, depth) = plane.pose(at: now, width: width, height: height) else { continue }
+            let across = PaperPlane.width(pose.near, pixel: pixel)
+            if depth > 0 {
+                var shaded = canvas
+                shaded.opacity = depth
+                Self.stamp(PaperPlane.shade(across), at: pose.x, pose.y + Double(across) * pixel * PaperPlane.tall * 0.62, on: shaded, pixel: pixel)
+            }
+            Self.stamp(PaperPlane.image(PaperPlane.Face(near: pose.near, turn: pose.turn, project: plane.task.project, period: period, pixel: pixel)), at: pose.x, pose.y, on: canvas, pixel: pixel)
         }
     }
+
+    /// 中心落在这一点，边对齐到粒
+    private static func stamp(_ image: CGImage, at x: Double, _ y: Double, on canvas: GraphicsContext, pixel: CGFloat) {
+        let size = CGSize(width: CGFloat(image.width) * pixel, height: CGFloat(image.height) * pixel)
+        let corner = CGPoint(x: ((x - size.width / 2) / pixel).rounded() * pixel, y: ((y - size.height / 2) / pixel).rounded() * pixel)
+        canvas.draw(Image(decorative: image, scale: 1).interpolation(.none), in: CGRect(origin: corner, size: size))
+    }
+
+    private static let dust: CGFloat = 4 / 3
 
     private static func puff(at pose: Pose, age: Double, into path: inout Path) {
-        let spread = 1 + age * 2.4, reach = Int(spread.rounded(.up)), x = (pose.x - 11 * pose.near).rounded(), y = pose.y.rounded() + 1
-        for dx in -reach...reach {
-            for dy in -reach...reach where Double(dx * dx + dy * dy) <= spread * spread {
-                let column = Int(x) + dx, row = Int(y) + dy
-                if Halftone.bayer(column, row) < (1 - age) * 0.62 { path.addRect(cell(column, row)) }
+        let spread = 1.5 + age * 3.6, reach = Int(spread.rounded(.up)), x = Int(((pose.x - 22 * pose.near) / dust).rounded()), y = Int((pose.y / dust).rounded()) + 1
+        for column in x - reach...x + reach {
+            for row in y - reach...y + reach where Double((column - x) * (column - x) + (row - y) * (row - y)) <= spread * spread {
+                if DotField.noise(column, row) < (1 - age) * 0.62 { path.addRect(CGRect(x: CGFloat(column) * dust, y: CGFloat(row) * dust, width: dust, height: dust)) }
             }
         }
-    }
-
-    /// 投在云上的影子：一粒粒的，中间密、边上稀
-    private static func shade(under pose: Pose, cut: PaperPlane.Cut, depth: Double) -> Path {
-        let across = cut.width * 0.46, down = max(1.6, cut.width * 0.085), y = pose.y + cut.wing.y * 0.6
-        var path = Path()
-        for row in Int((y - down).rounded(.down))...Int((y + down).rounded(.up)) {
-            for column in Int((pose.x - across).rounded(.down))...Int((pose.x + across).rounded(.up)) {
-                let off = pow((Double(column) + 0.5 - pose.x) / across, 2) + pow((Double(row) + 0.5 - y) / down, 2)
-                if off < 1, grit(column, row) < (1 - off) * 1.15 * depth { path.addRect(cell(column, row)) }
-            }
-        }
-        return path
-    }
-
-    private static func cell(_ column: Int, _ row: Int) -> CGRect {
-        CGRect(x: CGFloat(column) * PaperPlane.pixel, y: CGFloat(row) * PaperPlane.pixel, width: PaperPlane.pixel, height: PaperPlane.pixel)
-    }
-
-    private static func grit(_ x: Int, _ y: Int) -> Double {
-        let value = sin(Double(x) * 12.9898 + Double(y) * 78.233) * 43758.5453
-        return value - value.rounded(.down)
     }
 }
 
