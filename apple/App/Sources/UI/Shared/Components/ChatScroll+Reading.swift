@@ -46,13 +46,16 @@ extension ChatScroll {
         // 长出来的、水滴让出的那一截由上滑带着走（`ContentLift.follow`），这里只管收走的、不带着滑的
         if following, grown <= 0 { lift.retarget(by: place.newest - last.newest - hung) }
         var next = follow.wrappedValue
+        // 还没停好的（刚打开、回来了）：停在哪头一次量完就定了，不等滚动视图真放过去
+        let arriving = next.arrival == .owed
         // 算用户滚走的只有偏移真的挪了的那次：手指按着、甩着的期间可见区变高矮（键盘）、内容边距变了（草稿、卡片变高），离最新处也会越线，那不是用户滚的。跟着最新的他走没走由 `ContentLift.shifted` 认
         next.scrolled(
-            atNewest: place.nearNewest || following, on: place.near && place.below ? follow.wrappedValue.start(start) : nil, nearOldest: place.nearOldest,
+            atNewest: place.nearNewest || following, on: place.below && (place.near || arriving) ? follow.wrappedValue.start(start) : nil, nearOldest: place.nearOldest,
             byUser: scrolling && !follow.wrappedValue.pinned && before?.scrolled != place.scrolled)
         // 带着动画长的是这一页自己的，不是对来的。他正滚着的不攒：攒下就不归最新处管了，之后滚开多远都没人认他走了，对完把他拉回来；停手时他还没走的，一次滑过去
         if next.following, grown > 0, !eased, !scrolling { next.deferGrowth(holding: holding) }
-        if next != follow.wrappedValue { follow.wrappedValue = next }
+        // 跟着它变的（回复框收成胶囊、页头让开）头一帧就是停好的样子，不在他眼前换
+        if next != follow.wrappedValue { if arriving { withTransaction(\.disablesAnimations, true) { follow.wrappedValue = next } } else { follow.wrappedValue = next } }
         // 不归最新处的规则管的，正在读的挪了多少就跟过去多少。刚不归它管的那一次也是：排版还是照归它管时记的（`keeps` 是假），滚动视图的高却这就要变，等不到下一次排版
         let holds = keeps || !following || !next.pinned
         if !next.pinned { anchor.keeps() }
