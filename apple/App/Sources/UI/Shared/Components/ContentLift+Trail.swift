@@ -18,8 +18,25 @@ extension ContentLift {
         for (view, height) in [(content, height)] + still.allObjects.map({ ($0, -height) }) { trail(height, over: duration, in: view, as: .slide) }
     }
 
+    /// 末尾长出来、整段却没跟着滑的那一截（底下留着白，或他停在别处）：留在原处的那几块在屏上真被推下去了，看着它从原处走到新位置，不是换个地方出现。收走的反着走上来。
+    /// 不到一点的是对齐到像素差的；从头到尾都在屏外的不动：停在一条长回答的头一行时，它一行行长在底下。
+    func push(by height: CGFloat) {
+        guard abs(height) >= 1, !mark.jumped, !carried, !Motion.reduced, let content, let shown else { return }
+        let near = shown.insetBy(dx: 0, dy: -abs(height))
+        for view in still.allObjects where !Mark(layer: layer(of: view)).jumped && near.intersects(view.convert(view.bounds, to: content)) {
+            trail(-height, over: Motion.Glide.duration(screens: abs(height) / shown.height), in: view, as: .slide)
+        }
+    }
+
+    /// 刚来的、让开了又回来的在新位置上弹出来，没有原处可走
     func hold(_ view: PlatformView, still holds: Bool) {
-        if holds { still.add(view) } else { still.remove(view) }
+        guard holds != still.contains(view) else { return }
+        if holds {
+            still.add(view)
+            Mark(layer: layer(of: view)).jump()
+        } else {
+            still.remove(view)
+        }
     }
 
     /// 去内容里的 `y`（停在可见区上沿，滚不到那么远就到头）。`row`：冲着哪条去的。
