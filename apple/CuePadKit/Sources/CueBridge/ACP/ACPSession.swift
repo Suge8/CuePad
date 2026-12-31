@@ -278,6 +278,7 @@ final class ACPSession {
                 promptRunning = true
                 changes.happened()
             }
+        case .running(let delivery): emit(.received(delivery))
         case .turnFinished(let failure):
             guard turns.running, prompted == turn else { return finish(nil, failure: failure) }
             reported = failure

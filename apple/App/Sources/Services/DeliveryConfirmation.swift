@@ -5,7 +5,8 @@ import Foundation
 
 /// 对会话说的一句到了没有，各家都在这里判，凭的是会话记录里有没有它的编号（`CueStore.trace`、`AgentKind.deliveryProof`）：有就是读到了。
 /// 没有、接它的那个进程又走了，就是没读到，以同一个编号再交一次。进程还在的不再交，除非它认得编号（`Session.takesAgain`）。
-/// 所以断线、重新载入、Agent 或 CuePad 重开之后都自己接着办，不用他判断，也不会做两遍。
+/// 见过它开跑、记录里却没有的，可能已经动手了：不再交，也不说没送到，由他决定（`missing`）。
+/// 其余的断线、重新载入、Agent 或 CuePad 重开之后都自己接着办，不用他判断，也不会做两遍。
 struct DeliveryConfirmation {
     enum Handed {
         /// 在这条连接手上，读到了会话记录里才有
@@ -57,7 +58,7 @@ struct DeliveryConfirmation {
             if let settled = try await verdict(request, in: session, agent) { return settled }
             // 没有会话文件的（OpenCode），库里这时可能还没读全，不凭它说没有
             let holds = bridge.session(sessionID: session).map(\.state.hasPendingWork) == true
-            return holds || agent.facts.sessionFiles == nil ? .unconfirmed(request.reason ?? Speech.unconfirmedReason) : .failed(DeliveryRequest.lostReason)
+            return holds || agent.facts.sessionFiles == nil ? .unconfirmed(request.reason ?? Speech.unconfirmedReason) : missing(request, DeliveryRequest.lostReason)
         } catch { return unreadable(error) }
     }
 
@@ -73,11 +74,11 @@ struct DeliveryConfirmation {
                     switch try await hold(request, on: held, changes) {
                     case .landed: return .succeeded
                     case .dropped: connection = nil; continue
-                    case .silent: if store.timing.now() >= request.deadlineAt ?? .distantPast, bridge.session(id: held)?.state.hasPendingWork != true { return .failed(DeliveryRequest.lostReason) }
+                    case .silent: if store.timing.now() >= request.deadlineAt ?? .distantPast, bridge.session(id: held)?.state.hasPendingWork != true { return missing(request, DeliveryRequest.lostReason) }
                     }
                 } else {
                     drops += 1
-                    if drops > Self.attempts { return trouble.map(DeliveryOutcome.unconfirmed) ?? .failed(DeliveryRequest.lostReason) }
+                    if started(request) || drops > Self.attempts { return trouble.map(DeliveryOutcome.unconfirmed) ?? missing(request, DeliveryRequest.lostReason) }
                     if drops > 1 { try await store.timing.sleep(Self.pause) }
                 }
                 // 之后他点名让它休眠了、或撤回了这句：不为它再叫醒会话
@@ -106,6 +107,13 @@ struct DeliveryConfirmation {
         bridge.session(sessionID: session).flatMap { $0.takesAgain ? nil : $0.id }
     }
 
+    private func started(_ request: DeliveryRequest) -> Bool { bridge.started.contains(request.id) || request.reason == DeliveryRequest.startedReason }
+
+    /// 会话记录里没有这句，也不会再有了。
+    private func missing(_ request: DeliveryRequest, _ reason: ShownText) -> DeliveryOutcome {
+        started(request) ? .unconfirmed(DeliveryRequest.startedReason) : .failed(reason)
+    }
+
     private func unreadable(_ error: any Error) -> DeliveryOutcome {
         AppServices.log.error("核对投送历史失败：\(String(describing: error), privacy: .public)")
         return .unconfirmed(ShownText(error))
@@ -118,7 +126,7 @@ struct DeliveryConfirmation {
         switch try await store.trace(of: request, in: session) {
         case .landed: return .succeeded
         case .absent: return nil
-        case .passed: return .failed(DeliveryRequest.passedReason)
+        case .passed: return missing(request, DeliveryRequest.passedReason)
         }
     }
 
