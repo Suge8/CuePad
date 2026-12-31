@@ -103,6 +103,7 @@ private struct ReplyFloor: ViewModifier {
                     palette.desk
                 }
                 .padding(.top, Radius.field).padding(.bottom, -Spacing.replyBottom).ignoresSafeArea(edges: .bottom)
+                .allowsHitTesting(false)
             }
         }
     }
