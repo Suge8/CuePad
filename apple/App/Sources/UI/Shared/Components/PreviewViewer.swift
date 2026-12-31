@@ -122,7 +122,7 @@ private struct PreviewWaiting: View {
 
     private func line(_ transfer: FileTransfer?) -> String? {
         switch (transfer, services.syncing.fileWait) {
-        case (.waiting, .offline): String(localized: "离线，联网后自动下载")
+        case (.waiting, .offline): String(localized: "无法连接 iCloud，恢复后自动下载")
         case (.waiting, .notSyncing): NotSyncing().localizedDescription
         case (.failed(let failure), _): failure.localizedDescription
         case (.waiting, .turn), (.uploading, _), (.downloading, _), (nil, _): nil

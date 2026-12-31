@@ -52,7 +52,7 @@ public enum Speech {
     /// 收得到别的设备写的。和上一条是两件事：iCloud 空间满时传不出去，拉取照常
     public var hearsOthers: Bool
     public var localHost: String?
-    /// Cue 值班的那台 Mac 说过再见（睡了、退出了，`MacPresence.saidGoodbye`）：对 Cue 说的话停在 iCloud 里等它
+    /// Cue 值班的那台 Mac 不在（`CueStore.offMacs`）：对 Cue 说的话停在 iCloud 里等它
     public var asleep: String?
 
     public init(now: Date, reachableSince: Date?, hearsOthers: Bool, localHost: String? = nil) {
@@ -83,7 +83,7 @@ public enum Speech {
     /// 别处那台开没开着，库里记的算数
     public func seesPresence(of host: String) -> Bool { !isLocal(host) && hearsOthers }
 
-    /// 知道别处的那台说过再见
+    /// 知道别处的那台不在
     public func knowsAsleep(_ host: String) -> Bool { seesPresence(of: host) && host == asleep }
   }
 

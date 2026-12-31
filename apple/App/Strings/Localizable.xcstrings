@@ -5674,6 +5674,22 @@
         }
       }
     },
+    "上线后再发，草稿会保留" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send once it’s back online. Your draft stays."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上线后再发，草稿会保留"
+          }
+        }
+      }
+    },
     "上面说到的作品，用户看的那一版在这里（只读，几份的按说到的先后）：%@。你手上同名的文件之后可能改过：先打开它看，他说的以那一版为准，要改就从它改起，写进你自己的文件。" : {
       "localizations" : {
         "en" : {
@@ -10460,22 +10476,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "唤醒会话"
-          }
-        }
-      }
-    },
-    "唤醒后再发，草稿会保留" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Send once it wakes. Your draft stays."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "唤醒后再发，草稿会保留"
           }
         }
       }
@@ -17342,6 +17342,38 @@
         }
       }
     },
+    "无法连接 iCloud，恢复后自动下载" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t reach iCloud. Downloads once it’s back"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接 iCloud，恢复后自动下载"
+          }
+        }
+      }
+    },
+    "无法连接 iCloud，恢复后自动发送" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Can’t reach iCloud. Sends once it’s back"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接 iCloud，恢复后自动发送"
+          }
+        }
+      }
+    },
     "无法连接 iCloud，未删除任何内容。请联网后重试" : {
       "localizations" : {
         "en" : {
@@ -22553,54 +22585,6 @@
         }
       }
     },
-    "离线" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Offline"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "离线"
-          }
-        }
-      }
-    },
-    "离线，联网后自动下载" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Offline. Downloads when you’re back online"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "离线，联网后自动下载"
-          }
-        }
-      }
-    },
-    "离线，联网后自动发送" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Offline. Sends when you’re back online"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "离线，联网后自动发送"
-          }
-        }
-      }
-    },
     "移到" : {
       "localizations" : {
         "en" : {
@@ -27661,7 +27645,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "That Mac is off. This message will be delivered once it’s back on"
+            "value" : "That Mac is offline. This message will be delivered once it’s back online"
           }
         },
         "zh-Hans" : {

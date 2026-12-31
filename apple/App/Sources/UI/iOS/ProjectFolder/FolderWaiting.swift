@@ -48,7 +48,7 @@ struct FolderWaiting: View {
 
     private var trouble: String? {
         switch services.syncing.fileWait {
-        case .offline: String(localized: "离线，联网后自动下载")
+        case .offline: String(localized: "无法连接 iCloud，恢复后自动下载")
         case .notSyncing: String(localized: "未在同步")
         case .turn: late ? String(localized: "那台 Mac 没有回应") : nil
         }
