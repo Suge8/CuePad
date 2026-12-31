@@ -155,12 +155,6 @@ import SwiftUI
         taken(true)
     }
 
-    /// 去滚动视图的 `y`
-    func goes(to y: CGFloat, for row: UUID? = nil) {
-        rests(at: inside(y), for: row)
-        jump(to: y)
-    }
-
     /// 他在滚动视图的 `y` 接过去了
     func caught(at y: CGFloat) {
         ease = nil
@@ -168,7 +162,8 @@ import SwiftUI
         jump(to: y)
     }
 
-    private func jump(to y: CGFloat) {
+    /// 去滚动视图的 `y`
+    func jump(to y: CGFloat) {
         guard let shown else { return }
         mark.told += y - shown.minY
         move(to: y)
