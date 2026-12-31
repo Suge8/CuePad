@@ -107,6 +107,12 @@ nonisolated struct CueDigest: Equatable, Sendable {
         var reachedServer: Bool
         /// 交到它手里了，还没答（`CueStore.cueMessagesUnanswered`）：答了话、只做事没说话、出错、被打断退回来，都不算
         var owed: Bool
+
+        static func read(from store: isolated CueStore) throws -> LastYou? {
+            guard let last = try store.cueLastYou() else { return nil }
+            let owed = try last.delivered != nil && last.id.map(store.cueMessagesUnanswered(since: last.said).contains) == true
+            return LastYou(id: last.id, delivered: last.delivered, reachedServer: last.reachedServer, owed: owed)
+        }
     }
 
     static func read(from store: isolated CueStore) throws -> CueDigest {
@@ -124,11 +130,7 @@ nonisolated struct CueDigest: Equatable, Sendable {
             unread: try store.cueUnread().count,
             hostUntil: try profile?.activeHost.flatMap { try store.macOnlineUntil($0) },
             remoteOff: try profile?.activeHost.map { try store.remoteOffMac($0) != nil } ?? false,
-            lastYou: try store.cueLastYou().map { last in
-                LastYou(
-                    id: last.id, delivered: last.delivered, reachedServer: last.reachedServer,
-                    owed: try last.delivered != nil && last.id.map(store.cueMessagesUnanswered(since: last.said).contains) == true)
-            },
+            lastYou: try LastYou.read(from: store),
             settled: try store.cueTalkSettled(),
             state: try store.cueState(),
             woke: try store.cueWaking().map { row in
