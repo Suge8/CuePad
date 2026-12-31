@@ -6,11 +6,13 @@ struct ProjectFilePage: View {
     let place: FolderPlace
     let path: String
     var line: Int?
+    /// 在这一页上接着看到了哪一份
+    @State private var reached: ProjectFolder.Opened?
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
-        let folder = workspace.folder(place), path = workspace.current(path, in: folder)
-        ProjectFileBody(folder: folder, path: path, line: line)
+        let folder = workspace.folder(place), opened = reached ?? .init(path: path, line: line), path = workspace.current(opened.path, in: folder)
+        ZStack { ProjectFileBody(folder: folder, path: path, line: opened.line) { reached = $0 }.id(opened).transition(ProjectFileBody.arrival) }
             .floatingHeader(.verbatim(path.lastPart), detail: folder.detail(of: path, in: workspace)) { FileTool(folder: folder, path: path) }
             .followingFolder(folder, .needed)
     }
@@ -55,8 +57,14 @@ private struct FileTitle: View {
             Group {
                 if let state = folder.gone(path) ? String(localized: "文件已不在 Mac 上") : workspace.draft(of: path, in: folder)?.shownState {
                     Text(verbatim: state).lineLimit(1)
-                } else if let branch = folder.spot(path).branch {
-                    CappedWidth(cap: 200) { BranchName(branch) }
+                } else if let branch = folder.branch(of: path) {
+                    HStack(spacing: Spacing.tight) {
+                        if folder.deleted(path) {
+                            Text("已删除")
+                            Dot()
+                        }
+                        CappedWidth(cap: 200) { BranchName(branch) }
+                    }
                 }
             }
             .font(Typography.toolbarSubtitle).foregroundStyle(palette.ink3).padding(.trailing, PaneCell.pad)
@@ -92,11 +100,13 @@ extension ProjectFolder {
     /// 打开着的时候，Mac 上那份删了、改了名
     fileprivate func gone(_ path: String) -> Bool { view.map { $0.file(path) == nil } ?? false }
 
+    /// 在另开的那一处删掉了，项目文件夹里还有
+    fileprivate func deleted(_ path: String) -> Bool { view?.file(path)?.kind == .deleted }
+
     fileprivate func detail(of path: String, in workspace: Workspace) -> Dotted {
         if gone(path) { return Dotted(String(localized: "文件已不在 Mac 上")) }
         if let state = workspace.draft(of: path, in: self)?.shownState { return Dotted(state) }
-        let spot = spot(path)
-        return Dotted(spot.branch?.name, spot.path.parentPath).nonEmpty ?? Dotted(workspace.folderName(place))
+        return Dotted(deleted(path) ? String(localized: "已删除") : nil, branch(of: path)?.name, path.homePath.parentPath).nonEmpty ?? Dotted(workspace.folderName(place))
     }
 }
 
@@ -118,26 +128,31 @@ extension Workspace {
     }
 }
 
-/// 文件夹里的一份：代码与文字当场就能改，Markdown 用灵感与规则那个编辑器，图片、PDF、影音先铺小图、原件到了原位变清晰。
+/// 文件夹里的一份：代码、Markdown 当场就能改，图片、PDF、影音先铺小图、原件到了原位变清晰。
 /// 改了怎么存、和 Mac 上的撞了怎么办，同规则那一页（`FileDraft`）。
 struct ProjectFileBody: View {
     let folder: ProjectFolder
     let path: String
-    var line: Int?
+    let line: Int?
+    /// 这一份看到底了，接着看同一处的下一份
+    let reach: (ProjectFolder.Opened) -> Void
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
-    @State private var handle = CodeHandle()
-    @State private var viewport: CGFloat = 0
+    @State private var handle = FileTextHandle()
+
+    /// 下一份从底下接上来
+    static var arrival: AnyTransition { Motion.spatial(.push(from: .bottom)) }
 
     var body: some View {
-        let file = folder.view?.file(path), draft = workspace.draft(of: path, in: folder)
+        let file = folder.view?.file(path), draft = workspace.draft(of: path, in: folder), dirty = draft?.dirty == true, next = next
+        // 那一处删掉了的，看得到原来的字；手上有没发的，还是他那份
+        let version = folder.version(of: path).flatMap { $0.gone && dirty ? nil : $0 } ?? (dirty || file?.isComing == true ? draft.map { FileVersion(text: $0.base) } : nil)
         // 不用 Group：草稿还没建时里面是空的，挂在空的上面的 onChange 不跑，草稿也就永远建不出来
         ZStack {
-            if let file, file.kind != .text || file.isComing && draft == nil {
-                FileOriginal(folder: folder, file: file)
-            } else if let draft, file != nil || draft.dirty {
-                // 撞着的时候正文还是旧的那版，新的行号对不上，先不标
-                editor(draft, draft.conflicted ? [] : file?.lines ?? [])
+            if let version, version.gone || draft != nil {
+                editor(version.gone ? nil : draft, version)
+            } else if let file, file.kind != .text || file.isComing {
+                FileOriginal(folder: folder, file: file.kind == .deleted ? folder.view?.file(path.homePath) ?? file : file)
             } else if folder.gone(path) {
                 EmptyState(mascot: .search, title: "文件已不在 Mac 上", bare: true) {}
             } else if file == nil {
@@ -146,39 +161,37 @@ struct ProjectFileBody: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(palette.paper.ignoresSafeArea())
+        .overlay(alignment: .bottomTrailing) {
+            if !handle.focused, handle.more || next != nil {
+                Button { if handle.more { handle.next() } else if let next { open(next) } } label: { Label("下一处", icon: .toLatest) }
+                    .buttonStyle(ControlButtonStyle(kind: .glass)).padding(.horizontal, Spacing.page).padding(.bottom, Spacing.item)
+                    .transition(Motion.pop)
+            }
+        }
+        .animation(Motion.nudge ?? Motion.fade, value: handle.more || next != nil)
         .onChange(of: file, initial: true) { workspace.readyDraft(of: path, in: folder) }
     }
 
-    private func editor(_ draft: FileDraft, _ changed: [ClosedRange<Int>]) -> some View {
-        Group {
-            if CodeLook.isProse(path) {
-                ScrollView {
-                    IOSEditorHost(
-                        initialText: { draft.body }, theme: .editor(palette, horizontalInset: Spacing.page), handle: draft.handle, onChange: { draft.changed(body: $0) },
-                        onError: workspace.fail, fits: true
-                    )
-                    .id(path)
-                    .frame(minHeight: viewport, alignment: .top).fieldArea()
-                }
-                .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { viewport = $1 }
-            } else {
-                GeometryReader { proxy in
-                    CodeEditor(name: path, draft: draft, sent: draft.base, changed: changed, start: line, top: proxy.safeAreaInsets.top, handle: handle)
-                        .ignoresSafeArea(.container, edges: [.top, .bottom])
-                }
-                .fadesAtPageEnds()
-                .overlay(alignment: .bottom) { if handle.focused { CodeKeys(handle: handle) } }
-                .overlay(alignment: .bottomTrailing) {
-                    // 打开就停在那一处的，只有一处时不用再找
-                    if changed.count > (line == nil ? 0 : 1), !handle.focused {
-                        Button { handle.next() } label: { Label("下一处", icon: .toLatest) }.buttonStyle(ControlButtonStyle(kind: .glass)).padding(.horizontal, Spacing.page).padding(.bottom, Spacing.item)
-                    }
-                }
-            }
+    /// 另开的同一处里，排在它后面的那一份
+    private var next: FolderFile? {
+        folder.branch(of: path).flatMap { branch in branch.files.firstIndex { $0.path == path }.flatMap { branch.files.dropFirst($0 + 1).first } }
+    }
+
+    private func open(_ next: FolderFile) {
+        workspace.readyDraft(of: next.path, in: folder)
+        withAnimation(Motion.travel ?? Motion.fade) { reach(.init(path: next.path, line: next.changes?.first?.line)) }
+    }
+
+    private func editor(_ draft: FileDraft?, _ version: FileVersion) -> some View {
+        GeometryReader { proxy in
+            FileEditor(name: path, draft: draft, base: draft?.base ?? version.text, version: version, start: line, covered: proxy.safeAreaInsets, handle: handle)
+                .ignoresSafeArea(.container, edges: [.top, .bottom])
         }
+        .fadesAtPageEnds()
+        .overlay(alignment: .bottom) { if handle.focused, !FileLook.isProse(path) { CodeKeys(handle: handle) } }
         // 浮在正文上面：把正文往下顶的话，挑完它收起来，正看着的那几行就跳走了
         .overlay(alignment: .top) {
-            if draft.conflicted {
+            if let draft, draft.conflicted {
                 ConflictBar(draft: draft).padding(.horizontal, Spacing.group).padding(.top, Spacing.tight).padding(.bottom, Spacing.group)
                     .glass(in: .rect(cornerRadius: Radius.sheet), depth: .thick)
                     .padding(.horizontal, Spacing.item).padding(.top, Spacing.item)

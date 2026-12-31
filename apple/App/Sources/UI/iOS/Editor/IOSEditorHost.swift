@@ -7,15 +7,15 @@ import UIKit
 @Observable
 final class IOSEditorHandle {
     @ObservationIgnored fileprivate weak var view: CueTextView?
-    /// 正文由代码编辑器写时是它（`CodeEditor`）
-    @ObservationIgnored weak var code: CodeTextView?
+    /// 正文由项目文件那一页写时是它（`FileEditor`）
+    @ObservationIgnored weak var file: FileTextView?
     let spot = AttachmentSpot()
     @ObservationIgnored fileprivate var refocus = false
     fileprivate var focusChanges = 0
     var source: ComposerSource?
 
     var text: String? { view?.storedText }
-    var composing: Bool { (code ?? view)?.markedTextRange != nil }
+    var composing: Bool { (file ?? view)?.markedTextRange != nil }
     func insert(_ files: [IncomingFile]) { view?.insert(files) }
     var focused: Bool {
         _ = focusChanges
@@ -23,7 +23,7 @@ final class IOSEditorHandle {
     }
     func focus() { view?.becomeFirstResponder() }
     func replace(_ text: String) {
-        if let code { return code.load(text) }
+        if let file { return file.load(text) }
         guard let view else { return }
         let before: String = view.text, location = view.selectedRange.location
         view.storedText = text

@@ -257,6 +257,13 @@ struct Palette {
 
     var diffAdded: Color { repliedWash }
     var diffRemoved: Color { failureWash }
+    /// 盖在纸上还是这个颜色，垫在它下面的却透得上来
+    func sheer(_ wash: Color) -> Color {
+        func parts(_ color: Color) -> [Double] { { [Double($0.red), Double($0.green), Double($0.blue)] }(color.resolve(in: EnvironmentValues())) }
+        let paper = parts(paper), wash = parts(wash)
+        let amount = zip(wash, paper).map { $0 < $1 ? 1 - $0 / $1 : ($0 - $1) / (1 - $1) }.max() ?? 1, ink = zip(wash, paper).map { ($0 - $1 * (1 - amount)) / amount }
+        return Color(red: ink[0], green: ink[1], blue: ink[2], opacity: amount)
+    }
 
 
 

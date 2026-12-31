@@ -12,7 +12,8 @@ final class ProjectFolder: Identifiable {
         /// 一张纸上几行
         nonisolated static let rows = 10
         let file: FolderFile
-        var text = ""
+        /// 画出来的那一截，从第 `first` 行起
+        var version = FileVersion()
         var first = 1
         var picture: UIImage?
         var id: String { file.path }
@@ -49,8 +50,6 @@ final class ProjectFolder: Identifiable {
     /// 到了却打不开
     private var damage: String?
     @ObservationIgnored private var packs: [String: FolderPack] = [:]
-    /// 另开的目录里见过的几份，在项目文件夹里各是哪一份
-    @ObservationIgnored private var homes: [String: String] = [:]
 
     init(place: FolderPlace) { self.place = place }
 
@@ -85,16 +84,18 @@ final class ProjectFolder: Identifiable {
         case .branch: row.open ? nil : branches.first { $0.path == row.path }?.modified
         case .file where row.folder != nil: row.file?.modified
         case .file: recent.first { $0.id == row.path }?.file.modified
-        case .folder: row.open ? nil : recent.first { $0.id.hasPrefix(row.path + "/") && spot($0.id).branch == nil }?.file.modified
+        case .folder: row.open ? nil : recent.first { $0.id.hasPrefix(row.path + "/") && $0.id.placePath == nil }?.file.modified
         }
     }
 
-    func spot(_ path: String) -> (branch: FolderBranch?, path: String) { view?.spot(path) ?? (nil, path) }
+    func branch(of path: String) -> FolderBranch? { view?.branch(of: path) }
 
-    /// 那处合进来、收走了，它里面的就是项目文件夹里的同一份。
-    fileprivate func home(of path: String) -> String {
-        guard let view, view.file(path) == nil, let home = homes[path], view.file(home) != nil else { return path }
-        return home
+    /// 一份此刻的字，连同要标出来的几处：还新鲜的，和「刚改过」里摆着的。再早改的点开就是为了看它，不标。
+    func version(of path: String) -> FileVersion? {
+        guard let view, let file = view.file(path) else { return nil }
+        if file.kind == .deleted { return view.text(path.homePath).map { FileVersion(text: $0, gone: true) } }
+        let shows = file.isFresh || recent.contains { $0.id == path }
+        return view.text(path).map { FileVersion(text: $0, changes: shows ? file.changes ?? [] : []) }
     }
 
     /// 几页叠着时各自都会报来，压在底下的那页读到的可能已经旧了：只收更新的。
@@ -116,7 +117,6 @@ final class ProjectFolder: Identifiable {
             (self.packs, awaited, copy, damage) = (packs, nil, next, nil)
             // 头一回就没读成的：只有原因，没有树
             if next.failure != nil, view.files.isEmpty { return }
-            for branch in view.branches { for file in branch.files { homes[file.path] = branch.home(of: file) } }
             let places = Dictionary(uniqueKeysWithValues: branches.enumerated().map { ($1.path, $0) }), branches = view.branches.sorted { places[$0.path] ?? -1 < places[$1.path] ?? -1 }
             withAnimation(self.view == nil ? Motion.fade : Motion.travel) { (self.view, self.tree, self.recent, self.branches) = (view, tree, recent, branches) }
         } catch { damage = error.localizedDescription }
@@ -134,14 +134,22 @@ final class ProjectFolder: Identifiable {
 }
 
 extension ProjectFolder.Recent {
-    /// 改过的那几行上面多露几行
-    private nonisolated static let lead = 3
-
+    /// 从最近改到的那一处起，上面多露几行；换掉一大段的，原来的只露个头，留地方给换上来的
     nonisolated init(_ file: FolderFile, _ text: String) {
-        let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-        let first = max(1, min((file.lines?.first?.lowerBound ?? 1) - Self.lead, lines.count - Self.rows + 1))
-        self.init(file: file, text: lines.dropFirst(first - 1).prefix(Self.rows).map { $0.prefix(400) }.joined(separator: "\n"), first: first)
+        func short(_ line: some StringProtocol) -> String { String(line.prefix(400)) }
+        let lines = TextMerge.lines(text), first = max(1, min(file.line ?? 1, lines.count) - (FileLook.isProse(file.path) ? 1 : 3)), end = first + Self.rows
+        let changes = (file.changes ?? []).compactMap { change -> TextChange? in
+            let from = max(change.line, first), to = min(change.line + change.count, end)
+            guard from < end, from <= to, change.count == 0 || from < to else { return nil }
+            return TextChange(line: from - first + 1, count: to - from, before: change.line < first ? [] : change.before.prefix(change.count > 0 ? 3 : Self.rows).map(short))
+        }
+        self.init(file: file, version: FileVersion(text: lines[(first - 1)...].prefix(Self.rows).map(short).joined(separator: "\n"), changes: changes), first: first)
     }
+}
+
+extension FolderFile {
+    /// 打开时停在第几行：最近改到的那一处
+    nonisolated var line: Int? { at ?? changes?.first?.line }
 }
 
 extension FileDraftKey {
@@ -151,7 +159,7 @@ extension FileDraftKey {
 extension UnsentFile {
     /// 画的是他改的那份：Mac 上那份没了也看得见。
     func paper(_ path: String) -> ProjectFolder.Recent {
-        .init(FolderFile(path: path, kind: .text, lines: TextMerge.added(base, text).sorted().map { $0 + 1...$0 + 1 }), text)
+        .init(FolderFile(path: path, kind: .text, changes: TextMerge.changes(base, text).map { TextChange(line: $0.line, count: $0.count) }), text)
     }
 }
 
@@ -168,13 +176,19 @@ struct FolderRow: Identifiable {
     var folder: String?
     var open = false
     var id: String { path }
+    var gone: Bool { file?.kind == .deleted }
+    /// 平铺着的说改了多少：多了几行、少了几行
+    var amount: String? {
+        guard folder != nil, let changes = file?.changes, !changes.isEmpty else { return nil }
+        return Chat.diffLabel(added: changes.reduce(0) { $0 + $1.count }, removed: changes.reduce(0) { $0 + $1.before.count })
+    }
 
     /// 另开的几处，点开就是改过的那几份：统共没多少，平铺着
     static func shown(_ branches: [FolderBranch], unfolded: Set<String>) -> [FolderRow] {
         branches.flatMap { branch in
             let open = unfolded.contains(branch.path)
             return [FolderRow(path: branch.path, name: branch.name, depth: 0, kind: .branch, open: open)] + (open ? branch.files.map { file in
-                FolderRow(path: file.path, name: file.path.lastPart, depth: 1, kind: .file, file: file, folder: branch.home(of: file).parentPath)
+                FolderRow(path: file.path, name: file.path.lastPart, depth: 1, kind: .file, file: file, folder: file.path.homePath.parentPath)
             } : [])
         }
     }
@@ -254,8 +268,8 @@ extension Workspace {
     func followDrafts(in folder: ProjectFolder) {
         for path in unsentPaths(in: folder.place) { readyDraft(of: path, in: folder) }
         for key in fileDrafts.keys where key.host == folder.place.host {
-            guard case .folder(folder.place.project, let path) = key.file, folder.home(of: path) != path else { continue }
-            readyDraft(of: folder.home(of: path), in: folder)
+            guard case .folder(folder.place.project, let path) = key.file, let now = folder.view?.current(path), now != path else { continue }
+            readyDraft(of: now, in: folder)
         }
     }
 
@@ -273,7 +287,7 @@ extension Workspace {
     }
 
     /// 点开的那份此刻该看哪一份。从另开的目录里点开、那处已经合进来的，原地换成项目文件夹里的；手上还有没发的，留在原来那份上。
-    func current(_ path: String, in folder: ProjectFolder) -> String { draft(of: path, in: folder)?.dirty == true ? path : folder.home(of: path) }
+    func current(_ path: String, in folder: ProjectFolder) -> String { draft(of: path, in: folder)?.dirty == true ? path : folder.view?.current(path) ?? path }
 
     func readyDraft(of path: String, in folder: ProjectFolder) {
         let key = FileDraftKey(folder.place, path)

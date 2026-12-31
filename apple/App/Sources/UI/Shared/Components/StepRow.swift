@@ -1,4 +1,5 @@
 import CueStore
+import CueText
 import SwiftUI
 
 struct StepRow: View {
