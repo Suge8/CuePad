@@ -24,7 +24,6 @@ struct BoardWaitTile: View {
             (typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.item))) {
                 heading.frame(maxWidth: .infinity, alignment: .leading)
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.glyph) {
-                    MacOffMark(session: ask.session)
                     AgentMark(session: ask.session, font: font, named: false)
                     if workspace.answered(ask) { Text("回答已写好") } else { TimeSpent(clock: .waiting(since: since)) }
                 }

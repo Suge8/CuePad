@@ -2,7 +2,7 @@ import CueStore
 import SwiftUI
 
 /// 一条会话此刻的状态填在它那家 Agent 的图标里：图标说谁在做，里面的细颗粒说做得怎样（颜色是 `SessionShown.tone`）。
-/// 在跑、在问你的，一道亮光从左下往右上扫过去，在问你的扫得慢；别的不动，出错的颗粒更碎。
+/// 在跑、在问你的，一道亮光从左下往右上扫过去，在问你的扫得慢；别的不动，出错的颗粒更碎；它的 Mac 不在时褪成灰的、停住（`SessionShown.still`）。
 /// 认不出是哪家的（别的设备上更新的版本才有的）没有图标可填，画状态自己的图形（`StateSign`）。
 struct AgentGrain: View {
     let agent: Open<AgentKind>?
@@ -37,10 +37,11 @@ nonisolated enum GrainShape: Hashable {
     }
 }
 
-private nonisolated extension SessionShown.Status {
+private nonisolated extension SessionShown {
     /// 图标里那道亮光几秒扫一遍；不动的是 nil
     var sweep: Double? {
-        switch symbol {
+        guard !still else { return nil }
+        return switch status.symbol {
         case .running: 2.4
         case .waiting: 3.6
         default: nil
@@ -71,7 +72,7 @@ private struct GrainMark: View {
     }
 
     private func grain(_ sheet: GrainGPU.Mark) -> some View {
-        GrainLayer(image: GrainGPU.shared.marks[sheet], reel: shown.status.sweep.map { .grid(rows: sheet.rows, columns: sheet.columns, period: $0) } ?? .still, plays: Motion.loops)
+        GrainLayer(image: GrainGPU.shared.marks[sheet], reel: shown.sweep.map { .grid(rows: sheet.rows, columns: sheet.columns, period: $0) } ?? .still, plays: Motion.loops)
             .debugSettling(GrainGPU.shared.marks[sheet] == nil)
             // 换一份就换一个视图去要，不用 onChange，理由同 `SkyImage`
             .background {
@@ -88,7 +89,7 @@ private struct GrainMark: View {
     }
 
     private func sheet(_ box: CGFloat) -> GrainGPU.Mark {
-        let moves = shown.status.sweep != nil
+        let moves = shown.sweep != nil
         return GrainGPU.Mark(
             shape: shape, side: Int((box * scale).rounded()), scale: Float(scale), ramp: GrainGPU.ramp(ramp),
             rows: moves ? 6 : 1, columns: moves ? 8 : 1, rough: [.failure, .undelivered, .stop].contains(shown.status.symbol))

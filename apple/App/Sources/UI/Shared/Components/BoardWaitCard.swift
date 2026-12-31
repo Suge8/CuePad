@@ -47,7 +47,7 @@ struct BoardWaitCard: View {
     private var spoken: String {
         let moment = workspace.services.speech
         let asks = held.asks.map { ask in
-            Dotted(ask.agent.name(at: moment).step, workspace.shown(ask.agent).label, ask.session.awaited?.line).spoken
+            Dotted(ask.agent.name(at: moment).step, workspace.shown(ask.agent).label, ask.session.awaited?.line, workspace.shown(ask.agent).away?.title).spoken
         }
         let running = held.running.map { Dotted(BoardWaitAside.step(of: $0, at: moment), workspace.shown($0).label).spoken }
         return Dotted(held.agent.name(at: moment).title, asks.joined(separator: "，"), running.joined(separator: "，")).spoken
@@ -146,7 +146,6 @@ private struct BoardWaitFace: View {
 
     private var waited: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.glyph) {
-            MacOffMark(session: held.session)
             TimeSpent(clock: .waiting(since: held.session.waitsSince)).font(TaskMetrics.caption).lineLimit(1)
         }
     }
@@ -217,15 +216,38 @@ private struct BoardWaitAside: View {
     }
 }
 
-/// 它的 Mac 没开、话发不过去：等你的卡上、会话行里写在等了多久前面的一个记号。哪一台、什么时候能发写在"几件等你"旁边与回复框上。
-struct MacOffMark: View {
-    let session: SessionState
-    @Environment(AppServices.self) private var services
+/// 页上有会话此刻够不着：哪几台 Mac。一页只写一处，卡与行上只褪色（`SessionShown.still`）；怎么办写在回复框的发送钮上。
+struct AwayMark: View {
+    let macs: [MacAway]
     @Environment(\.palette) private var palette
 
     var body: some View {
-        if let off = MacUnreachable(session, at: services.speech) {
-            Image(.mac).font(Glyph.small).foregroundStyle(palette.ink3).iconLabel(off.title).transition(.opacity)
+        if let first = macs.first {
+            HStack(spacing: Spacing.tight) {
+                AwayGlyph(remoteOff: first.remoteOff, side: Self.side)
+                Text(verbatim: macs.map(\.mac).formatted(.list(type: .and, width: .narrow))).lineLimit(1)
+            }
+            .foregroundStyle(palette.ink3)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: macs.map(\.title).formatted(.list(type: .and))))
+            .transition(.opacity)
+        }
+    }
+
+    private static let side: CGFloat = 15
+}
+
+/// 够不着的那台 Mac：离线的闭着眼，只是关了手机遥控的醒着。
+struct AwayGlyph: View {
+    let remoteOff: Bool
+    let side: CGFloat
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        if remoteOff {
+            Image(.mac).font(Glyph.at(side * 0.75)).foregroundStyle(palette.ink3).readerHidden(true)
+        } else {
+            FileGlyph(.asleep, side: side)
         }
     }
 }

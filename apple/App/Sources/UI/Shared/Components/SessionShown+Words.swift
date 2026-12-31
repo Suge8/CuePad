@@ -21,8 +21,7 @@ nonisolated extension SessionShown {
         case .fresh: String(localized: "新会话")
         case .ended: String(localized: "已休眠")
         case .interrupted: String(localized: "已中断")
-        case .offline(let mac): String(localized: "「\(mac)」离线")
-        case .unknown: String(localized: "状态未确认")
+        case .unknown: away?.title ?? String(localized: "状态未确认")
         }
     }
 
@@ -45,18 +44,19 @@ nonisolated extension SessionShown {
         case .fresh: String(localized: "Agent 新会话")
         case .ended: String(localized: "Agent 会话已休眠")
         case .interrupted: String(localized: "Agent 已中断")
-        case .offline(let mac): String(localized: "「\(mac)」离线")
-        case .unknown: String(localized: "Agent 状态尚未确认")
+        case .unknown: away?.title ?? String(localized: "Agent 状态尚未确认")
         }
     }
 
     var isNewReply: Bool { !silent && (status == .unread || status == .awaitsReply) }
 
-    var isOffline: Bool { if case .offline = status { true } else { false } }
+    /// 褪掉状态的颜色与动：那台离线，或停在那儿等你、你此刻却回不了。还亮着的就是此刻能处理的；字照常
+    var still: Bool { away.map { !$0.remoteOff || needsYou } ?? false }
 
     var isQuiet: Bool {
         switch status {
-        case .idle, .resting, .offline: true
+        case .idle, .resting: true
+        case .unknown: away != nil
         default: false
         }
     }
@@ -64,7 +64,8 @@ nonisolated extension SessionShown {
     var undelivered: Speech.Failure? { if case .delivery(.failed(let failure)) = status { failure } else { nil } }
 
     var isRunning: Bool {
-        switch status {
+        guard !still else { return false }
+        return switch status {
         case .delivery(.preparing), .delivery(.inTransit(.unconfirmed)): false
         case .working, .delivery(.inTransit), .delivery(.delivered): true
         default: false
@@ -78,7 +79,7 @@ nonisolated extension SessionShown {
         case .failed, .delivery(.failed): 2
         case .delivery(.preparing), .delivery(.inTransit(.unconfirmed)): 4
         case .working, .delivery, .cueAsking: 3
-        case .unread, .idle, .resting, .fresh, .interrupted, .unknown, .offline: 4
+        case .unread, .idle, .resting, .fresh, .interrupted, .unknown: 4
         case .ended: 5
         }
     }
@@ -90,7 +91,7 @@ nonisolated extension SessionShown {
         case .unread: 4
         case .delivery(.preparing), .delivery(.inTransit(.unconfirmed)): 1
         case .working, .delivery, .cueAsking: 2
-        case .idle, .resting, .fresh, .interrupted, .unknown, .offline: 1
+        case .idle, .resting, .fresh, .interrupted, .unknown: 1
         case .ended: 0
         }
     }

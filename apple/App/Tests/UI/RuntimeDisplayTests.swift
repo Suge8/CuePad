@@ -45,7 +45,7 @@ struct RuntimeDisplayTests {
         #expect(offline.items.count == 3 && offline.items.allSatisfy { $0.kind == .unconfirmed }, "\(offline.items.map(\.kind))")
         #expect(snapshot.shown(at: snapshot.at + 601).items.allSatisfy { $0.kind == .unconfirmed }, "\(snapshot.shown(at: snapshot.at + 601).items.map(\.kind))")
         let board = try await TaskBoard.read(from: store)
-        #expect(board.advancing.allSatisfy { workspace.shown($0.agent!).status == .offline(mac: MacAgents.unnamed) })
+        #expect(board.advancing.map { workspace.shown($0.agent!) }.allSatisfy { $0.status == .unknown && $0.away == MacAway(mac: MacAgents.unnamed, remoteOff: false) })
         #expect(snapshot.shown(at: snapshot.at + 601).tally.moving == 0)
         #expect(snapshot.shown(at: snapshot.at + 601).isLive && !snapshot.shown(at: snapshot.at + 601).hasConfirmedActivity)
 

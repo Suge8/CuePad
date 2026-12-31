@@ -11,18 +11,9 @@ nonisolated enum ReplyMode: Equatable {
     case unanswerable
 }
 
-/// 话此刻发不到的那台 Mac：离线（`CueStore.offMacs`），或关了手机遥控。写好的都先留在这台设备上。
-nonisolated struct MacUnreachable: Hashable {
-    let mac: String
-    let remoteOff: Bool
-
-    init?(_ session: SessionState, at moment: Speech.Moment) {
-        guard let mac = session.remoteOff(at: moment) ?? session.macOff(at: moment) else { return nil }
-        (self.mac, remoteOff) = (mac, session.remoteOff(at: moment) != nil)
-    }
-
+nonisolated extension MacAway {
     var title: String { remoteOff ? String(localized: "「\(mac)」已关闭手机遥控") : String(localized: "「\(mac)」离线") }
-    var next: String { remoteOff ? String(localized: "请先在那台 Mac 上打开手机遥控，草稿会保留") : String(localized: "上线后再发，草稿会保留") }
+    var next: String { remoteOff ? String(localized: "请先在那台 Mac 上打开手机遥控") : String(localized: "上线后再发") }
 }
 
 nonisolated enum ReplyButton: Equatable {
@@ -44,7 +35,7 @@ nonisolated struct ReplyFacts: Equatable {
     let canStop: Bool
     let working: Bool
     let reply: ReplyMode
-    let off: MacUnreachable?
+    let away: MacAway?
 
     init(_ session: SessionState, title: String, at moment: Speech.Moment) {
         id = session.id
@@ -56,7 +47,7 @@ nonisolated struct ReplyFacts: Equatable {
         canStop = session.canStop
         working = session.runtimeState.isWorking
         reply = MacDelivery.reply(to: session)
-        off = MacUnreachable(session, at: moment)
+        away = session.away(at: moment)
     }
 }
 

@@ -27,7 +27,7 @@ private extension CGRect {
     func offsetBy(_ origin: CGPoint) -> CGRect { offsetBy(dx: origin.x, dy: origin.y).integral }
 }
 
-/// 页藏起、滚出屏、减弱动态效果、省电时停。
+/// 页藏起、滚出屏、减弱动态效果、省电时停；它的 Mac 不在时也停，褪成灰的（`SessionShown.still`）。
 struct StateGrain: View {
     let shown: SessionShown
     let words: [CGRect]
@@ -45,8 +45,10 @@ struct StateGrain: View {
     var body: some View {
         WaveView(
             wave: Wave(ramp: GrainGPU.ramp(palette.grain(shown.tone)), words: words, grain: scale / GrainGPU.pixels(scale), radius: radius, depth: depth, start: Double(card.uuid.0), surges: surges, shore: shore),
-            ready: GrainGPU.shared.wave != nil, plays: active && inView && Motion.loops && shore == 0)
+            ready: GrainGPU.shared.wave != nil, plays: active && inView && Motion.loops && shore == 0 && !shown.still)
             .debugSettling(GrainGPU.shared.wave == nil)
+            // 离线、上线时两份叠着淡过去，颜色不当场换掉
+            .id(shown.still).transition(.opacity).animation(Motion.fade, value: shown.still)
             .task { await GrainGPU.shared.warm() }
             .onScrollVisibilityChange(threshold: 0.01) { inView = $0 }
             .allowsHitTesting(false)
