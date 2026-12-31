@@ -199,7 +199,7 @@ final class ACPSession {
     private func finish(_ which: Int?, failure: String?, cut: Bool = false) {
         guard turns.running, which.map({ $0 == turn }) ?? true else { return }
         let stopping = turns.stopping
-        let failure = stopping ? nil : reported ?? failure
+        let failure = stopping ? nil : failure ?? reported
         prompted = nil
         reported = nil
         if stopping || cut || failure != nil { speak(nil) }

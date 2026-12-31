@@ -22,7 +22,9 @@ nonisolated enum SessionProgress {
     }
 
     static func said(of session: SessionState) -> String? {
-        switch session.state.known {
+        // 断在源头的停在原处：写它停下前在做的，不写报错
+        if session.halt != nil { return session.progress ?? firstLine(session.pendingPrompt ?? session.lastPrompt) }
+        return switch session.state.known {
         case .thinking, .tool, .compacting, .reviewing: session.progress ?? firstLine(session.pendingPrompt)
         case .delegating: SubagentLine.of(session.runtimeSubagents) ?? firstLine(session.pendingPrompt)
         case .waitingForUser, .error, .settled, .ended, .interrupted, nil: line(of: session)

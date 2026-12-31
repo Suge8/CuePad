@@ -8,7 +8,7 @@ extension OpenCodeRuntime {
     nonisolated public static let facts = AgentFacts(
         command: "opencode", homeVariable: "OPENCODE_CONFIG_DIR",
         home: home, minimumVersion: AgentVersion(2, 0, 0), installScript: "curl -fsSL https://opencode.ai/v2/install | bash",
-        installDirectory: ".opencode/bin", probe: ask,
+        installDirectory: ".opencode/bin", login: .terminal(["auth", "login"]), probe: ask,
         brain: { OpenCodeBrain() },
         skillFolders: ["skills", "skill"], projectFolder: ".opencode", resume: { id, _ in ["--session", id] }, compactsAt: compactsAt)
 

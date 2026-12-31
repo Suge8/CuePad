@@ -141,7 +141,7 @@ import Testing
     try await recorder.update(sessionID: "x", state: .thinking, turnOpener: TurnOpener(delivery: cue.id, cue: true))
     switch ending {
     case "settled": try await recorder.update(sessionID: "x", state: .settled)
-    case "error": try await recorder.update(sessionID: "x", state: .error, failure: .quota)
+    case "error": try await recorder.update(sessionID: "x", state: .error, fault: Fault(.quota, at: .init(agent: .codex, provider: "codex")))
     default: try await recorder.exited(sessionID: "x", spoke: true)
     }
     let reopened = try await store.card(task.id)?.status != .done

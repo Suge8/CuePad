@@ -22,13 +22,13 @@ struct CueHold: View {
     @ScaledMetric(relativeTo: .title) private var tallest: CGFloat = 280
 
     var body: some View {
-        let board = workspace.lineup.board, held = board.ready, landed = CueOpening.shared.phase == .open
+        let board = workspace.lineup.board, held = board.ready, outages = board.outages, empty = held.isEmpty && outages.isEmpty, landed = CueOpening.shared.phase == .open
         GeometryReader { room in
-            let below = held.isEmpty ? replyInset : replyInset + Spacing.block, space = max(0, room.size.height - below)
+            let below = empty ? replyInset : replyInset + Spacing.block, space = max(0, room.size.height - below)
             let most = max(Self.least, min(tallest, space - Self.lift - CueDeck.edge))
             ScrollView {
                 ZStack(alignment: .bottom) {
-                    if held.isEmpty {
+                    if empty {
                         CueRest()
                             // 最后一件刚定完：等它升到位再说话
                             .transition(.asymmetric(insertion: .opacity.animation(Motion.fade.delay(0.25)), removal: .opacity))
@@ -37,7 +37,7 @@ struct CueHold: View {
                             let log = ground == .page ? nil : log(in: space - Self.lift - most - CueDeck.edge - Spacing.section - CueOnCard.tall(CueSky.side))
                             if let log { CueNoteLog(notes: log, settled: false).padding(.horizontal, Spacing.panel).padding(.top, Spacing.group) }
                             CueOnCard(lift: Self.lift) {
-                                CueDeck(held: held, most: most)
+                                CueDeck(outages: outages, held: held, most: most)
                                 Color.clear.anchorPreference(key: CueStandKey.self, value: .bounds) { CueStand(place: $0) }
                             }
                         }
@@ -110,6 +110,7 @@ private struct CueOnCard: Layout {
 /// 叠着的一摞：面上一张，后面最多露两张的下沿。横着一翻，面上的那张滑走，后面的长上来接位；是系统的横滑，跟手、能打断、能往回翻。
 /// 后面几张不真的往右排开：各格照常横着排，画的时候挪回原处叠着（`DeckPart`），所以翻到哪、停在哪都归滚动区管。
 private struct CueDeck: View {
+    let outages: [Outage]
     let held: [TaskBoard.Held]
     /// 一张最多多高
     let most: CGFloat
@@ -118,27 +119,37 @@ private struct CueDeck: View {
 
     /// 后面那几张最多一共露出的下沿，与此刻露出的
     static let edge = 2 * DeckPart.step
-    private var peeks: CGFloat { min(CGFloat(held.count - 1) * DeckPart.step, Self.edge) }
+    private var peeks: CGFloat { min(CGFloat(outages.count + held.count - 1) * DeckPart.step, Self.edge) }
     private static let widest: CGFloat = 440
 
     var body: some View {
         ScrollViewReader { deck in
             cards
                 // 上回翻到了后面几张：每次举起来都从先等你的那件看起
-                .onChange(of: workspace.cue.face) { _, face in if face == .hold, front > 0, let first = held.first?.id { deck.scrollTo(first) } }
+                .onChange(of: workspace.cue.face) { _, face in if face == .hold, front > 0 { deck.scrollTo(Self.first) } }
         }
     }
+
+    private func part(_ card: some View, at index: Int) -> some View {
+        card
+            .frame(maxWidth: Self.widest)
+            .padding(.horizontal, Spacing.panel)
+            .containerRelativeFrame(.horizontal)
+            .background(alignment: .leading) { if index == 0 { Color.clear.frame(width: 1).id(Self.first) } }
+            .zIndex(Double(-index))
+            .transition(Motion.spatial(.offset(y: -DeckPart.step).combined(with: .opacity)))
+    }
+
+    private static let first = "first"
 
     private var cards: some View {
         ScrollView(.horizontal) {
             DeckRow(front: front, most: most) {
+                ForEach(Array(outages.enumerated()), id: \.element.id) { index, outage in
+                    part(OutageCard(outage: outage, look: .held), at: index)
+                }
                 ForEach(Array(held.enumerated()), id: \.element.id) { index, item in
-                    BoardWaitCard(held: item, look: .held, parking: workspace.parking)
-                        .frame(maxWidth: Self.widest)
-                        .padding(.horizontal, Spacing.panel)
-                        .containerRelativeFrame(.horizontal)
-                        .zIndex(Double(-index))
-                        .transition(Motion.spatial(.offset(y: -DeckPart.step).combined(with: .opacity)))
+                    part(BoardWaitCard(held: item, look: .held, parking: workspace.parking), at: outages.count + index)
                 }
             }
             .scrollTargetLayout()

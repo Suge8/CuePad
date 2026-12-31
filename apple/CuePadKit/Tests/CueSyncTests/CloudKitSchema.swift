@@ -24,7 +24,7 @@ enum CloudKitSchema {
     ],
     "cueState": [("woke", "STRING")],
     "directoryBindings": [("hostName", "ENCRYPTED STRING")],
-    "piSessionStates": [("models", "ENCRYPTED STRING"), ("commands", "ENCRYPTED STRING")],
+    "piSessionStates": [("models", "ENCRYPTED STRING"), ("commands", "ENCRYPTED STRING"), ("failure", "STRING")],
     "cueProfile": [("allows", "ENCRYPTED STRING")],
   ]
   /// 有哪些、按什么次序写，看 `RecordMapper.retired`：少声明一个，生成的就与提交的对不上

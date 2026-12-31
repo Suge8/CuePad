@@ -37,8 +37,8 @@ enum ClaudeHistory {
             try said(prompt, peer: attachment.origin?.kind == "peer", entry, deliveryID: delivery, into: &cp, transcript: &transcript)
         case "assistant":
             guard let message = line.message, case .blocks(let blocks) = message.content ?? .blocks([]),
-                  message.model != syntheticModel || line.isApiErrorMessage == true else { return }
-            if let model = message.model, model != syntheticModel { cp.model = ModelKey(provider: ClaudeCode.provider, id: model) }
+                  message.model != syntheticModel else { return }
+            if let model = message.model { cp.model = ModelKey(provider: ClaudeCode.provider, id: model) }
             if let usage = message.usage { cp.requested(id: message.id, read: usage.read, fresh: usage.fresh, lifetime: usage.lifetime, at: entry.at) }
             for call in blocks where call.type == "tool_use" {
                 cp.toolStarted(id: call.id ?? "", name: call.name ?? "", arguments: call.input ?? ToolArguments(), at: entry.at)
@@ -101,8 +101,8 @@ enum ClaudeHistory {
     }
 
     private static let interruptedMarker = "[Request interrupted by user"
-    /// Claude Code 自己补写的助手消息的模型（不是模型说的）：接着被停下的那一轮时补的"No response requested."等不算回答，
-    /// 只留出错的（`isApiErrorMessage`，"API Error: …"、额度用完）
+    /// Claude Code 自己补写的助手消息的模型（不是模型说的）：接着被停下的那一轮时补的"No response requested."、
+    /// 出错时的"API Error: …"都不算回答，断在哪由 `Fault` 说
     private static let syntheticModel = "<synthetic>"
     private static let commandEchoPrefixes = ["<command-name>", "<command-message>", "<local-command-", "<bash-input>", "<bash-stdout>", "<bash-stderr>"]
 
@@ -120,7 +120,6 @@ enum ClaudeHistory {
         var isSidechain: Bool?
         var isMeta: Bool?
         var isCompactSummary: Bool?
-        var isApiErrorMessage: Bool?
         var customTitle: String?
         var aiTitle: String?
         var promptSource: String?

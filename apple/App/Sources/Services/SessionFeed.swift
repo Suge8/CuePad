@@ -198,13 +198,22 @@ final class SessionFeed {
         let alerts = tracker.alerts(for: live, cue: cue, since: arrived) { state, handed in
             // Cue 现在交来的可能是早就停下的一条：交过来就是刚才，只看是不是追赶时从它那台带回来的
             handed ? here(.now, page.cueRead.digest.hostID) : here(state.stateSince, state.hostID)
-        }
-        let erred = { (items: [SessionListItem]) in items.map(\.state).filter { $0.state == .known(.error) } }
+        } + broken(from: before.board.outages, to: page.board.outages) { here(.now, $0) }
+        let erred = { (items: [SessionListItem]) in items.map(\.state).filter { $0.state == .known(.error) && $0.halt == nil } }
         let failed = Set(erred(page.items).filter { here($0.stateSince, $0.hostID) }.map(\.id)).subtracting(erred(before.items).map(\.id))
         guard !alerts.isEmpty || !failed.isEmpty else { return }
         let asking = Set(page.cueRead.digest.tally.waiting.map(\.session.id))
         let calls = alerts.contains { $0.fresh && ($0.handed || $0.kind == .waitingForUser && asking.contains($0.session)) }
         for watcher in watchers.values { watcher.yield(Stops(alerts: alerts, failed: failed, callsYou: calls)) }
+    }
+
+    /// 一处断了要他动手，只由停在这里的头一条说一次；几条一起停、后面又停下的都不再说。只断了 Cue 的，它自己那句就是。
+    private func broken(from before: [Outage], to now: [Outage], fresh: (String) -> Bool) -> [SessionAlert] {
+        now.compactMap { outage in
+            guard !before.contains(where: { $0.id == outage.id }), let session = outage.asker,
+                  let item = live.first(where: { $0.id == session.id }) else { return nil }
+            return SessionAlert(item, .waitingForUser, left: CueLeft(stopOf: session), fresh: fresh(session.hostID))
+        }
     }
 
     private func snapshot(_ store: CueStore) throws -> Snapshot<Page> {

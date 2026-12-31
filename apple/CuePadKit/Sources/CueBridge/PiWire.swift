@@ -38,7 +38,7 @@ enum PiWire {
             case "reviewing": (.reviewing, nil)
             case "compacting": (.compacting, nil)
             case "waiting_user": (.waitingForUser, title)
-            case "error": (.error, ErrorSummary(error ?? "").line)
+            case "error": (.error, ErrorSummary(error ?? "").message)
             default: nil
             }
         }

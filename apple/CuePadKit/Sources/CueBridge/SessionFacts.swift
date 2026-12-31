@@ -79,7 +79,7 @@ struct SessionFacts {
         if let question { return (.waitingForUser, ToolDetail.singleLine(question.text).clipped(ToolDetail.limit)) }
         if running { return (activity, activityDetail) }
         if !inFlight.isEmpty { return (.delegating, nil) }
-        if let failure { return (.error, ErrorSummary(failure).line) }
+        if let failure { return (.error, ErrorSummary(failure).message) }
         return (.settled, nil)
     }
 

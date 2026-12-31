@@ -79,10 +79,6 @@ extension CueStore {
     try write { try requestControl(.stop, of: target, on: host, cue: cue) }
   }
 
-  public func requestRetry(of target: SendTarget, on host: String) throws -> DeliveryRequest {
-    try write { try requestControl(.retry, of: target, on: host, cue: false) }
-  }
-
   func requestControl(_ mode: DeliveryMode, of target: SendTarget, on host: String, cue: Bool, content: String? = nil) throws -> DeliveryRequest {
     let content = content ?? mode.rawValue
     if let ref = target.ref, let open = try deliveryRequests(toSession: ref).last(where: { $0.mode == .known(mode) && $0.content == content && Speech.trip($0, at: .always(at: timing.now())).awaitingResult }) {

@@ -83,6 +83,7 @@ private struct SessionAsks: ViewModifier {
     func body(content: Content) -> some View {
         content
             .panel(item: renaming) { RenameSheet(target: $0.session, shown: $0.shown) }
+            .panel(item: $workspace.login) { LoginPanel(ask: $0) }
             .modifier(CompletionAsks(workspace: workspace, spot: .window))
             .ask(Self.title, isPresented: Binding { ending != nil } set: { if !$0, ending != nil { workspace.sessionAsk = nil } },
                  message: Self.message, button: DialogButton(title: "休眠", action: sleep), cancel: {})

@@ -17,7 +17,7 @@ extension HistoryRulesTests {
         workspace.send(prompt, to: AgentTarget(session: sessionID))
         try await eventually("出错") { try await rig.records(.live).first?.state == .known(.error) }
         let failed = try #require(try await rig.records(.live).first)
-        #expect(failed.canRetry)
+        #expect(SessionRescue.of(failed) == .retry)
         try await eventually("对话里只有你的话") { try await rig.store.chatMessages(of: sessionID).map(\.text) == [prompt] }
 
         workspace.retry(failed)
