@@ -10,7 +10,7 @@
       release-context.py unpack                  云端（swift.yml 的 package、release.yml）把 RELEASE_HOME 还原成本机同样的凭据目录
 用户拿到的构建只从主干云端全绿的提交出：Mac 版的候选与结论出自同一遍（beta），iOS 在本机打包前核对（verified）。
 """
-import base64, io, json, os, plistlib, re, subprocess, sys, tarfile, tempfile, time, zipfile
+import base64, io, json, os, plistlib, re, shutil, subprocess, sys, tarfile, tempfile, time, zipfile
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -73,9 +73,11 @@ def verified(commit):
 
 
 def folder(kind, commit):
-    """这次尝试的目录：里面的 commit 是要发的提交。"""
+    """这次尝试的目录：里面的 commit 是要发的提交。上一次的这时才清（一份一两 GB）：没发成的还翻得到，发成了的要留的都另存着（归档、调试符号、标签、传上去的包）。"""
     attempts = RELEASES / f"{kind}-attempts"
-    attempts.mkdir(parents=True, exist_ok=True)
+    if attempts.exists():
+        shutil.rmtree(attempts)
+    attempts.mkdir(parents=True)
     out = Path(tempfile.mkdtemp(prefix=time.strftime("%y%m%d-%H%M%S-"), dir=attempts))
     (out / "commit").write_text(commit + "\n")
     print(f"发布尝试：{out}（提交 {commit[:9]}）", file=sys.stderr, flush=True)
