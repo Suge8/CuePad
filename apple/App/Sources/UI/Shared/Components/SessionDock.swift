@@ -98,6 +98,7 @@ struct SessionDock: View {
             }
             .modifier(AskPaper(asking: asking))
         }
+        .replyFloor()
         .onChange(of: answered) { if answered != nil { handled = true } }
         .onChange(of: finished) { closed = finished }
         .onChange(of: resting) { if resting { (answered, handled) = (nil, false) } }
