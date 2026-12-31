@@ -39,8 +39,8 @@ nonisolated extension ChatAnchor {
         var round: String?
         /// 在跑的那一轮最新说的那段，从那一轮的上沿往下多远
         var spoken: (id: UUID, top: CGFloat)?
-        /// 摆着的作品各在内容的哪
-        var works: [UUID: Span] = [:]
+        /// 摆着的各组作品（按画它的视图）在哪一条里、从那一条的上沿往下多远
+        var works: [UUID: (works: [UUID], row: UUID?, top: CGFloat, height: CGFloat)] = [:]
         var real: Set<UUID> = []
         var segments: [UUID: Segment] = [:]
         /// 各条在它那段里占的高（到下一条的上沿；段里最后一条是它自己的高），按最近一次真排记。
@@ -121,6 +121,12 @@ nonisolated extension ChatAnchor {
                 if let row = segments[run.id]?.rows.first(where: { $0.id == row }) { return (run.top + row.top, row.height) }
             }
             return nil
+        }
+
+        /// `row` 里的那份作品在内容的哪；一段话里写了两处的认头一处
+        func spot(of work: UUID, in row: UUID?) -> (top: CGFloat, height: CGFloat)? {
+            let shown = works.values.filter { $0.row == row && $0.works.contains(work) }.min { $0.top < $1.top }
+            return shown.flatMap { shown in span(of: row).map { ($0.top + shown.top, shown.height) } }
         }
 
         var onScreen: Set<UUID> { Set(runs.lazy.filter { $0.top < top + height && $0.top + $0.height > top }.map(\.id)) }

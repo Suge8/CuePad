@@ -103,17 +103,18 @@ nonisolated final class ChatAnchor: Sendable {
     /// 他去了别处（`ContentLift.travel`）
     func leaves() { state.withLock { ($0.trips, $0.hold) = ($0.trips + 1, nil) } }
 
-    func shows(_ works: [UUID], at place: CGRect?) {
-        state.withLock { state in for id in works { state.works[id] = place.map { Span(id: id, top: $0.minY, height: $0.height) } } }
-    }
+    /// `group` 那一组作品摆在 `row` 那一条里的 `place`（`WorkStand`）
+    func shows(_ group: UUID, _ works: [UUID], in row: UUID?, at place: CGRect) { state.withLock { $0.works[group] = (works, row, place.minY, place.height) } }
 
-    /// 那份作品整个在眼前的上面
-    func passed(_ work: UUID) -> Bool { state.withLock { state in state.works[work].map { $0.top + $0.height <= state.top } ?? false } }
+    func drops(_ group: UUID) { state.withLock { $0.works[group] = nil } }
+
+    /// `row` 里的那份作品整个在眼前的上面
+    func passed(_ work: UUID, in row: UUID?) -> Bool { state.withLock { state in state.spot(of: work, in: row).map { $0.top + $0.height <= state.top } ?? false } }
 
     /// 要去的那一处在内容里的位置；还没真排出来的没有。
     func spot(of target: ChatFollow.Target) -> (top: CGFloat, height: CGFloat)? {
         state.withLock { state in
-            state.span(of: target.id).map { row in target.work.flatMap { state.works[$0] }.map { ($0.top, $0.height) } ?? row }
+            state.span(of: target.id).map { row in target.work.flatMap { state.spot(of: $0, in: target.id) } ?? row }
         }
     }
 
