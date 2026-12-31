@@ -182,7 +182,7 @@ private struct BoardTile: View {
         }
     }
 
-    private static let seats = [Fleet.Seat(x: 0.24, y: 0.76, near: 0.7), Fleet.Seat(x: 0.76, y: 0.78, near: 0.7), Fleet.Seat(x: 0.5, y: 0.66, near: 0.5)]
+    private static let seats = [Fleet.Seat(x: 0.30, y: 0.74, near: 1), Fleet.Seat(x: 0.76, y: 0.80, near: 0.75), Fleet.Seat(x: 0.60, y: 0.60, near: 0.5)]
 }
 
 /// 今天做完的，像洗出来的几张照片摊在桌上：有图的在前，没图的那张印着它项目的图标；一件都没有时是一张还没印的相纸。

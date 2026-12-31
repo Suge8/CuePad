@@ -8,8 +8,8 @@ struct BoardTaskCard: View {
         case card
         /// 总览里在跑的一行（`BoardLine`）：没有纸
         case line
-        /// 待办的一行，没有卡。`leads`：这个项目的头一件，写上项目；`beside`：项目单独占左边一列（单独一页时），不然写在标题上面
-        case row(leads: Bool, beside: Bool)
+        /// 待办的一行，没有卡。`leads`：这个项目的头一件，上面写项目；`next`：整列的头一件，单独一页时放大
+        case row(leads: Bool, next: Bool)
         /// 做完的一格、放大的一件（`DoneFace`）
         /// `alone`：一行只有它一张
         case tile(alone: Bool)
@@ -41,7 +41,7 @@ struct BoardTaskCard: View {
             switch look {
             case .card: card(pulse)
             case .line: BoardLine(title: name.title, pinned: task.isPinned, project: project, pulse: pulse, said: note)
-            case .row(let leads, let beside): row(next, leads: leads, beside: beside)
+            case .row(let leads, let first): row(next, leads: leads, first: first)
             case .tile(let alone): finished(spread: false, alone: alone)
             case .spread: finished(spread: true, alone: false)
             }
@@ -83,33 +83,38 @@ struct BoardTaskCard: View {
         .boardCard(running: pulse.isRunning)
     }
 
-    private func row(_ next: TaskNext?, leads: Bool, beside: Bool) -> some View {
-        HStack(spacing: 0) {
-            HStack(alignment: .firstTextBaseline, spacing: 0) {
-                if beside, let project { BoardProjectTag(project: project, marked: true).frame(width: TodoRowMetrics.lead, alignment: .leading).opacity(leads ? 1 : 0) }
+    private func row(_ next: TaskNext?, leads: Bool, first: Bool) -> some View {
+        VStack(alignment: .leading, spacing: first ? Spacing.tight : Spacing.hair) {
+            if leads, let project { BoardProjectTag(project: project, marked: true) }
+            HStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: Spacing.hair) {
-                    if !beside, leads, let project { BoardProjectTag(project: project, marked: true).padding(.bottom, Spacing.hair) }
                     HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
                         if task.isPinned { BoardPin() }
-                        BoardCardTitle(name.title).emphasis(.regular).foregroundStyle(palette.ink)
+                        BoardCardTitle(name.title, lines: first ? 3 : nil).emphasis(.regular).foregroundStyle(palette.ink)
                     }
-                    .font(TaskMetrics.lineFont)
+                    .font(first ? Typography.wait : TaskMetrics.lineFont)
                     if let about = Dotted(item.steps.map { "\($0.done)/\($0.total)" }, name.step ?? note).nonEmpty {
                         Text(about).font(TaskMetrics.caption).foregroundStyle(palette.ink3).lineLimit(1)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                #if os(iOS)
+                if let next, next.starts { TaskNextMark(next: next, primary: first, large: true).padding(.leading, first ? Spacing.item : 0) } else { agent }
+                #else
+                agent
+                #endif
             }
-            #if os(iOS)
-            if let next, next.starts { TaskNextMark(next: next, large: true) } else { agent }
-            #else
-            agent
-            #endif
         }
-        .padding(.vertical, Spacing.glyph)
-        .frame(minHeight: beside ? TodoRowMetrics.height : nil)
+        .padding(.vertical, Self.rowGap)
         .contentShape(.rect)
     }
+
+    #if os(iOS)
+    /// 行尾那颗钮自己有 44 点高，行与行不再多空
+    private static let rowGap = Spacing.hair
+    #else
+    private static let rowGap = Spacing.glyph
+    #endif
 
     @ViewBuilder private var agent: some View {
         if let session = item.agent?.state { AgentMark(session: session, font: TaskMetrics.caption, named: false).padding(.leading, Spacing.item) }
@@ -183,10 +188,4 @@ struct BoardTaskCard: View {
             .contextMenu { menu }
     }
     #endif
-}
-
-private enum TodoRowMetrics {
-    /// 单独一页时左边写项目的那一列
-    static let lead: CGFloat = 94
-    static let height: CGFloat = 58
 }
