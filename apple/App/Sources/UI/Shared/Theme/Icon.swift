@@ -41,8 +41,8 @@ nonisolated enum Icon: Hashable, Sendable {
     case attachment
     case photo, photoLibrary, camera, pickCards, expandEdit
     case terminal, readFile, editFile, pondering, tool, said, started, added, branch, markUnread, fireCode, thinking
-    case relay, relayStalled
-    case memory, wakeEnabled, wakeMessage, wakeActivity, wakeIdle, schedule, looked
+    case relay
+    case memory, schedule, looked
     case name, voice, sounds, hotkey, talkToCue, appearance, language, updates, launchAtLogin
     case audio, document, downloading, play, file, inspect3D
     case project(ProjectIcon)
@@ -165,12 +165,11 @@ nonisolated enum Icon: Hashable, Sendable {
         case .fireCode: .ink("flame")
         case .thinking: .ink("bubble.dots")
         case .relay: .ink("relay")
-        case .relayStalled: .ink("relay.stalled")
         case .memory: .ink("bookmark")
-        case .wakeEnabled, .launchAtLogin, .wakeSession: .ink("power")
-        case .wakeActivity, .fast: .ink("bolt")
-        case .wakeMessage, .talkToCue: .ink("bubble")
-        case .wakeIdle, .looked: .ink("eye")
+        case .launchAtLogin, .wakeSession: .ink("power")
+        case .fast: .ink("bolt")
+        case .talkToCue: .ink("bubble")
+        case .looked: .ink("eye")
         case .schedule: .ink("alarm")
         case .name: .ink("tag")
         case .hotkey: .ink("keyboard")

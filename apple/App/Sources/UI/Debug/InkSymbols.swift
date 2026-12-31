@@ -101,7 +101,6 @@ enum InkSymbols {
         "cue.gone",
         "cue.spring",
         "cue.relay",
-        "cue.relay.stalled",
         "cue.cursor",
         "cue.agent",
         "cue.reload",

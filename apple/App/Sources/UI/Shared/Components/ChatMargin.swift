@@ -76,11 +76,18 @@ extension View {
     func noteGlyph(_ use: NoteGlyph.Use = .column) -> some View { modifier(NoteGlyph(use: use)) }
 }
 
+extension EnvironmentValues {
+    /// 行首图形那一列多宽：这一段里有更大的图形（动静的项目封面）时整段一起让
+    @Entry var noteGutter = Note.glyphWidth
+}
+
 struct NoteGlyph: ViewModifier {
     enum Use { case column, indent, center }
 
     let use: Use
-    @ScaledMetric(relativeTo: .caption) private var width = Note.glyphWidth
+    @Environment(\.noteGutter) private var gutter
+    @ScaledMetric(relativeTo: .caption) private var scale: CGFloat = 1
+    private var width: CGFloat { gutter * scale }
 
     func body(content: Content) -> some View {
         switch use {

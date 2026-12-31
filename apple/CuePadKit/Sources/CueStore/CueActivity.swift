@@ -18,12 +18,6 @@ public enum CueActivity {
 
   static let weight: [ChatMessage.Tools.Kind] = [.done, .stop, .talk, .start, .add, .edit, .read]
 
-  /// 一轮里动过的几处，最该写出来的那一处
-  public static func outcome(of touches: [Touch]) -> Touch? {
-    func rank(_ kind: ChatMessage.Tools.Kind) -> Int { [.done, .stop, .leave, .talk, .start, .add, .schedule, .edit, .read].firstIndex(of: kind) ?? .max }
-    return touches.min { rank($0.kind) < rank($1.kind) }
-  }
-
   public struct Touch: Codable, Equatable, Sendable {
     public var kind: ChatMessage.Tools.Kind
     public let name: String
