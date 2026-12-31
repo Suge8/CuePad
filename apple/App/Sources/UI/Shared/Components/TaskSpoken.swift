@@ -4,9 +4,9 @@ import SwiftUI
 extension View {
     func taskSpoken(
         _ task: Card, title: String, subtasks: TaskProgress?, next: TaskNext?, aside: String? = nil, open: @escaping () -> Void, follow: @escaping () -> Void,
-        activate: (() -> Void)? = nil, @ViewBuilder more: () -> some View = { EmptyView() }
+        ringed: Bool = true, @ViewBuilder more: () -> some View = { EmptyView() }
     ) -> some View {
-        modifier(TaskSpoken(task: task, title: title, subtasks: subtasks, next: next, aside: aside, open: open, follow: follow, activate: activate, more: more()))
+        modifier(TaskSpoken(task: task, title: title, subtasks: subtasks, next: next, aside: aside, open: open, follow: follow, ringed: ringed, more: more()))
     }
 }
 
@@ -18,8 +18,8 @@ private struct TaskSpoken<More: View>: ViewModifier {
     let aside: String?
     let open: () -> Void
     let follow: () -> Void
-    /// 激活做的同点一下那件事（看板卡：打开）；没给时激活是勾完成（任务行：行首就是那个圈）。
-    let activate: (() -> Void)?
+    /// 行首有那个圈的（任务行），激活是勾完成；没有的（看板卡）是打开
+    let ringed: Bool
     let more: More
     @Environment(Workspace.self) private var workspace
     @Environment(\.taskStructure) private var structure
@@ -32,11 +32,10 @@ private struct TaskSpoken<More: View>: ViewModifier {
             .accessibilityLabel(Dotted(title, subtasks.map(TaskCopy.progress), next?.speech, aside).spoken)
             .accessibilityValue(TaskSpeech.value(done ? .done : task.status))
             .accessibilityAddTraits(.isButton)
-            .accessibilityHint(activate == nil ? TaskSpeech.toggle(done: done) : "")
-            .accessibilityAction { if let activate { activate() } else { workspace.toggle(task) } }
+            .accessibilityHint(ringed ? TaskSpeech.toggle(done: done) : "")
+            .accessibilityAction { if ringed { workspace.toggle(task) } else { open() } }
             .accessibilityActions {
-                if activate != nil { Button(TaskSpeech.toggle(done: done)) { workspace.toggle(task) } }
-                Button("打开", action: open)
+                if ringed { Button("打开", action: open) } else { Button(TaskSpeech.toggle(done: done)) { workspace.toggle(task) } }
                 more
                 switch next {
                 case .start: Button("开始", action: follow)

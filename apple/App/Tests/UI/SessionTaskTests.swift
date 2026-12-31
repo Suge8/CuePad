@@ -159,7 +159,7 @@ struct SessionTaskTests {
         try await recorder.update(sessionID: "s2", state: .settled, title: "随便问问", hosted: true, agent: .pi)
         let workspace = Workspace(services: services)
         try await rig.offersPi()
-        workspace.handOff(task.id, fresh: true)
+        workspace.handOff(task.id, to: .fresh)
         let launch = try #require(try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil })
         try await recorder.update(sessionID: "s1", state: .settled, title: "修登录", launchToken: launch.launch?.token, hosted: true, agent: .pi)
         let executor = DeliveryExecutor(store: store, hostID: services.hostID, onIssue: { Issue.record("\($0)") }) { request, _ in
@@ -213,7 +213,7 @@ struct SessionTaskTests {
 
         var used: Set<String> = []
         for session in ["s1", "s2"] {
-            workspace.handOff(leaf.id, fresh: true)
+            workspace.handOff(leaf.id, to: .fresh)
             let launch = try await eventually(store, { [used] in
                 try $0.deliveryRequests().compactMap(\.launch).first { !used.contains($0.token) }
             }) { $0 != nil }

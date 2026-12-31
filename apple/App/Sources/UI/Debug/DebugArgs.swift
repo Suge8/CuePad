@@ -33,7 +33,7 @@ nonisolated struct DebugArgs: Decodable {
     let awayAfter: Double
     /// `-CuePadBusyBoard YES`（配 tasks 画面与 `-CuePadDemo YES`）：推进中里再放几件 Agent 正在多步推进的任务
     let busyBoard: Bool
-    /// `-CuePadCanvasSteps YES`（配 progress、task 画面）：待办里一件写了正文、有三个子任务的任务，看任务气泡的正文与子任务
+    /// `-CuePadCanvasSteps YES`（配 progress、task 画面）：待办里一件写了正文、有三个子任务的任务，看它那一页的正文与各步
     let canvasSteps: Bool
     /// `-CuePadCard <正文开头>`：editor 画面打开哪张卡
     let card: String?
@@ -166,11 +166,11 @@ nonisolated struct DebugArgs: Decodable {
     let sync: String?
     /// `-CuePadSyncBench <host|remote>`（配 `-CuePadCloudKit YES` 与各自的 `-CuePadHost`）：同一台 Mac 上两个隔离实例经 CloudKit 开发环境同步
     let syncBench: String?
-    /// `-CuePadTask <标题开头>`：task 画面打开那一条任务的气泡，没给是第一条
+    /// `-CuePadTask <标题开头>`：task 画面点进哪一件任务，没给是第一件还没开始的
     let task: String?
-    /// `-CuePadLongTask YES`（配 task 画面）：打开的那条任务写一段长正文、挂上十二个子任务，气泡停在滚到一半处，看钉在底下那一排盖住滚过的字
+    /// `-CuePadLongTask YES`（配 task 画面）：点进的那件写一段长正文、挂上十二个子任务
     let longTask: Bool
-    /// `-CuePadLaunchFailed YES`（配 task 画面，仅 Mac）：打开的那条任务要开的那一步上一次没开成，看原因写在哪、"开始"换成"重试"；
+    /// `-CuePadLaunchFailed YES`（配 task 画面）：点进的那件刚发出、没开成，看原因写在哪；
     /// 配 progress 画面：从输入框开的一条新会话没开成（Mac 回了失败），看看板上为它建的那件任务
     let launchFailed: Bool
     /// `-CuePadLibraryFailure YES`：资料库打不开时停在失败页，页面出来就算就绪（脚本起的实例默认以 1 退出，`DebugHooks.libraryFailed`）：

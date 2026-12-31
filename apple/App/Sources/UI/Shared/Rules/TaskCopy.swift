@@ -20,6 +20,8 @@ nonisolated struct TaskFold: Equatable, Sendable {
 
 enum TaskCopy {
     static func more(hidden: Int, expanded: Bool) -> String { expanded ? String(localized: "收起") : String(localized: "还有 \(hidden) 条") }
+    /// 做的那一步怎么写。`nth`：第几步
+    static func step(_ name: String?, nth: Int) -> String { name.map { String(localized: "第 \(nth) 步 \($0)") } ?? String(localized: "第 \(nth) 步") }
     static func done(_ count: Int) -> String { String(localized: "已完成 \(count)") }
 
     static func progress(_ subtasks: TaskProgress) -> String { String(localized: "子任务 \(subtasks.done)/\(subtasks.total)") }

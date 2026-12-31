@@ -26,7 +26,7 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
     /// 记下时的可见区可能还不是最终的（iPhone 冷启动时第一次排版的窗口只有图标那么大），按那时记的条数排，可见区长大的那一帧上面就空着。
     /// 从哪条看起的话连它前面那条一起排：头一行停在顶上时，上面接着他问的那句。
     private func window(_ size: CGSize) -> Int {
-        let screen = paging.first(size, ids.count), reach = start.flatMap(ids.firstIndex).map { ids.count - $0 + 1 } ?? 0
+        let screen = paging.first(size, ids.count), reach = (follow.toward ?? start).flatMap(ids.firstIndex).map { ids.count - $0 + 1 } ?? 0
         return min(ids.count, max(first.map { ids.count - $0 } ?? 0, screen, reach))
     }
 
@@ -60,6 +60,7 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
                 }
             }
             .onChange(of: follow.seeking) { if let target = follow.seeking { seek(target, size: size) } }
+            .onChange(of: follow.arrival, initial: true) { if follow.arrival == .landed, let toward = follow.toward { highlight.flash(toward) } }
         }
         .environment(\.chatHighlight, highlight.lights)
         .environment(\.chatTarget, follow.target?.id ?? follow.start(start))

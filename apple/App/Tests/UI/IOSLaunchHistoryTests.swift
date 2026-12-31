@@ -37,7 +37,7 @@ struct IOSLaunchHistoryTests {
         #expect(Set(try await store.deliveryRequests().map(\.id)) == [first.request, second.request])
         let following = Task { await workspace.follow() }
         defer { await following.stop() }
-        workspace.handOff(task)
+        workspace.handOff(task.id)
         try await eventually("接上旧的未知请求") { workspace.sessionLaunching(.card(task.id)).launch != nil }
         let restored = try #require(workspace.sessionLaunching(.card(task.id)).launch)
         #expect(restored.request == first.request)

@@ -47,7 +47,7 @@ struct FloatingReply<Chat: View, Reply: View>: View {
                     .padding(.horizontal, Spacing.replySide)
                     .yieldsToLine()
                     .padding(.bottom, Spacing.replyBottom)
-                    .environment(\.chatHeight, visible)
+                    .environment(\.chatHeight, visible).environment(\.replyRoom, page - Spacing.replyBottom)
                     .environment(\.glassDepth, .thick)
                     .frame(maxWidth: .infinity)
                     .backgroundPreferenceValue(ReplyParts.Key.self) { parts in
@@ -114,6 +114,8 @@ nonisolated struct ReplyParts: Equatable {
 
 extension EnvironmentValues {
     @Entry var replySeat = ReplySeat.none
+    /// 回复那一块最高能到多高：从页头底下到它自己的底边
+    @Entry var replyRoom: CGFloat = .infinity
 }
 
 extension View {

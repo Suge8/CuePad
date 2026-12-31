@@ -139,6 +139,19 @@ extension CueStore {
     try write { try putMark(mark, at: moment ?? stamp) }
   }
 
+  /// 他看到了这条会话此刻的样子。上次看过之后它没变过的不写：这张表一变，看板、侧栏、小组件都要重读一遍，进出一次会话各写一次的话每次都白读。
+  public func markSeen(_ session: String) throws {
+    let changed = try db.first(
+      """
+      SELECT MAX(
+        COALESCE((SELECT modifiedAt FROM piSessionStates WHERE sessionID = ?1), 0),
+        COALESCE((SELECT MAX(modifiedAt) FROM deliveryRequests WHERE targetRef = ?1), 0),
+        COALESCE((SELECT modifiedAt FROM marks WHERE id = ?2), 0))
+      """, [session, Mark.sessionUnread(session).id]) { $0.date(0) } ?? .distantPast
+    guard try sessionMarks(session).seen.map({ $0 < changed }) ?? true else { return }
+    try write { try putMark(.sessionSeen(session), at: stamp) }
+  }
+
   func putMark(_ mark: Mark, at moment: Date) throws {
     try db.run(
       """

@@ -24,7 +24,7 @@ struct PaneRow: View {
         var id: String {
             switch pane {
             case .page?, nil: "0"
-            case .session(let route)?: "1\(route.id)"
+            case .session(let route)?: "1\(route.page)"
             case .card(let id)?: "2\(id)"
             case .works(let owner)?: "3\(owner)"
             case .preview(let owner)?: "4\(owner)"

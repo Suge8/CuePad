@@ -28,7 +28,6 @@ struct NewTaskInput: View {
                     .buttonStyle(PressStyle(.button)).disabled(empty).accessibilityLabel("添加")
             })
         #if os(macOS)
-        .frame(width: BubbleMetrics.width)
         .task {
             // 浮层出现的那一帧文字区还没进窗口的响应链：下一帧再接键盘
             await NextFrame.wait()

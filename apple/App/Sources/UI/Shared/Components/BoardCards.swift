@@ -206,25 +206,17 @@ struct BoardFoot: Layout {
     }
 }
 
+/// 卡上的那张图：点它就是点那张卡，看大图在卡的菜单里（「查看图片」）。
 struct BoardShot: View {
     let shot: CueShown
     let group: String
-    var shape: DeliverableTile.Shape?
-    let open: (PreviewOpening) -> Void
 
     var body: some View {
-        DeliverableTile(
-            preview: shot.preview, label: shot.look, shape: shape ?? .strip(height: Self.height), captioned: false, zoom: PreviewZoomKey(group: group, preview: shot.id)
-        ) { _ in open(Self.opening(shot, group: group)) }
+        DeliverableTile(preview: shot.preview, label: shot.look, shape: .wall, captioned: false, zoom: PreviewZoomKey(group: group, preview: shot.id)) { _ in }
+            .allowsHitTesting(false).readerHidden(true)
     }
 
     static func opening(_ shot: CueShown, group: String) -> PreviewOpening {
         PreviewOpening(preview: shot.preview, batch: [shot.preview], group: group, looks: [shot.id: shot.look])
     }
-
-    #if os(macOS)
-    private static let height: CGFloat = 28
-    #else
-    private static let height: CGFloat = 34
-    #endif
 }

@@ -7,9 +7,6 @@ struct Outbox: Identifiable {
     let id = UUID()
     var content: String
     var card: UUID?
-    var project: UUID?
-
-    var launchKey: SessionLaunching.Key { card.map { .card($0) } ?? .form }
 }
 
 /// 写好、还没发的回答各答的是哪一问（`Question.promptID`）：框里的字在落下头一个字时定下，选好的在点选时定下，之后不改。
@@ -76,7 +73,7 @@ struct ComposerDraft {
 
     mutating func attach(_ card: Card) {
         guard !attachments.contains(where: { $0.card == card.id }) else { return }
-        attachments.append(Outbox(content: card.handout, card: card.id, project: card.projectID))
+        attachments.append(Outbox(content: card.handout, card: card.id))
     }
 
     /// 除了这张卡，他另外说的（卡上的正文由 `requestLaunch` 照此刻的拼上）

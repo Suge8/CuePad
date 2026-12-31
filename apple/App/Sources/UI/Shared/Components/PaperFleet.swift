@@ -12,31 +12,44 @@ struct PaperFleet: View {
 
     var body: some View {
         // 换了只看哪个项目是整块换内容，不是谁飞走了
-        Flying(todo: board.todo, started: Set(board.advancing.map(\.item.id) + board.held.map(\.item.id)), period: period, size: size, seats: seats).id(workspace.scopedProject)
+        FleetView(
+            planes: board.todo.map { Fleet.Task(id: $0.id, project: $0.project?.color ?? ProjectColor.gray.rawValue) },
+            started: Set(board.advancing.map(\.item.id) + board.held.map(\.item.id)), period: period, size: size, seats: seats
+        ).id(workspace.scopedProject)
     }
 }
 
-private struct Flying: View {
-    let todo: [TaskBoard.Item]
-    /// 已经开始的：从待办里没了的，在这里面才飞
+/// 停着的几架，与正飞着的。
+struct FleetView: View {
+    let planes: [Fleet.Task]
+    /// 已经开始的：停着的里没了的，在这里面才飞
     let started: Set<UUID>
     let period: SkyPeriod
     let size: CGSize
     let seats: [Fleet.Seat]
+    /// 都停住了、飞走的飞没了
+    var rests: () -> Void = {}
     @State private var fleet = Fleet()
     @Environment(\.displayScale) private var scale
+
+    private struct Lineup: Equatable {
+        let planes: [Fleet.Task]
+        let seats: [Fleet.Seat]
+    }
 
     var body: some View {
         TimelineView(.animation(paused: fleet.until == nil)) { [fleet, period, scale] time in
             Canvas { canvas, size in fleet.draw(on: canvas, size: size, at: time.date.timeIntervalSinceReferenceDate, period: period, pixel: PaperPlane.pixel(scale)) }
         }
         .frame(width: size.width, height: size.height)
-        .onChange(of: todo.map { Fleet.Task(id: $0.id, project: $0.project?.color ?? ProjectColor.gray.rawValue) }, initial: true) { old, new in
-            fleet.follow(new, started: started, seats: seats, at: old == new || Motion.reduced ? nil : Date.now.timeIntervalSinceReferenceDate)
+        .onChange(of: Lineup(planes: planes, seats: seats), initial: true) { old, new in
+            fleet.follow(new.planes, started: started, seats: new.seats, at: old == new || Motion.reduced ? nil : Date.now.timeIntervalSinceReferenceDate)
+            if fleet.until == nil { rests() }
         }
         .task(id: fleet.until) {
             guard let until = fleet.until, (try? await Task.sleep(for: .seconds(until - Date.now.timeIntervalSinceReferenceDate))) != nil else { return }
             fleet.settle()
+            rests()
         }
         .allowsHitTesting(false)
         .readerHidden(true)

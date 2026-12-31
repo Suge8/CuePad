@@ -165,7 +165,7 @@ private struct PastRow: View {
             }
         case .machine: MachineCards(text: entry.text).transition(.entry)
         case .notice(let notice): NoteLine(icon: notice.icon) { Text(verbatim: notice.label) }
-        case .user, .answer, .outgoing, .call: EmptyView()
+        case .user, .answer, .outgoing, .call, .finished: EmptyView()
         }
     }
 }

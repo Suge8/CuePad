@@ -116,7 +116,12 @@ extension DebugScene {
                     try await Task.sleep(for: .seconds(1))
                     try await replay(session, as: .thinking, recorder: demoRecorder(store, host: host, minInterval: .zero))
                 } }
-            case .withdraw, .start, .transcript, .bind, .stop, .retry, .config, .command:
+            case .start:
+                guard let launch = request.launch else { break }
+                _ = try await demoRecorder(store, host: host, minInterval: .zero).update(
+                    sessionID: UUID().uuidString.lowercased(), state: .settled, title: request.target.name, projectID: launch.project, launchToken: launch.token,
+                    modelState: demoModels(for: launch.agent), commands: demoCommands, agent: launch.agent)
+            case .withdraw, .transcript, .bind, .stop, .retry, .config, .command:
                 break
             }
             return .succeeded
@@ -173,7 +178,9 @@ extension DebugScene {
     /// 送达后回一轮。画面摆好后才发出的（按发送钮、手打的）像真的 Agent 那样：这句落进会话、想一下、跑几步工具（中间说一句）、回答落下、歇下；
     /// 演示预置的只想一下就歇（`preparedAt`），不往别的会话里写对话。
     private static func playRound(for request: UUID, store: CueStore, host: String) async throws {
-        guard let asked = try await store.deliveryRequest(request), asked.mode.known?.landsAsMessage == true, let ref = asked.target.ref else { return }
+        guard let asked = try await store.deliveryRequest(request), asked.mode.known?.landsAsMessage == true else { return }
+        let opened = if let launch = asked.launch { try await store.sessionPage(SessionQuery(launchToken: launch.token, limit: 1)).items.first?.state.sessionID } else { String?.none }
+        guard let ref = asked.target.ref ?? opened else { return }
         let recorder = demoRecorder(store, host: host, minInterval: .zero)
         func current() async throws -> SessionState? {
             try await store.sessionPage(SessionQuery(id: SessionState.recordID(sessionID: ref))).items.first.map(\.state).flatMap { $0.state == .known(.ended) ? nil : $0 }
@@ -187,7 +194,7 @@ extension DebugScene {
             return
         }
         let seq = Int64(3_000_000 + Int(Date.now.timeIntervalSinceReferenceDate) % 1_000_000 * 2)
-        let you = ChatMessage(sessionID: ref, entryID: "demo-u\(request)", seq: seq, role: .user, text: asked.content, at: .now, deliveryID: request)
+        let you = ChatMessage(sessionID: ref, entryID: "demo-u\(request)", seq: seq, role: .user, text: asked.said, at: .now, deliveryID: request)
         await Task.wait(for: .seconds(0.6))
         guard let session = try await current() else { return }
         try await store.writeTranscript(SessionTranscript(sessionID: ref, messages: [you], recap: Recap(pendingPrompt: you.text)))

@@ -7,20 +7,19 @@ extension Workspace {
 }
 
 /// 一行只说一遍状态：进行中是静止开口弧，子任务做到哪是圈的分段（所以不写"1/4"），会话在做什么是那个会动的状态标；不写分组标题、不写状态词胶囊。要你管的（`BoardPulse`）才写状态词，它占时间那一格的位置。
-/// 旁注的位置：iPhone 与任务气泡里在行尾（窄，行尾就在眼前）；iPad 宽栏与 Mac 的列表紧跟标题（放在行尾时宽窗口里离标题太远，一眼看不到）。
+/// 旁注的位置：iPhone 在行尾（窄，行尾就在眼前）；iPad 宽栏与 Mac 的列表紧跟标题（放在行尾时宽窗口里离标题太远，一眼看不到）。
 /// 手机长按直接拖动（`TaskOutline`），不挂长按菜单：系统长按菜单弹出后，把预览往下拉是收起菜单、拖不起来，往下面的组或项目段拖就做不到。菜单那几项在左滑里。
 struct TaskLine: View {
     let task: Card
     var subtasks: TaskProgress?
     var step = false
-    var inBubble = false
-    var leads = false
     @Environment(Workspace.self) private var workspace
     private var agents: AgentLinks { workspace.agentLinks }
     @Environment(\.palette) private var palette
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.zoomNamespace) private var zoom
     #endif
 
     var body: some View {
@@ -35,28 +34,19 @@ struct TaskLine: View {
         let title = (task.isPinned ? Text("\(Text(Image(.pin)).foregroundStyle(palette.ink3)) \(name)") : name).foregroundStyle(titleInk)
             .font(step ? TaskMetrics.stepFont : TaskMetrics.lineFont)
             .lineLimit(titleLines)
-        let outcome = done ? nil : self.outcome
         return HStack(alignment: .firstTextBaseline, spacing: TaskMetrics.columnGap) {
             ring(next: next)
-            VStack(alignment: .leading, spacing: 0) {
-                if stacked {
-                    VStack(alignment: .leading, spacing: Spacing.hair) {
-                        title
-                        HStack(alignment: .firstTextBaseline, spacing: TaskLineLayout.gap) { notes(next: next, done: done, retry: outcome != nil) }.fixedSize()
-                    }
-                    .padding(.vertical, Self.titlePadding)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    TaskLineLayout(trailing: !inline || inBubble) {
-                        title.padding(.vertical, Self.titlePadding)
-                        notes(next: next, done: done, retry: outcome != nil)
-                    }
+            if stacked {
+                VStack(alignment: .leading, spacing: Spacing.hair) {
+                    title
+                    HStack(alignment: .firstTextBaseline, spacing: TaskLineLayout.gap) { notes(next: next, done: done) }.fixedSize()
                 }
-                if let outcome {
-                    Text(verbatim: outcome.text).font(TaskMetrics.caption).foregroundStyle(outcome.failed ? palette.failure : palette.ink2)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.bottom, Spacing.tight)
-                        .transition(.opacity)
+                .padding(.vertical, Self.titlePadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                TaskLineLayout(trailing: !inline) {
+                    title.padding(.vertical, Self.titlePadding)
+                    notes(next: next, done: done)
                 }
             }
         }
@@ -79,9 +69,9 @@ struct TaskLine: View {
 
     private var titleInk: Color { task.status == .done ? palette.ink2 : palette.ink }
 
-    @ViewBuilder private func notes(next: TaskNext?, done: Bool, retry: Bool) -> some View {
+    @ViewBuilder private func notes(next: TaskNext?, done: Bool) -> some View {
         let pulse = workspace.pulse(of: agents.items[task.id])
-        if !done, !leads, let next, inlines(next) { TaskNextMark(next: next).yields(first: false, ever: !next.speaks).transition(.opacity) }
+        if !done, let next, inlines(next) { TaskNextMark(next: next).yields(first: false, ever: !next.speaks).transition(.opacity) }
         if !done, let meter = pulse.fullContext { ContextFact(meter: meter).font(TaskMetrics.caption).fixedSize() }
         if !done, !pulse.speaks, pulse.fullContext == nil, let pace = TaskPace.of(task, steps: subtasks) {
             Group {
@@ -93,11 +83,10 @@ struct TaskLine: View {
             .font(TaskMetrics.caption).foregroundStyle(palette.ink3)
             .yields(first: true)
         }
-        if !done, leads, let next, inlines(next) { TaskNextMark(next: next, primary: true, retry: retry).fixedSize().transition(.opacity) }
     }
 
     private func inlines(_ next: TaskNext) -> Bool {
-        guard case .start = next, !leads else { return true }
+        guard case .start = next else { return true }
         #if os(macOS)
         return false
         #else
@@ -105,16 +94,7 @@ struct TaskLine: View {
         #endif
     }
 
-    private var outcome: (text: String, failed: Bool)? {
-        #if os(macOS)
-        guard leads else { return nil }
-        return workspace.sessionLaunching(.card(task.id)).outcome(at: workspace.services.speech)
-        #else
-        return nil
-        #endif
-    }
-
-    private func open() { workspace.enter(task, session: agents.items[task.id]?.state) }
+    private func open() { workspace.enter(task: task.id, grows: true) }
 
     private func start(_ next: TaskNext?) {
         if let next { workspace.follow(next) }
@@ -129,8 +109,8 @@ struct TaskLine: View {
 
     private func framed(_ content: some View) -> some View {
         content
+            .zoomSource(task.id, in: zoom, on: palette.desk)
             .contentShape(.rect)
-            .taskOrigin(task.id)
             .onTapGesture(perform: open)
     }
     #else

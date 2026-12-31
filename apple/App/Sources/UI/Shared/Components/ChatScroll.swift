@@ -36,7 +36,8 @@ struct ChatScroll<Content: View>: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let screen = max(0, proxy.size.height - 2 * ChatLayout.edge), padding = bottomPadding(screen.rounded()), keeping = !follow.wrappedValue.pinned, start = follow.wrappedValue.start(start)
+            let screen = max(0, proxy.size.height - 2 * ChatLayout.edge), padding = bottomPadding(screen.rounded()), keeping = !follow.wrappedValue.pinned
+            let start = follow.wrappedValue.start(start), share = follow.wrappedValue.share(of: start)
             ScrollView {
                 // 满一屏多高按外面量到的：键盘收放时它和回复框在同一次带动画的更新里变。
                 // 问滚动区自己（`containerRelativeFrame`）晚一步、不带动画，键盘一收整段当场掉到底，回复框还在半路。
@@ -48,7 +49,7 @@ struct ChatScroll<Content: View>: View {
                         .environment(\.chatLift, lift)
                         .onGeometryChange(for: ChatOffset.Reading.self) { [offset, anchor, inset = bottomInset, room = seat.drops, typeSize, typeWeight] proxy in
                             let seen = proxy.bounds(of: .scrollView) ?? .zero, wrap = ChatOffset.Wrap(width: seen.width.rounded(), size: typeSize, weight: typeWeight)
-                            return offset.reading(seen, of: proxy.size.height, floating: padding, inset: inset, room: room, wrap: wrap, anchor: anchor, keeping: keeping, start: start)
+                            return offset.reading(seen, of: proxy.size.height, floating: padding, inset: inset, room: room, wrap: wrap, anchor: anchor, keeping: keeping, start: start, share: share)
                         } action: { _ in take() }
                 }
             }

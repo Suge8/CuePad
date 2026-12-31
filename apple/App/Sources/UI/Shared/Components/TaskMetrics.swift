@@ -6,7 +6,6 @@ enum TaskMetrics {
     static let caption = Typography.meta
     static let captionBold = Typography.metaBold
     static let chipTarget: CGFloat = 44
-    static let titleRing: CGFloat = 24
     static let lineFont = Typography.body
     static let stepFont = Typography.secondary
     static let ring: CGFloat = 24
@@ -22,7 +21,6 @@ enum TaskMetrics {
     static let caption = Typography.meta
     static let captionBold = Typography.metaBold
     static let chipTarget: CGFloat = 24
-    static let titleRing: CGFloat = 20
     static let lineFont = Typography.bodyBold
     static let stepFont = Typography.secondary
     static let ring: CGFloat = 17

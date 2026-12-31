@@ -21,7 +21,7 @@ struct SessionBriefTests {
         let id = try await rig.host.open(in: rig.cwd, launchToken: "brief", name: nil, model: nil, thinking: nil)
         let sessionID = try #require(rig.bridge.session(id: id)).sessionID
 
-        Workspace(services: rig.services).send("看看首页", to: AgentTarget(session: sessionID))
+        Workspace(services: rig.services).send("看看首页", to: sessionID)
 
         try await eventually("模型收到了带指引的系统提示") { briefed(rig.model, "看看首页") }
     }
@@ -33,7 +33,7 @@ struct SessionBriefTests {
             let id = try await rig.runtime.open(in: rig.work, launchToken: "brief", name: nil, model: nil, thinking: nil)
             let sessionID = try #require(rig.bridge.session(id: id)).sessionID
 
-            Workspace(services: rig.services).send("看看首页", to: AgentTarget(session: sessionID))
+            Workspace(services: rig.services).send("看看首页", to: sessionID)
 
             try await eventually("模型收到了带指引的系统提示") { briefed(rig.model, "看看首页") }
         }

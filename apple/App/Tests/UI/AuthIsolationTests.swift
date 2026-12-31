@@ -22,7 +22,7 @@ struct AuthIsolationTests {
         let endpoint = try #require(URL(string: String(contentsOf: endpointFile, encoding: .utf8)))
         try await Self.control("expire", at: endpoint)
 
-        workspace.send("normal", to: AgentTarget(session: sessionID))
+        workspace.send("normal", to: sessionID)
         let replied = try await Self.withoutClaude(at: endpoint) {
             _ = try await eventually(store, { try $0.chatMessages(of: sessionID) }) { $0.filter { $0.role.known == .pi }.count == 1 }
         }
@@ -52,7 +52,7 @@ struct AuthIsolationTests {
         _ = try await eventually(store, { try $0.allSessionStates().first?.model?.key.id }) { $0 == "echo" }
         workspace.speak("/model openai/echo-next", to: .session(current, mode: .command))
         _ = try await eventually(store, { try $0.allSessionStates().first?.model?.key.id }) { $0 == "echo-next" }
-        workspace.send("normal", to: AgentTarget(session: sessionID))
+        workspace.send("normal", to: sessionID)
         _ = try await eventually(store, { try $0.chatMessages(of: sessionID) }) { $0.filter { $0.role.known == .pi }.count == 2 }
 
         try await Self.control("reject", at: endpoint)
@@ -61,7 +61,7 @@ struct AuthIsolationTests {
         let failed = try #require(try await eventually(store, { try $0.accountQuotas().first { $0.provider == "anthropic" } }) { $0?.status == .failed })
         #expect(failed.observedAt == nil && failed.windows.isEmpty)
 
-        workspace.send("normal", to: AgentTarget(session: sessionID))
+        workspace.send("normal", to: sessionID)
         let messages = try await eventually(store, { try $0.chatMessages(of: sessionID) }) { $0.filter { $0.role.known == .pi }.count == 3 }
         #expect(messages.filter { $0.role.known == .pi }.allSatisfy { $0.text == "PARTIAL_REPLY" })
     }

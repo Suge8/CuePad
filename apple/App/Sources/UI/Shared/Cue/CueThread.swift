@@ -53,9 +53,7 @@ nonisolated struct CueThread: Equatable, Sendable {
         let previews = try store.previews(Set(pointed.flatMap { $0.shots.map(\.preview) }))
         var shots: [UUID: [CueShown]] = [:]
         for message in pointed {
-            let shown = message.shots.compactMap { shot in
-                previews[shot.preview].map { CueShown(preview: $0, look: shot.look) }
-            }
+            let shown = message.shots.shown(in: previews)
             if !shown.isEmpty { shots[message.id] = shown }
         }
         let fired = messages.flatMap { message -> [UUID] in if case .schedule(let fires)? = message.wake { fires.map(\.line) } else { [] } }
@@ -182,5 +180,10 @@ nonisolated struct CueShown: Identifiable, Equatable, Sendable {
     let preview: PreviewItem
     let look: String
     var id: UUID { preview.id }
+}
+
+nonisolated extension [CueShot] {
+    /// 那份还在的才摆得出来
+    func shown(in previews: [UUID: PreviewItem]) -> [CueShown] { compactMap { shot in previews[shot.preview].map { CueShown(preview: $0, look: shot.look) } } }
 }
 

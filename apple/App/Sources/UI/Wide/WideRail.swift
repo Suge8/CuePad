@@ -38,7 +38,7 @@ struct WideRail: View {
 
     /// 亮的只是窗口里看得见的块：窗口窄到放不下而停在窗口外的会话与页不亮（`WideMetrics.order`）。
     private var marked: Set<String> {
-        Set(workspace.shownSessions.filter { sizes.order.contains(.session($0.id)) }.compactMap(\.sessionID))
+        Set(workspace.panes.prefix(sizes.order.count).compactMap { $0.session?.sessionID })
     }
 
     private var page: Route? { sizes.order.contains(.page) ? workspace.pageRoute : nil }

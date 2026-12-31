@@ -72,53 +72,6 @@ extension CueTools {
     }
   }
 
-  private func done(_ args: Args) async throws -> Result {
-    _ = try await host()
-    if args.string("task") == nil, let ref = args.string("session") {
-      guard case .session(let session) = try await references.sessionRef(ref) else {
-        throw Failure("「\(ref)」是任务的编号：做完任务给 task；收掉会话给 session 写会话的 id（peek 里有）")
-      }
-      let ended = try await store.endIdleSession(session.sessionID) != nil
-      return .ok((ended ? "已请会话「\(session.title)」结束" : "会话「\(session.title)」早已结束") + "。（\(session.shortID)）")
-    }
-    let card = try await references.task(args.required("task"))
-    let reports = card.parentID == nil && card.status != .done
-    let evidence = reports ? try Self.evidence(args) : []
-    let shots = try CueShot.checked(try await shots(args.raw["show"]))
-    if !reports, !shots.isEmpty { throw Failure("show 只跟着做完顶层任务：子任务与已完成的不写结果，没写") }
-    let (report, sleeping) = try await store.finishTask(card.id, evidence: evidence, shots: shots, answeredRequests: nil)
-    let ended = sleeping.isEmpty ? "" : "，\(sleeping.count) 个会话随它休眠（在干活的干完这一轮）"
-    if card.status == .done {
-      return .ok("\(try await quoted(card))（\(card.id.shortID)）早已完成" + (sleeping.isEmpty ? "，没有要休眠的会话（还在用的、已结束的不动）。" : "\(ended)。"))
-    }
-    return .ok(
-      "\(try await quoted(card))（\(card.id.shortID)）完成了" + ended
-        + (report.map { "；结果已告诉用户（\($0.id.shortID)）" + (shots.isEmpty ? "，没挂图。" : "，挂着你点名的 \(shots.count) 张。") } ?? "。")
-        + (reports ? try await waiting(beside: card) : "")
-        + (report.map { "\n" + CueToolReceipt(.reply, $0.id).mark } ?? ""))
-  }
-
-  private func waiting(beside card: Card) async throws -> String {
-    let todo = try await store.cueBoard().unstarted.filter { $0.task.projectID == card.projectID }
-    guard !todo.isEmpty else { return "" }
-    return "\n同项目里还没开工的：\(Self.named(todo))；要接着做的是其中一件就 start 它，不另建。"
-  }
-
-  static func named(_ items: [CueBoardItem]) -> String {
-    items.prefix(waitingLimit).map { "「\($0.name.title)」（\($0.task.id.shortID)）" }.joined(separator: "、") + (items.count > waitingLimit ? " 等 \(items.count) 件" : "")
-  }
-
-  static let waitingLimit = 5
-
-  private static func evidence(_ args: Args) throws -> [String] {
-    let items = (args.strings("evidence") ?? []).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-    guard (1...evidenceCount).contains(items.count) else { throw Failure("evidence 写 1–\(evidenceCount) 条证据（字符串数组），每条一句结论") }
-    if let long = items.first(where: { CueName.width($0) > evidenceLimit }) {
-      throw Failure("证据「\(long)」宽 \(CueName.width(long))，每条上限 \(evidenceLimit)（约 20 个汉字），没写：只写结论，如\"\(evidenceExample)\"，过程不写")
-    }
-    return items
-  }
-
   private static func name(_ raw: String, _ what: String) throws -> String {
     let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !name.isEmpty else { throw Failure("\(what)不能为空") }

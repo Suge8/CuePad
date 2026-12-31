@@ -2,7 +2,7 @@ import CueStore
 import SwiftUI
 
 /// 归档：收起来的东西还是原来的样子，任务同做完的那面墙（`BoardTaskCard`），灵感与文件夹同项目的墙。是什么由一段的标题说，不靠图标猜。
-/// 长按、右键里恢复（`CardMenu`）；点开进会话、任务卡或编辑器。
+/// 长按、右键里恢复（`CardMenu`）；任务点开进它的对话，灵感进编辑器。
 struct ArchiveWall: View {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services

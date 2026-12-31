@@ -6,7 +6,7 @@ struct NewTaskField: View {
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     @State private var text = ""
-    /// 点过这一行：之前只画图标与提示字，不建系统输入框——这一行常常不用，而打开任务气泡那一帧不建它少 5%～9% 的指令（实测）。
+    /// 点过这一行：之前只画图标与提示字，不建系统输入框——这一行常常不用，建它占打开那一帧 5%～9% 的指令（实测）。
     @State private var writing = false
     @FocusState private var focused: Bool
 

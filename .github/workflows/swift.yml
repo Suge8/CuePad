@@ -31,7 +31,7 @@ jobs:
   xc:
     name: ${{ matrix.name }}
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 80
     strategy:
       fail-fast: false
       matrix:
@@ -88,12 +88,31 @@ jobs:
           key: cuepad-agents-${{ hashFiles('apple/CuePadKit/Tests/agents.json', 'apple/scripts/agents.py') }}
       - if: steps.scope.outputs.light != '1' && (matrix.name == 'test kit' || matrix.name == 'test mac')
         run: apple/scripts/xc.sh agents install
+      # 旧的那份上一遍已经编过、留着（下面两步）：搬进旧检出，xc.sh 认得指纹就不再编，省二十多分钟。
+      # 没有的（过了期，或那一遍只跑了 lint）、指纹对不上的照旧自己编
       - if: steps.scope.outputs.light != '1' && matrix.name == 'soak'
-        run: git worktree add --detach ../soak-base "${{ steps.scope.outputs.base }}"
-      # soak 要冷编两份 Release 再量十二分钟，是最长的一段：平常四十分钟上下，翻页真变慢时量得更久
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ steps.scope.outputs.base }}
+        run: |
+          git worktree add --detach ../soak-base "$BASE"
+          mkdir -p ../soak-base/apple/.derived-perf
+          run="$(gh run list --workflow swift.yml --commit "$BASE" --status success --limit 1 --json databaseId --jq '.[0].databaseId' || true)"
+          if gh run download "$run" -n soak; then tar -xzf soak.tar.gz -C ../soak-base/apple/.derived-perf; fi
+      # soak 冷编一份 Release 再量十二分钟，三十五分钟上下；旧的也得自己编时不到一小时，慢的 runner 上 55 分钟不够
       - if: steps.scope.outputs.light != '1'
         run: apple/scripts/xc.sh ${{ matrix.args }}
-        timeout-minutes: 55
+        timeout-minutes: ${{ matrix.name == 'soak' && 75 || 55 }}
+      - if: steps.scope.outputs.light != '1' && matrix.name == 'soak'
+        run: tar -czf soak.tar.gz -C apple/.derived-perf build-key-mac Build/Products/Release/CuePad.app
+      - if: steps.scope.outputs.light != '1' && matrix.name == 'soak'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: soak
+          path: soak.tar.gz
+          compression-level: 0
+          overwrite: true
+          retention-days: 7
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

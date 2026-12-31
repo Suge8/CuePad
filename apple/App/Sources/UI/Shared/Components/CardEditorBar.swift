@@ -4,7 +4,7 @@ import CueText
 import SwiftUI
 
 /// 自己滚动的正文编辑器左下角浮着的那一排：手机、iPad 上聚焦时的「+」，正文里有变量时的变量取值。左缘与正文的字对齐（正文按 `maxTextWidth` 居中时跟着居中）。
-/// 随内容长高的编辑器（任务气泡）没有这一排：「+」在气泡的底栏，变量的取值行直接摆在正文下面（气泡里开不了第二个气泡）。
+/// 随内容长高的编辑器（还没发出去的那件任务，`TaskLetter`）没有这一排：「+」在它的底栏，变量的取值行直接摆在正文下面。
 struct CardEditorBar: View {
     let card: Card
     let editing: CardEditing

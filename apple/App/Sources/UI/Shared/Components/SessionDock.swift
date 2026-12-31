@@ -1,6 +1,7 @@
 import CueStore
 import SwiftUI
 
+/// 对话页的输入框，与停在它上面的几张卡。
 struct SessionDock: View {
     let session: SessionState
     let digest: SessionDigest?
@@ -49,66 +50,58 @@ struct SessionDock: View {
         let deliveries = digest?.deliveries ?? [], messages = digest?.messages ?? [], speech = services.speech
         let asking = session.state == .known(.waitingForUser), ask = session.answerableQuestion.map(ask)
         let endIssue = MacDelivery.endProgress(deliveries, at: speech), config = digest?.config(at: speech)
-        DropTray(drops: drops, box: services.settings.replyDraftBinding(for: session.id), look: .session, session: MessageSession(session)) {
-            VStack(spacing: 0) {
-                FailureDock(session: session, delivery: digest?.delivery, catalog: digest?.catalog, config: config)
-                DockedCard(endIssue?.unconfirmedReason) { reason in
-                    Callout(.unknown, text: String(localized: "休眠结果尚未确认：\(reason)")) { recoverEnd }
-                }
-                DockedCard(endIssue?.failure?.text) { failure in
-                    Callout(.failed(.other), text: String(localized: "休眠失败：\(failure)")) { recoverEnd }
-                }
-                DockedCard(handled && !resting || closed ? NextWait.after(session, in: workspace) : nil) { next in
-                    NextWaitCard(item: next) {
-                        (handled, closed) = (false, false)
-                        go(next.session)
-                    }
-                }
-                VStack(spacing: 0) {
-                    DockedCard(asking ? session : nil, gap: 0) { asked in
-                        if let question = asked.answerableQuestion {
-                            WaitAnswer(
-                                session: asked, question: question, ask: self.ask(question), follows: answered != nil && answered != question.promptID,
-                                pick: { pick(question, $0) }, answer: { tap(question, $0) }, submit: { submits += 1 }
-                            ).id(question.promptID)
-                        } else {
-                            AskScroll { AskHeading(text: asked.question?.displayText ?? asked.detail ?? "") }
-                        }
-                    }
-                    if let digest, digest.session == nil {
-                        Text(verbatim: String(localized: "会话已不存在，无法发送")).font(Typography.meta).foregroundStyle(palette.ink3)
-                    } else {
-                        ReplyBar(
-                            session: ReplyFacts(session, title: digest?.name(at: speech)?.title ?? session.title, at: speech), config: config, catalog: digest?.catalog, agents: digest?.agents ?? [],
-                            stopping: MacDelivery.stopping(session, deliveries: deliveries, at: speech),
-                            commandProgress: MacDelivery.commandProgress(deliveries, messages: messages, at: speech),
-                            picks: ask?.answered == true ? [] : ask?.picks ?? [], submits: submits,
-                            recall: chat.lastSaid,
-                            previews: digest?.previews ?? [],
-                            cache: messages.last { $0.role == .known(.pi) }?.tools?.cache,
-                            revealNote: revealNote,
-                            sent: {
-                                answered = session.answerableQuestion?.promptID
-                                handled = NextWait.waits(session, in: workspace)
-                                sent()
-                            })
-                        .equatable()
-                        .padding(.horizontal, asking ? AskMetrics.text - Spacing.block : 0)
-                    }
-                }
-                .modifier(AskPaper(asking: asking))
+        VStack(spacing: 0) {
+            FailureDock(session: session, delivery: digest?.delivery, catalog: digest?.catalog, config: config)
+            DockedCard(endIssue?.unconfirmedReason) { reason in
+                Callout(.unknown, text: String(localized: "休眠结果尚未确认：\(reason)")) { recoverEnd }
             }
-            .replyFloor()
+            DockedCard(endIssue?.failure?.text) { failure in
+                Callout(.failed(.other), text: String(localized: "休眠失败：\(failure)")) { recoverEnd }
+            }
+            DockedCard(handled && !resting || closed ? NextWait.after(session, in: workspace) : nil) { next in
+                NextWaitCard(item: next) {
+                    (handled, closed) = (false, false)
+                    go(next.session)
+                }
+            }
+            VStack(spacing: 0) {
+                DockedCard(asking ? session : nil, gap: 0) { asked in
+                    if let question = asked.answerableQuestion {
+                        WaitAnswer(
+                            session: asked, question: question, ask: self.ask(question), follows: answered != nil && answered != question.promptID,
+                            pick: { pick(question, $0) }, answer: { tap(question, $0) }, submit: { submits += 1 }
+                        ).id(question.promptID)
+                    } else {
+                        AskScroll { AskHeading(text: asked.question?.displayText ?? asked.detail ?? "") }
+                    }
+                }
+                if let digest, digest.session == nil {
+                    Text(verbatim: String(localized: "会话已不存在，无法发送")).font(Typography.meta).foregroundStyle(palette.ink3)
+                } else {
+                    ReplyBar(
+                        session: ReplyFacts(session, title: digest?.name(at: speech)?.title ?? session.title, at: speech), config: config, catalog: digest?.catalog, agents: digest?.agents ?? [],
+                        stopping: MacDelivery.stopping(session, deliveries: deliveries, at: speech),
+                        commandProgress: MacDelivery.commandProgress(deliveries, messages: messages, at: speech),
+                        picks: ask?.answered == true ? [] : ask?.picks ?? [], submits: submits,
+                        recall: chat.lastSaid,
+                        previews: digest?.previews ?? [],
+                        cache: messages.last { $0.role == .known(.pi) }?.tools?.cache,
+                        revealNote: revealNote,
+                        sent: {
+                            answered = session.answerableQuestion?.promptID
+                            handled = NextWait.waits(session, in: workspace)
+                            sent()
+                        })
+                    .equatable()
+                    .padding(.horizontal, asking ? AskMetrics.text - Spacing.block : 0)
+                }
+            }
+            .modifier(AskPaper(asking: asking))
         }
+        .replyFloor()
         .onChange(of: answered) { if answered != nil { handled = true } }
         .onChange(of: finished) { closed = finished }
         .onChange(of: resting) { if resting { (answered, handled) = (nil, false) } }
-    }
-
-    private var drops: [SpokenDrop] {
-        let known = Set((digest?.deliveries ?? []).map(\.id)).union((digest?.messages ?? []).compactMap(\.deliveryID))
-        let stored = chat.drops.compactMap { SpokenDrop(.request($0), at: services.speech, session: session) }
-        return workspace.launching.drops(stored, to: SendingTarget(session), besides: known)
     }
 
     private var recoverEnd: some View {

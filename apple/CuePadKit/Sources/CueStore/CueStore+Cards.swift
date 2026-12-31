@@ -65,7 +65,7 @@ extension CueStore {
     }
   }
 
-  private func rewrite(_ card: Card, _ edit: (inout Card) -> Void) throws -> Card {
+  func rewrite(_ card: Card, _ edit: (inout Card) -> Void) throws -> Card {
     var next = card
     edit(&next)
     next.modifiedAt = stamp

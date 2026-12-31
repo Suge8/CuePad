@@ -71,7 +71,7 @@ struct RealTaskChangeTests {
         try await Task.sleep(for: .seconds(CueStore.editingPause + 2))
         #expect(work.rig.model.requests.count == requests, "停着的会话被叫醒了")
 
-        Workspace(services: work.rig.services).send("GO-ON 接着做", to: AgentTarget(session: work.session))
+        Workspace(services: work.rig.services).send("GO-ON 接着做", to: work.session)
         try await eventually("读到新的") { try await work.rig.replies(of: work.session).last?.contains("按钮绿色") == true }
         #expect(work.notes == 1, "提醒了 \(work.notes) 次")
         try await work.settled()

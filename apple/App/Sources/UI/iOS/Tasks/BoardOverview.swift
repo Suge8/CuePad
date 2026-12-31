@@ -160,7 +160,7 @@ private struct DonePrints: View {
         let width = size.width * 0.5
         return Group {
             if let shot = item?.shot {
-                BoardShot(shot: shot, group: "today", shape: .wall) { _ in }
+                BoardShot(shot: shot, group: "today")
             } else {
                 palette.fill.aspectRatio(DeliverableTile.wall, contentMode: .fit).overlay {
                     if let project = item?.project { Image(ProjectGlyph.icon(project)).font(Glyph.project(28)).foregroundStyle(palette.projectMark(project.color)) }

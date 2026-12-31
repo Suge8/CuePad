@@ -29,7 +29,7 @@ struct ClaudeStartedTests {
             rig.model.on({ !$0.tools.isEmpty && holds($0, "BUSY") && !holds($0, "DO-IT") }) { $0.step == 0 ? run("touch first; sleep 2") : .say("done") }
 
             let id = try await rig.runtime.open(in: rig.work, launchToken: "hosted", name: nil, model: nil, thinking: nil)
-            let session = try #require(rig.bridge.session(id: id)), sessionID = session.sessionID, target = AgentTarget(session: sessionID)
+            let session = try #require(rig.bridge.session(id: id)), sessionID = session.sessionID, target = sessionID
             file.withLock { $0 = session.sessionFile!.path }
             @MainActor func allow() async throws {
                 guard let live = rig.bridge.session(sessionID: sessionID), let prompt = live.question?.promptID else { return }

@@ -13,13 +13,8 @@ struct IOSWorkflowTests {
         let task = try await store.createTask("修乱序\n先复现", in: project)
         let workspace = Workspace(services: app.services)
 
-        workspace.handOff(task)
-        let outbox = try #require(workspace.outbox)
-        workspace.launchHandOff(outbox)
-
-        let launching = workspace.sessionLaunching(outbox.launchKey)
-        try await eventually("交给新会话，就在交给 Agent 的输入框上发出") { launching.launch != nil }
-        #expect(workspace.outbox?.id == outbox.id && workspace.newSession == nil, "输入框留着看进度，不换成另一个")
+        await workspace.handOff(task.id)?.value
+        #expect(workspace.sessionLaunching(.card(task.id)).launch != nil)
         return (task, try #require(try await store.deliveryRequests().first))
     }
 
@@ -57,9 +52,6 @@ struct IOSWorkflowTests {
         let workspace = Workspace(services: app.services)
         let following = Task { await workspace.follow() }
         defer { await following.stop() }
-        workspace.handOff(task)
-        workspace.outbox = nil
-        workspace.handOff(task)
         try await eventually("新窗口一建起来就接上原请求") { workspace.sessionLaunching(.card(task.id)).launch != nil }
         await #expect(throws: CueStoreError.deliveryAlreadyHanded) {
             try await app.services.launchSession(in: task.projectID, prompt: nil, title: task.heading,
@@ -67,7 +59,7 @@ struct IOSWorkflowTests {
         }
         #expect(try await store.deliveryRequests().map(\.id) == [first.id])
         let resumed = try #require(workspace.sessionLaunching(.card(task.id)).launch)
-        if state == "sent" { #expect(workspace.launchHandOff(try #require(workspace.outbox)) == nil, "还在等结果：不再发") }
+        if state == "sent" { #expect(workspace.handOff(task.id) == nil, "还在等结果：不再发") }
         #expect(resumed.request == first.id)
         let progress = try store.snapshot { try resumed.progress(from: $0) }.value
         switch state {

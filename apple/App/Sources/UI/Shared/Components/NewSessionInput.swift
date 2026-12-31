@@ -30,9 +30,6 @@ struct NewSessionInput: View {
 
     var body: some View {
         composer.composerNotice(status != nil) { if let status { LaunchStatusLine(status: status) } }
-            #if os(macOS)
-            .frame(width: BubbleMetrics.width)
-            #endif
     }
 
     private var composer: some View {
@@ -82,7 +79,7 @@ struct NewSessionInput: View {
     }
 
     private var status: LaunchStatus? {
-        LaunchStatus(noMac: chosen != nil && chosen?.host == nil, phase: phase, agents: agents)
+        LaunchStatus(launching, noMac: chosen != nil && chosen?.host == nil, agents: agents, at: services.speech)
     }
 
     private func launch() {
@@ -91,10 +88,13 @@ struct NewSessionInput: View {
 }
 
 enum LaunchStatus {
-    case noMac, phase(LaunchProgress.Phase), noAgents(MacAgents)
+    case noMac, noAgents(MacAgents), underway(LaunchProgress.Phase)
+    case ended(String, failed: Bool)
 
-    init?(noMac: Bool, phase: LaunchProgress.Phase, agents: MacAgents?) {
-        if noMac { self = .noMac } else if phase != .idle { self = .phase(phase) }
+    init?(_ launching: SessionLaunching, noMac: Bool, agents: MacAgents?, at moment: Speech.Moment) {
+        let phase = launching.phase(at: moment)
+        if noMac { self = .noMac } else if let outcome = launching.outcome(at: moment) { self = .ended(outcome.text, failed: outcome.failed) }
+        else if phase != .idle { self = .underway(phase) }
         else if let agents, (try? agents.launchAgent(nil)) == nil { self = .noAgents(agents) } else { return nil }
     }
 }
@@ -115,12 +115,10 @@ struct LaunchStatusLine: View {
                         Button(connect.title) { workspace.run(connect) }.buttonStyle(ControlButtonStyle(size: .inline))
                     }
                 }
-            case .phase(.failed(let failure)): Text(failure.text).foregroundStyle(palette.failure)
-            case .phase(.unconfirmed(let reason)): Text(verbatim: reason).foregroundStyle(palette.ink3)
-            case .phase(.missing): Text("无法查询上次新建会话的结果").foregroundStyle(palette.ink3)
-            case .phase(.sending(let transit, _)):
+            case .ended(let text, let failed): Text(verbatim: text).foregroundStyle(failed ? palette.failure : palette.ink3)
+            case .underway(.sending(let transit, _)):
                 HStack(spacing: Spacing.glyph) { Spinner(.mini); Text(transit.label) }.font(Typography.metaBold).foregroundStyle(palette.ink2)
-            case .phase:
+            case .underway:
                 HStack(spacing: Spacing.glyph) { Spinner(.mini); Text("Mac 正在新建会话…") }.foregroundStyle(palette.ink3)
             }
         }
