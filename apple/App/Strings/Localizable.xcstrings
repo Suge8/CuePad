@@ -167,34 +167,6 @@
         }
       }
     },
-    "%@ %lld 件" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%@: %lld"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%@: %lld"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ %2$lld 件"
-          }
-        }
-      }
-    },
     "%@ %lld 点" : {
       "localizations" : {
         "en" : {
@@ -1151,6 +1123,22 @@
         }
       }
     },
+    "%@完成" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@完成"
+          }
+        }
+      }
+    },
     "%@更新" : {
       "localizations" : {
         "en" : {
@@ -1577,22 +1565,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 个附件没有导出：这台设备上没有，也无法从 iCloud 下载。请等同步完成后重新导出"
-          }
-        }
-      }
-    },
-    "%lld 件" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld done"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 件"
           }
         }
       }
@@ -6371,34 +6343,6 @@
         }
       }
     },
-    "今天 %lld 件" : {
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld done today"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld done today"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今天 %lld 件"
-          }
-        }
-      }
-    },
     "今天%@ 重置，余量作废" : {
       "localizations" : {
         "en" : {
@@ -6427,22 +6371,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "今天完成"
-          }
-        }
-      }
-    },
-    "今日暂无" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nothing done today"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "今日暂无"
           }
         }
       }
@@ -21041,6 +20969,22 @@
         }
       }
     },
+    "没有完成任务" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No tasks done"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有完成任务"
+          }
+        }
+      }
+    },
     "没有定时" : {
       "localizations" : {
         "en" : {
@@ -21438,22 +21382,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "消耗"
-          }
-        }
-      }
-    },
-    "消耗 %@ token" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ tokens used"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "消耗 %@ token"
           }
         }
       }
@@ -25288,7 +25216,7 @@
         }
       }
     },
-    "近 7 天 %lld 件" : {
+    "近 7 天 %lld 个任务" : {
       "localizations" : {
         "en" : {
           "variations" : {
@@ -25296,13 +25224,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld in 7 days"
+                  "value" : "%lld task in 7 days"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld in 7 days"
+                  "value" : "%lld tasks in 7 days"
                 }
               }
             }
@@ -25311,7 +25239,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "近 7 天 %lld 件"
+            "value" : "近 7 天 %lld 个任务"
           }
         }
       }
@@ -25540,6 +25468,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "还有 %lld 条"
+          }
+        }
+      }
+    },
+    "还没完成任务" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No tasks done yet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还没完成任务"
           }
         }
       }

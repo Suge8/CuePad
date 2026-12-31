@@ -37,9 +37,7 @@ struct TodoSky: View {
         .frame(height: height)
         .modifier(SkyReport(room: room, empty: board.todo.isEmpty))
         .overlay(alignment: .top) {
-            if room != nil {
-                LaneLine(lead: board.todo.isEmpty ? String(localized: "没有待办") : String(localized: "\(board.todo.count) 件待办")).skyInked()
-            }
+            if room != nil { TodoCount(count: board.todo.count).skyInked() }
         }
     }
 
@@ -56,6 +54,19 @@ struct TodoSky: View {
     private static let near: [Fleet.Seat] = [
         (0.27, 0.64, 0.75), (0.72, 0.67, 0.75), (0.50, 0.48, 0.5), (0.89, 0.44, 0.375), (0.11, 0.44, 0.375),
     ].map { Fleet.Seat(x: $0, y: $1, near: $2) }
+}
+
+/// 单独一页时天上写的几件。自己一个视图：天上的墨色在 `skyInked` 里面才取得到
+private struct TodoCount: View {
+    let count: Int
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        Text(verbatim: count == 0 ? String(localized: "没有待办") : String(localized: "\(count) 件待办"))
+            .font(Typography.heading).foregroundStyle(palette.ink).accessibilityAddTraits(.isHeader)
+            .lineLimit(1).minimumScaleFactor(0.7).contentTransition(.numericText())
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Spacing.page + Spacing.tight)
+    }
 }
 
 /// 列顶那一片的上面两角跟卡一样圆；铺到屏幕边的一页天不裁
@@ -92,26 +103,4 @@ private struct SkyReport: ViewModifier {
 struct LaneRoom: Equatable {
     let above: CGFloat
     let whole: CGFloat
-
-    /// 页头以下，已完成那道浪、手机项目页那片颜色占多高
-    static let crown: CGFloat = 148
-}
-
-/// 一列单独开成一页时顶上贴着页头的那一行：左边几件，右边一句。`ink`：写的是挨着它的那道浪的数时，用那道浪的颜色。
-struct LaneLine: View {
-    let lead: String
-    var tail: String?
-    var ink: Color?
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.group) {
-            Text(verbatim: lead).font(Typography.heading).foregroundStyle(ink ?? palette.ink).accessibilityAddTraits(.isHeader)
-            Spacer(minLength: 0)
-            if let tail { Text(verbatim: tail).font(Typography.secondary).foregroundStyle(palette.ink2) }
-        }
-        .lineLimit(1).minimumScaleFactor(0.7)
-        .contentTransition(.numericText())
-        .padding(.horizontal, Spacing.page + Spacing.tight)
-    }
 }
