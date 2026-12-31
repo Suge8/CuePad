@@ -228,9 +228,11 @@ public struct Observed<Value: Sendable>: Sendable {
   public let version: Int
 }
 
-public struct Snapshot<Value: Sendable>: Sendable {
+/// 一次读出，与接着它观察要的那些。是引用：拿着它的（去处、页、块）只多一个指针。按值带着的话，读出的那一大份摊在每个拿着它的结构里，
+/// 编译器给这些结构生成的拷贝函数按「可空」的层数成倍地长，正式配置编不完。
+public final class Snapshot<Value: Sendable>: Sendable {
   /// 不是从库里读出的一份：接着它观察时从头读一遍。
-  public init(unread value: Value) {
+  public convenience init(unread value: Value) {
     self.init(value: value, reads: [:], scopes: [:], version: -1, expiry: nil)
   }
 
