@@ -38,8 +38,6 @@ public final class Bridge {
 
     public var sessions: [Session] { slots.map(\.session) }
 
-    public var sessionFiles: Observations<Set<URL>, Never> { Observations { Set(self.slots.compactMap(\.session.sessionFile)) } }
-
     public func session(sessionID: String) -> Session? { slot(sessionID: sessionID)?.session }
 
     /// 醒着的：他睡着时选的设置还没换上的不算（`wake`）
@@ -115,17 +113,16 @@ public final class Bridge {
 extension Bridge {
     /// 受理即返回，不代表模型成功。
     /// 同一会话的 `send` 一次一句（`SessionGate`）；`abort` 不排队、还取消排着的发话；斜杠命令不排队（`/compact` 要等压完才确认，发话得能在它进行中打断它）。
-    @discardableResult
-    public func send(_ message: SessionMessage, to id: Session.ID) async throws -> SendOutcome {
+    public func send(_ message: SessionMessage, to id: Session.ID) async throws {
         try await turns.run(id) { try await deliver(message, to: id) }
     }
 
-    private func deliver(_ message: SessionMessage, to id: Session.ID) async throws -> SendOutcome {
+    private func deliver(_ message: SessionMessage, to id: Session.ID) async throws {
         try Task.checkCancellation()
         let link = try control(id, needs: message.images.isEmpty ? [] : .images)
         guard let peer = session(id: id) else { throw BridgeError.sessionEnded }
         guard message.policy != .caller || !peer.occupied else { throw BridgeError.rejected(.busy) }
-        do { return try await link.send(message, in: id) }
+        do { try await link.send(message, in: id) }
         catch BridgeError.upgradingExtension {
             throw BridgeError.operationStarted(ShownText(BridgeError.upgradingExtension))
         }

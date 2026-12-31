@@ -80,7 +80,7 @@ extension RealDshTests {
             try #require(kill(pid, SIGCONT) == 0)
             try await busy.reached()
             try await eventually("算他开的") { rig.bridge.session(id: id)?.turnOpener?.delivery == yours }
-            #expect(try await rig.bridge.send(cue("CUE-JOINS"), to: id) == .joined)
+            try await rig.bridge.send(cue("CUE-JOINS"), to: id)
             busy.openForever()
             try await rig.settled(id, replying: "CUE-JOINS")
             #expect(rig.bridge.session(id: id)?.turnOpener?.delivery == yours)

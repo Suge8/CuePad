@@ -140,7 +140,7 @@ def page(path, status, platform, directories):
     if warnings := Counter(re.findall(r"^(Thread Performance Checker|Main Thread Checker)", log, re.M)):
         print("运行时警告：" + "，".join(f"{k} {v} 条" for k, v in warnings.items()) + "（日志里搜这个名字）")
     slowest = sorted({c.only: c for c in cases}.values(), key=lambda c: -c.seconds)[:5]
-    print("最慢 5 个：" + "；".join(f"{c.seconds:.1f}s {c.only.split('/', 1)[1]}" for c in slowest))
+    print("最慢 5 个：" + "；".join(f"{c.seconds:.1f}s {c.only.split('/', 1)[-1]}" for c in slowest))
     print("完整日志：" + path)
     return status or (1 if red else 0)
 

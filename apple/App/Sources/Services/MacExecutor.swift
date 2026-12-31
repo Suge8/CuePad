@@ -6,7 +6,7 @@ import Foundation
 final class MacExecutor {
     let store: CueStore
     let bridge: Bridge
-    private let runtimes: [AgentKind: any AgentRuntime]
+    let runtimes: [AgentKind: any AgentRuntime]
     private let indexers: [AgentKind: HistoryIndexer]
     let hostID: String
     private let workspaces: Workspaces
@@ -16,7 +16,7 @@ final class MacExecutor {
     let brief: SessionBrief
     private let fetchFile: FileFetching
     private let refreshQuota: AccountQuotas.Query
-    private let reportIssue: @MainActor (AppServices.StartupIssue) -> Void
+    let reportIssue: @MainActor (AppServices.StartupIssue) -> Void
     private var running: DeliveryExecutor?
 
     init(
@@ -46,8 +46,7 @@ final class MacExecutor {
             let issue = AppServices.StartupIssue(String(localized: "手机或 iPad 的一条消息未处理完：资料库读写出错"), error)
             Task { @MainActor in reportIssue(issue) }
         }, fetchFile: { [fetchFile] key in _ = try await fetchFile(key) }, recover: { [weak self] request in
-            guard let self else { return .unconfirmed(DeliveryRequest.interruptedReason) }
-            let outcome = await self.confirmation().recover(request)
+            guard let self, let outcome = await self.confirmation().recover(request) else { return nil }
             return request.mode == .known(.start) ? DeliveryRefusal.afterStarting(outcome) : outcome
         }, preparation: { [bridge] request in
             await MacDeliveryPreparation(bridge: bridge).current(request)
@@ -112,81 +111,6 @@ final class MacExecutor {
         return .succeeded
     }
 
-
-    private func deliver(_ request: DeliveryRequest, access: DeliveryAdmission.Access) async throws -> DeliveryOutcome {
-        let (_, id) = try await connect(request.target, access: access)
-        await bridge.alignTitle(of: id, store: store)
-        guard let session = bridge.session(id: id) else { throw BridgeError.unknownSession(id) }
-        return try await send(request.content, of: request, to: session)
-    }
-
-    private func confirmation(changed: [UUID] = []) -> DeliveryConfirmation {
-        DeliveryConfirmation(store: store, bridge: bridge) { [self] request, sessionID in
-            let target = SendTarget(kind: .piSession, name: request.target.name, ref: sessionID)
-            let id = try await connect(target, access: .resumable).id
-            guard let session = bridge.session(id: id) else { throw BridgeError.sessionEnded }
-            // 更新前起的扩展还不认编号：再交会落两遍，等它歇下换上新的
-            guard session.takesAgain else { return id }
-            try await bridge.send(message(request.launch?.prompt ?? request.content, of: request, to: session, changed: changed), to: id)
-            return id
-        }
-    }
-
-    private func message(_ content: String, of request: DeliveryRequest, to session: CueBridge.Session, changed: [UUID]) async throws -> SessionMessage {
-        try DeliveryMessage.make(
-            content, request: request, session: session, files: store.files, from: try await sender(of: request, to: session.sessionID), changed: changed, brief: brief)
-    }
-
-    private func send(_ content: String, of request: DeliveryRequest, to session: CueBridge.Session) async throws -> DeliveryOutcome {
-        guard try await store.mayBeginDelivery(request.id) else { return .failed(DeliveryPreparation.abandoned) }
-        try Task.checkCancellation()
-        let changed = try await store.claimTaskChange(of: session.sessionID, saying: request)
-        let handed: SendOutcome
-        do {
-            handed = try await bridge.send(message(content, of: request, to: session, changed: changed.cards), to: session.id)
-        } catch {
-            let refused = DeliveryRefusal.definitelyNotHanded(request.mode, error)
-            if refused { try await store.returnTaskChange(changed) }
-            guard session.confirmsFromHistory, !refused else { throw error }
-            AppServices.log.notice("交 \(request.id, privacy: .public) 时断了，接着对账：\(String(describing: error), privacy: .public)")
-            return try await follow(session, changed: changed.cards, through: nil)
-        }
-        do {
-            try await store.linkDeliveredCard(request, toSession: session.sessionID)
-        } catch {
-            reportIssue(AppServices.StartupIssue(String(localized: "已发出的消息与灵感关联失败"), error))
-        }
-        // 并进去的，Agent 收下就算送到：做完手上那一步才落进对话，那一步可能要跑很久
-        guard handed == .joined || !session.confirmsFromHistory else {
-            return try await follow(session, changed: changed.cards, through: session.id)
-        }
-        await record(content, of: request, to: session.sendTarget)
-        return .succeeded
-    }
-
-    private func follow(_ session: CueBridge.Session, changed: [UUID], through connection: CueBridge.Session.ID?) async throws -> DeliveryOutcome {
-        if let file = session.sessionFile {
-            try await store.seedSession(IndexedSession(
-                id: session.sessionID, path: file.path, cwd: session.cwd.path, title: session.displayName,
-                lastActivityAt: session.snapshot(title: session.displayName, projectID: nil).times.stateSince, agent: session.agent), host: hostID)
-        }
-        return confirmation(changed: changed).follow(session.sessionID, through: connection)
-    }
-
-    private func sender(of request: DeliveryRequest, to session: String) async throws -> DeliveryMessage.Sender {
-        guard let caller = request.caller else { return .user(calls: try await store.sessionState(session)?.calledBy == nil) }
-        return .caller(try await store.sessionNames([caller])[caller] ?? caller)
-    }
-
-    private func record(_ content: String, of request: DeliveryRequest, to target: SendTarget) async {
-        guard request.mode.known?.landsAsMessage == true else { return }
-        do {
-            try await store.recordDelivery(request, content: content, to: target)
-        } catch {
-            reportIssue(AppServices.StartupIssue(String(localized: "消息已发给 Agent，但发送记录保存失败"), error))
-        }
-    }
-
     /// 作答、改会话设置与斜杠命令交给扩展，不是发出去的内容，不记发送记录。
     private func answer(_ request: DeliveryRequest, access: DeliveryAdmission.Access) async throws {
         guard let answer = request.answer else { throw SendError.unsupportedMode(request.mode.rawValue) }
@@ -215,7 +139,7 @@ final class MacExecutor {
     }
 
     /// 要对它说话：没醒的叫醒，他睡着时选的设置都换好了。换不成就叫不醒、这句不交，不悄悄照旧模型说。
-    private func connect(_ target: SendTarget, access: DeliveryAdmission.Access) async throws -> (sessionID: String, id: CueBridge.Session.ID) {
+    func connect(_ target: SendTarget, access: DeliveryAdmission.Access) async throws -> (sessionID: String, id: CueBridge.Session.ID) {
         let ref = try sessionID(of: target)
         if let live = bridge.awake(sessionID: ref) { return (ref, live.id) }
         if case .existingOnly = access { throw SendError.sessionNotOnThisMac(target.name) }
@@ -223,6 +147,7 @@ final class MacExecutor {
         try requireDirectory(URL(filePath: indexed.cwd, directoryHint: .isDirectory))
         try Task.checkCancellation()
         let runtime = try runtime(indexed.agent)
+        try await released(ref, indexed.agent)
         guard let chosen = try await store.wakeConfig(of: ref) else { return (ref, try await runtime.resume(indexed)) }
         return (ref, try await bridge.wake(ref, as: chosen) { try await runtime.resume(indexed) })
     }

@@ -162,7 +162,7 @@ private final class StartedOperation: SessionLink {
     let id: String
     private(set) var operations = 0
     init(bridge: Bridge, id: String) { self.bridge = bridge; self.id = id }
-    func send(_ message: SessionMessage, in _: String) async throws -> SendOutcome {
+    func send(_ message: SessionMessage, in _: String) async throws {
         operations += 1
         bridge.update(id) { $0.upgrading = true }
         throw BridgeError.upgradingExtension

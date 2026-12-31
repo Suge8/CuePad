@@ -28,12 +28,15 @@ public struct SessionTranscript: Equatable, Sendable {
   /// 说的话里写到的文件，在跑的这一轮也算
   public var works: [PreviewItem]
   public var recap: Recap
+  /// 会话记录说已经开跑、这句本身还没写全的那句（投送编号）
+  public var running: UUID?
 
-  public init(sessionID: String, messages: [ChatMessage], works: [PreviewItem] = [], recap: Recap) {
+  public init(sessionID: String, messages: [ChatMessage], works: [PreviewItem] = [], recap: Recap, running: UUID? = nil) {
     self.sessionID = sessionID
     self.messages = messages
     self.works = works
     self.recap = recap
+    self.running = running
   }
 }
 
@@ -157,7 +160,7 @@ extension CueStore {
   func applyTranscript(_ transcript: SessionTranscript) throws {
     let id = SessionState.recordID(sessionID: transcript.sessionID)
     let opened = try openedSteps(of: transcript.sessionID)
-    try applyMessages(transcript.messages, session: transcript.sessionID, opened: opened)
+    try applyMessages(transcript.messages, running: transcript.running, session: transcript.sessionID, opened: opened)
     try insertWorks(transcript.works)
     let recap = transcript.recap
     if let opened {
@@ -175,16 +178,13 @@ extension CueStore {
        id, recap.answeredAt])
   }
 
-  public func writeDeliveryReceipts(_ messages: [ChatMessage]) throws {
-    let receipts = messages.filter { $0.deliveryID != nil && [.known(.user), .known(.machine)].contains($0.role) }
-    try write {
-      for (session, messages) in Dictionary(grouping: receipts, by: \.sessionID) {
-        try applyMessages(messages, session: session)
-      }
-    }
+  /// 只写对账要的：带编号的几句。
+  public func writeDeliveryReceipts(_ transcript: SessionTranscript) throws {
+    let receipts = transcript.messages.filter { $0.deliveryID != nil && [.known(.user), .known(.machine)].contains($0.role) }
+    try write { try applyMessages(receipts, running: transcript.running, session: transcript.sessionID) }
   }
 
-  private func applyMessages(_ messages: [ChatMessage], session: String, opened: ChatMessage.Tools? = nil) throws {
+  private func applyMessages(_ messages: [ChatMessage], running: UUID?, session: String, opened: ChatMessage.Tools? = nil) throws {
     for var message in messages {
       try registerAttachments(in: message.text)
       for key in message.tools?.images ?? [] { try registerAttachment(key) }
@@ -196,7 +196,7 @@ extension CueStore {
         "UPDATE piMessages SET text = ?1, tools = ?2, modifiedAt = ?3 WHERE id = ?4 AND (text IS NOT ?1 OR tools IS NOT ?2)",
         [message.text, message.storedTools.sqlValue, stamp, message.id])
     }
-    try reconcileDeliveries(in: messages, session: session)
+    try reconcileDeliveries(in: messages, running: running, session: session)
   }
 
   func insertMessage(_ message: ChatMessage) throws -> Bool {
@@ -206,8 +206,8 @@ extension CueStore {
     return try insert(message, ignoringExisting: true)
   }
 
-  func reconcileDeliveries(in messages: [ChatMessage], session: String) throws {
-    let ids = Set(messages.compactMap { message in
+  func reconcileDeliveries(in messages: [ChatMessage], running: UUID? = nil, session: String) throws {
+    let ids = Set([running].compactMap(\.self) + messages.compactMap { message in
       [.known(.user), .known(.machine)].contains(message.role) ? message.deliveryID : nil
     })
     guard !ids.isEmpty else { return }

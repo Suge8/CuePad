@@ -65,7 +65,7 @@ public final class ClaudeCodeRuntime: AgentRuntime {
         }
     }
 
-    public func released(_ sessionID: String) async { await hosted.vacate(sessionID) }
+    public func released(_ sessionID: String, last: SessionProcess?) async { await hosted.vacate(sessionID, last: last) }
 
     private func executable() async throws -> (url: URL, environment: [String: String]) {
         guard let claude = await claude() else { throw AgentRuntimeError.notInstalled(.claudeCode) }

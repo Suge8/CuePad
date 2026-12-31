@@ -24,8 +24,8 @@ final class PiConnection: SessionLink {
 
     var session: Session? { id.flatMap { bridge?.session(id: $0) } }
 
-    func send(_ message: SessionMessage, in _: Session.ID) async throws -> SendOutcome {
-        do { return try await request { try PiWire.sendCommand(id: $0, message) }.joined == true ? .joined : .opened }
+    func send(_ message: SessionMessage, in _: Session.ID) async throws {
+        do { _ = try await request { try PiWire.sendCommand(id: $0, message) } }
         // 一句话回了拒绝就是没交给 Pi：扩展只对还在自己手上的、排在它后面的已经落成而它没有的，回拒绝（`Session.refuse`、`landed`）
         catch BridgeError.rejected(let reason) where RejectReason(rawValue: reason) == nil { throw BridgeError.refused(BridgeError.rejected(reason).plain) }
     }

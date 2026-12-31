@@ -86,14 +86,26 @@ final class HostedProcesses {
     func resume(_ sessionID: String, start: @escaping @MainActor (Admission) async throws -> Session.ID) async throws -> Session.ID {
         try await resumptions.resume(sessionID) { [self] in
             let admission = try admission()
-            await vacate(sessionID)
+            await vacate(sessionID, last: nil)
             return try await start(admission)
         }
     }
 
-    func vacate(_ sessionID: String) async {
+    /// `last`：库里记的这个会话最近的进程，可能是上一次运行的 CuePad 起的
+    func vacate(_ sessionID: String, last: SessionProcess?) async {
+        if let last, entries[last.pid] == nil { await outlast(last) }
         for entry in entries.values where entry.sessionID == sessionID {
             if let leaving = entry.leaving { await leaving.value } else { await entry.process.stop() }
+        }
+    }
+
+    /// CuePad 没收尾就没了（崩溃、被杀）时留下的：管道断了，它读到 EOF 自己收尾；不收的，照 `ChildProcess.stop()` 的宽限请走。
+    private func outlast(_ process: SessionProcess) async {
+        for signal in [SIGTERM, SIGKILL] {
+            let limit = timing.now().addingTimeInterval(AgentTimeouts.endGrace.seconds)
+            while process.isRunning, timing.now() < limit { try? await timing.sleep(.milliseconds(50)) }
+            guard process.isRunning else { return }
+            killpg(process.pid, signal)
         }
     }
 

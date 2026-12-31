@@ -154,7 +154,7 @@ final class PiConnections {
                 id: name, sessionID: hello.sessionId, agent: .pi, sessionFile: hello.sessionFile.map { URL(filePath: $0) }, pid: hello.pid,
                 cwd: URL(filePath: hello.cwd, directoryHint: .isDirectory), state: work.state, detail: work.detail,
                 errorMessage: hello.state.errorMessage, stateSince: hello.state.sinceDate, busySince: hello.state.busySinceDate)
-            session.takesAgain = hello.extensionVersion >= PiWire.takesAgain
+            session.extensionTakesAgain = hello.extensionVersion >= PiWire.takesAgain
             session.turnStartedAt = hello.state.turnSinceDate
             session.turnOpener = hello.state.opener?.turnOpener
             session.command = hello.state.command?.turnOpener

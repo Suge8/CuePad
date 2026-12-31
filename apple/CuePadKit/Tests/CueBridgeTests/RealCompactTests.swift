@@ -96,7 +96,7 @@ struct RealCompactTests {
             try await eventually("在压缩") { bridge.sessions.first?.state == .compacting }
             await #expect(throws: BridgeError.rejected(.compacting)) { try await bridge.command("/compact", opener: TurnOpener(delivery: UUID(), cue: false), in: s.id) }
             let next = SessionMessage(text: "接着做", deliveryID: UUID().uuidString, policy: .cue)
-            #expect(try await bridge.send(next, to: s.id) == .joined, "收下就回，不占着这条会话的发送")
+            try await bridge.send(next, to: s.id)
             await quietPeriod(.milliseconds(300))
             #expect(bridge.sessions.first.map { $0.state == .compacting && $0.turnOpener == cue.opener && $0.stateSince >= rested.stateSince } == true)
             gate.openForever()
@@ -115,7 +115,7 @@ struct RealCompactTests {
             let compact = Task { try await bridge.command("/compact", in: s.id) }
             try await gate.reached()
             try await eventually("在压缩") { bridge.sessions.first?.state == .compacting }
-            #expect(try await bridge.send(SessionMessage(text: "CUE-WAITS", deliveryID: UUID().uuidString, policy: .cue), to: s.id) == .joined)
+            try await bridge.send(SessionMessage(text: "CUE-WAITS", deliveryID: UUID().uuidString, policy: .cue), to: s.id)
             try await bridge.abort(s.id)
             await #expect(throws: BridgeError.rejected("failed: Compaction cancelled")) { try await compact.value }
             await quietPeriod(.milliseconds(300))

@@ -41,9 +41,9 @@ public struct Session: Identifiable, Sendable, Equatable {
     public internal(set) var question: Question? = nil
     public internal(set) var launchToken: String? = nil
     public internal(set) var subagents: [SubagentState] = []
-    public var confirmsFromHistory: Bool { agent.confirmsFromHistory }
-    /// 同一个投送编号再交一次，它认得出、不会再开一轮
-    public internal(set) var takesAgain = false
+    /// 同一个投送编号再交一次，它认得出、不会多出一句。Pi 看扩展报的版本
+    public var takesAgain: Bool { agent.deliveryProof == .receipt || extensionTakesAgain }
+    var extensionTakesAgain = false
     public internal(set) var model: ModelOption? = nil
     public internal(set) var thinking: Open<ThinkingLevel>? = nil
     public internal(set) var fast: Bool? = nil
@@ -201,9 +201,6 @@ public enum SendPolicy: Sendable, Equatable {
     /// 叫它来帮忙的那条说的（`cuepad call`）：它手上有活时不交，那是他直接对它说的一轮，或它自己接着做的，都不打断。
     case caller
 }
-
-/// 一句话交出去成了什么：开了新一轮，或并进了在跑的那一轮
-public enum SendOutcome: Sendable { case opened, joined }
 
 public struct SessionMessage: Sendable, Equatable {
     public var text: String

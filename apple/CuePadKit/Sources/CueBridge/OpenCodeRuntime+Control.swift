@@ -14,21 +14,35 @@ extension OpenCodeRuntime {
 
     /// `interrupt` 受理即回、清掉这一轮已记下的唤醒，之后收进来的话在被停下的这一轮收尾时开出新一轮（服务的 `SessionRunCoordinator`），所以不会并进被停下的这一轮。
     /// 原生的 `interrupt?resume=true` 是“先收话再打断”：两次请求之间这一轮到了步骤边界就会把话读进将被停下的这一轮，不用。
-    public func send(_ message: SessionMessage, in id: Session.ID) async throws -> SendOutcome {
+    public func send(_ message: SessionMessage, in id: Session.ID) async throws {
         let (connection, tracked, sessionID) = try await live(id)
-        if try await tracked.turns.join(message, hand: { [self] in try await prompt(message, sessionID, connection); return true }) { return .joined }
+        if let said = message.deliveryID.map(Self.messageID), try await holds(said, sessionID, connection) { return }
+        if try await tracked.turns.join(message, hand: { [self] in try await prompt(message, sessionID, connection); return true }) { return }
         try await tracked.turns.send(opener: tracked.turns.opener(of: message), opens: true, stop: { [self] in try await interrupt(sessionID, connection) }) {
             try await prompt(message, sessionID, connection)
         }
-        return .opened
     }
 
+    private static func messageID(_ delivery: String) -> String { "msg_" + delivery.replacing("-", with: "").lowercased() }
+
+    /// 这句交过了：读进了对话，或还在收件箱里。再交一次会先停下在跑的一轮，那一轮可能就是它开的
+    private func holds(_ message: String, _ sessionID: String, _ connection: Connection) async throws -> Bool {
+        struct Item: Decodable, Sendable { var id: String }
+        do {
+            try await connection.client.call("GET", "/api/session/\(sessionID)/message/\(message)")
+            return true
+        } catch let error as OpenCodeAPIError where error.status == 404 {
+            return try await connection.client.get(OpenCodeData<[Item]>.self, "/api/session/\(sessionID)/inbox").data.contains { $0.id == message }
+        }
+    }
+
+    /// 回了就已写进它的收件箱：读到之前服务崩了、停了，重开自己接着读（2.6.7 实测）。
     private func prompt(_ message: SessionMessage, _ sessionID: String, _ connection: Connection) async throws {
         struct File: Encodable { var uri: String }
         struct Metadata: Encodable { var cuepadDelivery: String }
-        struct Prompt: Encodable { var text: String; var files: [File]; var metadata: Metadata? }
+        struct Prompt: Encodable { var id: String?; var text: String; var files: [File]; var metadata: Metadata? }
         let prompt = Prompt(
-            text: message.text, files: message.images.map { File(uri: $0.dataURL) },
+            id: message.deliveryID.map(Self.messageID), text: message.text, files: message.images.map { File(uri: $0.dataURL) },
             metadata: message.deliveryID.map(Metadata.init))
         try await connection.client.call("POST", "/api/session/\(sessionID)/prompt", body: prompt)
     }

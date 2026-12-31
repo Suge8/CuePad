@@ -15,7 +15,7 @@ struct AgyRuntimeTests {
             #expect(try await runtime.stepDetail(["here"], of: session).command == "echo here")
 
             try await bridge.end(try #require(bridge.session(sessionID: "s1")?.id))
-            await runtime.released("s1")
+            await runtime.released("s1", last: nil)
             try await eventually("终端里那一步的命令") { try await runtime.stepDetail(["terminal"], of: session).command == "echo terminal" }
         }
     }
@@ -49,7 +49,7 @@ struct AgyRuntimeTests {
             #expect(try await store.chatMessages(of: "s1").map(\.text) == ["go", "again"])
 
             try await bridge.end(try #require(bridge.session(sessionID: "s1")?.id))
-            await runtime.released("s1")
+            await runtime.released("s1", last: nil)
             try await store.pruneMessages(olderThan: 7 * 86_400, now: .now + 8 * 86_400)
             #expect(try await store.chatMessages(of: "s1").isEmpty)
             try await eventually("点开的补回来了") {
@@ -73,7 +73,7 @@ struct AgyRuntimeTests {
             try await bridge.send(SessionMessage(text: "again"), to: id)
             try await eventually("新的一轮进了库") { try await store.sessionState("s1")?.lastPrompt == "again" }
             try await bridge.end(id)
-            await runtime.released("s1")
+            await runtime.released("s1", last: nil)
             try FileManager.default.removeItem(at: hold)
             try await eventually("重列完了") { try await store.indexedSession("deleted") == nil }
             #expect(try await store.sessionState("s1")?.lastPrompt == "again")

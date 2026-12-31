@@ -108,9 +108,62 @@ struct DeliveryBreaksTests {
         await app.services.executor.beginStop()()
     }
 
+    enum HostedBreak: String, CaseIterable, Sendable {
+        case died = "没读到就退出了"
+        case appQuitBeforeItAnswered = "交到一半、它还没回，CuePad 重开"
+        case appQuitBeforeItRead = "交话途中 CuePad 重开，它没读到"
+        case appQuitAfterItRead = "交话途中 CuePad 重开，它读到了"
+    }
+
+    /// 进程归 CuePad 管的那几家（这里是 Claude Code）：CuePad 一退它就退，没读到的以同一个编号再交
+    @Test(arguments: HostedBreak.allCases)
+    func 托管的那家断了也自己办完_会话里只有一句(at point: HostedBreak) async throws {
+        let app = TestApp()
+        try await app.connect(.claudeCode)
+        app.services.start()
+        let id = app.claude.host("hosted", state: .settled, cwd: app.directory.path)
+        try await app.runtimeRecorder(on: TestApp.hostID).update(sessionID: "hosted", state: .settled, agent: .claudeCode)
+        let target = try #require(try await app.services.store.allSessionStates().first)
+        app.claude.unread = true
+        app.claude.silent = point == .appQuitBeforeItAnswered
+        let request = try await rig.say("接着做", to: target, in: app)
+        try await app.services.executor.start()
+        try await eventually("它收下了") { app.claude.messages.count == 1 }
+        await quietPeriod(.milliseconds(300))
+        #expect(app.claude.messages.count == 1)
+        if point == .appQuitAfterItRead { try app.claude.read(app.claude.messages[0], in: id) }
+        if point != .died { await app.services.executor.beginStop()() }
+        (app.claude.unread, app.claude.silent) = (false, false)
+        app.claude.quit(id)
+        if point != .died { app.relaunch().start() }
+        let store = app.services.store, done = try await store.outcome(of: request)
+        #expect(done.status == .known(.succeeded), "\(done.reason?.text ?? "")")
+        #expect(try await store.chatMessages(of: "hosted").map(\.text) == ["接着做"])
+        #expect(app.claude.messages.map(\.deliveryID) == Array(repeating: request.id.uuidString, count: point == .appQuitAfterItRead ? 1 : 2))
+        await app.services.executor.beginStop()()
+    }
+
+    /// Cue 的话并进在跑的一轮，会话收下、还没读到就退出了：读到才算送到，没读到的再交一次
+    @Test func Cue并进去的话没读到会话就退出了_接着再交一次() async throws {
+        let app = TestApp(), store = app.services.store
+        let (target, ext, _) = try await rig.session(app)
+        ext.setState(["kind": "thinking"])
+        try await eventually("在跑") { app.bridge.session(id: ext.id)?.state == .thinking }
+        let request = try await store.requestDelivery("顺便看下日志", to: target.target, on: TestApp.hostID, cue: true)
+        try await app.services.executor.start()
+        try await eventually("收下了") { ext.messages.count == 1 }
+        await quietPeriod(.milliseconds(300))
+        #expect(try await store.deliveryRequest(request.id)?.status == .known(.confirming), "收下不算读到")
+        ext.close(bye: "quit")
+        defer { app.host.extensions[target.sessionID]?.close(bye: "quit") }
+        #expect(try await store.outcome(of: request).status == .known(.succeeded))
+        #expect(try await store.chatMessages(of: target.sessionID).map(\.text) == ["顺便看下日志"])
+        await app.services.executor.beginStop()()
+    }
+
     enum Leftover: String, CaseIterable, Sendable {
         case landed = "其实在会话里"
-        case saidAgain = "他后来重发过，送到了"
+        case saidTwice = "一样的话他说了两遍，只有后一句送到了"
         case passed = "后来说的别的送到了"
         case lost = "会话里没有，后来也没再说"
     }
@@ -127,10 +180,10 @@ struct DeliveryBreaksTests {
             """)
         let messages: [SessionMessage] = switch kind {
         case .landed: [SessionMessage(text: "上线，按你推荐的做", deliveryID: id)]
-        case .saidAgain, .passed: [SessionMessage(text: kind == .saidAgain ? "上线，按你推荐的做" : "先别上线", deliveryID: UUID().uuidString)]
+        case .saidTwice, .passed: [SessionMessage(text: kind == .saidTwice ? "上线，按你推荐的做" : "先别上线", deliveryID: UUID().uuidString)]
         case .lost: []
         }
-        if kind == .saidAgain || kind == .passed {
+        if kind == .saidTwice || kind == .passed {
             let later = try await app.services.store.requestDelivery(messages[0].text, to: target.target, on: TestApp.hostID, id: UUID(uuidString: messages[0].deliveryID!)!)
             try RawDB(app.services.location.databaseURL).exec(
                 "UPDATE deliveryRequests SET status = 'confirming', handledBy = '\(TestApp.hostID)', createdAt = createdAt + 5000 WHERE id = '\(later.id.uuidString.lowercased())'")
@@ -142,8 +195,7 @@ struct DeliveryBreaksTests {
         let settled = try await store.deliveryRequest(stuck.id)
         switch kind {
         case .landed: #expect(settled?.status == .known(.succeeded))
-        case .saidAgain: #expect(settled == nil, "重发的那句已经送到，旧的收走")
-        case .passed: #expect(settled?.reason == DeliveryRequest.passedReason)
+        case .saidTwice, .passed: #expect(settled?.reason == DeliveryRequest.passedReason)
         case .lost: #expect(settled?.reason == DeliveryRequest.lostReason)
         }
         #expect(ext.messages.isEmpty, "早先的话不再交")

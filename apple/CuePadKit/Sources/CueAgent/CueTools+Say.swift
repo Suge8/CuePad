@@ -49,6 +49,9 @@ extension CueTools {
 
   func spoken(_ request: DeliveryRequest, _ what: String, tail short: String, from host: String) async throws -> Result {
     let latest = try await settled(request)
+    if latest.status == .known(.confirming) {
+      return Self.result(of: request, "\(what)：交到了，它做完手上这一步就读到；没读到就断了，CuePad 会接着送。不要重发。", short)
+    }
     let moment = Speech.Moment.always(localHost: host)
     switch Speech.trip(latest, at: moment) {
     case .preparing(let reason):

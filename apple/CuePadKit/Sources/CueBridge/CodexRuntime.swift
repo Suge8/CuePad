@@ -113,7 +113,7 @@ public final class CodexRuntime: AgentRuntime, SessionLink {
         return try await configure(opened: id, name: name, model: model, thinking: thinking, on: bridge)
     }
 
-    public func released(_ sessionID: String) async { await processes.vacate(sessionID) }
+    public func released(_ sessionID: String, last: SessionProcess?) async { await processes.vacate(sessionID, last: last) }
 
     public func resume(_ session: IndexedSession) async throws -> Session.ID {
         if let live = bridge.session(sessionID: session.id) { return live.id }

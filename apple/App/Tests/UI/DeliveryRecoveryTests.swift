@@ -109,21 +109,20 @@ struct DeliveryRecoveryTests {
         await mac.services.executor.beginStop()()
     }
 
-    @Test func 其他接入仍保留各自的受理合同() async throws {
+    @Test func 托管的那家读到了就算送到() async throws {
         let app = TestApp(timing: clock.timing), store = app.services.store
-        let runtime = PipedHostedAgent(bridge: app.bridge, agent: .claudeCode)
-        runtime.host("other", state: .settled)
+        app.claude.host("other", state: .settled)
         try await StateRecorder(store: store, hostID: TestApp.hostID).update(sessionID: "other", state: .settled, agent: .claudeCode)
         let target = try #require(try await store.allSessionStates().first)
         let request = try await say("继续检查结果", to: target, app: app)
         try await app.services.executor.start()
         let done = try await outcome(request, in: store)
         #expect(done.status == .known(.succeeded))
-        #expect(runtime.messages.map(\.text) == ["继续检查结果"])
+        #expect(app.claude.messages.map(\.text) == ["继续检查结果"])
         await app.services.executor.beginStop()()
     }
 
-    /// Cue 排着的话，派发时赶上他刚开的一轮：并进去，不停它，这一轮还是他开的；Agent 收下就算送到
+    /// Cue 排着的话，派发时赶上他刚开的一轮：并进去，不停它，这一轮还是他开的；做完手上那一步读到了才算送到
     @Test func Cue排着的话赶上他新开的一轮_并进去不打断() async throws {
         let app = TestApp(timing: clock.timing), store = app.services.store
         let (target, ext) = try await session(app, reply: "ack")
@@ -152,8 +151,10 @@ struct DeliveryRecoveryTests {
         ext.sendRaw(#"{"t":"state","state":{"kind":"thinking","since":\#(newTurn),"turnSince":\#(newTurn),"opener":{"delivery":"\#(UUID().uuidString)","cue":false}}}"#)
         try await eventually("桥看到后来的一轮") { app.bridge.session(id: ext.id)?.turnStartedAt != began }
         try await app.services.executor.start()
+        try await eventually("并进去了") { ext.messages.map(\.text) == ["先检查一次", "接着检查上传"] }
+        #expect(try await store.deliveryRequest(second.id)?.isOpen == true)
+        try await history(ext.messages, session: target.sessionID, app: app)
         #expect(try await store.outcome(of: second).status == .known(.succeeded))
-        #expect(ext.messages.map(\.text) == ["先检查一次", "接着检查上传"])
         #expect(!ext.commands.contains { $0.json["t"] as? String == "abort" })
         let session = app.bridge.session(id: ext.id)
         #expect(session?.state == .thinking && session?.turnOpener?.cue == false)

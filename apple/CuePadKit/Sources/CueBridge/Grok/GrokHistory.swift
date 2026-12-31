@@ -16,20 +16,29 @@ enum GrokHistory {
 
     /// 同目录的 `summary.json`：Grok 按对话起的与 `/rename` 起的都写进 `generated_title`（`title_is_manual` 标出后者），
     /// 旧版只写 `session_summary`；都空是还没起名。一轮结束后才起好、之后几轮还会改，都不写会话记录。
-    static let sidecar = SessionFileFormat.Sidecar(file: { $0.deletingLastPathComponent().appending(path: "summary.json") }, name: name)
+    static let sidecar = SessionFileFormat.Sidecar(file: { $0.deletingLastPathComponent().appending(path: "summary.json") }, name: name, running: running)
 
     private static func name(in data: Data, sessionID _: String) -> String? {
         guard let summary = try? JSONDecoder().decode(Summary.self, from: data) else { return nil }
         return [summary.generatedTitle, summary.sessionSummary].lazy.compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }
     }
 
+    /// `request_id` 是最近开跑那一轮的请求 id，问模型之前就写下（1.0.122 实测）。你的话那一行不带它，它答完一段才跟着写出来
+    private static func running(in data: Data) -> UUID? {
+        (try? JSONDecoder().decode(Summary.self, from: data))?.requestID.flatMap(delivery).flatMap(UUID.init(uuidString:))
+    }
+
+    private static func delivery(_ prompt: String) -> String? { prompt.hasPrefix(deliveryPrefix) ? String(prompt.dropFirst(deliveryPrefix.count)) : nil }
+
     private struct Summary: Decodable {
         var generatedTitle: String?
         var sessionSummary: String?
+        var requestID: String?
 
         private enum CodingKeys: String, CodingKey {
             case generatedTitle = "generated_title"
             case sessionSummary = "session_summary"
+            case requestID = "request_id"
         }
     }
     static let deliveryPrefix = "cuepad-"
@@ -98,8 +107,7 @@ enum GrokHistory {
         cp.held = nil
         var said = transcript.said()
         said.restore(text: held.text, stored: held.stored)
-        let delivery = prompt.flatMap { $0.hasPrefix(deliveryPrefix) ? String($0.dropFirst(deliveryPrefix.count)) : nil }
-        cp.said(said, History.Entry(id: held.id, seq: held.seq, at: held.at), deliveryID: delivery, into: &transcript)
+        cp.said(said, History.Entry(id: held.id, seq: held.seq, at: held.at), deliveryID: prompt.flatMap(delivery), into: &transcript)
     }
 
     private static func settled(_ update: JSONValue, at: Date, into cp: inout HistoryCheckpoint, transcript: History.Transcript) throws {

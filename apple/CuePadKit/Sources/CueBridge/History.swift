@@ -38,9 +38,10 @@ public struct HistoryUpdate: Sendable {
     /// `messages` 是从头读出的整段；不是的只有从检查点接着读出的几句
     public var whole: Bool
     public var renamed: Bool
+    var running: UUID?
     public var sessionID: String { history.sessionID ?? agent.facts.sessionFiles?.sessionID(of: file) ?? file.deletingPathExtension().lastPathComponent }
     public var recap: Recap { checkpoint.projectedRecap }
-    public var transcript: SessionTranscript { SessionTranscript(sessionID: sessionID, messages: messages, works: works, recap: recap) }
+    public var transcript: SessionTranscript { SessionTranscript(sessionID: sessionID, messages: messages, works: works, recap: recap, running: running) }
     public var bytesRead: Int
 }
 
@@ -91,10 +92,14 @@ public enum History {
         var transcript = Transcript(fallbackID: format.sessionID(of: file), files: wanted ? files : nil, file: file)
         let consumed = try forEachLine(handle, from: start, size: size) { line in try format.ingest(line, &state, &transcript) }
         if !wanted { transcript.messages = [] }
+        var running: UUID?
         if let sidecar = format.sidecar {
             let named = sidecar.file(file)
             state.sidecarModified = HistoryIndexer.modified(named)
-            if let data = try? Data(contentsOf: named), let name = sidecar.name(data, state.sessionID ?? format.sessionID(of: file)) { state.name = name }
+            if let data = try? Data(contentsOf: named) {
+                if let name = sidecar.name(data, state.sessionID ?? format.sessionID(of: file)) { state.name = name }
+                running = sidecar.running?(data)
+            }
         }
         state.offset = consumed
         state.modified = modified
@@ -104,7 +109,7 @@ public enum History {
             model: state.model, thinking: state.thinking)
         return HistoryUpdate(
             file: file, agent: agent, checkpoint: state, history: history, messages: transcript.messages, works: transcript.works, whole: wanted && resumed == nil,
-            renamed: state.name != resumed?.name, bytesRead: Int(consumed - start))
+            renamed: state.name != resumed?.name, running: running, bytesRead: Int(consumed - start))
     }
 
     static func forEachLine(
