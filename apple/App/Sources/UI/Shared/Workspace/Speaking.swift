@@ -13,7 +13,7 @@ extension Workspace {
         box.wrappedValue = kept
         if let saying { say(saying) }
         return write(
-            to: listener, as: id, answering: answering, taking: { await claim.settled() }, content: content,
+            to: listener, as: id, answering: answering, said: taken.stored, taking: { await claim.settled() }, content: content,
             restore: { sent in box.wrappedValue = sent.followed(by: box.wrappedValue, keeping: kept) })
     }
 
@@ -66,17 +66,10 @@ extension Workspace {
         return write(stored, to: listener) {}
     }
 
+    /// 收走旧的、再写新的。按下当场旧的那颗就变回在途（`Launching.drops`）；收不走（已经送到了）的照旧摆着
     @discardableResult
     func resend(_ said: Said, restoringInto box: Binding<ComposerDraft>) -> Task<Void, Never> {
-        let services = services
-        return Task {
-            do {
-                try await services.withdraw(said)
-                await self.write(said.content, to: said.listener) {
-                    box.wrappedValue.append(stored: said.text)
-                }.value
-            } catch { fail(error) }
-        }
+        write(said.content, to: said.listener, replacing: said) { box.wrappedValue.append(stored: said.text) }
     }
 
     func remove(_ said: Said) {
@@ -84,20 +77,25 @@ extension Workspace {
         attempt { try await services.withdraw(said) }
     }
 
-    private func write(_ stored: String, to listener: Listener, restore: @escaping () -> Void) -> Task<Void, Never> {
-        write(to: listener, as: UUID(), answering: nil, taking: { ComposerDraft() }, content: { _ in stored }, restore: { _ in restore() })
+    private func write(_ stored: String, to listener: Listener, replacing old: Said? = nil, restore: @escaping () -> Void) -> Task<Void, Never> {
+        write(to: listener, as: UUID(), answering: nil, said: stored, replacing: old, taking: { ComposerDraft() }, content: { _ in stored }, restore: { _ in restore() })
     }
 
     private func write(
-        to listener: Listener, as id: UUID, answering: Answering?, taking: @escaping () async -> ComposerDraft,
+        to listener: Listener, as id: UUID, answering: Answering?, said: String, replacing old: Said? = nil, taking: @escaping () async -> ComposerDraft,
         content: @escaping (ComposerDraft) async throws -> String, restore: @escaping (ComposerDraft) -> Void
     ) -> Task<Void, Never> {
         let services = services
         if listener == .cue { cue.spokenTo() }
-        if listener.says { launching.begin(id, to: listener.orderKey, answering: answering) }
+        if listener.says { launching.begin(id, to: listener.orderKey, answering: answering, said: answering == nil ? AgentNote.removed(from: said) : nil, replacing: old?.id) }
         return services.sendOrder.enqueue(listener.orderKey) { [self] in
             let sent = await taking()
+            var clear = old == nil
             do {
+                if let old {
+                    try await services.withdraw(old)
+                    clear = true
+                }
                 try await services.recordSpeech(content(sent), to: listener, as: id, answering: answering?.question.promptID, picks: answering?.picks ?? [])
                 if listener.says { releaseWhenGone(id) }
                 #if os(iOS)
@@ -105,8 +103,8 @@ extension Workspace {
                 #endif
             } catch {
                 let moved = if case CueStoreError.questionChanged = error { answering != nil } else { false }
-                if !(moved && answering?.tapped == true) { restore(sent) }
-                launching.release(id)
+                if clear, !(moved && answering?.tapped == true) { restore(sent) }
+                launching.undo(id)
                 if !moved { fail(error) }
             }
         }

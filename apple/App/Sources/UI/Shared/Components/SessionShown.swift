@@ -33,8 +33,6 @@ nonisolated extension DeliveryShown.Transit {
     var label: String {
         switch self {
         case .sending: String(localized: "发送中")
-        case .sent: String(localized: "已发出")
-        case .delivering: String(localized: "送达中")
         case .waking: String(localized: "正在唤醒")
         case .unconfirmed: String(localized: "送达未确认")
         }
@@ -43,8 +41,6 @@ nonisolated extension DeliveryShown.Transit {
     var note: String {
         switch self {
         case .sending: String(localized: "消息发送中")
-        case .sent: String(localized: "消息已发出")
-        case .delivering: String(localized: "消息送达中")
         case .waking: String(localized: "正在唤醒")
         case .unconfirmed: String(localized: "消息送达未确认")
         }

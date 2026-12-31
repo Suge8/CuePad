@@ -45,7 +45,7 @@ struct WaitAnswer: View {
         case nil: nil
         case .delivered: String(localized: "已答")
         case .unconfirmed: String(localized: "送达未确认")
-        default: String(localized: "送达中")
+        default: String(localized: "发送中")
         }
     }
 

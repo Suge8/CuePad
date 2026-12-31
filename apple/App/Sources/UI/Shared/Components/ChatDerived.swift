@@ -4,10 +4,11 @@ import SwiftUI
 final class ChatDerived {
     struct Facts: Equatable {
         var items: [ChatEntry] = []
+        /// 末尾你说的、还没读到的几句：摆成输入框上的水滴（`DropTray`），不在对话里
+        var drops: [DeliveryRequest] = []
         var rounds = RoundEnds()
         var mine: Set<UUID> = []
         var trips: [Speech.Trip] = []
-        var sending = false
         var lastSaid: String?
         /// 摆着的收进了经过几次：不在他眼前收的，对话按刚打开的样子重新摆（`SessionPage`），不在原来的滚动位置上抽走几屏高
         var tidied = 0
@@ -33,6 +34,10 @@ final class ChatDerived {
     private var running: Set<String> = []
     private var spoken: Set<UUID> = []
 
+    private static func drops(_ items: [ChatEntry]) -> Set<UUID> {
+        Set(items.reversed().prefix { $0.role.isOutgoing }.filter(\.isMine).prefix(SpokenDrop.most).map(\.id))
+    }
+
     /// 哪几条摆在外面只在刚打开、他没在看（`away`）时定：他批注到一半的那几条（`noted`）不收。
     /// 他看着时不重摆：摆着的不收，收着的不挪出来，在过程里批注的就标在原处。
     /// `sought`：他要回去的那条（点了回复框上的批注、作品页上的一句），还收着就摆出来，不然没处可去。
@@ -54,11 +59,13 @@ final class ChatDerived {
         } else if let newest = entries.last(where: { $0.role == .pi }), !shown.contains(newest.id), !running.isDisjoint(with: Chat.keys(newest.tools?.value)) {
             spoken.insert(newest.id)
         }
+        let drops = Self.drops(items)
+        items.removeAll { drops.contains($0.id) }
         for index in items.indices where spoken.contains(items[index].id) { items[index].spoken = true }
         shown = Set(entries.lazy.map(\.id)).subtracting(folded)
         let trips = outgoing.map { Speech.trip($0, at: moment) }
         facts = Facts(
-            items: items, rounds: RoundEnds(items.lazy.map { ($0.id, $0.role.speaker) }), mine: Set(items.lazy.filter(\.isMine).map(\.id)), trips: trips, sending: trips.contains(where: \.inTransit), lastSaid: Chat.lastSaid(digest.messages), tidied: tidied)
+            items: items, drops: outgoing.filter { drops.contains($0.id) }, rounds: RoundEnds(items.lazy.map { ($0.id, $0.role.speaker) }), mine: Set(items.lazy.filter(\.isMine).map(\.id)), trips: trips, lastSaid: Chat.lastSaid(digest.messages), tidied: tidied)
         return facts
     }
 }

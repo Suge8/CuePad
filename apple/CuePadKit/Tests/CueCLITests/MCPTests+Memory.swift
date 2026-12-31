@@ -4,19 +4,14 @@ import Foundation
 import Testing
 
 extension MCPTests {
-  /// 他对 Cue 说一句，正交在它手上。
-  private func hears(_ text: String, _ store: CueStore) async throws {
-    let said = try await store.addCueMessage(.you, text: text)
-    try await store.markCueMessagesDelivered([said.id])
-  }
-
   @Test func 记忆只跟着他的话变_带上原话_照编号换掉与忘掉() async throws {
     let sandbox = try Fixture()
     let store = sandbox.store
     try await Server.run(library: sandbox.directory) { server in
       let rule = ["action": "save", "text": "推送前先跑测试", "said": "以后推送前 先跑一遍测试"]
       #expect(try await server.refused("memory", rule).contains("他这会儿没在跟你说话"))
-      try await hears("登录页那件推了吧，以后推送前先跑一遍测试。\n对了我一般早上九点到", store)
+      // 刚说的，还没记上它读到：它读了就动手，会赶在那一笔前面
+      try await store.addCueMessage(.you, text: "登录页那件推了吧，以后推送前先跑一遍测试。\n对了我一般早上九点到")
       #expect(try await server.refused("memory", rule.merging(["said": "每次都要跑测试"]) { $1 }).contains("不在他的原话里"))
       try await server.call("memory", rule)
       try await server.call("memory", ["action": "save", "text": "他早上九点到", "said": "我一般早上九点到"])

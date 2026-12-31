@@ -114,14 +114,12 @@ extension Motion {
         static let step = 0.1
     }
 
-    /// 发出的那句从输入框飞进对话（`SendFlight`）：与对话让开的那一下同一条曲线；竖着走得比横着快，走出一道先升后靠右的弧；气泡的底在路上长出来。
-    /// 气泡 `wait` 内没排出来（没写进库、不在这一页）就原地淡掉。
+    /// 发出的那句从输入框飞进水滴（`SendPath`）：与对话让开的那一下同一条曲线；竖着走得比横着快，走出一道先升后靠右的弧。
+    /// 读到了从水滴落进对话是 `land`：松了手，带一点回弹。
     nonisolated enum Send {
         static let lift = Glide.animation(over: 0.32)
         static let drift = Glide.animation(over: 0.45)
-        static let develop = Animation.linear(duration: Reveal.develop)
-        static let takeoff: CGFloat = 16
-        static let wait: Duration = .seconds(1)
+        static let land = Animation.spring(duration: 0.5, bounce: 0.16)
     }
 
     /// 对话末尾的 Cue：来时从脚下弹起来，走时一缩、往上一跳没了（`LiveFigure`）

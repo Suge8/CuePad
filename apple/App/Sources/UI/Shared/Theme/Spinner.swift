@@ -39,20 +39,3 @@ struct Spinner: View {
         .accessibilityLabel("请稍候")
     }
 }
-
-struct OnTheWay: View {
-    let size: CGFloat
-    let color: Color
-    var landed = false
-
-    var body: some View {
-        Group {
-            if Motion.loops && !landed {
-                LoopLayer(kind: .flight, color: color)
-            } else {
-                Image(.onTheWay).font(Glyph.at(size * 0.86)).foregroundStyle(color)
-            }
-        }
-        .frame(width: size, height: size)
-    }
-}

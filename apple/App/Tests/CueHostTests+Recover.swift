@@ -120,7 +120,7 @@ extension CueHostTests {
         let first = try await rig.store.addCueMessage(.you, text: "先慢后错").id
         try await eventually("请求卡住了") { gate.waiting > 0 }
         let second = try await rig.store.addCueMessage(.you, text: "插一句").id
-        try await eventually("插话交给了大脑") { try await rig.store.cueMessagesToDeliver().isEmpty }
+        try await eventually("插话交给了大脑") { rig.services.cue.keeper?.shift?.unanswered.contains(second) == true }
         gate.openForever()
         for said in [first, second] {
             try await eventually("两句都有答复") { rig.skipBackoff(); return try await !rig.store.cueMessagesUnanswered().contains(said) }

@@ -16,7 +16,8 @@ nonisolated struct LaunchProgress: Sendable, Equatable {
 
     enum Phase: Equatable {
         case idle
-        case sending(DeliveryShown.Transit)
+        /// `held`：还没离开这台，换一条不会开出两个
+        case sending(DeliveryShown.Transit, held: Bool)
         case opening
         case unconfirmed(String)
         case failed(Speech.Failure)
@@ -26,7 +27,7 @@ nonisolated struct LaunchProgress: Sendable, Equatable {
         var submission: Submission {
             switch self {
             case .idle, .failed: .safe
-            case .sending(let transit): transit == .sending ? .safe : .waiting
+            case .sending(_, let held): held ? .safe : .waiting
             case .opening, .unconfirmed, .missing: .confirm
             case .claimed: .waiting
             }
@@ -44,7 +45,7 @@ nonisolated struct LaunchProgress: Sendable, Equatable {
         let trip = Speech.trip(request, at: moment)
         switch trip {
         case .preparing: return .idle
-        case .sending, .sent: return .sending(.of(request, session: nil, trip: trip))
+        case .sending, .sent: return .sending(request.isWithdrawable ? .sending : .waking, held: request.isWithdrawable && trip == .sending)
         case .delivered: return .opening
         case .unconfirmed(let reason): return .unconfirmed(reason)
         case .failed(let failure): return .failed(failure)

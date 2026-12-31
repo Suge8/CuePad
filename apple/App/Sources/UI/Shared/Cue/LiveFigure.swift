@@ -30,8 +30,8 @@ extension FigureLive {
             let since: Date? = if case .working(_, _, let since) = now.cue { since } else { nil }
             self.init(beat: CueBeat(state), tooling: state == .tool, verb: step.flatMap { CueActivity.verb($0.kind) } ?? parts?.verb ?? shown.label,
                       detail: step?.name ?? parts?.target.map(SessionProgress.gist), since: since)
-        default:
-            self.init(beat: .hearing, verb: shown.label)
+        // 话还在输入框上的水滴里（`DropTray`），它没读到，还没动
+        default: return nil
         }
     }
 
@@ -59,7 +59,7 @@ private extension CueBeat {
 }
 
 /// 对话末尾正在干活的那只，同云上、名牌里的是一个 Cue、一份画法（`CueAvatar`）。
-/// 在不在场、是不是该走，每次画都由眼前的事实推出来（`stage`）：有没有活（`live`）、该交给哪条回复（`handoff`）、那句还飞没飞着，
+/// 在不在场、是不是该走，每次画都由眼前的事实推出来（`stage`）：有没有活（`live`）、该交给哪条回复（`handoff`），
 /// 连同记着的上一次在场的样子（`last`）。否决过一步步推的状态机（来、停一下、走、歇着、没有，各步等上一步的通知）：
 /// 一帧里接连变几次时系统漏掉后面的通知，它就卡在「在场、却已经走了」，之后整轮都看不见它。
 struct LiveFigure: View {
@@ -81,7 +81,6 @@ struct LiveFigure: View {
     /// 上面插进一行、它的位置在屏上往下挪了：离新位置还差多少，看着它走下去，不是换个地方出现
     @State private var slip: CGFloat = 0
     @State private var pushed = Pushed()
-    @Environment(\.sendFlight) private var flight
 
     private struct Last {
         var live: FigureLive
@@ -110,7 +109,7 @@ struct LiveFigure: View {
 
     private var stage: Stage {
         guard let last else {
-            guard let live, flight?.trip == nil else { return .absent }
+            guard let live else { return .absent }
             return .here(live, handoff)
         }
         guard !last.over, last.handoff == handoff else { return .leaving(last.live) }
@@ -150,10 +149,6 @@ struct LiveFigure: View {
     /// 位置量在对话内容里（`chatContentSpace`）：对话整段上滑是渲染端的平移，它照样跟着走。此刻的位置在画的这一遍里读（`visualEffect`）：
     /// 经状态回报的话回复长出来的那一帧还按旧位置画，它先跳到字上、下一帧才回来。
     /// 它头上长出东西（工具、思考的字、再说的一句）时对话整段上滑，它留在原处、上面的让开（`Unlifted`）。
-    /// 发出的那句还在飞（`SendFlight`）时先不来，落下了才占位、弹出来：字是从它那儿起飞的，先到的话字压着它过。占位排在那句的气泡之后：
-    /// 先占的话 Cue 页最新那批动静收成一行让出的高晚一拍才到，整段白往上窜一截、底下再空出一截。
-    /// 不按"有了落点"放行：落点是气泡排出来的那一遍排版里报的，这一块的高跟着在同一帧里再变一次，滚动区那一帧的第三次读数被系统丢掉
-    /// （`ChatOffset.Reading`），这一截高没记上，整段窜上去、底下的留白不收，停到下一条来（Mac 上三五次里一次）。
     /// 来去都不带动画改这一块的高：对话的长高、变矮由滚动区统一滑（`ContentLift`、`ChatScroll.keep`），
     /// 这里再带一段弹簧的话，对话不满一屏时整段的位置是排版算的、也跟着弹，两段相加先往下掉一截再升上来。来是弹出来，去是一缩一跳。
     var body: some View {

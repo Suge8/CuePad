@@ -97,7 +97,7 @@ extension CueHostTests {
         try await eventually("你那句也卡住") { keeper.snapshot.state == .stalled && keeper.snapshot.setbacks.contains { $0.wake == .message } }
         #expect(rig.model.errors == 2)
         #expect(try await rig.store.cueLine(reminder.id)?.deletedAt == nil)
-        #expect(try await rig.store.cueMessages().first { $0.text == "帮我核对发布清单" }?.deliveredAt == nil)
+        #expect(try await rig.store.cueSaidInHand() == ["帮我核对发布清单"])
 
         await rig.services.cue.stop()()
         if elsewhere { try FileManager.default.removeItem(at: rig.app.directory.appending(path: "Library/Cue/keeper.json")) }

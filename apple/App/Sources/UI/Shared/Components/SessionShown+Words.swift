@@ -6,7 +6,6 @@ nonisolated extension SessionShown {
         switch status {
         case .delivery(.preparing(let reason)): reason
         case .delivery(.inTransit(let transit)): transit.label
-        case .delivery(.delivered): String(localized: "已送达")
         case .delivery(.failed): String(localized: "未送达")
         case .working(.tool): String(localized: "运行工具")
         case .working(.delegating): String(localized: "子代理工作中")
@@ -66,7 +65,7 @@ nonisolated extension SessionShown {
     var isRunning: Bool {
         switch status {
         case .delivery(.preparing), .delivery(.inTransit(.unconfirmed)): false
-        case .working, .delivery(.inTransit), .delivery(.delivered): true
+        case .working, .delivery(.inTransit): true
         default: false
         }
     }

@@ -73,7 +73,7 @@ nonisolated struct DebugArgs: Decodable {
     let host: String?
     /// `-CuePadInspiration YES`：默认项目的混排样张，配 `-CuePadCard #` 打开
     let inspiration: Bool
-    /// `-CuePadLaunch YES`（配 newsession 画面）：已经替你在圆桌发出一条会话（看送达中）
+    /// `-CuePadLaunch YES`（配 newsession 画面）：已经替你在圆桌发出一条会话（看发送中）
     let launch: Bool
     /// `-CuePadLaunchArt <目录>`：把 iOS 启动图（Cue 连字标，开门前那一幕）按 2x、3x 写成 launch-stage@2x.png、@3x.png 放进目录，拷进 `LaunchStage` 换掉
     let launchArt: String?

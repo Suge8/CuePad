@@ -17,6 +17,9 @@ extension ContentLift {
 
         func jump() { write { $0.anchorPointZ += 1 } }
 
+        /// 对话早就停好了，不是刚打开：这一帧里先归过位的不拦后面的，从屏上画着的地方滑
+        func unjump() { write { $0.anchorPointZ = ($0.presentation() ?? $0).anchorPointZ } }
+
         /// 当场记下。照常写的话，在系统的动画里（键盘升降的那次更新）它也一点点变过去，那零点几秒里都当作这一帧刚归过位：来了新的不滑，一下跳上去。
         private func write(_ change: (CALayer) -> Void) {
             let was = CATransaction.disableActions()

@@ -18,6 +18,7 @@ struct Conversation: View, Equatable {
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
+    @Environment(\.sendPath) private var path
     @ScaledMetric(relativeTo: .footnote) private var noticeText = ComposerMetrics.noticeTextHeight
     @State private var opened: PreviewOpening?
     @State private var reveals = RevealLedger()
@@ -31,7 +32,7 @@ struct Conversation: View, Equatable {
                 Label("正在从 Mac 读取…", icon: .fetching).font(Typography.meta).foregroundStyle(palette.ink3).frame(maxWidth: .infinity)
             }
             if all.allSatisfy(\.role.isOutgoing), let prompt = session.pendingPrompt ?? session.lastPrompt { RecapPreview(session: session, prompt: prompt) }
-            ChatSegments(items: all, window: window, size: Self.segment, arrivesLate: \.arrivesLate) { items in
+            ChatSegments(items: all, window: window, size: Self.segment, arrivesLate: { $0.arrivesLate && path?.held($0.id) != true }) { items in
                 ChatSegment(
                     items: Array(items), session: session, newest: newest, notes: notes, swapsInPlace: swapsInPlace
                 ) { rounds.bar(under: $0, resting: resting, last: last) }
@@ -134,6 +135,7 @@ private struct ChatSegment: View, Equatable {
     let swapsInPlace: Bool
     @Environment(AppServices.self) private var services
     @Environment(Workspace.self) private var workspace
+    @Environment(\.sendPath) private var path
 
     init(
         items: [ChatEntry], session: SessionState, newest: UUID?, notes: [ReplyNote], swapsInPlace: Bool,
@@ -155,13 +157,14 @@ private struct ChatSegment: View, Equatable {
     private static var turnGap: CGFloat { Spacing.block }
 
     var body: some View {
-        ChatRows(Array(items.enumerated()), id: \.element.id, spacing: Conversation.spacing, enters: { enters($0.element) }) { index, item in
-            row(item, last: !(items.indices.contains(index + 1) && items[index + 1].role.isOutgoing)).benchSpot(item.id)
+        ChatRows(Array(items.enumerated()), id: \.element.id, spacing: Conversation.spacing, enters: { enters($0.element) }) { _, item in
+            row(item).benchSpot(item.id)
         }
     }
 
-    /// `swapsInPlace`：正在说的那句在原处换成回答，不淡
+    /// `swapsInPlace`：正在说的那句在原处换成回答，不淡。从水滴来的由它飞过来（`LandingLayer`），也不淡
     private func enters(_ entry: ChatEntry) -> AnyTransition {
+        if path?.held(entry.id) == true { return .identity }
         if entry.arrivesLate { return .arrival }
         return switch entry.role {
         case .pi: swapsInPlace ? .identity : .entry
@@ -170,9 +173,9 @@ private struct ChatSegment: View, Equatable {
         }
     }
 
-    @ViewBuilder private func row(_ entry: ChatEntry, last: Bool) -> some View {
+    @ViewBuilder private func row(_ entry: ChatEntry) -> some View {
         switch entry.role {
-        case .user, .outgoing: speech(entry, marksTransit: last).padding(.top, Self.turnGap)
+        case .user, .outgoing: speech(entry).padding(.top, Self.turnGap)
         case .answer:
             AnswerBubble(
                 id: entry.id, answer: entry.text, quote: entry.question.map { BubbleQuote(text: $0) }, look: .session,
@@ -194,20 +197,15 @@ private struct ChatSegment: View, Equatable {
 
 
 extension ChatSegment {
-    private func speech(_ entry: ChatEntry, marksTransit: Bool) -> some View {
-        let session = session
-        let underway: SpeechBubble.Underway? = if case .outgoing(let request) = entry.role {
-            SpeechBubble.Underway(said: .request(request), box: services.settings.replyDraftBinding(for: session.id))
+    private func speech(_ entry: ChatEntry) -> some View {
+        let message = MessageSession(session)
+        let underway: SpeechBubble.Underway? = if case .outgoing(let request) = entry.role, let stage = Said.request(request).stage(at: services.speech, session: session) {
+            SpeechBubble.Underway(said: .request(request), stage: stage, box: services.settings.replyDraftBinding(for: session.id))
         } else { nil }
         return SpeechBubble(
-            id: entry.id, text: entry.text, underway: underway, session: session, fromCue: entry.fromCue, caller: entry.caller, marksTransit: marksTransit,
-            look: .session
-        ) { trip in
-            guard let underway, let trip else { return MessageActions(text: SkillCall.shown(entry.text), kind: .mine, session: MessageSession(session)) }
-            return MessageActions(
-                text: entry.text, kind: trip.unconfirmedReason == nil ? .outgoing(failed: trip.failure != nil) : .unconfirmed, session: MessageSession(session),
-                resend: { workspace.resend(underway.said, restoringInto: underway.box) }, remove: { workspace.remove(underway.said) })
-        }
+            id: entry.id, text: entry.text, underway: underway, fromCue: entry.fromCue, caller: entry.caller, look: .session,
+            actions: underway.map { workspace.actions(on: $0.said, $0.stage, from: message, box: $0.box) }
+                ?? MessageActions(text: SkillCall.shown(entry.text), kind: .mine, session: message))
     }
 }
 
@@ -243,7 +241,7 @@ extension Conversation {
 
 
 /// 手机会话页头的第二行只写这一页归谁、是不是最新：哪个 Agent 在做、交给 Cue 到哪一档、睡了还是正在睡、还在不在同步。
-/// Agent 此刻在做什么不写在这（发送中、运行工具、用了多久、几句没送到）：对话末尾的小人（`LiveRound`）、回复框、每句话旁的送达记号已经各说了一遍，
+/// Agent 此刻在做什么不写在这（发送中、运行工具、用了多久、几句没送到）：对话末尾的小人（`LiveRound`）与输入框上的水滴（`DropTray`）已经各说了一遍，
 /// 页头又只在滚到最新时才出现（`ChatFollow.showsHeader`），正是那几处都看得见的时候。
 /// 叫来帮忙的会话，步骤那一格写的是哪一家（`TaskName`），Agent 记号已经写了，不写两遍。
 struct SessionSubtitle: View {

@@ -39,41 +39,53 @@ struct UserBubble: View {
     let id: UUID
     let stored: String
     let look: BubbleLook
-    var trip = BubbleTrip.arrived
+    /// 还没读到、还在对话里的那几句；读到了就没有
+    var stage: SpeechStage?
     var fromCue = false
     var caller: ChatCaller?
-    var marksTransit = true
     var quote: BubbleQuote?
     var menu: MessageActions?
-    @Environment(\.sendFlight) private var flight
+
+    var body: some View {
+        let face = UserBubbleFace(id: id, stored: stored, look: look, stage: stage, fromCue: fromCue, caller: caller, quote: quote)
+        BubbleWidth(fraction: Self.widthFraction, edge: .trailing) {
+            Group { if stage == nil { face.landsHere(id, face: face) } else { face } }
+                #if os(iOS)
+                .contentShape(.contextMenuPreview, look.shape)
+                #endif
+                .contextMenu { menu }
+        }
+    }
+}
+
+/// 气泡本身：对话里的，与正从水滴落进对话的（`LandingLayer`）同一份
+struct UserBubbleFace: View {
+    let id: UUID
+    let stored: String
+    let look: BubbleLook
+    var stage: SpeechStage?
+    var fromCue = false
+    var caller: ChatCaller?
+    var quote: BubbleQuote?
     @Environment(\.chatFolds) private var folds
 
     var body: some View {
         let parts = BubbleParts(stored), text = parts.text, images = parts.images, skill = SkillCall.parse(text)
-        let plain = images.isEmpty && parts.files.isEmpty && skill == nil
-        let mark: BubbleTrip = switch trip {
-        case .sending, .delivered: marksTransit ? trip : .arrived
-        case .arrived, .failed: trip
-        }
-        BubbleWidth(fraction: Self.widthFraction, edge: .trailing) {
-            VStack(alignment: .trailing, spacing: Spacing.tight) {
-                if !text.isEmpty || images.isEmpty {
-                    BubbleText(
-                        id: id, text: skill?.line ?? text, look: look, trip: trip, fromCue: fromCue, caller: caller, foldedLines: Self.foldedLines,
-                        quote: quote, fold: folds!.bubbles[id] ?? ChatFolds.Bubble())
-                    .tripMark(images.isEmpty && parts.files.isEmpty ? mark : .arrived, above: look.padding.bottom)
-                    .flightLanding(plain && flight?.carries(id) == true ? flight : nil, look: look, opacity: trip.opacity)
-                }
-                if let skill, !skill.body.isEmpty { SkillBody(id: id, skill: skill) }
-                if !images.isEmpty { ChatImages(hashes: images, trip: trip).tripMark(parts.files.isEmpty ? mark : .arrived, above: 0) }
-                if !parts.files.isEmpty { ChatFiles(files: parts.files, trip: trip).tripMark(mark, above: 0) }
+        VStack(alignment: .trailing, spacing: Spacing.tight) {
+            if !text.isEmpty || images.isEmpty {
+                BubbleText(
+                    id: id, text: skill?.line ?? text, look: look, stage: stage, fromCue: fromCue, caller: caller, foldedLines: UserBubble.foldedLines,
+                    quote: quote, fold: folds!.bubbles[id] ?? ChatFolds.Bubble())
             }
-            #if os(iOS)
-            .contentShape(.contextMenuPreview, look.shape)
-            #endif
-            .contextMenu { menu }
+            if let skill, !skill.body.isEmpty { SkillBody(id: id, skill: skill) }
+            if !images.isEmpty { ChatImages(hashes: images).opacity(stage.opacity) }
+            if !parts.files.isEmpty { ChatFiles(files: parts.files).opacity(stage.opacity) }
         }
     }
+}
+
+private extension SpeechStage? {
+    var opacity: Double { self == nil || self?.failed == true ? 1 : 0.7 }
 }
 
 /// 气泡怎么够到它的操作：长按或右键的菜单，或下面的一排
@@ -126,7 +138,7 @@ struct BubbleText: View {
     let id: UUID
     let text: String
     let look: BubbleLook
-    var trip = BubbleTrip.arrived
+    var stage: SpeechStage?
     var fromCue = false
     var caller: ChatCaller?
     var foldedLines: Int?
@@ -160,9 +172,9 @@ struct BubbleText: View {
         }
             .padding(look.padding)
             .background(fromCue ? .clear : palette.bubble, in: shape)
-            .overlay { BubbleEdge(id: id, shape: shape, trip: trip, fromCue: fromCue) }
+            .overlay { BubbleEdge(id: id, shape: shape, failed: stage?.failed == true, fromCue: fromCue) }
             // 只补间深浅。整块挂 `animation(_:value:)` 的话连位置也补间：落进对话那一下上面的正好变了高，气泡就从旧位置滑过来
-            .animation(Motion.fade) { $0.opacity(trip.opacity) }
+            .animation(Motion.fade) { $0.opacity(stage.opacity) }
             .onChange(of: fold) { folds!.bubbles[id] = fold }
     }
 
@@ -204,13 +216,13 @@ struct BubbleText: View {
 private struct BubbleEdge: View {
     let id: UUID
     let shape: UnevenRoundedRectangle
-    let trip: BubbleTrip
+    let failed: Bool
     let fromCue: Bool
     @Environment(\.palette) private var palette
     @Environment(\.chatHighlight) private var highlight
 
     var body: some View {
-        if case .failed = trip {
+        if failed {
             shape.strokeBorder(palette.failure).transition(.entry)
         } else {
             ZStack {

@@ -4,7 +4,6 @@ import SwiftUI
 
 struct ChatImages: View {
     let hashes: [String]
-    var trip = BubbleTrip.arrived
     var edge = HorizontalEdge.trailing
     var side: CGFloat = 120
     var columns = 2...3
@@ -31,7 +30,6 @@ struct ChatImages: View {
                 .transition(.opacity)
             }
         }
-        .opacity(trip.opacity)
     }
 
     private func open(_ hash: String) {
@@ -110,7 +108,6 @@ private struct ChatImage: View {
 
 struct ChatFiles: View {
     let files: [DraftFile]
-    var trip = BubbleTrip.arrived
     @Environment(\.palette) private var palette
 
     private static var maxWidth: CGFloat { 300 }
@@ -123,7 +120,6 @@ struct ChatFiles: View {
                     .frame(maxWidth: Self.maxWidth)
             }
         }
-        .opacity(trip.opacity)
     }
 }
 

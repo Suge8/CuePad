@@ -102,7 +102,7 @@ nonisolated enum Chat {
         _ messages: [ChatMessage], outgoing: [DeliveryRequest], origins: [UUID: DeliveryOrigin],
         callers: [String: String], calls: [HelperCall] = [], at moment: Speech.Moment
     ) -> [ChatEntry] {
-        let tail = outgoing.firstIndex { Speech.trip($0, at: moment).failure == nil } ?? outgoing.endIndex
+        let tail = outgoing.firstIndex { !Speech.trip($0, at: moment).stranded } ?? outgoing.endIndex
         let answers = messages.filter { $0.role == .known(.answer) }.map { (at: $0.at, key: $0.id.uuidString, item: Timed.answer($0)) }
         let stranded = outgoing[..<tail].map { (at: $0.createdAt, key: $0.id.uuidString, item: Timed.stranded($0)) }
         var waiting = (answers + stranded).sorted { ($0.at, $0.key) < ($1.at, $1.key) }.map(\.item)[...]

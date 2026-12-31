@@ -134,7 +134,7 @@ extension SessionShown {
     case .preparing(let reason): phase = .preparing(reason)
     case .unconfirmed: phase = .inTransit(.unconfirmed)
     // 那台 Mac 已经领去开了，或开好了、会话那一行还没到
-    case .sending, .sent, .delivered: phase = .inTransit(launch.isWithdrawable ? .of(launch, session: nil, trip: trip) : .waking)
+    case .sending, .sent, .delivered: phase = .inTransit(launch.isWithdrawable ? .sending : .waking)
     }
     self.init(status: .delivery(phase), clock: .sent(since: launch.createdAt))
   }
@@ -205,6 +205,11 @@ extension SessionState {
       || (request.mode == .known(.command) && now >= delivered.addingTimeInterval(DeliveryRequest.startGrace))
   }
 
+  /// 交给它了，还没读：Cue 说的并进别人开的那一轮（`SendPolicy.cue`），做完手上这一步才读。他自己说的一到就开新一轮，不排
+  public func queues(_ request: DeliveryRequest) -> Bool {
+    request.isFromCue && [.known(.confirming), .known(.succeeded)].contains(request.status) && runtimeState.isWorking && turnOpener?.delivery != request.id
+  }
+
   /// 这句话写下之后答过一轮，或它开的那一轮已经开始了。
   func ran(_ request: DeliveryRequest) -> Bool {
     answered(since: request.createdAt) || (turnOpener?.delivery == request.id && (turnStartedAt ?? .distantPast) > request.createdAt)
@@ -222,21 +227,12 @@ extension SessionState {
 public enum DeliveryShown: Hashable, Sendable {
   case preparing(String)
   case inTransit(Transit)
-  case delivered
   case failed(Speech.Failure)
 
   public enum Transit: Hashable, Sendable {
     case sending
-    case sent
-    case delivering
     case waking
     case unconfirmed
-
-    public static func of(_ request: DeliveryRequest, session: SessionState?, trip: Speech.Trip) -> Transit {
-      if session?.state == .known(.ended) { return .waking }
-      if !request.isWithdrawable { return .delivering }
-      return trip == .sent ? .sent : .sending
-    }
   }
 
   public static func phase(of request: DeliveryRequest?, for session: SessionState, seen: Date? = nil, at moment: Speech.Moment) -> DeliveryShown? {
@@ -247,9 +243,10 @@ public enum DeliveryShown: Hashable, Sendable {
     case .unconfirmed: return mode == .retry ? nil : .inTransit(.unconfirmed)
     case .sending, .sent:
       if session.runtimeState.isWorking && session.stateSince > request.createdAt { return nil }
-      return .inTransit(.of(request, session: session, trip: trip))
+      return .inTransit(session.state == .known(.ended) ? .waking : .sending)
+    // 送到了，会话还没动：同水滴一样仍算在路上（`SpeechStage`）
     case .delivered:
-      return session.caughtUp(with: request, at: moment.now) ? nil : .delivered
+      return session.caughtUp(with: request, at: moment.now) ? nil : .inTransit(session.state == .known(.ended) ? .waking : .sending)
     case .failed(let failure):
       return (seen ?? .distantPast) > (Speech.failedAt(request, at: moment) ?? moment.now) ? nil : .failed(failure)
     }

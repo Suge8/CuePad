@@ -106,28 +106,28 @@ struct CuePage: View {
     }
 
     private func conversation(_ thread: CueThread) -> some View {
-        let rows = thread.rows
+        let rows = thread.rows, presence = cue.presence.caughtUp(owed: thread.owed)
         return ChatColumn(
-            followKey: FollowKey(thread, live: cue.presence.shown != nil), readingWidth: Self.readingWidth, inset: Self.inset, follow: $follow,
+            followKey: FollowKey(thread, live: presence.shown != nil), readingWidth: Self.readingWidth, inset: Self.inset, follow: $follow,
             place: .cue, mine: thread.mine, ids: rows.map(\.id), paging: Self.paging(thread),
             holding: catchingUp, start: workspace.launching.contains(.cue) ? nil : rows.first { thread.unread.contains($0.id) }?.id, below: beyond(.talk)
         ) { window in
-            let last = rows.last?.id, resting = cue.presence.shown == nil
-            let lastYou = thread.messages.last { $0.author == .known(.you) }?.id, newest = thread.messages.last { $0.author == .known(.cue) }
+            let last = rows.last?.id, resting = presence.shown == nil
+            let newest = thread.messages.last { $0.author == .known(.cue) }
             ChatStack(spacing: 0) {
                 ChatSegments(items: rows, window: window, size: Self.segment, spare: Self.spare, arrivesLate: { CueRow.arrives($0, swapsInPlace: services.cueOnDutyHere) }) { items in
                     CueSegment(rows: items.map { item in
                         CueRow(
                             row: item, shots: thread.shots[item.id] ?? [],
                             joined: thread.joined.contains(item.id),
-                            stamp: thread.stamps[item.id], delivered: item.id == lastYou,
+                            stamp: thread.stamps[item.id],
                             unread: thread.unread.contains(item.id), settled: item.id != last,
                             bar: thread.rounds.bar(under: item.id, resting: resting, last: last),
                             acts: thread.joinedBelow.contains(item.id) ? .menu : .platform, opened: $opened, seen: $seen)
                     })
                     .equatable()
                 }
-                CueEnding(newestSaid: newest?.writtenAt, joined: rows.last?.speaker == .leading,
+                CueEnding(presence: presence, newestSaid: newest?.writtenAt, joined: rows.last?.speaker == .leading,
                     taken: thread.rounds.latest != nil && thread.rounds.latest == last ? MessageBar.taken : 0)
                     .padding(.bottom, stepsInset)
             }
@@ -158,14 +158,22 @@ struct CuePage: View {
             #if os(macOS)
             CueVoicePanel()
             #endif
-            if !calling, !writing, cue.canHear || workspace.layout == .narrow {
-                CueComposer(style: .page, takesFocusRequests: true, sent: { follow.sent() })
-                    .fixedSize(horizontal: false, vertical: true)
+            DropTray(drops: drops, box: Bindable(cue).draft, look: .cue(joined: false)) {
+                if !calling, !writing, cue.canHear || workspace.layout == .narrow {
+                    CueComposer(style: .page, takesFocusRequests: true, sent: { follow.sent() })
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .animation(Motion.fade, value: cue.canHear)
         .animation(Motion.fade, value: calling)
         .animation(Motion.fade, value: writing)
+    }
+
+    private var drops: [SpokenDrop] {
+        guard let thread else { return [] }
+        let stored = thread.drops.compactMap { SpokenDrop(.cue($0, host: cue.hostID), at: services.speech, cueBusySince: cue.busySince) }
+        return workspace.launching.drops(stored, to: .cue, besides: thread.mine)
     }
 
     /// 触屏上正改着一条记忆：键盘已经占去半屏，回复框让开，剩下的都给那张纸。
