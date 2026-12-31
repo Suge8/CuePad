@@ -25,7 +25,8 @@ struct BoardWaitGreat: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-                    MacOffMark(session: ask.session)
+                    // 这一页没有别处写是哪台；Cue 自己也睡着时，它睡着就是了
+                    if let away = shown.away, !workspace.cue.asleep { AwayGlyph(remoteOff: away.remoteOff, side: Self.mark + 2).iconLabel(away.title) }
                     Group {
                         if workspace.answered(ask) { Text("回答已写好") } else { LiveText(style: SessionClock.Waited(since: since)) }
                     }
@@ -63,7 +64,7 @@ extension TaskBoard.Held.Ask {
 extension Workspace {
     /// 它的 Mac 没开，回答先写好了，醒了就去发
     func answered(_ ask: TaskBoard.Held.Ask) -> Bool {
-        guard let question = ask.session.answerableQuestion, MacUnreachable(ask.session, at: services.speech) != nil else { return false }
+        guard let question = ask.session.answerableQuestion, shown(ask.agent).away != nil else { return false }
         return services.settings.draftAnswer(for: ask.session.id).answers(question)
     }
 }

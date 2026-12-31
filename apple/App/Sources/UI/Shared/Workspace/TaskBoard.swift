@@ -146,14 +146,12 @@ nonisolated struct TaskBoard: Sendable, Equatable {
     var ready: [Held] { held.filter { !$0.later } }
     var later: [Held] { held.filter(\.later) }
 
-    /// 等你的那几件里有回答此刻发不出去的（它的 Mac 没开）：写在"几件等你"旁边，一处说清是哪台、什么时候能发，各张卡上只留一个记号（`MacOffMark`）。
-    func unreachable(at moment: Speech.Moment) -> Dotted? {
-        var macs: [MacUnreachable] = []
-        for ask in held.flatMap(\.asks) {
-            if let mac = MacUnreachable(ask.session, at: moment), !macs.contains(mac) { macs.append(mac) }
+    /// 等你的与进行中的里，话此刻送不到的那几台 Mac：页上只写一处（`AwayMark`）。
+    func away(at moment: Speech.Moment) -> [MacAway] {
+        let sessions = held.flatMap(\.asks).map(\.session) + advancing.compactMap { $0.item.agent?.state }.filter { $0.state != .known(.ended) }
+        return sessions.reduce(into: []) { macs, session in
+            if let mac = session.away(at: moment), !macs.contains(mac) { macs.append(mac) }
         }
-        guard let first = macs.first else { return nil }
-        return Dotted(macs.map(\.title).formatted(.list(type: .and)), first.next)
     }
 
     func only(_ project: UUID?) -> TaskBoard {

@@ -97,7 +97,7 @@ struct StyleBoard: View {
 
     private static let statuses: [SessionShown.Status] = [
         .working(.thinking), .delivery(.inTransit(.sending)), .delivery(.inTransit(.waking)), .asking, .awaitsReply, .failed(.other), .delivery(.failed(.reported(DeliveryRequest.unexplainedFailure))),
-        .cueAsking, .unread, .idle, .resting, .fresh, .ended, .interrupted, .unknown, .offline(mac: "Mac Studio"),
+        .cueAsking, .unread, .idle, .resting, .fresh, .ended, .interrupted, .unknown,
     ]
 
     private var motion: some View {

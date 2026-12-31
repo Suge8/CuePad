@@ -191,7 +191,6 @@ struct RailWaitCard: View, Equatable {
                         .font(Typography.railTitle)
                     Spacer(minLength: 0)
                     HStack(alignment: .firstTextBaseline, spacing: Spacing.tight) {
-                        MacOffMark(session: first.session)
                         AgentMark(session: first.session, font: Typography.railNote, named: false)
                         SessionRailTime(item: first).font(Typography.railNote).fixedSize()
                     }

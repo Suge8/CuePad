@@ -36,10 +36,6 @@ struct CueHold: View {
                         VStack(spacing: 0) {
                             let log = ground == .page ? nil : log(in: space - Self.lift - most - CueDeck.edge - Spacing.section - CueOnCard.tall(CueSky.side))
                             if let log { CueNoteLog(notes: log, settled: false).padding(.horizontal, Spacing.panel).padding(.top, Spacing.group) }
-                            if let off = board.unreachable(at: services.speech) {
-                                OnSky { palette in DottedLines(off, alignment: .center).font(Typography.secondary).foregroundStyle(palette.ink) }
-                                    .padding(.horizontal, Spacing.panel).padding(.top, Self.lift).transition(.opacity)
-                            }
                             CueOnCard(lift: Self.lift) {
                                 CueDeck(held: held, most: most)
                                 Color.clear.anchorPreference(key: CueStandKey.self, value: .bounds) { CueStand(place: $0) }

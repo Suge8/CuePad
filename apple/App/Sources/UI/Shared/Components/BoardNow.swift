@@ -19,7 +19,7 @@ struct BoardNow: View {
                     HandoffLine(handoff: handoff).foregroundStyle(palette.ink2)
                 } else {
                     let line = Text(sentence).frame(maxWidth: .infinity, alignment: .leading)
-                    let ink = pulse.tier == .resting ? palette.ink3 : leads && !calm ? palette.ink : palette.ink2
+                    let ink = pulse.tier == .resting && pulse.shown?.still != true ? palette.ink3 : leads && !calm ? palette.ink : palette.ink2
                     if Motion.loops, pulse.isRunning, !pulse.speaks {
                         // 墨与光一起从字形里透出来：光盖在画好的字上时，字边叠两遍，流到哪哪就粗一圈，看着像抖
                         line.hidden().overlay { ZStack { ink; LoopLayer(kind: .glide, color: palette.glide) }.mask { line }.allowsHitTesting(false) }
@@ -46,7 +46,9 @@ struct BoardNow: View {
     private var sentence: AttributedString {
         guard let shown = pulse.shown else { return AttributedString(said ?? "") }
         if calm { return AttributedString(said ?? shown.label) }
-        if !pulse.speaks, pulse.isRunning || shown.isOffline || said == nil { return AttributedString(said ?? shown.label) }
+        // 那台离线了：停在最后做的那一步，不在每一行再说一遍离线
+        if shown.away != nil, shown.status == .unknown, let session = pulse.session { return AttributedString(said ?? SessionShown(state: session.state).label) }
+        if !pulse.speaks, pulse.isRunning || said == nil { return AttributedString(said ?? shown.label) }
         return shown.sentence(said, tint: pulse.tint(palette), bold: bold)
     }
 }
@@ -68,7 +70,7 @@ struct BoardWord: View {
     @Environment(\.palette) private var palette
 
     private var shows: String? {
-        pulse.shown.flatMap { $0.isOffline ? nil : $0.label }
+        pulse.shown.flatMap { $0.isQuiet && $0.away != nil ? nil : $0.label }
     }
 
     var body: some View {
