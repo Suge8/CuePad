@@ -8,7 +8,7 @@ nonisolated struct SyncSummary: Equatable {
     let icon: Icon
     let tone: StatusTone
 
-    /// 同步不通时写下、还没发出的话底下那一句
+    /// 同步不通时写下、还没发出的话怎么了
     var held: String { String(localized: "\(title)：消息已保留，连接后自动发送") }
 
     init(_ status: SyncStatus) {
@@ -64,6 +64,16 @@ nonisolated struct SyncSummary: Equatable {
         case .accountSwitched: String(localized: "iCloud 账号已更换，本机数据属于上一个账号")
         case .cloudDataDeleted: String(localized: "CuePad 的 iCloud 数据已在系统设置里删除。本机数据还在")
         case .cloudDataReset: String(localized: "有设备删除了全部数据，iCloud 已清空。本机数据还在")
+        }
+    }
+}
+
+nonisolated extension SyncStatus {
+    /// 他不去弄就一直不通；别的自己会好
+    var needsYou: Bool {
+        switch self {
+        case .noAccount, .accountRestricted, .quotaExceeded, .needsDecision, .outdated: true
+        case .starting, .idle, .offline, .accountUnavailable, .accountUnconfirmed, .failed, .unavailable: false
         }
     }
 }

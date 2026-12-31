@@ -48,7 +48,7 @@ struct UserBubble: View {
 
     var body: some View {
         let face = UserBubbleFace(id: id, stored: stored, look: look, stage: stage, fromCue: fromCue, caller: caller, quote: quote)
-        BubbleWidth(fraction: Self.widthFraction, edge: .trailing) {
+        BubbleWidth(fraction: Self.widthFraction, edge: .trailing, aside: SpeechMark.room(stage)) {
             Group { if stage == nil { face.landsHere(id, face: face) } else { face } }
                 #if os(iOS)
                 .contentShape(.contextMenuPreview, look.shape)
@@ -85,7 +85,7 @@ struct UserBubbleFace: View {
 }
 
 private extension SpeechStage? {
-    var opacity: Double { self == nil || self?.failed == true ? 1 : 0.7 }
+    var opacity: Double { self == nil || self?.failed == true || self?.waits == true ? 1 : 0.7 }
 }
 
 /// 气泡怎么够到它的操作：长按或右键的菜单，或下面的一排
@@ -179,10 +179,13 @@ struct BubbleText: View {
     }
 
     private func words(unfolded: Bool) -> some View {
-        Paragraphs(mentioned, lineSpacing: Typography.readingLineSpacing, lineLimit: unfolded ? nil : foldedLines)
-            .font(Typography.reading).foregroundStyle(palette.ink)
-            .background(alignment: .topLeading) { if let foldedLines, !unfolded { truncationProbe(lineLimit: foldedLines) } }
-            .fadesEdge(.bottom, when: fold.truncated && !fold.open)
+        HStack(alignment: .lastTextBaseline, spacing: SpeechMark.gap) {
+            Paragraphs(mentioned, lineSpacing: Typography.readingLineSpacing, lineLimit: unfolded ? nil : foldedLines)
+                .font(Typography.reading).foregroundStyle(palette.ink)
+                .background(alignment: .topLeading) { if let foldedLines, !unfolded { truncationProbe(lineLimit: foldedLines) } }
+                .fadesEdge(.bottom, when: fold.truncated && !fold.open)
+            SpeechMark(stage: stage)
+        }
     }
 
     /// 点名的几处（`@Codex`）加重

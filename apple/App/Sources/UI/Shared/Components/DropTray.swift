@@ -109,8 +109,9 @@ private struct Drop: View {
     @Environment(\.sendPath) private var path
 
     var body: some View {
+        let speaks = drop.stage.speaks(workspace.services.syncing.state.status)
         let parts = BubbleParts(drop.text), shape = RoundedRectangle(cornerRadius: Radius.sheet)
-        BubbleWidth(fraction: UserBubble.widthFraction, edge: .trailing) {
+        BubbleWidth(fraction: UserBubble.widthFraction, edge: .trailing, aside: SpeechMark.room(drop.stage)) {
             let laid = VStack(alignment: .trailing, spacing: Spacing.tight) {
                 words
                 Group {
@@ -118,13 +119,13 @@ private struct Drop: View {
                     if !parts.files.isEmpty { ChatFiles(files: parts.files) }
                 }
                 .padding(.horizontal, Spacing.item).shows(layer == .shell)
-                if let said = drop.said, drop.stage != .underway {
+                if let said = drop.said, speaks {
                     VStack(alignment: .trailing, spacing: Spacing.item) { SpeechNote(said: said, stage: drop.stage, box: box, look: .session) }
                         .padding(.horizontal, Spacing.block).shows(layer == .shell)
                         .transition(.opacity.animation(Motion.fade))
                 }
             }
-            .padding(.bottom, drop.stage == .underway && parts.images.isEmpty && parts.files.isEmpty ? 0 : Spacing.item)
+            .padding(.bottom, !speaks && parts.images.isEmpty && parts.files.isEmpty ? 0 : Spacing.item)
             switch layer {
             case .words: laid
             case .shell:
@@ -145,7 +146,7 @@ private struct Drop: View {
     }
 
     @ViewBuilder private var words: some View {
-        let words = DropText(text: drop.text, look: look)
+        let words = DropText(text: drop.text, stage: drop.stage, look: look)
         switch layer {
         case .shell: words.hidden()
         case .words:
@@ -219,15 +220,20 @@ private struct Rising: ViewModifier {
 
 private struct DropText: View {
     let text: String
+    let stage: SpeechStage
     let look: BubbleLook
     @Environment(\.palette) private var palette
 
     var body: some View {
         let text = BubbleParts(text).text, said = SkillCall.parse(text)?.line ?? text
-        if !said.isEmpty {
-            Paragraphs(verbatim: said, lineSpacing: Typography.readingLineSpacing, lineLimit: 3)
-                .font(Typography.reading).foregroundStyle(palette.ink)
-                .padding(look.padding)
+        if !said.isEmpty || stage.waits {
+            HStack(alignment: .lastTextBaseline, spacing: SpeechMark.gap) {
+                if !said.isEmpty {
+                    Paragraphs(verbatim: said, lineSpacing: Typography.readingLineSpacing, lineLimit: 3).font(Typography.reading).foregroundStyle(palette.ink)
+                }
+                SpeechMark(stage: stage)
+            }
+            .padding(look.padding)
         }
     }
 }

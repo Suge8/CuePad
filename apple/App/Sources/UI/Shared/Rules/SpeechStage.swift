@@ -1,4 +1,5 @@
 import CueStore
+import CueSync
 import Foundation
 
 /// 他说的一句还没读到时此刻的样子，由 `Speech.trip` 推出；读到了就没有。水滴（`DropTray`）与对话里的气泡（`SpeechBubble`）都只读它。
@@ -15,6 +16,18 @@ nonisolated enum SpeechStage: Hashable {
     case failed(String)
 
     var failed: Bool { if case .failed = self { true } else { false } }
+
+    /// 停在这台上等连上、等那台 Mac 醒：自己会走，跟在那句话后面一个记号就够（`SpeechMark`）
+    var waits: Bool { self == .offline || self == .asleep }
+
+    /// 底下写不写字（`SpeechNote`）：等着的只在要他动手才走得成时写
+    func speaks(_ sync: SyncStatus) -> Bool {
+        switch self {
+        case .underway, .asleep: false
+        case .offline: sync.needsYou
+        case .preparing, .queued, .unconfirmed, .failed: true
+        }
+    }
 }
 
 nonisolated extension Said {

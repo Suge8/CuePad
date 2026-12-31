@@ -16,12 +16,11 @@ struct SpeechNote: View {
 
     var body: some View {
         switch stage {
-        case .underway: EmptyView()
+        case .underway, .asleep: EmptyView()
         case .queued: line(String(localized: "做完手上这一步就读"))
-        case .asleep: line(String(localized: "那台 Mac 离线，消息会在它上线后自动送达"))
         case .offline:
             let status = services.syncing.state.status
-            line(SyncSummary(status).held)
+            if stage.speaks(status) { line(SyncSummary(status).title) }
             if status == .noAccount { button(SyncSummary.settingsTitle) { openURL(SyncSummary.settings) } }
         case .preparing(let reason):
             line(reason)
@@ -52,6 +51,27 @@ struct SpeechNote: View {
             .padding(.vertical, (ControlSize.inline.height - ControlSize.target) / 2)
             #endif
     }
+}
+
+/// 等着连上、等那台 Mac 醒的，跟在那句话后面的记号；为什么念给读屏。
+struct SpeechMark: View {
+    let stage: SpeechStage?
+    @Environment(AppServices.self) private var services
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        switch stage {
+        case .offline: Image(.syncOff).font(Glyph.small).foregroundStyle(palette.ink3).frame(width: Self.side).iconLabel(SyncSummary(services.syncing.state.status).held)
+        case .asleep: AwayGlyph(remoteOff: false, side: Self.side).iconLabel(String(localized: "那台 Mac 离线，消息会在它上线后自动送达"))
+        default: EmptyView()
+        }
+    }
+
+    static let gap = Spacing.item
+    private static let side: CGFloat = 17
+
+    /// 在字旁边占多宽（`BubbleWidth.aside`）
+    static func room(_ stage: SpeechStage?) -> CGFloat { stage?.waits == true ? gap + side : 0 }
 }
 
 private struct NoteWords: View {
