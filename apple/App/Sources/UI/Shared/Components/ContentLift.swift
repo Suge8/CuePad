@@ -12,7 +12,8 @@ import SwiftUI
     /// 滚动视图正由这里挪着；上一次知道它停在哪
     private var moving = false
     private var stood: CGFloat?
-    /// 他自己往上滚开了多远，跟着最新的凭它认他走没走（`strays`）。没跟着时就是离最新处多远；跟上以后底下再长、我们为守住原处挪的都不算
+    /// 他自己往上滚开了多远，跟着最新的凭它认他走没走（`strays`）：几回加起来算（滚轮一格就是一回），画面滑回最新处了才作废。
+    /// 没跟着时就是离最新处多远；跟上以后底下再长、我们为守住原处挪的都不算
     var strayed: CGFloat = 0
     /// 带着动画变的那一下（`eases`）起步时滚动视图多高、停在哪
     private var ease: (height: CGFloat, y: CGFloat)?
@@ -26,13 +27,14 @@ import SwiftUI
     /// 键盘升降时反过来：系统带着动画挪滚动位置，屏上画着的还在半路，那一段它自己走完，算进来就是先跳开再滑回来。
     func follow(to newest: CGFloat, above: CGFloat, rising: CGFloat) {
         let y = max(0, newest) - top, drawn = window.map { ($0.presentation() ?? $0).bounds.minY }, told = mark.told
-        let driven = window?.animationKeys()?.contains { $0.hasPrefix("bounds") } ?? false
+        let driven = window?.animationKeys()?.contains { $0.hasPrefix("bounds") } ?? false, way = y - (drawn ?? y) - told - above
+        strayed = min(strayed, max(0, way - rising + behind()))
         rests(at: newest)
         move(to: bounded(newest))
         // Mac 上刚打开、第一帧还没画时没有层：位置照放，屏上还没有画着的可滑
         guard let drawn else { return }
         mark.told = y - drawn
-        slide(by: driven ? rising : y - drawn - told - above)
+        slide(by: driven ? rising : way)
     }
 
     var easing: Bool { ease != nil }
@@ -56,6 +58,7 @@ import SwiftUI
     /// 当场停在最新处，不滑；这一帧里接着来的也不滑
     func stays() {
         mark.jump()
+        strayed = 0
         rests(at: offset.newest)
         move(to: bounded(offset.goal))
     }
@@ -73,13 +76,13 @@ import SwiftUI
     /// 平台的滚动视图变了（内容长高收矮、可见区变高变矮）：不在该停的那一处就放回去。滚动位置只归这里和上面几处放，SwiftUI 的锚定一样都不用。
     /// 它总比读数晚一步：读数先报新高，内容的框后长；窗口改矮时先挪位置、后改框。还够不着时先停在它的底，长一截再放一截。
     func keep() {
-        let rest = rest, place = rest ?? anchor.place
+        // 他手搭着的先守着他手底下，松手才去最新处
+        let rest = scrolled && ease == nil ? nil : rest, place = rest ?? anchor.place
         // 他正滚着：要走的不拽回去，拉过了头的不按住
         if scrolled, rest != nil || place > offset.bottom + 1 || place < min(0, offset.bottom) - 1 {
             rebase()
             return tells()
         }
-        if rest != nil { strayed = 0 }
         move(to: eased(to: place) ?? bounded(place))
     }
 
@@ -113,7 +116,7 @@ import SwiftUI
         rebase()
         if scrolled {
             // 都照他看到的算：正补滑着的，滚动位置早在终点，画面还落在后面
-            let goal = bounded(offset.goal), behind = behind(), from = reached(was) - behind, now = reached(shown.minY) - behind
+            let goal = bounded(offset.goal), behind = behind(), from = reached(was - behind), now = reached(shown.minY - behind)
             if rest == nil {
                 strayed = max(0, goal - now)
             } else if now - goal > 1 {
@@ -148,7 +151,7 @@ import SwiftUI
     }
 
     /// 他在滚动视图的 `y` 接过去了
-    func holds(at y: CGFloat) {
+    func caught(at y: CGFloat) {
         ease = nil
         anchor.scrolled(to: inside(y))
         jump(to: y)
@@ -161,7 +164,7 @@ import SwiftUI
     }
 
     func rests(at place: CGFloat, for row: UUID? = nil) {
-        (ease, strayed) = (nil, 0)
+        ease = nil
         anchor.put(place, for: row)
     }
 

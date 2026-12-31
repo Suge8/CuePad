@@ -3,7 +3,7 @@ import SwiftUI
 /// 内容变了之后画面停在哪、怎么过去。都在内容自己的坐标里量：露着的那一片（可见区，不算滚动区的边）的上沿在内容的哪；不满一屏时它在内容上面，是负的。
 /// 在内容上读（`onGeometryChange`），不在滚动区上读（`onScrollGeometryChange`）：不满一屏时内容长高，滚动区那边一点没变，不会再报。
 extension ChatScroll {
-    /// 他在看、和 iCloud 也对完了，又量到真停在该停的那一处，这一趟才算停好。只凭放过一次不行：放完头一次读数常还是放之前的
+    /// 他在看、和 iCloud 也对完了，滚动视图又真停在该停的那一处，这一趟才算停好。只凭放过一次不行：它的高还没长到时够不着
     func land() { if looked, !holding, offset.placed { follow.wrappedValue.land(on: offset.below ? follow.wrappedValue.start(start) : nil) } }
 
     /// 内容变了，排版已经定下来、这一帧还没画出去：画面停在哪，怎么从此刻看到的地方过去。

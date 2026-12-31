@@ -38,8 +38,10 @@ nonisolated final class ChatOffset: Sendable {
         /// 滚动视图滚了多远：顶上空着的那截不是滚出来的
         var scrolled: CGFloat { read - min(0, end) }
 
-        /// 跟过去之后离最新处够不够近，算贴着最新；不满一屏的往下拉，拉过了头的不算离开。只在这里判，只在最后取整一次
-        var near: Bool { (newest - max(seen.minY + tracked.shift, min(0, bottom))).rounded() <= ChatFollow.slack }
+        /// 跟过去之后离最新处还差多远；不满一屏的往下拉，拉过了头的不算离开。只在这里量，只在最后取整一次
+        var left: CGFloat { (newest - max(seen.minY + tracked.shift, min(0, bottom))).rounded() }
+        /// 够近了，算贴着最新
+        var near: Bool { left <= ChatFollow.slack }
         /// 贴着最新。原处等着回答的不算：底下空着，不是他翻到了最底
         var nearNewest: Bool { near && !tracked.waits }
         var nearOldest: Bool { seen.minY + tracked.shift < seen.height }
@@ -78,6 +80,7 @@ nonisolated final class ChatOffset: Sendable {
     var bottom: CGFloat { now.bottom }
     /// 滚动视图里的内容排完该有多高：不满一屏的排满一屏
     var full: CGFloat { max(now.total, now.seen.height) }
+    var left: CGFloat { now.left }
     var near: Bool { now.near }
     var container: CGFloat { now.container }
 
