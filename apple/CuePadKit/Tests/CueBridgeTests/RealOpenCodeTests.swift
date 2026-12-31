@@ -90,7 +90,7 @@ struct RealOpenCodeTests {
             sandbox.model.on("MUST summarize the conversation", .held(summary, then: .say("SUMMARY")))
 
             try await bridge.command("/compact", opener: TurnOpener(delivery: UUID(), cue: false), in: id)
-            #expect(try await bridge.send(SessionMessage(text: "CUE-NEXT", deliveryID: UUID().uuidString, policy: .cue), to: id) == .joined)
+            try await bridge.send(SessionMessage(text: "CUE-NEXT", deliveryID: UUID().uuidString, policy: .cue), to: id)
             try await summary.reached()
             let said = SessionMessage(text: "SPOKE-HALFWAY", deliveryID: UUID().uuidString)
             try await bridge.send(said, to: id)

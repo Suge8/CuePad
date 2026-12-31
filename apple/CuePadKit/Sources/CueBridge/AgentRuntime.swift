@@ -86,7 +86,7 @@ public struct AgentFacts: Sendable {
     /// 只认参数、不认环境变量的（Agy）：指定了 `homeVariable` 时用这个参数把目录告诉它（`AgentPaths.launchArguments`），没指定就不带。
     var homeOption: String?
     var homeMeansInstalled = true
-    var sessionFiles: SessionFileFormat?
+    public internal(set) var sessionFiles: SessionFileFormat?
     var releasesIdleHosted = false
     let probe: @Sendable (_ executable: URL, AgentProbe) async throws -> MacAgent?
     let brain: @MainActor @Sendable () -> any HostedSession
@@ -139,8 +139,9 @@ public protocol AgentRuntime: AnyObject, Sendable {
     func resume(_ session: IndexedSession) async throws -> Session.ID
     /// Cue 用这家当大脑、起大脑之前调：会话那边有什么得先于大脑起好的，在这里起好
     func prepareForBrain() async throws
-    /// 这个会话在 CuePad 起的进程都退了才回：结束、让出时先下桥，进程还要收一会儿（`HostedProcesses`）。交给终端接着之前等它，两个进程不同时写一个会话
-    func released(_ sessionID: String) async
+    /// 这个会话在 CuePad 起的进程都退了才回：结束、让出时先下桥，进程还要收一会儿（`HostedProcesses`）；`last` 是库里记的它最近的进程。
+    /// 接着它、交给终端、看它的会话记录写全了没有之前等：两个进程不同时写一个会话，走了的不会再写
+    func released(_ sessionID: String, last: SessionProcess?) async
     /// 他点开的会话库里没有整段对话：从头读一遍写进库，写没写成看库里（`CueStore.isTranscribed`）。会话落文件的几家由索引读（`HistoryIndexer.restore`），不经这里
     func restoreTranscript(of session: IndexedSession) async throws
     func stepDetail(_ calls: [String], of session: IndexedSession) async throws -> ToolCallDetail
@@ -156,7 +157,7 @@ public protocol AgentRuntime: AnyObject, Sendable {
 extension AgentRuntime {
     public var hostedSessionsOutliveApp: Bool { false }
     public func prepareForBrain() async throws {}
-    public func released(_ sessionID: String) async {}
+    public func released(_ sessionID: String, last: SessionProcess?) async {}
     public func restoreTranscript(of session: IndexedSession) async throws {}
     public func recheck() {}
     public func refreshQuota() async throws {}

@@ -10,7 +10,7 @@ extension UnsafeRawBufferPointer {
     }
 }
 
-struct SessionFileFormat: Sendable {
+public struct SessionFileFormat: Sendable {
     typealias Ingest = @Sendable (UnsafeRawBufferPointer, inout HistoryCheckpoint, inout History.Transcript) throws -> Void
 
     enum Naming: Sendable {
@@ -57,6 +57,8 @@ struct SessionFileFormat: Sendable {
     struct Sidecar: Sendable {
         let file: @Sendable (_ sessionFile: URL) -> URL
         let name: @Sendable (_ contents: Data, _ sessionID: String) -> String?
+        /// 此刻这一轮是哪句开的（投送编号），会话文件里那句还没写全时就有的那家给
+        var running: (@Sendable (_ contents: Data) -> UUID?)?
     }
     let directory: @Sendable (AgentPaths) -> URL
 

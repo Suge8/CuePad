@@ -190,7 +190,6 @@ enum PiWire {
         var id: String?
         var ok: Bool
         var error: String?
-        var joined: Bool?
     }
 
     struct Bye: Decodable { var reason: String }

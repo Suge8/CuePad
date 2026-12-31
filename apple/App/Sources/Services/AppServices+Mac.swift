@@ -201,10 +201,7 @@ extension AppServices {
     private func index(_ agent: AgentKind, connected: Bool) async {
         if let indexer = indexers[agent] {
             let scope = connected ? .all : await hostedScope(of: agent)
-            let events = agent.confirmsFromHistory
-                ? indexer.events(following: deliveryHistoryFiles(), scope: scope)
-                : indexer.events(following: bridge.sessionFiles, scope: scope)
-            return await consumeHistory(events, agent: agent)
+            return await consumeHistory(indexer.events(following: deliveryHistoryFiles(), scope: scope), agent: agent)
         }
         guard connected, let runtime = runtimes[agent] else { return }
         do {

@@ -243,7 +243,7 @@ export class Session {
 	private takeAgain({ id, ack }: Said) {
 		const mine = id && this.unlanded.find((said) => said.id === id);
 		if (mine && mine.ack) mine.ack = ack;
-		else if (mine) ack?.({ ok: true, joined: true });
+		else if (mine) ack?.({ ok: true });
 		else if (id && hasLanded(this.ctx, id)) ack?.({ ok: true });
 		else return false;
 		return true;
@@ -264,7 +264,7 @@ export class Session {
 
 	/** Cue 的话收下就回：轮到它要等会话手上那一步、那次压缩做完，可能要几分钟 */
 	private accept(said: Said) {
-		said.ack?.({ ok: true, joined: true });
+		said.ack?.({ ok: true });
 		said.ack = undefined;
 	}
 

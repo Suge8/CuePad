@@ -34,7 +34,7 @@
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { StringDecoder } from "node:string_decoder";
-import { failure, inProgress, internal, stopping } from "./dsh-cuepad-work.mjs";
+import { failure, inProgress, internal, stopping, unsaved } from "./dsh-cuepad-work.mjs";
 
 export const name = "cuepad";
 // credentials 插件自己不用，提供方也不等它：没就绪就问有哪些模型，存在它文件里的登录还没读到，答的是一个都没有
@@ -172,7 +172,18 @@ function extensions(ctx, work, steered) {
     if (!found) throw failure(`unknown session ${sessionId}`);
     return found;
   };
-  return {
+  /** 交来过的几句，按投送编号：同一句又交来（CuePad 没等到回应），等的还是原来那次，不多出一句。没办成的不算交过 */
+  const taken = new Map();
+  const once = (delivery, hand) => {
+    if (!delivery) return hand();
+    if (!taken.has(delivery)) {
+      const handing = hand();
+      taken.set(delivery, handing);
+      handing.catch((error) => { if (error?.code !== unsaved) taken.delete(delivery); });
+    }
+    return taken.get(delivery);
+  };
+  const handlers = {
     async say({ sessionId, prompt, delivery = null, by }) {
       const target = agent(sessionId), line = prompt.length === 1 && prompt[0].type === "text" ? prompt[0].text : "";
       const name = line.startsWith("/") ? line.slice(1).split(/\s/, 1)[0] : undefined;
@@ -200,6 +211,11 @@ function extensions(ctx, work, steered) {
       await ctx.get("sessionTitle").rename(agent(sessionId).session, name);
       return {};
     },
+  };
+  return {
+    ...handlers,
+    say: (params) => once(params.delivery, () => handlers.say(params)),
+    steer: (params) => once(params.delivery, () => handlers.steer(params)),
   };
 }
 

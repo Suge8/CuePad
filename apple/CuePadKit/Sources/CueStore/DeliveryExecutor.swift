@@ -7,7 +7,8 @@ public actor DeliveryExecutor {
   package static let retention: Duration = .seconds(60)
   let timing: Timing
   private let onIssue: @Sendable (any Error) -> Void
-  private let recover: @Sendable (DeliveryRequest) async -> DeliveryOutcome
+  /// 没跟完的一条（上次退出时在办，或过了时限还没办完）接着查：查不了的交回 nil
+  private let recover: @Sendable (DeliveryRequest) async -> DeliveryOutcome?
   private let preparation: @Sendable (DeliveryRequest) async -> DeliveryAdmission
   var waiting = Slots<DeliveryRequest.ID>()
   private let handler: @Sendable (DeliveryRequest, DeliveryAdmission.Access) async -> DeliveryOutcome
@@ -28,7 +29,7 @@ public actor DeliveryExecutor {
     store: CueStore, hostID: String,
     timing: Timing = .system, onIssue: @escaping @Sendable (any Error) -> Void,
     fetchFile: @escaping @Sendable (String) async throws -> Void = { _ in throw CueStoreError.notFound },
-    recover: @escaping @Sendable (DeliveryRequest) async -> DeliveryOutcome = { _ in .unconfirmed(DeliveryRequest.interruptedReason) },
+    recover: @escaping @Sendable (DeliveryRequest) async -> DeliveryOutcome? = { _ in nil },
     preparation: @escaping @Sendable (DeliveryRequest) async -> DeliveryAdmission = { _ in .ready(.resumable) },
     handler: @escaping @Sendable (DeliveryRequest, DeliveryAdmission.Access) async -> DeliveryOutcome
   ) {
@@ -63,7 +64,7 @@ public actor DeliveryExecutor {
       try await store.abandonPreparedDeliveries(for: hostID)
       for request in try await store.unsettledDeliveries(for: hostID) {
         guard started, !Task.isCancelled else { return }
-        guard let outcome = await perform({ [recover] in await recover(request) }) else { return }
+        guard let outcome = await perform({ [recover] in await recover(request) ?? .unconfirmed(DeliveryRequest.interruptedReason) }) else { return }
         await finish(request, outcome, resuming: true)
       }
       guard started, !Task.isCancelled else { return }
@@ -119,7 +120,10 @@ public actor DeliveryExecutor {
     } while rerun && !Task.isCancelled
   }
 
-  private func perform(until deadline: Date? = nil, _ operation: @escaping @Sendable () async -> DeliveryOutcome) async -> DeliveryOutcome? {
+  /// 到 `deadline` 还没办完，照 `late` 说的算
+  private func perform(
+    until deadline: Date? = nil, late: @escaping @Sendable () async -> DeliveryOutcome = { .unconfirmed(Speech.unconfirmedReason) }, _ operation: @escaping @Sendable () async -> DeliveryOutcome
+  ) async -> DeliveryOutcome? {
     let work = Task { await operation() }
     handling = work
     let outcome = try? await withThrowingTaskGroup(of: DeliveryOutcome.self) { group in
@@ -128,7 +132,7 @@ public actor DeliveryExecutor {
         group.addTask { [timing] in
           try await timing.sleepUntil(deadline)
           work.cancel()
-          return .unconfirmed(Speech.unconfirmedReason)
+          return await late()
         }
       }
       defer { group.cancelAll() }
@@ -209,7 +213,9 @@ public actor DeliveryExecutor {
     let request = dispatch.request
     let began = timing.now()
     let running = request
-    let outcome = await perform(until: request.deadlineAt) { [handler] in await handler(running, dispatch.access) }
+    let outcome = await perform(until: request.deadlineAt, late: { [recover] in await recover(running) ?? .unconfirmed(Speech.unconfirmedReason) }) {
+      [handler] in await handler(running, dispatch.access)
+    }
     guard let outcome else { return }
     let took = timing.now().timeIntervalSince(began)
     Self.log.info("执行投送请求 \(request.id.uuidString.prefix(8), privacy: .public) \(request.mode.rawValue, privacy: .public) 用时 \(took, format: .fixed(precision: 2)) 秒")
