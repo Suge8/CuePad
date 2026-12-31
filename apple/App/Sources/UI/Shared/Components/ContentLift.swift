@@ -13,12 +13,12 @@ import SwiftUI
     private var moving = false
     private var stood: CGFloat?
     /// 他自己往上滚开了多远，跟着最新的凭它认他走没走（`strays`）。没跟着时就是离最新处多远；跟上以后底下再长、我们为守住原处挪的都不算
-    private var strayed: CGFloat = 0
+    var strayed: CGFloat = 0
     /// 带着动画变的那一下（`eases`）起步时滚动视图多高、停在哪
     private var ease: (height: CGFloat, y: CGFloat)?
     let still = NSHashTable<PlatformView>.weakObjects()
     var trailed = 0
-    /// 他接过去了：手按住了正滑着的画面（只有触屏，`false`），或离开最新处了（`true`）
+    /// 归他了：滚起来、按住了他要去的那一趟（`false`），或离开最新处了（`true`）
     var taken: (_ leaves: Bool) -> Void = { _ in }
 
     /// 跟着最新：内容变了，滚动位置当场放到内容里的 `newest`，画面从屏上此刻画着的地方滑过去。`above`：正在读的在滚动视图里自己往下挪了多少——上面长出来的；顶上空着的填掉了，是负的。
@@ -103,7 +103,7 @@ import SwiftUI
 
     /// 滚动视图露着的那一片变了，不是这里挪的。位置没动的是可见区变高变矮、边距变了，照 `keep`；其余是他自己滚的。
     /// 平台自己裁到头尾的、跟着收短的底往回退的（`cut`）不算他滚的，内容长回来还回原处：有辅助功能客户端连着时它抢在这里前头裁，算成他滚的话开合一块画面先退到底、再滑回来。
-    /// 跟着最新的只由他自己往上滚开多远认他走了，不看读数：内容正长着时读数早就越了线，他拖出去再远也没有下一次，松手被拽回底；
+    /// 跟着最新的只由他自己滚了多少认他走了（往上滚开够远，或往下过了从头看的那条的头一行），不看读数：内容正长着时读数早就越了线，他拖出去再远也没有下一次，松手被拽回底；
     /// 反过来，甩到了底、还在回弹时又来一截，读数一越线就当他走了，之后都不跟。
     func shifted() {
         guard !moving, let shown else { return }
@@ -111,7 +111,17 @@ import SwiftUI
         stood = shown.minY
         guard scrolled || way != 0 && !cut else { return keep() }
         rebase()
-        if scrolled { strays(by: (rest == nil ? bounded(offset.goal) : strayed + reached(was)) - reached(shown.minY)) }
+        if scrolled {
+            // 都照他看到的算：正补滑着的，滚动位置早在终点，画面还落在后面
+            let goal = bounded(offset.goal), behind = behind(), from = reached(was) - behind, now = reached(shown.minY) - behind
+            if rest == nil {
+                strayed = max(0, goal - now)
+            } else if now - goal > 1 {
+                taken(true)
+            } else {
+                strays(by: min(strayed, max(0, goal - from)) + from - now)
+            }
+        }
         if let ease, rest == nil {
             // 眼前的还在半路，他滚了多少就算多少
             self.ease = (ease.height, ease.y + way)
@@ -119,6 +129,7 @@ import SwiftUI
         } else {
             anchor.scrolled(to: inside(shown.minY))
         }
+        offset.moved(to: inside(shown.minY), by: anchor)
         tells()
     }
 
@@ -130,11 +141,22 @@ import SwiftUI
         taken(true)
     }
 
-    /// 他去了滚动视图的 `y`
+    /// 去滚动视图的 `y`
     func goes(to y: CGFloat, for row: UUID? = nil) {
+        rests(at: inside(y), for: row)
+        jump(to: y)
+    }
+
+    /// 他在滚动视图的 `y` 接过去了
+    func holds(at y: CGFloat) {
+        ease = nil
+        anchor.scrolled(to: inside(y))
+        jump(to: y)
+    }
+
+    private func jump(to y: CGFloat) {
         guard let shown else { return }
         mark.told += y - shown.minY
-        rests(at: inside(y), for: row)
         move(to: y)
     }
 
@@ -150,6 +172,7 @@ import SwiftUI
         moving = true
         set(y)
         (moving, stood) = (false, shown?.minY)
+        if let shown { offset.moved(to: inside(shown.minY), by: anchor) }
         tells()
     }
 
@@ -167,7 +190,7 @@ import SwiftUI
 
     #if os(iOS)
     /// 手指一落下就停，同系统的滚动：SwiftUI 的滚动状态要等拖起来才报，之前那一下画面还从手底下滑过去。
-    /// 只管去某一处的那种。末尾长出来的（`slide`）等他拖起来才停：出字时它几乎一直在走，按一下就停的话点什么都点不着，不知不觉也不再跟着最新。
+    /// 只管去某一处的、补滑的。末尾长出来的（`slide`）等他拖起来才停：出字时它几乎一直在走，按一下就停的话点什么都点不着，不知不觉也不再跟着最新。
     lazy var finger = Finger(on: self)
 
     /// 此刻就在系统的动画里（键盘升降的那次更新）：这次更新里放过去的、排出来的都由它带着走，再添一段就叠了两遍，整段先往回掉一个键盘那么高

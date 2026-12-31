@@ -91,6 +91,12 @@ nonisolated final class ChatOffset: Sendable {
             nearNewest: now.nearNewest, below: now.below, placed: now.placed, nearOldest: now.nearOldest, height: now.height, floating: floating, anchor: now.tracked)
     }
 
+    /// 滚动视图刚被挪了，露着的从 `y` 起：当场记下，不等下一次求值。同一拍里接着来的还当它在老地方，刚停住的又算贴着最新
+    func moved(to y: CGFloat, by anchor: ChatAnchor) {
+        let shift = anchor.shift(from: y)
+        place.withLock { ($0.seen.origin.y, $0.tracked.shift) = (y, shift) }
+    }
+
     /// 此刻露着哪一片，与上一次交出去的
     @MainActor func deliver() -> (place: Place, before: Place?) {
         let place = now

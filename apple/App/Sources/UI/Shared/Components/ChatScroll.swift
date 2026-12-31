@@ -69,8 +69,7 @@ struct ChatScroll<Content: View>: View {
                 .onScrollPhaseChange { was, phase in
                     // 带动画的滚动只有系统的（点状态栏回顶、旁白翻页），也是他要滚的
                     if phase == .interacting || phase == .animating {
-                        lift.taken(phase == .animating)
-                        lift.halt()
+                        lift.grab(leaves: phase == .animating)
                     } else if phase == .idle, was != .idle {
                         lift.catchUp()
                     }
