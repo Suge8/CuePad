@@ -44,7 +44,7 @@ struct CueEvalFailoverTests {
                 Check(.result, "第一轮报的是额度用完", failed?.kind == .quota, note: rounds.first?.failure.map { "：\($0)" } ?? ""),
                 Check(.result, "健康：值班中、用着 \(to.runtime.name)、记着因额度用完从 Pi 换过来",
                       health?.phase == .running && health?.runtime == to.runtime && health?.failover?.from == .pi && health?.failover?.to == to.runtime
-                          && failed.map { health?.failover?.reason == $0.title } == true),
+                          && failed.map { health?.failover?.reason == $0.kind.words.text } == true),
                 Check(.interrupt, "换大脑只说一次、不报那个错", switched == 1 && errors == 0),
                 Check(.result, "他的话交给了新的大脑", delivered),
                 Check(.tool, "新的大脑调 Cue 的工具建了这件任务", !added.isEmpty),

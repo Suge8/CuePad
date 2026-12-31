@@ -96,7 +96,7 @@ extension SessionState {
   }
 
   /// 留给你时报哪一类。
-  public var leftAlert: AlertKind { state == .known(.waitingForUser) ? .waitingForUser : .awaitsReply }
+  public var leftAlert: AlertKind { state == .known(.waitingForUser) || haltNeedsYou ? .waitingForUser : .awaitsReply }
 }
 
 public struct SessionTimes: Sendable, Equatable {

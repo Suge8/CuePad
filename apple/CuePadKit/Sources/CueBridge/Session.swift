@@ -16,7 +16,7 @@ public struct Session: Identifiable, Sendable, Equatable {
     public internal(set) var waking = false
     public internal(set) var detail: String? = nil
     public internal(set) var errorMessage: String? = nil
-    public var failure: FailureKind? { state == .error ? ErrorSummary(errorMessage ?? "").failure : nil }
+    var fault: Fault? { state == .error ? ErrorSummary(errorMessage ?? "").fault(agent: agent, model: model, at: stateSince) : nil }
     /// 进程自己从什么时候起是这个状态；会话停在哪一刻读 `snapshot`
     var stateSince: Date
     public internal(set) var busySince: Date? = nil
@@ -60,7 +60,7 @@ public struct Session: Identifiable, Sendable, Equatable {
     private struct Stop: Equatable {
         var state: WorkState
         var detail: String?
-        var failure: FailureKind?
+        var fault: Fault?
         var since: Date
         var reported: Date
     }
@@ -73,7 +73,7 @@ public struct Session: Identifiable, Sendable, Equatable {
             guard before.phase == state.phase else { return }
             (stateSince, busySince) = (row.stateSince, row.busySince ?? busySince)
         } else if turnStartedAt == nil {
-            stop = Stop(state: before == .ended ? .settled : before, detail: row.detail, failure: row.failure?.known, since: row.stateSince, reported: stateSince)
+            stop = Stop(state: before == .ended ? .settled : before, detail: row.detail, fault: row.fault, since: row.stateSince, reported: stateSince)
         }
     }
 
@@ -85,7 +85,7 @@ public struct Session: Identifiable, Sendable, Equatable {
     public func snapshot(title: String, projectID: UUID?) -> SessionSnapshot {
         var snapshot = SessionSnapshot(sessionID: sessionID, state: state, times: SessionTimes(stateSince: stateSince, busySince: busySince))
         snapshot.detail = detail
-        snapshot.failure = failure
+        snapshot.fault = fault
         snapshot.title = title
         snapshot.directory = cwd.path(percentEncoded: false)
         snapshot.projectID = projectID
@@ -100,7 +100,7 @@ public struct Session: Identifiable, Sendable, Equatable {
         snapshot.commands = commands
         snapshot.agent = agent
         if let stop, state == .settled, stateSince == stop.reported {
-            (snapshot.state, snapshot.detail, snapshot.failure) = (stop.state, stop.detail, stop.failure)
+            (snapshot.state, snapshot.detail, snapshot.fault) = (stop.state, stop.detail, stop.fault)
             snapshot.times = SessionTimes(stateSince: stop.since, busySince: nil)
         }
         return snapshot

@@ -69,12 +69,12 @@ extension AgentIntegration {
     public func startLogin(_ kind: AgentKind, executable: URL) async throws -> ChildProcess {
         let environment = await locate().environment(launching: executable, overrides: paths.launchEnvironment(of: kind))
         switch kind.facts.login {
-        case .acp(let arguments, let method)?:
+        case .acp(let arguments, let method):
             return try await ACPConnection.authenticate(executable, paths.launchArguments(of: kind, arguments), environment: environment, method: method)
-        case .arguments(let arguments)?:
+        case .arguments(let arguments):
             return try await ChildProcess(executable, paths.launchArguments(of: kind, arguments), environment: environment, placement: .group, keepErrors: false)
-        case nil:
-            preconditionFailure("\(kind.name) 只能在它的终端界面里登录")
+        case .terminal:
+            preconditionFailure("\(kind.name) 只能在终端里登录")
         }
     }
 

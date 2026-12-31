@@ -5,7 +5,7 @@ import Foundation
 @MainActor
 public protocol SessionLink: AnyObject {
     /// 以这句话开新一轮：会话歇着就直接开始，在跑（含压缩、等你确认）就先打断这一轮；Cue 说的不打断（`SendPolicy.cue`）。受理即返回，不等模型做完；
-    /// 托管的 Claude Code 先报收下再拒收，等它开始回话或明确拒收才返回（`ClaudeDelivery`）。
+    /// 托管的 Claude Code 等它开始回话或收尾才返回（`ClaudeDelivery`）。
     /// 以这家的提示词模板或技能开头的由它展开（Pi 的桥扩展、Codex 的 `skill:`），投送请求 id 随展开后的那条消息进会话。
     func send(_ message: SessionMessage, in id: Session.ID) async throws
     /// 在跑的这一轮做完手上这一步时读到这句，不打断；没有一轮在跑时不因它开一轮。这家做不到、这会儿没有能收下它的一轮就抛错，没交出。

@@ -112,6 +112,8 @@ nonisolated struct DebugArgs: Decodable {
     let notify: Bool
     /// `-CuePadOfferSetup YES`（仅 Mac）：脚本起的实例也像正式版与从 Xcode 直接打开的那样打开时决定弹不弹接入面板（这台没接 Agent、Cue 也没在哪台启用就弹），核对第一次打开与没接好就收起后的下一次
     let offerSetup: Bool
+    /// `-CuePadOutage <login|many|relayed|offline|busy|stuck|quota|spent|model|full|other>`（配 `-CuePadDemo YES`）：演示会话断成这一种（`DemoOutage`），看它的会话页（migrate）与各处的卡
+    let outage: DemoOutage?
     /// `-CuePadOfflineSeconds <秒>`（默认 6，配 `-CuePadSync offline`）：一开始连不上 iCloud，这么久后恢复
     let offlineSeconds: Double?
     /// `-CuePadOpenPreview <标题或文件名>`：会话页直接打开那份作品

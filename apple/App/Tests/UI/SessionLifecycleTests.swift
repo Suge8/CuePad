@@ -115,7 +115,7 @@ struct SessionLifecycleTests {
         let changes = app.bridge.changes()
         let recording = Task { try await app.services.consumeSessionChanges(changes) }
         defer { recording.cancel() }
-        try await app.runtimeRecorder(on: TestApp.hostID).update(sessionID: "atlas", state: .error, detail: "fetch failed", failure: .network, title: "atlas")
+        try await app.runtimeRecorder(on: TestApp.hostID).update(sessionID: "atlas", state: .error, detail: "fetch failed", fault: Fault(.other, at: Fault.Source(agent: .pi, provider: "anthropic")), title: "atlas")
         let session = try #require(try await store.sessionState("atlas"))
         refuseLuna()
         try await choose(SessionConfig(model: luna), for: session)

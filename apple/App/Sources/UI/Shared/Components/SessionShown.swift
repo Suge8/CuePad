@@ -92,7 +92,7 @@ extension SessionShown {
         case .unread, .awaitsReply: .reply
         case .failed, .delivery(.failed): .failed
         case .working, .cueAsking, .delivery: .moving
-        case .idle, .resting, .fresh, .interrupted, .unknown, .ended: .quiet
+        case .halted, .idle, .resting, .fresh, .interrupted, .unknown, .ended: .quiet
         }
     }
 }

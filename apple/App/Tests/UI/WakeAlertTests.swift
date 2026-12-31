@@ -39,7 +39,7 @@ struct WakeAlertTests {
             try await rig.answer("改好了", to: "修登录页", in: first)
             try await rig.work(in: first)
             if state == .error {
-                first.setState(["kind": "error", "error": "Monthly usage limit reached"])
+                first.setState(["kind": "error", "error": "Unsupported parameter: tools"])
                 try await eventually("出错写进库") { try await rig.row().state == .known(.error) }
                 try await rig.sleep(first)
             } else {
@@ -54,7 +54,7 @@ struct WakeAlertTests {
             try await rig.wake(by: .renaming)
             let woken = try await rig.phoneRow()
             #expect(rig.told.isEmpty)
-            #expect((woken.state, woken.stateSince, woken.failure) == (stopped.state, stopped.stateSince, stopped.failure))
+            #expect((woken.state, woken.stateSince, woken.fault) == (stopped.state, stopped.stateSince, stopped.fault))
             #expect(try await rig.waiting() == [Rig.ref], "改个名字，等他的事还在")
 
             let second = try #require(rig.mac.host.extensions[Rig.ref])

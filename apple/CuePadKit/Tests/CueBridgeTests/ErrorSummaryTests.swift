@@ -1,52 +1,65 @@
 #if os(macOS)
 import CueBridge
+import CueStore
+import Foundation
 import Testing
 
 struct ErrorSummaryTests {
+    /// 外面那层状态码说的常常不是真正的缘故（中转把登录失效、额度用完包成 502、429、500）：归类先认原话。原文都是本机与各家真实报过的
     @Test(arguments: [
-        (#"400 {"type":"error","error":{"type":"invalid_request_error","message":"messages.1.content.0.image.source.base64: image exceeds 5 MB maximum"},"request_id":"req_011CXyz"}"#,
-         ErrorSummary.Kind.rejected, 400, "模型拒绝了请求（400）", "messages.1.content.0.image.source.base64: image exceeds 5 MB maximum"),
-        (#"401 {"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"},"request_id":"req_1"}"#,
-         .authentication, 401, "认证失败，检查 API 密钥或重新登录（401）", "invalid x-api-key"),
-        ("429 You exceeded your current quota, please check your plan and billing details. For more information on this error, read the docs: https://platform.openai.com/docs/guides/error-codes/api-errors.",
-         .quota, 429, "已达额度上限", nil),
-        (#"402 {"error":{"message":"Insufficient credits. Add more using https://openrouter.ai/settings/credits","code":402}}"#,
-         .quota, 402, "已达额度上限", "Insufficient credits. Add more using https://openrouter.ai/settings/credits"),
-        // 额度类按消息内容识别，不论状态码（Anthropic 用量上限与余额不足都是 400 invalid_request_error）
-        (#"400 {"type":"error","error":{"type":"invalid_request_error","message":"You have reached your specified API usage limits. You will regain access on 2026-11-01 at 00:00 UTC."},"request_id":"req_2"}"#,
-         .quota, 400, "已达额度上限", "You have reached your specified API usage limits. You will regain access on 2026-11-01 at 00:00 UTC."),
-        (#"400 {"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."}}"#,
-         .quota, 400, "已达额度上限", "Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."),
-        (#"400 {"type":"error","error":{"type":"invalid_request_error","message":"Third-party apps now draw from your extra usage, not your plan limits. Add more at claude.ai/settings/usage and keep going."},"request_id":"req_5"}"#,
-         .quota, 400, "已达额度上限", "Third-party apps now draw from your extra usage, not your plan limits. Add more at claude.ai/settings/usage and keep going."),
-        // Pi 自己判为"不可重试的额度上限"的说法（packages/ai/src/utils/retry.ts）
-        (#"429 {"type":"error","error":{"type":"GoUsageLimitError","message":"Monthly usage limit reached. Enable available balance usage to continue."}}"#,
-         .quota, 429, "已达额度上限", "Monthly usage limit reached. Enable available balance usage to continue."),
-        (#"429 {"error":{"message":"You exceeded your current quota, please check your plan and billing details.","type":"insufficient_quota","code":"insufficient_quota"}}"#,
-         .quota, 429, "已达额度上限", "You exceeded your current quota, please check your plan and billing details."),
-        ("You have hit your ChatGPT usage limit (plus plan). Try again in ~42 min.", .quota, nil, "已达额度上限", nil),
-        (#"{"error":{"type":"usage_limit_reached","message":"The usage limit has been reached","plan_type":"plus","resets_at":1790000000}}"#,
-         .quota, nil, "已达额度上限", "The usage limit has been reached"),
-        (#"OpenAI API error (429): {"error":{"code":"subscription_sharing_usage_limit_exceeded","message":"Usage limit reached for your ChatGPT subscription."}}"#,
-         .quota, 429, "已达额度上限", "Usage limit reached for your ChatGPT subscription."),
-        (#"429 {"type":"error","error":{"type":"rate_limit_error","message":"This request would exceed the rate limit for your organization of 50 requests per minute."}}"#,
-         .rateLimited, 429, "请求太频繁，稍后再试", "This request would exceed the rate limit for your organization of 50 requests per minute."),
-        (#"529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#,
-         .server, 529, "模型服务繁忙或出错，稍后再试（529）", "Overloaded"),
-        (#"500: {"error":{"message":"Internal Server Error","code":500}}"#,
-         .server, 500, "模型服务繁忙或出错，稍后再试（500）", "Internal Server Error"),
-        ("API Error: 402 Insufficient account balance", .quota, 402, "已达额度上限", nil),
-        ("API Error: 400 Unsupported model claude-sonnet-5-5", .rejected, 400, "模型拒绝了请求（400）", nil),
-        ("Connection error.", .network, nil, "网络连接中断", nil),
-        ("getaddrinfo ENOTFOUND api.anthropic.com", .network, nil, "网络连接中断", nil),
-        (#"418 {"type":"error","error":{"type":"teapot","message":"short and stout"}}"#,
-         .other, 418, "模型调用出错（418）", "short and stout"),
-        ("Model returned no content\n    at stream (index.js:1:1)", .other, nil, "Model returned no content", nil),
-    ] as [(String, ErrorSummary.Kind, Int?, String, String?)])
-    func summarizesRealProviderErrors(raw: String, kind: ErrorSummary.Kind, status: Int?, title: String, message: String?) {
+        (#"502: {"code":null,"message":"Claude Code: Claude Code could not authenticate this account; sign in again in magpie","param":null,"type":"api_error"}"#, .login,
+         "Claude Code: Claude Code could not authenticate this account; sign in again in magpie"),
+        ("Claude Code: Login reached its time limit · Please run /login · sign in to this account again in magpie (502: you can retry your request)", .login, nil),
+        (#"401 {"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"},"request_id":"req_1"}"#, .login, "invalid x-api-key"),
+        (#"403 {"type":"error","error":{"type":"permission_error","message":"OAuth authentication is currently not allowed for this organization."}}"#, .login,
+         "OAuth authentication is currently not allowed for this organization."),
+        ("Provided authentication token is expired.", .login, nil),
+        ("No API key for provider: xai", .login, nil),
+        (#"429: {"code":null,"message":"Claude Code: You've hit your weekly limit · resets Nov 9 at 6am (Asia/Singapore)","param":null,"type":"rate_limit_error"}"#, .quota,
+         "Claude Code: You've hit your weekly limit · resets Nov 9 at 6am (Asia/Singapore)"),
+        ("Claude Code: You've reached your Fable limit. Run /usage-credits to continue or switch models with /model. (429: you can retry your request)", .quota, nil),
+        (#"400 {"type":"error","error":{"type":"invalid_request_error","message":"You have reached your specified API usage limits. You will regain access on 2026-11-01 at 00:00 UTC."}}"#, .quota,
+         "You have reached your specified API usage limits. You will regain access on 2026-11-01 at 00:00 UTC."),
+        (#"400 {"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API."}}"#, .quota,
+         "Your credit balance is too low to access the Anthropic API."),
+        (#"402 {"error":{"message":"Insufficient credits. Add more using https://openrouter.ai/settings/credits","code":402}}"#, .quota, "Insufficient credits. Add more using https://openrouter.ai/settings/credits"),
+        ("API Error: 402 Insufficient account balance", .quota, nil),
+        (#"401 {"error":{"message":"额度不足","type":"authentication_error"},"type":"error"}"#, .quota, "额度不足"),
+        (#"429 {"type":"error","error":{"type":"rate_limit_error","message":"This request would exceed your account's rate limit. Please try again later."}}"#, .busy,
+         "This request would exceed your account's rate limit. Please try again later."),
+        (#"529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}"#, .busy, "Overloaded"),
+        ("502 <html>\r\n<head><title>502 Bad Gateway</title></head>\r\n<body></body>\r\n</html>", .busy, "502 Bad Gateway"),
+        ("500 暂无可用账号（模型：gpt-5.5）", .busy, nil),
+        (#"503 {"type":"error","error":{"type":"overloaded_error","message":"Authentication token signing is temporarily unavailable. Please try again."}}"#, .busy,
+         "Authentication token signing is temporarily unavailable. Please try again."),
+        ("Connection error.", .offline, nil),
+        ("getaddrinfo ENOTFOUND api.anthropic.com", .offline, nil),
+        (#"413 {"error":{"type":"request_too_large","message":"Request exceeds the maximum size"}}"#, .full, "Request exceeds the maximum size"),
+        ("Codex error: Your input exceeds the context window of this model. Please adjust your input and try again.", .full, nil),
+        ("API Error: 400 Unsupported model claude-sonnet-5-5", .model, nil),
+        ("This content was flagged for possible cybersecurity risk. If this seems wrong, try rephrasing your request.", .refused, nil),
+        (#"418 {"type":"error","error":{"type":"teapot","message":"short and stout"}}"#, .other, "short and stout"),
+        ("ENOSPC: no space left on device, write", .other, nil),
+    ] as [(String, Fault.Kind, String?)])
+    func sortsRealErrorsByWhatTheySay(raw: String, kind: Fault.Kind, message: String?) {
         let summary = ErrorSummary(raw)
         #expect(summary.kind == kind)
-        #expect(summary.line == (kind == .quota ? message ?? title : [title, message].compactMap { $0 }.joined(separator: "：")))
+        #expect(summary.message == message ?? raw)
+    }
+
+    /// 停在 2026-11-08 12:00 UTC
+    @Test(arguments: [
+        ("You've hit your weekly limit · resets Nov 9 at 6am (Asia/Singapore)", "2026-11-08T22:00:00Z"),
+        ("You've hit your 5-hour limit · resets 5:10am (Asia/Singapore)", "2026-11-08T21:10:00Z"),
+        ("You have hit your ChatGPT usage limit (pro plan). Try again in ~90 min.", "2026-11-08T13:30:00Z"),
+        (#"{"error":{"type":"usage_limit_reached","message":"The usage limit has been reached","resets_at":1794157200}}"#, "2026-11-08T17:00:00Z"),
+        ("You've reached your Fable limit. (out of its allowance: not asked again before 21:00 UTC+8)", "2026-11-08T13:00:00Z"),
+        ("You have reached your specified API usage limits. You will regain access on 2026-12-01 at 00:00 UTC.", "2026-12-01T00:00:00Z"),
+        ("The usage limit has been reached", nil),
+    ] as [(String, String?)])
+    func readsWhenTheQuotaComesBack(raw: String, expected: String?) throws {
+        let stopped = try Date("2026-11-08T12:00:00Z", strategy: .iso8601)
+        #expect(ErrorSummary(raw).fault(agent: .pi, model: nil, at: stopped).until == (try expected.map { try Date($0, strategy: .iso8601) }))
     }
 
     /// 提供方的报错到 Cue 手里的几种样子：Pi、OpenCode 的 "<状态码> <JSON>"，Claude Code 的 "API Error: <状态码> <JSON>"，

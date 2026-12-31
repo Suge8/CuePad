@@ -68,9 +68,16 @@ extension CueStore {
     let id = request.id
     let (status, reason, deadline) = request.progress(after: outcome, at: completed, resuming: resuming)
     var replied: String?
-    if case .fetched(let detail) = outcome, var asked = LiveStepRequest(stored: request.content) {
-      asked.reply = detail
-      replied = asked.stored
+    switch outcome {
+    case .fetched(let detail):
+      var asked = LiveStepRequest(stored: request.content)
+      asked?.reply = detail
+      replied = asked?.stored
+    case .loginPage(let page):
+      var asked = request.login
+      asked?.page = page
+      replied = asked?.stored
+    case .succeeded, .confirming, .failed, .unconfirmed: break
     }
     try db.run(
       """

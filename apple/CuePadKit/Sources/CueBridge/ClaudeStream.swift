@@ -11,7 +11,7 @@ final class ClaudeStream {
     private var speech = DraftParts()
     private var openBlock: Int?
     var onClose: (() -> Void)?
-    /// 主会话的模型开始回话（流里的 `message_start`）：请求被模型收下了。没登录、模型不可用、额度用完时没有它（`ClaudeDelivery`）
+    /// 主会话的模型开始回话（流里的 `message_start`）：请求被模型收下了。没登录、模型不可用、额度用完时没有它
     var onReply: (() -> Void)?
     private let replies = PendingReplies<String, JSONValue>(timeout: AgentTimeouts.reply, timeoutError: BridgeError.ackTimeout)
     private var inputClosed = false

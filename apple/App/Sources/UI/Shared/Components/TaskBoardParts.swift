@@ -182,12 +182,13 @@ struct BoardColumn: View {
             if board.advancing.isEmpty { empty("拖一件待办到这里开始") }
         case .waiting:
             AwayMark(macs: board.away(at: workspace.services.speech)).font(Typography.meta).padding(.horizontal, Spacing.tight)
+            ForEach(board.outages) { OutageCard(outage: $0, look: .column).transition(.opacity) }
             ForEach(board.ready) { held in
                 let session = held.session.sessionID
                 waitFace(held).boardFlight(held.id).benchSpot(held.id)
                     .boardDraggable(.task(held.item.id), flight: held.id, session: session)
             }
-            if board.held.isEmpty { empty("没有等你的事") }
+            if board.held.isEmpty, board.outages.isEmpty { empty("没有等你的事") }
             if !board.later.isEmpty { LaterStack(held: board.later).padding(.horizontal, TaskMetrics.cardPadding).transition(.opacity) }
         case .done:
             DoneWall(rows: DoneRow.rows(today: board.done, earlier: earlier ?? [], days: board.doneDays, across: across), across: across) { card($0, look: $1) }

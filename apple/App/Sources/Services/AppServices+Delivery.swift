@@ -85,7 +85,7 @@ extension AppServices {
     }
 
     func retry(_ session: SessionState) async throws -> DeliveryRequest {
-        try await request(on: session.hostID) { try await store.requestRetry(of: session.target, on: session.hostID) }
+        try await request(on: session.hostID) { try await store.requestRetry(of: session) }
     }
 
     func launchSession(
@@ -103,6 +103,15 @@ extension AppServices {
 
     func requestBind(_ bind: BindRequest, title: String, on host: String) async throws -> DeliveryRequest {
         try await request(on: host) { try await store.requestBind(bind, title: title, on: host) }
+    }
+
+    /// 到那台 Mac 上登录。`code`：登录页给的码
+    func requestLogin(_ source: Fault.Source, code: String? = nil, on host: String) async throws -> LoginPage? {
+        let result = try await awaitOutcome(onTimeout: SendError.noReply) {
+            try await request(on: host) { try await store.requestLogin(LoginRequest(source: source, code: code), on: host) }
+        }
+        try result.requireDone()
+        return result.login?.page
     }
 
     func requestTidy(_ orders: [TidyOrder], on host: String) async throws -> DeliveryRequest {

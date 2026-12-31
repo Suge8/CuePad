@@ -15,7 +15,7 @@ extension OpenCodeRuntime {
                 let read = try await OpenCodeHistory.read(client, info, from: try await checkpoint(of: info.id), files: store.files)
                 started[info.id] = read.checkpoint.history.lastTurnStart ?? asked
             } else if info.outcome == "failed" {
-                failures[info.id] = try await lastReply(info.id, client)?.error?.message ?? OpenCodeTurn.unknownFailure
+                failures[info.id] = try await lastReply(info.id, client)?.error?.raw ?? OpenCodeTurn.unknownFailure
             }
         }
         guard self.connection === connection else { return }

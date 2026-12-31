@@ -91,7 +91,7 @@ extension DebugScene {
                 return ChatMessage(sessionID: id, entryID: "said-\(index)", seq: Int64(index), role: .user, text: text, at: .now.addingTimeInterval(-minutes * 60))
             }
             _ = try await recorder.update(
-                sessionID: id, state: state, detail: detail, failure: state == .error ? .quota : nil, title: id, directory: id,
+                sessionID: id, state: state, detail: detail, fault: state == .error ? Fault(.quota, at: Fault.Source(agent: .opencode, provider: "opencode-go"), until: .now.addingTimeInterval(3 * 86_400)) : nil, title: id, directory: id,
                 projectID: name.flatMap(project), question: recap.question,
                 times: since[id].map { minutes in
                     let start = Date.now.addingTimeInterval(-minutes * 60)
@@ -152,6 +152,7 @@ extension DebugScene {
             _ = try await services.store.requestDelivery("/compact", to: atlas.target, on: atlas.hostID, mode: .command)
         }
         try await seedTaskStates(store, projects: projects, tasks: tasks)
+        try await breakIfAsked(store)
         try await settleDemoHosts(services)
         if let relay = states.first(where: { $0.sessionID == "relay" }) {
             _ = try await services.store.requestDelivery(String(localized: "顺便备份一下线上数据库", table: "Demo"), to: relay.target, on: relay.hostID, mode: .send)

@@ -7,6 +7,23 @@ struct BoardWaitTile: View {
     enum Room {
         /// 等你的只有它、最急的、其余的
         case whole, lead, small
+
+        /// 字底下给浪留的空，与浪自己多高：浪尖漫到末行字的两旁
+        var shore: CGFloat {
+            switch self {
+            case .whole: 176
+            case .lead: 80
+            case .small: 40
+            }
+        }
+
+        var depth: CGFloat {
+            switch self {
+            case .whole: 260
+            case .lead: 170
+            case .small: 84
+            }
+        }
     }
 
     let ask: TaskBoard.Held.Ask
@@ -35,9 +52,9 @@ struct BoardWaitTile: View {
                 .lineSpacing(small ? 0 : Typography.lineSpacing).foregroundStyle(palette.ink).multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(small ? Spacing.group : Spacing.panel).padding(.bottom, shore)
+        .padding(small ? Spacing.group : Spacing.panel).padding(.bottom, room.shore)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .waves(shown, of: ask.session.id, radius: radius, depth: depth, ebbs: ebbs)
+        .waves(shown, of: ask.session.id, radius: radius, depth: room.depth, ebbs: ebbs)
         .paper(cornerRadius: radius)
         .contentShape(.rect(cornerRadius: radius))
     }
@@ -55,21 +72,4 @@ struct BoardWaitTile: View {
     }
 
     private var font: Font { room == .small ? Typography.meta : Typography.secondary }
-
-    /// 字底下给浪留的空，与浪自己多高：浪尖漫到末行字的两旁
-    private var shore: CGFloat {
-        switch room {
-        case .whole: 176
-        case .lead: 80
-        case .small: 40
-        }
-    }
-
-    private var depth: CGFloat {
-        switch room {
-        case .whole: 260
-        case .lead: 170
-        case .small: 84
-        }
-    }
 }

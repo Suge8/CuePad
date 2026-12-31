@@ -42,11 +42,11 @@ struct BoardOverview: View {
 
     private var waiting: some View {
         VStack(alignment: .leading, spacing: Spacing.group) {
-            if board.ready.isEmpty {
+            if board.ready.isEmpty, board.outages.isEmpty {
                 CalmSea().padding(.horizontal, -Self.margin).transition(.opacity)
                 if !board.later.isEmpty { LaterStack(held: board.later).padding(.horizontal, Spacing.tight) }
             } else {
-                WaitCards(ready: board.ready, later: board.later).transition(.opacity)
+                WaitCards(outages: board.outages, ready: board.ready, later: board.later).transition(.opacity)
             }
         }
         .padding(.horizontal, Self.margin)
