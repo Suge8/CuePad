@@ -83,3 +83,5 @@ FORBID_IN="CuePadKit/Sources/CueAgent CuePadKit/Sources/CueStore" forbid "Cue �
   '(?:\\\(|[(:,]\s*)(?:[$\w]+\.)+heading\s*[),]'
 FORBID_IN=App/Tests forbid "等 Cue 这一轮做完用 roundDone()（CueHostTests+Rig.swift），不等库里写着歇着：开工后才写进库，机器忙时读到的还是开工前那次歇着，用例就抢跑（#187）。验库里写成了歇着的，直接 #expect(try await …)" \
   '(?<![\w.])(?<!#expect\(try await )(?:\w+\.)*cueState\(\)\?\.state\s*==\s*\.known\(\.settled\)'
+forbid "页里借用的控制器继承 PagePart（iOS/PagePart.swift）：系统会挑中窗口里任意一个子控制器来问状态栏的深浅，直接继承 UIViewController 的替整屏答了默认值，黑字压在天上" \
+  '\bclass \w+: UIViewController\b' '**/iOS/PagePart.swift' 'App/ShareExtension/**'

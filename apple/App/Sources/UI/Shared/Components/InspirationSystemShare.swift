@@ -85,7 +85,7 @@ struct InspirationSystemShare: UIViewControllerRepresentable {
     static func dismantleUIViewController(_ controller: Host, coordinator: Coordinator) { coordinator.cancelPendingPresentation() }
 
     /// 等宿主真正出现再交给 UIKit；准备浮层退场期间新插入的后台控制器还不能呈现分享。
-    final class Host: UIViewController {
+    final class Host: PagePart {
         var appear: ((Host) -> Void)?
         override func viewDidAppear(_ animated: Bool) {
             super.viewDidAppear(animated)

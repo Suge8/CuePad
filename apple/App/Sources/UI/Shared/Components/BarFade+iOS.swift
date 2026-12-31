@@ -15,7 +15,7 @@ struct BarFade: UIViewControllerRepresentable {
 
     func updateUIViewController(_ controller: Controller, context: Context) { controller.hidden = hidden }
 
-    final class Controller: UIViewController {
+    final class Controller: PagePart {
         var hidden = false {
             didSet { if hidden != oldValue { apply(animated: true) } }
         }

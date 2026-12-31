@@ -20,6 +20,7 @@ struct NarrowRoot: View {
         let open = workspace.sidebarOpen, progress = slide.progress
         ZStack(alignment: .leading) {
             tabs
+                .modifier(StatusBarInk())
                 .environment(\.sidebarVeils, progress > 0.5)
                 .modifier(PageHaze(progress: progress))
                 .overlay {
@@ -127,7 +128,8 @@ extension EnvironmentValues {
 /// 按天色盖到哪翻（滑过一半），不按侧栏开没开：点右边收回时"开没开"当场就变了，天色还要滑一阵才让开，白字先压在浅色上。
 /// 不留给系统取：它只按这一页顶上取一次（Cue 页白天取白字），盖上来的侧栏不看，侧栏开着时白字压在浅色上（真机截图里的时间）；
 /// 给过值再交还（nil）也回不到按内容取，落成按界面深浅（实测），所以一直明着给。
-/// 几格给的是同一个值（按眼前那一页，不按自己这一格）：几摞导航栈各给各的时，系统留着最后改过的那个，换回 Cue 那格还是上一格的黑字（实测）。
+/// 窗口的根与几格给的是同一个值（按眼前那一页，不按自己这一格）：系统问的是窗口里任意一个子控制器，常是藏着的那一格，也会是挂在根上、不在哪一摞里的（`PagePart`）。
+/// 各给各的时，换回 Cue 那格还是上一格的黑字；根上不给时，启动那一下问到预热的页（`Prewarm`），黑字压在天上、之后没人再问（都是实测）。
 private struct StatusBarInk: ViewModifier {
     /// 推入的页：各给各的，根页给的管不到它们
     var barred = false
@@ -191,14 +193,11 @@ struct NarrowBarRoom: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> Host { Host() }
     func updateUIViewController(_ host: Host, context: Context) {}
 
-    final class Host: UIViewController {
+    final class Host: PagePart {
         override func didMove(toParent parent: UIViewController?) {
             super.didMove(toParent: parent)
             navigationController?.additionalSafeAreaInsets.bottom = NarrowTabBar.clearance
         }
-
-        /// 系统把页里的这一层当成状态栏听的那个（推入的页，iOS 27 实测），自己不答的话页给的深浅（`StatusBarInk`）被它的默认值盖掉
-        override var preferredStatusBarStyle: UIStatusBarStyle { parent?.preferredStatusBarStyle ?? .default }
     }
 }
 
