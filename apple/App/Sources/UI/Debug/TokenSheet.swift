@@ -152,7 +152,7 @@ struct TokenSheet: View {
         ("hair", Spacing.hair), ("tight", Spacing.tight), ("glyph", Spacing.glyph), ("item", Spacing.item), ("group", Spacing.group),
         ("block", Spacing.block), ("part", Spacing.part), ("inset", Spacing.inset), ("panel", Spacing.panel),
         ("page", Spacing.page), ("section", Spacing.section), ("vacant", Spacing.vacant), ("reading", Spacing.reading),
-        ("replyBottom", Spacing.replyBottom),
+        ("replySide", Spacing.replySide), ("replyBottom", Spacing.replyBottom),
     ] + platformSpacings
 
     #if os(macOS)

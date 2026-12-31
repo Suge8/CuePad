@@ -6,12 +6,13 @@ import SwiftUI
 /// 浮着时可见区不变，边距由 `ChatScroll` 留到那句到了再一起收。
 /// 往上翻时回复框收成短胶囊，边距照它展开着的高留着（加上它让出的，`ReplyParts.shrunk`），只有跟着它上沿走的（`replyHeight`）往下让。
 /// 收不收看离最新处多远：边距也跟着收的话最新处跟着上移，刚滚开的又算贴着，胶囊当场弹回去，草稿几行就要多滚几行才收得起来。
-/// 这一块不铺整宽的底：铺一块页底色的话，对话在这一块上沿被一刀横着切掉，和卡、框的圆角不搭。Mac 上卡与框后面垫一块同宽的托底（`replyTray`），
-/// 对话只从这一叠上沿的圆角两侧露出来；手机上回复框是玻璃、卡是纸，对话在它们周围清楚可见。
+/// 比正文两边各宽出框里的字缩进的那么多（`width`）：框里的字与正文同一条竖线起，正文里的图从它底下过、边不落在圆角上。窄的地方离边 `Spacing.replySide`。
+/// 三端都是玻璃，对话从它底下过去，要在上面读字，用厚的那一档（`GlassDepth`）；这一块不铺实底：铺满宽的话对话在上沿被一刀横着切掉，铺成与框同宽的圆角块，图从两个圆角外露出来是两道黑边。
+/// 框以下淡成页底色：宽屏的纸上由 `replyFloor`，手机上由底栏那一截（`NarrowFloor`）。
 /// 键盘只经系统的安全区让，两页同一套：对话与这一块的底边是安全区底边，键盘弹出时就是键盘顶（第三方键盘长高、换键盘、下拖收起都由系统跟着键盘的动画走），
 /// 这一块离键盘或安全区底边（Mac 是栏底）`Spacing.replyBottom`，各页不另加。键盘高在排版里量，不经焦点状态：外接键盘有焦点也没有软键盘。
 /// 软键盘开着时点对话收起它（往下拖对话也收，`scrollDismissesKeyboard`）：系统键盘自己没有收起键。只看软键盘，外接键盘时点对话焦点留在输入框里，同 Mac。
-/// 对话从回复框的玻璃底下透出来，到手机底栏为止淡掉（`NarrowFloor`）。对话顶上：从页头的玻璃底下过去，一直到窗口顶；手机与 iPad 在状态栏那一条里淡掉（`fadesAtPageEnds`）。不垫系统的顶部淡出（别的页由导航栏垫，`RouteView`）。
+/// 对话顶上：从页头的玻璃底下过去，一直到窗口顶；手机与 iPad 在状态栏那一条里淡掉（`fadesAtPageEnds`）。不垫系统的顶部淡出（别的页由导航栏垫，`RouteView`）。
 struct FloatingReply<Chat: View, Reply: View>: View {
     /// 软键盘开着时点对话收不收它：对话那一块里自己有字在改时不收，点的可能就是那段字
     var resigns: () -> Bool = { true }
@@ -22,6 +23,8 @@ struct FloatingReply<Chat: View, Reply: View>: View {
     @State private var seat: Seat?
     @State private var keyboardUp = false
     @State private var path = SendPath()
+
+    private static var width: CGFloat { Spacing.reading - 2 * (Spacing.page - ComposerMetrics.textLead) }
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -40,9 +43,12 @@ struct FloatingReply<Chat: View, Reply: View>: View {
                 let page = proxy.bounds(of: .named(floatingReplyPage))?.maxY ?? proxy.size.height
                 let keyboard = proxy.size.height - page, visible = page + proxy.safeAreaInsets.top
                 reply
+                    .frame(maxWidth: Self.width)
+                    .padding(.horizontal, Spacing.replySide)
                     .yieldsToLine()
                     .padding(.bottom, Spacing.replyBottom)
                     .environment(\.chatHeight, visible)
+                    .environment(\.glassDepth, .thick)
                     .frame(maxWidth: .infinity)
                     .backgroundPreferenceValue(ReplyParts.Key.self) { parts in
                         Color.clear.onGeometryChange(for: Seat.self) { Seat(height: $0.size.height, parts: parts) } action: { seat = $0 }
@@ -90,21 +96,26 @@ extension EnvironmentValues {
     @Entry var replyHeight: CGFloat = 0
 }
 
-#if os(macOS)
 extension View {
-    func replyTray() -> some View { modifier(ReplyTray()) }
+    /// 宽屏的纸上：对话从玻璃底下透上来，往下很快淡成页底色，卡与框之间、框下面不露出被切成半行的字。
+    func replyFloor() -> some View { modifier(ReplyFloor()) }
 }
 
-private struct ReplyTray: ViewModifier {
+private struct ReplyFloor: ViewModifier {
+    @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
 
     func body(content: Content) -> some View {
-        content.background {
-            UnevenRoundedRectangle(topLeadingRadius: Radius.field, topTrailingRadius: Radius.field)
-                .fill(palette.desk)
-                .padding(.bottom, -Spacing.replyBottom)
+        content.background(alignment: .top) {
+            if workspace.layout == .wide {
+                VStack(spacing: 0) {
+                    LinearGradient(stops: .fade(in: palette.desk, steep: 4), startPoint: .top, endPoint: .bottom).frame(height: Self.fades)
+                    palette.desk
+                }
+                .padding(.top, Radius.field).padding(.bottom, -Spacing.replyBottom).ignoresSafeArea(edges: .bottom)
+            }
         }
     }
-}
-#endif
 
+    private static let fades: CGFloat = 48
+}

@@ -48,8 +48,8 @@ struct BoardWaitTile: View {
             if let project { Text(verbatim: project.shownName) } else { name }
         } else {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-                name.foregroundStyle(palette.ink2).layoutPriority(1)
-                if let project { Text(verbatim: project.shownName) }
+                name.foregroundStyle(palette.ink2)
+                if let project { BoardProjectTag(project: project, font: font).fixedSize() }
             }
         }
     }

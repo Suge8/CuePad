@@ -98,9 +98,7 @@ struct SessionDock: View {
                 }
                 .modifier(AskPaper(asking: asking))
             }
-            #if os(macOS)
-            .replyTray()
-            #endif
+            .replyFloor()
         }
         .onChange(of: answered) { if answered != nil { handled = true } }
         .onChange(of: finished) { closed = finished }

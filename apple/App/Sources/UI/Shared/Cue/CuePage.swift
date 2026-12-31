@@ -12,13 +12,6 @@ struct CuePage: View {
 
     static let readingWidth = Spacing.reading
     static let inset = Spacing.page
-    #if os(macOS)
-    static let replyInset = Spacing.page
-    #else
-    static let replyInset = Spacing.group
-    #endif
-    /// 右下角那两步离栏边多远：右沿与回复框的右沿对齐
-    static let stepsCorner = replyInset - FloatingGlyph.margin
 
     private var cue: CueWatch { workspace.cue }
     private var catchingUp: Bool { services.syncing.isCatchingUp(on: cue.hostID) }
@@ -43,8 +36,6 @@ struct CuePage: View {
             chat.frame(maxWidth: .infinity, maxHeight: .infinity)
         } reply: {
             bottom()
-                .padding(.horizontal, Self.replyInset)
-                .frame(maxWidth: Self.readingWidth)
         }
         .underGlass()
     }
@@ -54,8 +45,6 @@ struct CuePage: View {
             chat
         } reply: {
             bottom()
-                .padding(.horizontal, Self.replyInset)
-                .frame(maxWidth: Self.readingWidth)
         }
         .scrollDismissesKeyboard(.interactively)
         .floatingHeader(.verbatim(cue.name), height: CueHeader.height) { CueHeader() }

@@ -60,8 +60,6 @@ struct DropTray<Composer: View>: View {
                 .alignmentGuide(.top) { $0[.bottom] }.allowsHitTesting(false)
             }
         }
-        // 对话会从底下过去，要在上面读字：用厚的那一档（`GlassDepth`）。输入框与水滴是同一块玻璃，一起
-        .environment(\.glassDepth, .thick)
     }
 
     private func hanging(_ layer: DropLayer) -> some View {

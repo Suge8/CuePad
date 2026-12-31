@@ -215,12 +215,6 @@ private struct SessionPageBody: View {
                     }
                     #endif
                 }
-                #if os(macOS)
-                .padding(.horizontal, Spacing.page)
-                #else
-                .padding(.horizontal, Spacing.group)
-                #endif
-                .frame(maxWidth: Spacing.reading)
                 .animation(Motion.fade, value: session.question)
             }
         }

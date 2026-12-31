@@ -9,6 +9,8 @@ nonisolated enum Spacing {
     static let group: CGFloat = 12
     static let block: CGFloat = 16
     static let part: CGFloat = 24
+    /// 回复框离栏边，栏宽时它停在 `FloatingReply` 定的最大宽。对话右下角那两步的右沿与它对齐（`ChatSteps`）
+    static let replySide = group
     #if os(macOS)
     static let inset: CGFloat = 12
     static let panel: CGFloat = 20

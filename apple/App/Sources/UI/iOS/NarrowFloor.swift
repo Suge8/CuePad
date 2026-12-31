@@ -12,7 +12,7 @@ struct NarrowFloor: View {
     let color: Color
 
     var body: some View {
-        LinearGradient(stops: Self.fade(in: color), startPoint: .top, endPoint: .bottom)
+        LinearGradient(stops: .fade(in: color), startPoint: .top, endPoint: .bottom)
             .ignoresSafeArea(edges: [.bottom, .horizontal])
             .frame(height: Self.above)
             .allowsHitTesting(false)
@@ -22,15 +22,6 @@ struct NarrowFloor: View {
     /// 淡掉的那一截从哪起：在底栏以上这么高，往下到屏幕底边淡完；滚到底要露全的页，页底留这么多。比回复框的下沿高出 `Spacing.part`：
     /// 从回复框的下沿起淡的话，到图形上沿还剩五成，项目页的色块原样亮在三颗图形后面，看不出底栏与内容隔开了。
     static let above = Spacing.replyBottom + Spacing.part
-
-    /// 从上到下淡掉的那一截，两头都是平的（看不出从哪一行开始淡）：`color` 从没有渐渐盖满（盖在内容上的页底色），`out` 时反过来、从盖满到没有（遮罩）。
-    /// `steep` 越大上半截淡掉得越多。页底用 8：到底栏的上沿剩一成多、图形的上沿不到一成、中线几乎没有。页顶那一截短，用 4（`PageEndsFade`）。
-    static func fade(in color: Color, steep: Double = 8, out: Bool = false) -> [Gradient.Stop] {
-        stride(from: 0.0, through: 1, by: 0.0625).map { (t: Double) in
-            let left: Double = pow(1 - t, steep) * (1 + steep * t)
-            return Gradient.Stop(color: color.opacity(out ? left : 1 - left), location: t)
-        }
-    }
 }
 
 /// 这一页自己把天铺到了屏幕的哪一头，页自己报、`RouteView` 记到 `Workspace.pictures`：
@@ -68,10 +59,10 @@ private struct PageEndsFade: ViewModifier {
                 VStack(spacing: 0) {
                     // 对话从页头底下照常过去，只在状态栏那一条里淡：那一条没有玻璃挡着，不淡的话字叠在时间、电量上。
                     // 这是他定的，不是漏了，别改回“到页头下沿之前淡完”（理由在界面口味那一条）
-                    LinearGradient(stops: NarrowFloor.fade(in: .black, steep: 4, out: true), startPoint: .bottom, endPoint: .top)
+                    LinearGradient(stops: .fade(in: .black, steep: 4, out: true), startPoint: .bottom, endPoint: .top)
                         .frame(height: statusBar)
                     Color.black
-                    LinearGradient(stops: NarrowFloor.fade(in: .black, out: true), startPoint: .top, endPoint: .bottom)
+                    LinearGradient(stops: .fade(in: .black, out: true), startPoint: .top, endPoint: .bottom)
                         .frame(height: bar ? NarrowFloor.above + bottom : 0)
                 }
                 .ignoresSafeArea()
