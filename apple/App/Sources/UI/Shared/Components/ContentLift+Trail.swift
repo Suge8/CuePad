@@ -41,7 +41,7 @@ extension ContentLift {
 
     /// 去内容里的 `y`（停在可见区上沿，滚不到那么远就到头）。`row`：冲着哪条去的。
     /// 滑过的地方不能露出离屏的空白（`ChatSegments`），太远的也不必一路画出来：出发与到达两头各只走真排着的那一截，连不上的中间一段在走得最快的那一刻略过，看不出断。
-    func travel(to y: CGFloat, for row: UUID? = nil) {
+    func travel(to y: CGFloat, for row: UUID? = nil, as kind: Trail = .travel) {
         guard let content, let shown else { return }
         anchor.leaves()
         let to = bounded(y)
@@ -55,7 +55,7 @@ extension ContentLift {
             let arriving = min(back, max(reach * (1 - Motion.Glide.fastest), reach - ahead)), leaving = min(ahead, reach - arriving), seen = leaving + arriving
             if seen >= 1 {
                 let duration = Motion.Glide.duration(screens: seen / shown.height), skipped = sign * (abs(way) - seen)
-                trail(sign * seen, over: duration, in: content, as: .travel)
+                trail(sign * seen, over: duration, in: content, as: kind)
                 if leaving > 0 { trail(skipped, to: skipped, over: duration * Motion.Glide.time(passing: leaving / seen), in: content, as: .skip) }
             }
         } else {
@@ -90,25 +90,25 @@ extension ContentLift {
     }
 
     /// 他滚着、按着的时候，底下长出来的没有跟。停下了还归最新处管、画面却不在那里，就滑过去。
-    func catchUp() { if !scrolled, rest != nil, !offset.near { travel(to: offset.goal) } }
+    func catchUp() { if !scrolled, rest != nil, !offset.near { travel(to: offset.goal, as: .catchUp) } }
 
     /// 他伸手接过去：画面停在此刻看到的地方，从这里跟手。提交上屏还要一帧，渲染端这一帧里仍在走，停在它走到的地方。
     /// 留在原处的那几块（`Unlifted`）反着的那段照走完：跟着停的话它一下掉到末尾。
     func halt() {
         guard let shown, !trails().isEmpty else { return }
-        let y = shown.minY - behind(ahead: frame), travelled = travels
+        let y = shown.minY - behind(ahead: frame), asked = !trails([.travel]).isEmpty
         arrive()
         goes(to: y)
-        // 去最新处的半路上按住的是想停在这里。末尾长出来的那种滑不算：他只是搭了一下手
-        if travelled { strays(by: shown.minY - y) }
+        // 他要去的，半路上按住的是想停在这里。跟着最新自己滑的（末尾长出来的、松手后补滑的）不算：他只是搭了一下手，松手接着跟
+        if asked { strays(by: shown.minY - y) }
     }
 
     private var frame: TimeInterval { (probe?.window?.screen).map { 1 / Double($0.maximumFramesPerSecond) } ?? 0 }
 
-    var travels: Bool { !trails([.travel]).isEmpty }
+    var travels: Bool { !trails([.travel, .catchUp]).isEmpty }
 
-    /// 末尾长出来的、去某一处的、去某一处时等着略过的那一截
-    private enum Trail: String, CaseIterable { case slide, travel, skip }
+    /// 末尾长出来的、去某一处的、他滚着按着时长出来而停下后补滑的、后两种等着略过的那一截
+    enum Trail: String, CaseIterable { case slide, travel, catchUp, skip }
 
     /// 正走着哪几段。渲染端走完就把动画摘掉，只看层上还挂着的，不另记、不另定时。
     private func trails(_ kinds: [Trail] = Trail.allCases) -> [String: CABasicAnimation] {
