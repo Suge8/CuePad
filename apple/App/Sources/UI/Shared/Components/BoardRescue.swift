@@ -17,7 +17,7 @@ struct BoardRescue: View {
             switch rescue {
             case .retry: Button { workspace.retry(session) } label: { face { RescueDisc.glyph(.retry, "重试") } }
             case .compact: Button { workspace.compact(SessionAddress(session)) } label: { face { RescueDisc.glyph(.compacting, "立即压缩") } }
-            case nil: EmptyView()
+            case .logIn, .model, .handOver, nil: EmptyView()
             }
         }
         .buttonStyle(PressStyle(.button))

@@ -8,6 +8,7 @@ struct FailureDock: View {
     let catalog: AgentCatalog?
     let config: ConfigShown?
     @Environment(Workspace.self) private var workspace
+    @Environment(\.palette) private var palette
 
     var body: some View {
         let status = workspace.shownOnPage(session, delivery: delivery).status
@@ -15,7 +16,8 @@ struct FailureDock: View {
             switch stop.look {
             case .waits(let word): waits(word)
             case .gone: Callout(.interrupted, text: String(localized: "Agent 意外退出，发消息继续"))
-            case .card(let title, let shown): FaultCard(session: stop.session, title: title, shown: shown, models: models(stop.session))
+            case .card(let title, let shown):
+                FaultCard(session: stop.session, title: title, shown: shown, rescues: SessionRescue.of(stop.session, needsYou: shown.status == .asking), models: models(stop.session))
             }
         }
     }
@@ -48,7 +50,7 @@ struct FailureDock: View {
     private func waits(_ word: String) -> some View {
         HStack(spacing: Spacing.item) {
             AgentGrain(agent: session.agent, shown: SessionShown(status: .idle), side: 20)
-            StillWord(word)
+            Text(verbatim: word).font(Typography.secondary).foregroundStyle(palette.ink3)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, Spacing.item).padding(.bottom, Spacing.item)
@@ -56,25 +58,16 @@ struct FailureDock: View {
     }
 
     private func models(_ session: SessionState) -> ModelMenu? {
-        guard let kind = session.fault?.kind, kind.isShared || [.model, .refused].contains(kind),
-              let models = catalog?.models, models.count > 1 else { return nil }
+        guard let models = catalog?.models, models.count > 1 else { return nil }
         return ModelMenu(models: models, current: config?.model?.key, host: session.hostID, agent: session.agent.known) { [workspace] in workspace.retry(session, with: $0.key) }
     }
-}
-
-private struct StillWord: View {
-    let word: String
-    @Environment(\.palette) private var palette
-
-    init(_ word: String) { self.word = word }
-
-    var body: some View { Text(verbatim: word).font(Typography.secondary).foregroundStyle(palette.ink3) }
 }
 
 private struct FaultCard: View {
     let session: SessionState
     let title: String
     let shown: SessionShown
+    let rescues: [SessionRescue]
     let models: ModelMenu?
     @Environment(Workspace.self) private var workspace
     @Environment(AppServices.self) private var services
@@ -116,24 +109,20 @@ private struct FaultCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    @ViewBuilder private var actions: some View {
-        if kind == .login, let fault = session.fault {
-            Button("登录") { workspace.logIn(fault.source, on: session.hostID) }.buttonStyle(ControlButtonStyle(kind: .primary))
-        }
-        if let rescue = SessionRescue.of(session) {
+    private var actions: some View {
+        ForEach(rescues, id: \.self) { rescue in
             switch rescue {
+            case .logIn(let source): Button("登录") { workspace.logIn(source, on: session.hostID) }.buttonStyle(ControlButtonStyle(kind: .primary))
             case .retry: Button("重试") { workspace.retry(session) }.buttonStyle(ControlButtonStyle(kind: .secondary))
             case .compact: Button("压缩") { workspace.compact(SessionAddress(session)) }.buttonStyle(ControlButtonStyle(kind: .secondary))
+            case .model:
+                if let models {
+                    MenuButton(sections: models.sections(quotas: services.accountQuotas.items, at: .now), accessibilityLabel: "换模型") {
+                        Text(kind == .quota ? "换个模型接着做" : "换模型").modifier(ControlSurface(kind: .secondary))
+                    }
+                }
+            case .handOver: Button("交给新会话") { workspace.handOver(session) }.buttonStyle(ControlButtonStyle(kind: .secondary))
             }
-        }
-        if let models {
-            MenuButton(sections: models.sections(quotas: services.accountQuotas.items, at: .now), accessibilityLabel: "换模型") {
-                Text(kind == .quota ? "换个模型接着做" : "换模型").modifier(ControlSurface(kind: .secondary))
-            }
-        }
-        // 额度用完了，同一家换模型多半也用不了：交给新会话换一家接着做。叫来帮忙的不给：任务在叫它的那条手里，交出去会把它拿走。
-        if kind == .quota, session.haltNeedsYou, session.calledBy == nil {
-            Button("交给新会话") { workspace.handOver(session) }.buttonStyle(ControlButtonStyle(kind: .secondary))
         }
     }
 }

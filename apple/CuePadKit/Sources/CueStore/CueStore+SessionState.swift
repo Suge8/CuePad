@@ -13,9 +13,8 @@ extension CueStore {
       // 同一停只归一次类：之后它断在哪由 `Recovery` 改（`refault`、`strand`），进程再报这一停的别的变化时不盖回去
       if let stored, record.state == stored.state, record.stateSince.stored == stored.stateSince.stored, let fault = stored.fault {
         (record.fault, record.detail) = (fault, stored.detail)
-      } else if record.fault?.kind == .quota, let model = record.model {
-        let window = try model.quota(in: accountQuotas(on: hostID))?.binding(at: now, model: model.key.id)
-        if let window, window.used(at: now) >= 1 { record.fault?.until = window.resetsAt }
+      } else if let fault = record.fault {
+        record.fault?.until = try resetsAt(fault, model: record.model, on: hostID, at: now)
       }
       if writesCatalog, let catalog { try writeCatalog(catalog) }
       let assignments = SessionState.columns.names.dropFirst()

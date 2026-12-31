@@ -122,7 +122,7 @@ struct SessionLifecycleTests {
         let refused = try await app.services.retry(session)
         #expect(try await store.outcome(of: refused).status == .known(.failed))
         let left = try #require(try await store.sessionState("atlas"))
-        #expect(SessionRescue.of(left) == .retry && left.detail == "fetch failed")
+        #expect(SessionRescue.of(left, needsYou: false) == [.retry] && left.detail == "fetch failed")
 
         try await choose(SessionConfig(model: ModelKey(provider: "openai", id: "sol")), for: session)
         let again = try await app.services.retry(session)
