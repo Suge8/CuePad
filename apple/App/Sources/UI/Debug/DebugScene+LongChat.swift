@@ -8,13 +8,70 @@ extension DebugScene {
 
     static func seedLongChat(_ store: CueStore, project: UUID?) async throws {
         _ = try await demoRecorder(store).update(
-            sessionID: longChat, state: .settled, title: longChat, directory: longChat, projectID: project)
+            sessionID: longChat, state: runningBefore == 0 ? .settled : .tool, title: longChat, directory: longChat, projectID: project)
         let start = Date.now.addingTimeInterval(-Double(longChatRounds) * 240)
         let turns = (0..<longChatRounds).map { round in
             let asked = start.addingTimeInterval(Double(round) * 240)
             return ChatTurn(you: longChatPrompt(round), pi: longChatReply(round), tools: longChatTools(round), asked: asked, answered: asked.addingTimeInterval(60))
         }
         try await writeChat(longChat, turns, store: store)
+        guard runningBefore > 0 else { return }
+        var round = RunningRound(before: runningBefore)
+        try await store.writeTranscript(SessionTranscript(
+            sessionID: longChat, messages: round.takeOver(), recap: Recap(pendingPrompt: longChatPrompt(1), pendingTools: round.tools)))
+    }
+
+    private static var runningBefore: Int { args.driveOpts.streamBefore ?? 0 }
+
+    /// 在跑的一轮：说完了的各拍自成一条，同读会话记录时（`HistoryCheckpoint.spoke`）
+    struct RunningRound {
+        private(set) var tools = ChatMessage.Tools()
+        /// 说完了、还没写进库的
+        private var over: [ChatMessage] = []
+        private let began = Date.now
+
+        init(before count: Int) {
+            for item in DebugScene.runningItems(count) { go(item) }
+        }
+
+        mutating func go(_ item: ChatMessage.Tools.Item) {
+            guard item.kind == .said else { return tools.record(item) }
+            guard let beat = tools.say(.init(id: item.record ?? UUID(), text: item.target, at: item.at ?? .now)) else { return }
+            over.append(ChatMessage(sessionID: longChat, entryID: "beat/\(began.stored)/\(beat.earlier ?? 0)", seq: 0, role: .beat, text: "", at: .now, tools: beat, roundStartedAt: began))
+        }
+
+        mutating func takeOver() -> [ChatMessage] {
+            defer { over = [] }
+            return over
+        }
+    }
+
+    /// 每一项的长短照真实库的中位数：一段话约 50 字，一条命令约 90 字，带调用编号、时刻与用时
+    private static func runningItems(_ count: Int) -> [ChatMessage.Tools.Item] {
+        (0..<count).map { step in
+            var item = switch step % 6 {
+            case 0: ChatMessage.Tools.Item(kind: .said, target: String(localized: "第 \(step) 步看完了：重连那条路径没有走新的时间戳，先把这处改掉再跑一遍，确认两边的先后一致。", table: "Demo"))
+            case 1: ChatMessage.Tools.Item(kind: .read, target: "Packages/Scheduler/Sources/Queue/Module\(step % 40)/ReconnectPolicy+Step\(step).swift")
+            case 2: ChatMessage.Tools.Item(kind: .edit, target: "Packages/Scheduler/Sources/Queue/Module\(step % 40)/ReconnectPolicy+Step\(step).swift", added: step % 90, removed: step % 17)
+            default: ChatMessage.Tools.Item(kind: .command, target: "pnpm test -- --run reconnect/case\(step) --reporter=verbose --coverage 2>&1 | tail -40")
+            }
+            item.at = .now
+            if item.kind == .said {
+                item.record = ChatMessage.recordID(sessionID: longChat, entryID: "before-\(step)")
+            } else {
+                item.calls = ["toolu_01VqZk7before\(step)"]
+                item.took = 3.25
+            }
+            return item
+        }
+    }
+
+    static func runningStep(_ step: Int, _ round: String) -> ChatMessage.Tools.Item {
+        let says = step % 4 == 0
+        var item = ChatMessage.Tools.Item(kind: says ? .said : .command, target: says ? String(localized: "看一下第 \(step) 步的输出", table: "Demo") : "pnpm test -- --run case\(step)")
+        if says { item.record = UUID() } else { item.calls = ["\(round)-\(step)"] }
+        item.at = .now
+        return item
     }
 
     static func stream(_ sessionID: String, rounds: Int = 100, store: CueStore) async {
@@ -34,19 +91,17 @@ extension DebugScene {
         for round in 0..<rounds {
             let seq = Int64(1_000_000 + round * 3)
             let you = ChatMessage(sessionID: sessionID, entryID: "stream-u\(round)", seq: seq, role: .user, text: longChatPrompt(round + 1), at: .now)
-            try await write([you], Recap(pendingPrompt: you.text))
-            var tools = ChatMessage.Tools()
+            var running = RunningRound(before: runningBefore)
+            try await write([you] + running.takeOver(), Recap(pendingPrompt: you.text, pendingTools: runningBefore == 0 ? nil : running.tools))
             for step in 0..<15 {
                 await Task.wait(for: .milliseconds(200))
-                var item = ChatMessage.Tools.Item(kind: step % 4 == 0 ? .said : .command, target: step % 4 == 0 ? String(localized: "看一下第 \(step) 步的输出", table: "Demo") : "pnpm test -- --run case\(step)")
-                if item.kind == .said { item.record = UUID() } else { item.calls = ["stream-\(round)-\(step)"] }
-                tools.record(item)
-                try await write([], Recap(pendingPrompt: you.text, pendingTools: tools))
+                running.go(runningStep(step, "stream-\(round)"))
+                try await write(running.takeOver(), Recap(pendingPrompt: you.text, pendingTools: running.tools))
                 let helper = SubagentState(name: "helper-\(round)", role: String(localized: "工程师", table: "Demo"), phase: .known(.running), action: String(localized: "第 \(step) 步", table: "Demo"), startedAt: you.at)
                 try await set(step % 2 == 0 ? .tool : .thinking, detail: step % 2 == 0 ? "bash · pnpm test case\(step)" : nil, agents: [helper])
             }
             let answer = ChatMessage(
-                sessionID: sessionID, entryID: "stream-p\(round)", seq: seq + 1, role: .pi, text: longChatReply(round + 1), at: .now, tools: tools, roundStartedAt: you.at)
+                sessionID: sessionID, entryID: "stream-p\(round)", seq: seq + 1, role: .pi, text: longChatReply(round + 1), at: .now, tools: running.tools, roundStartedAt: you.at)
             try await write([answer], Recap(lastPrompt: you.text, lastReply: answer.text))
             let helper = SubagentState(name: "helper-\(round)", role: String(localized: "工程师", table: "Demo"), phase: .known(.running), action: String(localized: "收尾", table: "Demo"), startedAt: you.at)
             try await set(.delegating, agents: [helper])

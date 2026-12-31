@@ -115,7 +115,7 @@ private struct MachineCard: View {
 /// 只看开合，不等那一行到了才让：它攒一秒才写进库（`AppServices.progressPace`），等的话每步开头命令都先在角色旁闪一下；
 /// 手机上状态又比过程晚，刚跑完的那一步会在角色旁再冒出来
 /// 摆不摆过程只看库里这一轮还开着没有（`pendingTools`），不看 Agent 此刻的状态：Mac 上状态先歇下，回答过一会儿才读进库。
-/// 手机上状态与对话分两条队列同步，谁先到都有：回答先到时，已经落进回答的那份（`Chat.running`）不再摆；
+/// 手机上状态与对话分两条队列同步，谁先到都有：回答先到时，已经落进回答的那份读出来就没有了（`CueStore.withProcess`）；
 /// 状态先到时过程先撤、回答随后接上，不在这里猜后面还有没有回答（一句没说就收尾的轮猜不出来）
 struct LiveRound: View {
     let session: SessionState
@@ -133,7 +133,7 @@ struct LiveRound: View {
     @Environment(\.chatFolds) private var folds
 
     var body: some View {
-        let open = Chat.running(session.pendingTools, after: messages)
+        let open = session.pendingTools
         let agents = session.runtimeSubagents, helpers = SubagentSummary(agents)
         VStack(alignment: .leading, spacing: Conversation.spacing) {
             RoundProcess(tools: open, draft: draft, speaking: speaking, session: session, fadesIn: !swapsInPlace)

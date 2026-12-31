@@ -54,9 +54,9 @@ extension Schema {
     """
 
   /// 库里的对话少了一句，就不再是整段：接着往后写会缺一截（`CueStore.upsertSessions`）。清理、别的 Mac 清理后同步来的删除（一段会分几批到）、
-  /// 清空这台设备，都经过这里。
+  /// 清空这台设备，都经过这里。在跑的各拍收进回答时删掉（`CueStore.landing`），对话没有少。
   static let transcriptBroken = """
-    CREATE TRIGGER piSessions_transcribed_broken AFTER DELETE ON piMessages
+    CREATE TRIGGER piSessions_transcribed_broken AFTER DELETE ON piMessages WHEN old.role != '\(ChatRole.beat.rawValue)'
       BEGIN UPDATE piSessions SET transcribed = NULL WHERE id = old.sessionID AND transcribed IS NOT NULL; END;
     """
 

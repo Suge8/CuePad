@@ -41,11 +41,38 @@ public struct SessionTranscript: Equatable, Sendable {
 }
 
 extension CueStore {
+  /// 在跑的这一轮说完了的各拍不在里面（`withProcess`）。
   public func chatMessages(of sessionID: String) throws -> [ChatMessage] {
-    try narrow(.piMessages, column: "sessionID", candidates: "sessionID = ?", arguments: [sessionID], to: { _ in true }, keeps: true) { _ in
-      try select(ChatMessage.self, where: "sessionID = ?", [sessionID], orderBy: "seq, role, id")
+    let condition = "sessionID = ? AND role != '\(ChatRole.beat.rawValue)'"
+    return try narrow(.piMessages, column: "sessionID", candidates: condition, arguments: [sessionID], to: { _ in true }, keeps: true) { _ in
+      try select(ChatMessage.self, where: condition, [sessionID], orderBy: "seq, role, id")
     }
   }
+
+  private static let beats = "sessionID = ? AND role = '\(ChatRole.beat.rawValue)'"
+
+  private func beats(of sessionID: String) throws -> [ChatMessage.Tools] {
+    try narrow(.piMessages, column: "sessionID", candidates: Self.beats, arguments: [sessionID], to: { _ in true }, keeps: true) { _ in
+      try select(ChatMessage.self, where: Self.beats, [sessionID]).compactMap(\.tools)
+    }
+  }
+
+  /// 会话那一行只带着在跑的这一轮最后两拍（`ChatMessage.Tools.say`）：接上说完了的各拍，是整轮的过程。
+  /// 手机上那一行与对话分两条队列到：回答先到的，这一轮已经不在跑。
+  func withProcess(_ session: SessionState) throws -> SessionState {
+    guard let last = session.pendingTools else { return session }
+    let answers = "sessionID = ? AND role = '\(ChatRole.pi.rawValue)'"
+    let answered = try narrow(.piMessages, column: "sessionID", candidates: answers, arguments: [session.sessionID], to: { _ in true }, keeps: true) { _ in
+      try db.first("SELECT MAX(at) FROM piMessages WHERE \(answers)", [session.sessionID]) { $0.dateOrNil(0) } ?? nil
+    }
+    var session = session
+    let landed = last.items.first?.at.map { began in answered.map { began.stored <= $0.stored } ?? false } ?? false
+    session.pendingTools = landed ? nil : last.following(try beats(of: session.sessionID))
+    return session
+  }
+
+  /// 同 `sessionState`，在跑的这一轮带着整轮的过程。
+  public func sessionWithProcess(_ sessionID: String) throws -> SessionState? { try sessionState(sessionID).map(withProcess) }
 
   public func latestCaches(in sessions: [String]) throws -> [String: ChatMessage.Tools.Cache] {
     try sessions.reduce(into: [:]) { caches, session in
@@ -133,8 +160,8 @@ extension CueStore {
       guard let tools, let index = tools.items.firstIndex(where: { $0.calls?.contains(call) == true }) else { return nil }
       return StepPlace(owner: owner, tools: tools, index: index)
     }
-    let running = try db.first("SELECT pendingTools FROM piSessionStates WHERE id = ?", [SessionState.recordID(sessionID: session)]) { $0.textOrNil(0) }
-    if let found = place(.running, running?.flatMap(ChatMessage.Tools.init(stored:))) { return found }
+    let last = try db.first("SELECT pendingTools FROM piSessionStates WHERE id = ?", [SessionState.recordID(sessionID: session)]) { $0.textOrNil(0) }
+    if let found = place(.running, try last?.flatMap(ChatMessage.Tools.init(stored:))?.following(beats(of: session))) { return found }
     let answers = try db.query(
       "SELECT id, tools FROM piMessages WHERE sessionID = ? AND role = '\(ChatRole.pi.rawValue)' AND instr(tools, ?) > 0 ORDER BY seq DESC",
       [session, JSONColumn.encode(call)]) { ($0.uuid(0), $0.text(1)) }
@@ -160,11 +187,11 @@ extension CueStore {
   func applyTranscript(_ transcript: SessionTranscript) throws {
     let id = SessionState.recordID(sessionID: transcript.sessionID)
     let opened = try openedSteps(of: transcript.sessionID)
-    try applyMessages(transcript.messages, running: transcript.running, session: transcript.sessionID, opened: opened)
+    try applyMessages(landing(transcript.messages, in: transcript.sessionID), running: transcript.running, session: transcript.sessionID, opened: opened)
     try insertWorks(transcript.works)
     let recap = transcript.recap
     if let opened {
-      var still = recap.pendingTools?.keepingDetails(of: opened)
+      var still = try recap.pendingTools?.following(beats(of: transcript.sessionID)).keepingDetails(of: opened)
       still?.items.removeAll { $0.detail == nil }
       try db.run("UPDATE piSessionStates SET openedSteps = ? WHERE id = ?", [still.flatMap { $0.items.isEmpty ? nil : $0.stored }, id])
     }
@@ -176,6 +203,18 @@ extension CueStore {
       """,
       [recap.lastPrompt, recap.lastReply, recap.pendingPrompt, recap.pendingTools?.stored, stamp,
        id, recap.answeredAt])
+  }
+
+  /// 来了回答，库里原有的各拍都是它那一轮说完的：收进回答，不再自成一条。
+  private func landing(_ messages: [ChatMessage], in sessionID: String) throws -> [ChatMessage] {
+    guard messages.contains(where: { $0.role == .known(.pi) }) else { return messages }
+    let beats = try beats(of: sessionID)
+    try db.run("DELETE FROM piMessages WHERE \(Self.beats) AND id NOT IN (SELECT value FROM json_each(?))", [sessionID, Self.idList(messages.map(\.id))])
+    return messages.map { message in
+      var message = message
+      if message.role == .known(.pi), message.tools?.earlier != nil { message.tools = message.tools?.following(beats) }
+      return message
+    }
   }
 
   /// 只写对账要的：带编号的几句。

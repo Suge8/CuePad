@@ -103,6 +103,8 @@ enum Schema {
     "ALTER TABLE piSessionStates ADD COLUMN fault TEXT; ALTER TABLE piSessionStates DROP COLUMN failure; ALTER TABLE cueState ADD COLUMN fault TEXT;",
     // 126：做完一件事时交的结果（`CueStore.reports`）。看板与每一次进会话都要读它
     reportsIndex,
+    // 127：在跑的这一轮说完了的各拍自成一条，收进回答时删掉它们，对话还是整段（`transcriptBroken`）
+    "DROP TRIGGER piSessions_transcribed_broken;\n" + transcriptBroken,
   ]
 
   static let syncRecordsTable = """

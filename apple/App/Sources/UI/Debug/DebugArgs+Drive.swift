@@ -79,6 +79,8 @@ nonisolated struct DriveArgs: Decodable, DebugArgGroup {
     let stateTour: String?
     /// `-CuePadStream YES`（配 session 画面，或 progress 画面加 `-CuePadSession`）：打开会话后像真的 Agent 那样一轮一轮追加：看新内容到达时停在哪
     let stream: Bool
+    /// `-CuePadStreamBefore <项数>`（配 `-CuePadLongChat YES`）：在跑的那一轮先已有这么多项过程，约每 6 项说一段（真实库里最长的一轮 1437 项、241 段话）：量跑了几小时的一轮怎么打开、每走一步多重
+    let streamBefore: Int?
     /// `-CuePadTraceWait YES`（perf.py 带着 CUEPAD_TRACE 时）：写 `AWAIT trace <PID>` 停着，等脚本按 PID 开录了发来 SIGUSR1
     let traceWait: Bool
     /// `-CuePadVisitCue <秒>`：说完这么久去 Cue 页，停够读到它再回原来那页，录"别处时有提示、读过就没了"

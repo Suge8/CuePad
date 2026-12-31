@@ -7,6 +7,8 @@ public enum ChatRole: String, Sendable, CaseIterable {
   case system
   case machine
   case answer
+  /// 在跑的这一轮里说完了的一拍（`ChatMessage.Tools.say`）
+  case beat
 }
 
 public struct ChatMessage: Identifiable, Equatable, Sendable {
@@ -214,6 +216,8 @@ extension ChatMessage {
     public var steps: Int
     public var cache: Cache? = nil
     public var items: [Item]
+    /// 这一轮前面还有几样不在 `items` 里，各拍自成一条（`say`）；`steps` 数的总是整轮
+    public private(set) var earlier: Int? = nil
 
     public var images: [String] {
       var seen = Set<String>()
@@ -265,6 +269,32 @@ extension ChatMessage {
       guard item.kind != .said else { return items.append(item) }
       steps += 1
       if item.kind.acts || item.note != nil || item.images != nil || items.reversed().prefix(while: { $0.kind != .said }).count < Self.itemLimit { items.append(item) }
+    }
+
+    /// 又说了一段：前一拍从此不变，交出来自成一条（`ChatRole.beat`），再前一拍早交过了，这里不再留。跑得再久，每走一步记的、传的都只有最后两拍。
+    /// 刚交出来的这一拍还留着：手机上它与会话那一行分两条队列到，先到哪个都不缺一截。
+    public mutating func say(_ spoken: Spoken) -> Tools? {
+      if let before = earlier, let said = items.lastIndex(where: { $0.kind == .said }) {
+        earlier = before + said
+        items.removeFirst(said)
+      }
+      var over = Tools(items: items)
+      if !items.isEmpty { earlier = earlier ?? 0 }
+      over.earlier = earlier
+      var said = Item(kind: .said, target: spoken.text)
+      (said.at, said.record) = (spoken.at, spoken.id)
+      items.append(said)
+      return over.items.isEmpty ? nil : over
+    }
+
+    /// 接上自成一条的前面各拍。
+    public func following(_ beats: [Tools]) -> Tools {
+      func from(_ beat: Tools) -> Int { beat.earlier ?? 0 }
+      let before = beats.filter { from($0) < from(self) }.sorted { from($0) < from($1) }
+      var whole = self
+      whole.items = before.flatMap(\.items) + items
+      whole.earlier = from(before.first ?? self) > 0 ? from(before.first ?? self) : nil
+      return whole
     }
 
     public var lastSaid: Item? { items.last { $0.kind == .said } }
