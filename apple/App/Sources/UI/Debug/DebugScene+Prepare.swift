@@ -108,6 +108,7 @@ extension DebugScene {
             { await replyBlinkIfAsked(services.store) },
             { await relayIfAsked(workspace) },
             { await cueFlowIfAsked(workspace) },
+            { await cueNotesIfAsked(workspace) },
             { await cueNowTourIfAsked(workspace) },
             { await firstLookIfAsked(workspace.services.store) },
             { await boardTourIfAsked(services.store) },

@@ -82,7 +82,7 @@ nonisolated struct LayoutArgs: Decodable, DebugArgGroup {
     let stepAgain: Bool
     /// `-CuePadTasksOpen YES`：项目页任务区的"还有 N 条"与"已完成 M"一开始就展开
     let tasksOpen: Bool
-    /// `-CuePadToolsOpen YES`：每一轮的经过、子代理名册与 Cue 页折起的醒来记录与经过一开始就全部展开
+    /// `-CuePadToolsOpen YES`：每一轮的经过、子代理名册与 Cue 页收起的动静与经过一开始就全部展开
     let toolsOpen: Bool
     /// `-CuePadTurnCycle YES`（配录屏）：就绪后把这一处的切页来回翻几遍（"更多"里的移到项目、任务气泡的子任务、搜索的范围）
     let turnCycle: Bool

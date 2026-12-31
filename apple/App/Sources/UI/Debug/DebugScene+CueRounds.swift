@@ -4,11 +4,11 @@ import Foundation
 
 extension DebugScene {
     static func step(
-        _ kind: ChatMessage.Tools.Kind, _ target: String, _ task: Card? = nil, session: String? = nil
+        _ kind: ChatMessage.Tools.Kind, _ target: String, _ task: Card? = nil, session: String? = nil, note: String? = nil
     ) -> ChatMessage.Tools.Item {
         .init(
             kind: kind, target: target, task: task?.id, name: task?.heading ?? session,
-            session: session.map(SessionState.recordID(sessionID:)))
+            session: session.map(SessionState.recordID(sessionID:)), note: note)
     }
     static func process(_ items: ChatMessage.Tools.Item...) -> ChatMessage.Tools {
         var tools = ChatMessage.Tools()

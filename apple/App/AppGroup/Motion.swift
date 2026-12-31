@@ -131,6 +131,13 @@ extension Motion {
         static let leaves = Animation.easeIn(duration: gone)
     }
 
+    /// 动静行首的星（`CueMatterRow`）：来了新的亮一下；他回了的橙星亮一下、变白，歇 `rests` 再收进那一行。
+    nonisolated enum Star {
+        static let rise = 0.18, settle = 0.5
+        static let peak: CGFloat = 1.9
+        static let rests: Duration = .milliseconds(900)
+    }
+
     /// 没看过的消息沿边走一圈细绿、看过了淡掉（`FreshRim`）
     nonisolated enum Rim {
         static let draw = Animation.easeInOut(duration: 0.9).delay(0.15)

@@ -17,12 +17,12 @@ nonisolated struct CueThread: Equatable, Sendable {
 
     init(
         messages: [CueMessage], shots: [UUID: [CueShown]],
-        unread: Set<UUID>, lines: [UUID: CueMemoryLine]
+        unread: Set<UUID>, lines: [UUID: CueMemoryLine], homes: [UUID: TaskHome]
     ) {
         self.messages = messages
         self.shots = shots
         self.unread = unread
-        let rows = Self.rows(messages, shots: shots, lines: lines)
+        let rows = Self.rows(messages, shots: shots, lines: lines, homes: homes)
         self.rows = rows
         let stamps = Self.stamps(rows)
         self.stamps = stamps
@@ -47,32 +47,42 @@ nonisolated struct CueThread: Equatable, Sendable {
         let fired = messages.flatMap { message -> [UUID] in if case .schedule(let fires)? = message.wake { fires.map(\.line) } else { [] } }
         return CueThread(
             messages: messages, shots: shots, unread: Set(try store.cueUnread()),
-            lines: Dictionary(try store.cueLines(fired).map { ($0.id, $0) }) { first, _ in first })
+            lines: Dictionary(try store.cueLines(fired).map { ($0.id, $0) }) { first, _ in first },
+            homes: try homes(messages, in: store))
+    }
+
+    /// 动静写到的几处与 Cue 的话说到的几件，各在哪件整事里。
+    private static func homes(_ messages: [CueMessage], in store: isolated CueStore) throws -> [UUID: TaskHome] {
+        let notes = messages.filter { $0.author == .known(.note) }, items = notes.flatMap { $0.tools?.items ?? [] }
+        let stirs = notes.flatMap { note -> [CueStir] in if case .sessionActivity(let stirs)? = note.wake { stirs } else { [] } }
+        return try store.homes(
+            tasks: Array(Set(messages.compactMap(\.taskID) + items.compactMap(\.task) + stirs.compactMap(\.task))),
+            sessions: Array(Set(items.compactMap(\.session) + stirs.compactMap(\.session).map(SessionState.recordID))))
     }
 
     enum Row: Identifiable, Equatable, Sendable {
         case you(CueMessage)
         case cue(CueMessage, task: UUID?)
         case result(CueMessage, task: UUID)
-        case notes([CueNoteRound])
+        case notes(CueNotes)
         case process(CueMessage, touches: [CueActivity.Touch])
 
         var id: UUID {
             switch self {
             case .you(let message), .cue(let message, _), .result(let message, _), .process(let message, _): message.id
-            case .notes(let rounds): rounds[0].id
+            case .notes(let notes): notes.id
             }
         }
 
         var date: Date {
             switch self {
             case .you(let message), .cue(let message, _), .result(let message, _), .process(let message, _): message.createdAt
-            case .notes(let rounds): rounds[0].date
+            case .notes(let notes): notes.date
             }
         }
 
         var end: Date {
-            if case .notes(let rounds) = self { rounds[rounds.count - 1].date } else { date }
+            if case .notes(let notes) = self { notes.end } else { date }
         }
 
         var taskID: UUID? {
@@ -116,7 +126,7 @@ nonisolated struct CueThread: Equatable, Sendable {
     }
 
     private static func rows(
-        _ messages: [CueMessage], shots: [UUID: [CueShown]], lines: [UUID: CueMemoryLine]
+        _ messages: [CueMessage], shots: [UUID: [CueShown]], lines: [UUID: CueMemoryLine], homes: [UUID: TaskHome]
     ) -> [Row] {
         var shown = Set<UUID>()
         var rows: [Row] = []
@@ -124,6 +134,10 @@ nonisolated struct CueThread: Equatable, Sendable {
             switch message.author.known {
             case .you: rows.append(.you(message))
             case .cue:
+                if let id = message.taskID, case .notes(let notes) = rows.last {
+                    rows.removeLast()
+                    if let rest = notes.dropping(homes[id]?.task ?? id) { rows.append(.notes(rest)) }
+                }
                 if shots[message.id] != nil, let id = message.taskID {
                     shown.insert(id)
                     rows.append(.result(message, task: id))
@@ -132,25 +146,21 @@ nonisolated struct CueThread: Equatable, Sendable {
                 let task = message.taskID.flatMap { shown.insert($0).inserted ? $0 : nil }
                 rows.append(.cue(message, task: task))
             case .note where !message.text.isEmpty: continue
-            case .note, .session:
-                var group: [CueNoteRound] = []
-                if case .notes(let open) = rows.last {
-                    group = open
-                    rows.removeLast()
+            case .note:
+                guard let notes = CueNotes(message, homes: homes, lines: lines) else { continue }
+                if case .notes(var open) = rows.last {
+                    open.add(notes)
+                    rows[rows.count - 1] = .notes(open)
+                } else {
+                    rows.append(.notes(notes))
                 }
-                group.append(CueNoteRound(row: message, lines: lines))
-                rows.append(.notes(group))
             case .round:
                 let touches = CueActivity.touches(message.tools)
                 if !touches.isEmpty { rows.append(.process(message, touches: touches)) }
-            case nil: break
+            case .session, nil: break
             }
         }
-        return rows.compactMap { row in
-            guard case .notes(let rounds) = row else { return row }
-            let shown = rounds.filter { !$0.isEmpty }
-            return shown.isEmpty ? nil : .notes(shown)
-        }
+        return rows
     }
 }
 

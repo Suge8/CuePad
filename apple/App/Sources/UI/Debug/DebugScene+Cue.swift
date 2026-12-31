@@ -49,16 +49,16 @@ extension DebugScene {
             let meeting = try await store.cueMemory().first { $0.text.hasPrefix(String(localized: "周会是每周一上午十点", table: "Demo")) }
             for (wake, tools) in [
                 (stirred(.settled, "atlas"), process(
-                    step(.read, String(localized: "看「发言轮次乱序」的近况", table: "Demo"), order), step(.talk, String(localized: "对 atlas 说：复现了，接着改", table: "Demo"), session: "atlas"))),
+                    step(.read, String(localized: "看「发言轮次乱序」的近况", table: "Demo"), order), step(.talk, String(localized: "对 atlas 说：复现了，接着改", table: "Demo"), session: "atlas", note: String(localized: "5 人以上乱序复现了，在改排序", table: "Demo")))),
                 (stirred(.settled, "atlas"), process(
-                    step(.read, String(localized: "看「发言轮次乱序」的近况", table: "Demo"), order), step(.talk, String(localized: "对「发言轮次乱序」说：按首次加入时间排序，改完把 scheduler 的测试全跑一遍", table: "Demo"), order))),
+                    step(.read, String(localized: "看「发言轮次乱序」的近况", table: "Demo"), order), step(.talk, String(localized: "对「发言轮次乱序」说：按首次加入时间排序，改完把 scheduler 的测试全跑一遍", table: "Demo"), order, note: String(localized: "改成按首次加入时间排序，在跑测试", table: "Demo")))),
                 (stirred(.failed, "billing"), process(
                     step(.read, String(localized: "看板", table: "Demo")), step(.read, String(localized: "看「导入旧数据」的近况", table: "Demo"), importing),
-                    step(.leave, String(localized: "「billing」留给你回", table: "Demo"), session: "billing"))),
+                    step(.leave, String(localized: "「billing」留给你回", table: "Demo"), session: "billing", note: String(localized: "导入到一半报错，要不要重来", table: "Demo")))),
                 (CueWake.schedule(meeting.map { [CueFire(line: $0.id, due: .now)] } ?? []), process(
                     step(.read, String(localized: "看「README 截图」的近况", table: "Demo"), panel), step(.talk, String(localized: "对「README 截图」说：深色那张也按参考图拍，拍完发给我", table: "Demo"), panel))),
                 (stirred(.settled, "notes"), process(
-                    step(.read, String(localized: "看「README 截图」的近况", table: "Demo"), panel), step(.leave, String(localized: "「notes」留给你回", table: "Demo"), session: "notes"))),
+                    step(.read, String(localized: "看「README 截图」的近况", table: "Demo"), panel), step(.leave, String(localized: "「notes」留给你回", table: "Demo"), session: "notes", note: String(localized: "浅色截图换好了，深色照哪张拍", table: "Demo")))),
                 (.idle, process(step(.read, String(localized: "看板", table: "Demo")))),
             ] {
                 try await later(12)
@@ -98,14 +98,14 @@ extension DebugScene {
             for (minutes, wake, tools) in [
                 (9.0, CueWake.idle, process(step(.read, String(localized: "看板", table: "Demo")))),
                 (7, stirred(.failed, "billing"), process(
-                    step(.read, String(localized: "看「导入旧数据」的近况", table: "Demo"), importing), step(.leave, String(localized: "「billing」留给你回", table: "Demo"), session: "billing"))),
+                    step(.read, String(localized: "看「导入旧数据」的近况", table: "Demo"), importing), step(.leave, String(localized: "「billing」留给你回", table: "Demo"), session: "billing", note: String(localized: "又卡在同一处，得换个读法", table: "Demo")))),
                 (6, stirred(.settled, "atlas"), process(
-                    step(.read, String(localized: "看「发言轮次乱序」的近况", table: "Demo"), order), step(.talk, String(localized: "对「发言轮次乱序」说：测试过了，接着补 3 个重连用例", table: "Demo"), order))),
+                    step(.read, String(localized: "看「发言轮次乱序」的近况", table: "Demo"), order), step(.talk, String(localized: "对「发言轮次乱序」说：测试过了，接着补 3 个重连用例", table: "Demo"), order, note: String(localized: "排序改好了，在补重连用例", table: "Demo")))),
                 (11, .sessionActivity([
                     CueStir(kind: .waitingForUser, session: "deploy"), CueStir(kind: .stalled, task: importing?.id), CueStir(kind: .settled, session: "notes"),
-                ]), process(step(.read, String(localized: "看板", table: "Demo")), step(.leave, String(localized: "「deploy」留给你回", table: "Demo"), session: "deploy"))),
+                ]), process(step(.read, String(localized: "看板", table: "Demo")), step(.leave, String(localized: "「deploy」留给你回", table: "Demo"), session: "deploy", note: String(localized: "能推了，要不要部署到正式环境", table: "Demo")))),
                 (5, stirred(.waitingForUser, "notes-edit"), process(
-                    step(.read, String(localized: "看 notes-edit 的近况", table: "Demo")), step(.leave, String(localized: "「notes-edit」留给你回", table: "Demo"), session: "notes-edit"))),
+                    step(.read, String(localized: "看 notes-edit 的近况", table: "Demo")), step(.leave, String(localized: "「notes-edit」留给你回", table: "Demo"), session: "notes-edit", note: String(localized: "两种写法都行，要挑一种", table: "Demo")))),
                 (2, stirred(.settled, "relay"), process(
                     step(.read, String(localized: "看 relay 的近况", table: "Demo"), session: "relay"), step(.done, String(localized: "收掉 relay", table: "Demo"), session: "relay"))),
             ] {
