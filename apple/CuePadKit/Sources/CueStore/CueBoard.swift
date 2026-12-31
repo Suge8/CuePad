@@ -33,6 +33,8 @@ public struct CueBoardItem: Identifiable, Equatable, Sendable {
   public var id: UUID { task.id }
   public var isActive: Bool { leaves.contains(where: \.isActive) }
   public var session: SessionState? { leaves.lazy.compactMap(\.session).first }
+  /// 话正交过去的那条会话：送到了才挂上它（`session`）
+  var handed: String? { leaves.lazy.compactMap { $0.handoffs.last { $0.mode == .known(.send) }?.target.ref }.first }
   public var reaching: Bool { leaves.contains { $0.launching || $0.sending } }
   public var sessions: [SessionState] { CueAgents.sessions(in: [self]) }
 }

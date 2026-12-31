@@ -5,6 +5,7 @@ import SwiftUI
 struct SessionPage: View {
     let route: SessionRoute
     var column = Workspace.Column.main
+    @Environment(Workspace.self) private var workspace
 
     init(_ route: SessionRoute, column: Workspace.Column = .main) {
         self.route = route
@@ -12,7 +13,7 @@ struct SessionPage: View {
     }
 
     var body: some View {
-        SessionPageBody(route, column: column).id(route.page)
+        SessionPageBody(workspace.current(route), column: column).id(route.page)
     }
 }
 
@@ -45,6 +46,8 @@ struct SessionPageBody: View {
         self.route = route
         self.column = column
         _opened = State(initialValue: route.unbegun.map(TaskDraft.init))
+        _stored = State(initialValue: route.seed?.value)
+        _lastSeen = State(initialValue: route.seed?.value.session)
         _follow = State(initialValue: ChatFollow(toward: route.finish))
     }
 
@@ -153,7 +156,7 @@ struct SessionPageBody: View {
 
     private func markSeen(_ session: SessionState) {
         let store = services.store, id = session.sessionID
-        workspace.attempt { try await store.markSeen(id) }
+        workspace.attempt { try await store.markSessionSeen(id) }
     }
 
     private var shown: SessionDigest? {

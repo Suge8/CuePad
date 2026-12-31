@@ -57,7 +57,7 @@ final class SessionLaunching {
 
 extension Workspace {
     typealias LaunchOpened = (Workspace, LaunchProgress.Claimed) -> Void
-    /// `as`：这一次的请求在库里用哪个编号
+    /// `as`：这一次的请求在库里用哪个编号。交给了已有的会话、没有新开的是 nil
     typealias LaunchMaking = (_ workspace: Workspace, _ intent: SessionLaunchIntent, _ as: UUID) async throws -> SessionLaunch?
 
     func sessionLaunching(_ key: SessionLaunching.Key) -> SessionLaunching {
@@ -99,7 +99,10 @@ extension Workspace {
         launching.sending = id
         launching.error = nil
         return Task {
-            defer { launching.sending = nil }
+            defer {
+                launching.sending = nil
+                begin()
+            }
             do {
                 guard let launch = try await make(self, intent, id) else { return }
                 watch(launching, launch, opened: opened)
@@ -117,7 +120,7 @@ extension Workspace {
         if let launch = launching.launch { watch(launching, launch, opened: opened) }
     }
 
-    func resume(_ key: SessionLaunching.Key, with launch: SessionLaunch, opened: LaunchOpened?) {
+    func resume(_ key: SessionLaunching.Key, with launch: SessionLaunch, opened: LaunchOpened? = nil) {
         watch(sessionLaunching(key), launch, opened: opened)
     }
 
@@ -154,6 +157,7 @@ extension Workspace {
                     guard let claimed = progress.claimed else { continue }
                     let opened = launching.opened
                     launching.reset()
+                    begin()
                     opened?(self, claimed)
                     return
                 }

@@ -86,7 +86,7 @@ enum IOSInteractionBench {
         await Task.wait(for: .seconds(3))
         let store = workspace.services.store
         let projects = (workspace.catalog?.projects ?? []).map(\.id)
-        let recent = try await store.sessionPage(SessionQuery(limit: 4)).items.map(\.state), sessions = recent.map(\.id)
+        let sessions = try await store.sessionPage(SessionQuery(limit: 4)).items.map(\.state.id)
         let tasks = try await store.tasks(.inProgress, .todo).flatMap(\.tasks).filter { $0.parentID == nil }
         guard projects.count >= 2 else { fail("演示库里不到两个项目") }
         guard sessions.count >= 2 else { fail("演示库里不到两个会话") }
@@ -177,8 +177,10 @@ enum IOSInteractionBench {
         }
         if wants("任务成对话") {
             workspace.enter(task: task.id, grows: true)
+            _ = try await store.requestLaunch(LaunchRequest(project: task.projectID, prompt: nil, token: "bench"), title: task.title, on: "demo-mac", card: task.id)
             await Task.wait(for: .seconds(1))
-            await step("任务成对话") { workspace.begin(task.id, as: recent[0].sessionID) }
+            let mac = DebugScene.demoRecorder(store)
+            await step("任务成对话") { Task { await DebugScene.running("开会话") { try await mac.update(sessionID: "bench", state: .settled, projectID: task.projectID, launchToken: "bench") } } }
             workspace.path.removeAll()
             await Task.wait(for: .seconds(1))
         }

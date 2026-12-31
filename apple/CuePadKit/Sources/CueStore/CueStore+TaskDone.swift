@@ -31,7 +31,7 @@ extension CueStore {
     guard let done = card.completedAt, var report = try select(
       CueMessage.self, where: "author = 'cue' AND taskID = ? AND shownText IS NOT NULL AND createdAt >= ?", [card.id, done], orderBy: "createdAt DESC, rowid DESC", limit: 1).first
     else { throw CueStoreError.notFound }
-    report.places = try places(task: card.id, wake: nil, solved: solved)
+    report.places = try report.places.filter { $0.value.solved == nil }.merging(places(task: nil, wake: nil, solved: solved)) { $1 }
     report.modifiedAt = stamp
     try update(report)
   }

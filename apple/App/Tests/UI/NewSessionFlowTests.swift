@@ -102,6 +102,42 @@ struct NewSessionFlowTests {
         }
     }
 
+    /// 分了几步的：整件事那一页就地成为手上那一步的对话；它的会话歇了，下一步那一页写的是它、交给的也是它，话还在路上时再点还是进它。
+    @Test func 分步的那件_页跟着手上那一步走_下一步接着歇了的会话() async throws {
+        #if os(macOS)
+        try await app.offersPi()
+        #endif
+        let workspace = Workspace(services: app.services), recorder = StateRecorder(store: store, hostID: host)
+        func shown() -> SessionRoute? { if case .session(let route) = workspace.mainRoute { route } else { nil } }
+        let task = try await store.createTask("发版"), first = try await store.createTask("改版本号", under: task.id), next = try await store.createTask("打包", under: task.id)
+
+        workspace.enter(task: task.id)
+        await workspace.handOff(first.id)?.value
+        let token = try #require(try await store.deliveryRequests().first?.launch?.token)
+        try await recorder.update(sessionID: "s1", state: .thinking, title: "发版", launchToken: token)
+        try await eventually("第一步开出会话") { shown()?.sessionID == "s1" }
+        #expect(shown()?.page == task.id, "还是整件事那一页")
+
+        try await store.completeTask(first.id)
+        try await recorder.update(sessionID: "s1", state: .ended)
+        workspace.enter(task: next.id)
+        let here = workspace.localHost
+        #expect(try store.snapshot { try TaskFacts.read(next.id, here: here, from: $0)?.options.planned?.state.sessionID }.value == "s1", "页上写的是它")
+        await workspace.handOff(next.id)?.value
+        #expect(shown()?.sessionID == "s1" && shown()?.page == next.id, "交给的也是它")
+        workspace.back()
+        workspace.enter(task: next.id)
+        #expect(shown()?.sessionID == "s1" && shown()?.unbegun == nil, "Mac 还没收到，再点不是没发出去的样子")
+
+        let elsewhere = try await store.createTask("在终端里开了工的")
+        let following = Task { await workspace.follow() }
+        defer { await following.stop() }
+        workspace.enter(task: elsewhere.id)
+        try await recorder.update(sessionID: "s2", state: .thinking, title: "终端")
+        try await store.bindSession("s2", to: elsewhere.id)
+        try await eventually("开着的那一页也换过去") { shown()?.sessionID == "s2" && shown()?.page == elsewhere.id }
+    }
+
     @Test(arguments: ["", "先看日志"])
     func 没开成后改了正文再开_说的是现在的(body: String) async throws {
         let workspace = Workspace(services: app.services)

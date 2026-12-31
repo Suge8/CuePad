@@ -1316,22 +1316,6 @@
         }
       }
     },
-    "%@，%@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@, %2$@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@，%2$@"
-          }
-        }
-      }
-    },
     "%@，%lld 条记录未同步" : {
       "localizations" : {
         "en" : {
@@ -15127,22 +15111,6 @@
         }
       }
     },
-    "打开这件任务的会话" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Open the agent session"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打开这件任务的会话"
-          }
-        }
-      }
-    },
     "打开预览：%@" : {
       "localizations" : {
         "en" : {
@@ -19201,18 +19169,18 @@
         }
       }
     },
-    "本项目开着的会话" : {
+    "本项目的会话" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open sessions in this project"
+            "value" : "Sessions in this project"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "本项目开着的会话"
+            "value" : "本项目的会话"
           }
         }
       }
@@ -19309,22 +19277,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "查看 %@"
-          }
-        }
-      }
-    },
-    "查看 Agent 进展" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "See what the agent is doing"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "查看 Agent 进展"
           }
         }
       }

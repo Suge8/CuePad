@@ -22,7 +22,6 @@ enum ComposerMetrics {
     static let glyphTarget = glyph
     #endif
     static let glyphEdge = (slot - glyph) / 2
-    static let glyphInset = (slot - glyphTarget) / 2
     static let noticeSpacing = Spacing.tight
     static let noticePadding = Spacing.item
     static let noticeTextHeight: CGFloat = 2 * 16 + noticeSpacing
