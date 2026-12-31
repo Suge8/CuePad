@@ -126,7 +126,6 @@ import SwiftUI
     func strays(by far: CGFloat) {
         strayed = max(0, far)
         guard rest != nil, strayed > ChatFollow.slack else { return }
-        anchor.keeps()
         ease = nil
         taken(true)
     }

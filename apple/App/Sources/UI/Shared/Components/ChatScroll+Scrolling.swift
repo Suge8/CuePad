@@ -73,7 +73,7 @@ extension ChatScroll {
             // 等的时候他又动手滚了、去了别处
             guard follow.wrappedValue.toNewest == request else { return }
             follow.wrappedValue.departed()
-            lift.travel(to: offset.goal)
+            lift.travel(to: offset.goal, as: request.cause == .caught ? .catchUp : .travel)
         }
     }
 }

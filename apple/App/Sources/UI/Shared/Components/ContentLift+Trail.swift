@@ -2,7 +2,7 @@ import QuartzCore
 import SwiftUI
 
 /// 滚动位置当场就到，画面从此刻看到的地方追上去，由渲染端走：连着点、途中又长出内容都从终点接着算，不会弹回上一次要去的地方。
-/// 两种追法：末尾长出来的（`slide`），去某一处的（`travel`）；曲线与时长都是 `Motion.Glide`。
+/// 三种追法：末尾长出来的（`slide`）；当时没跟、之后补滑的（`catchUp`：他滚着按着时长出来的，和 iCloud 对着时攒下的）；去某一处的（`travel`）。曲线与时长都是 `Motion.Glide`。
 /// 每次只添一段，不改正走着的：叠加（`additive`）、各用各的键、从这次更新上屏那一刻起算。几段相加，屏上的位置与快慢都接得上，主线程忙、提交晚了也一样。
 /// 否决的方案：SwiftUI 带动画的滚动（`withAnimation` 里 `scrollTo`）——每帧要主线程更新、把路过的都真排一遍，忙时只画出几帧；滑到一半读数报的都是路过的位置，
 /// 又没有可靠的"滑完了"，"回到最新"停在半路、连着跳弹回去、半路伸手被拽走都出在这里。
@@ -96,19 +96,22 @@ extension ContentLift {
     /// 留在原处的那几块（`Unlifted`）反着的那段照走完：跟着停的话它一下掉到末尾。
     func halt() {
         guard let shown, !trails().isEmpty else { return }
-        let y = shown.minY - behind(ahead: frame), asked = !trails([.travel]).isEmpty
+        let y = shown.minY - behind(ahead: frame), left = shown.minY - y
+        // 他要去的，半路上按住就是想停在这里；跟着最新自己滑的，离那里还有一屏多时也算。不到一屏的只是搭了一下手，松手接着跟
+        let stops = asked || left > shown.height
         arrive()
         goes(to: y)
-        // 他要去的，半路上按住的是想停在这里。跟着最新自己滑的（末尾长出来的、松手后补滑的）不算：他只是搭了一下手，松手接着跟
-        if asked { strays(by: shown.minY - y) }
+        if stops { strays(by: left) }
     }
 
     private var frame: TimeInterval { (probe?.window?.screen).map { 1 / Double($0.maximumFramesPerSecond) } ?? 0 }
 
-    var travels: Bool { !trails([.travel, .catchUp]).isEmpty }
+    var travels: Bool { !trails([.catchUp, .travel]).isEmpty }
+    /// 正滑去他要去的那一处
+    var asked: Bool { !trails([.travel]).isEmpty }
 
-    /// 末尾长出来的、去某一处的、他滚着按着时长出来而停下后补滑的、后两种等着略过的那一截
-    enum Trail: String, CaseIterable { case slide, travel, catchUp, skip }
+    /// `skip`：后两种等着略过的那一截
+    enum Trail: String, CaseIterable { case slide, catchUp, travel, skip }
 
     /// 正走着哪几段。渲染端走完就把动画摘掉，只看层上还挂着的，不另记、不另定时。
     private func trails(_ kinds: [Trail] = Trail.allCases) -> [String: CABasicAnimation] {

@@ -20,8 +20,8 @@ extension ChatScroll {
         // 之前离满一屏还差多少（满了是负的）：整段贴着底，顶上空着这么多。长出来的先填它，整段自己往上挪；填满了才滚得动
         let short = place.container - last.height - last.floating, spare = max(0, short), taller = place.height - last.height
         let glides = last.wrap == place.wrap
-        // 正滑过去时出发的那一处还露着，不换成空白
-        let onScreen = lift.travels ? self.onScreen.union(place.tracked.onScreen) : place.tracked.onScreen
+        // 正滑过去时出发的那一处还露着，不换成空白；滑到一半按住了、还在跟着最新的，手底下的也是
+        let onScreen = lift.travels || lift.scrolled && follow.wrappedValue.pinned ? self.onScreen.union(place.tracked.onScreen) : place.tracked.onScreen
         if onScreen != self.onScreen { self.onScreen = onScreen }
         // 他正滚着的不拽回最新处。问滚动视图自己，不等 `onScrollPhaseChange` 报：滚起来的头一下它排在这次读数后面，
         // 滚轮拨得快、甩得急时一下就越过 `slack`，下下都被拽回来，往上怎么都滚不动

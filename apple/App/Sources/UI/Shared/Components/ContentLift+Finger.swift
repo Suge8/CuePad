@@ -23,7 +23,8 @@ extension ContentLift {
                 other.isEnabled = false
                 other.isEnabled = true
             }
-            lift.taken(false)
+            // 他要去的，不去了。跟着最新自己补滑的不算他接过去：停一停，还跟不跟由 `halt` 认
+            if lift.asked { lift.taken(false) }
             lift.halt()
         }
 
