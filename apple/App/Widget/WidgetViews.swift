@@ -49,7 +49,7 @@ extension View {
     /// 每种小组件最外面的一层：点开去哪、用哪套颜色、主屏幕选单色外观时怎么画
     fileprivate func widgetFace(opens link: DeepLink) -> some View { widgetURL(link.url).withPalette().modifier(WidgetEtching()) }
 
-    /// 小组件铺满整块的底（天、封面）：小组件关掉了系统内边距（`contentMarginsDisabled`），字自己让出 `WidgetViews.margin`。
+    /// 小组件铺满整块的底（天、项目的颜色）：小组件关掉了系统内边距（`contentMarginsDisabled`），字自己让出 `WidgetViews.margin`。
     /// 不放进 `containerBackground`：它只在小组件里生效，调试页的样张画不出来；在它与 `background` 之间按条件二选一，小组件进程在归档时爆栈（实测）
     fileprivate func widgetBackdrop(@ViewBuilder _ backdrop: () -> some View) -> some View {
         padding(WidgetViews.margin).background { backdrop() }.modifier(WidgetPaper())

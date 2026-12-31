@@ -2,13 +2,13 @@ import Foundation
 
 extension CueStore {
   public func createProject(
-    name: String, color: String, icon: String? = nil
+    name: String, color: String? = nil, icon: String? = nil
   ) throws -> Project {
     try Self.requireName(name)
     return try write {
       let now = stamp
       let project = Project(
-        id: UUID(), name: name, icon: icon, color: color,
+        id: UUID(), name: name, icon: icon, color: try color ?? ProjectColor.fresh(beside: projects().map(\.color)).rawValue,
         isPinned: false, intro: nil, deletedAt: nil, createdAt: now, modifiedAt: now)
       try insert(project)
       return project

@@ -4,7 +4,7 @@ import Foundation
 extension Schema {
   static let defaultProject = """
     INSERT INTO projects (id, name, icon, color, isPinned, deletedAt, createdAt, modifiedAt, intro)
-    VALUES ('\(Project.defaultID.uuidString.lowercased())', '\(Project.defaultName)', 'house', '#8A8A84', 0, NULL, 0, 0, NULL)
+    VALUES ('\(Project.defaultID.uuidString.lowercased())', '\(Project.defaultName)', 'house', '\(ProjectColor.gray.rawValue)', 0, NULL, 0, 0, NULL)
     ON CONFLICT(id) DO NOTHING;
     """
 

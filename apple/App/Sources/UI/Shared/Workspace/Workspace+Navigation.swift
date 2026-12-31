@@ -168,12 +168,12 @@ struct ProjectFormRequest: Identifiable {
     let id = UUID()
     var project: Project?
     /// 新项目先给的颜色
-    fileprivate(set) var color = Palette.projectColors[0].stored
+    fileprivate(set) var color = ProjectColor.allCases[0]
 }
 
 extension Workspace {
     func openNewProject() {
-        projectForm = ProjectFormRequest(color: Palette.freshProjectColor(beside: catalog?.projects.map(\.color) ?? []))
+        projectForm = ProjectFormRequest(color: ProjectColor.fresh(beside: catalog?.projects.map(\.color) ?? []))
     }
 }
 
