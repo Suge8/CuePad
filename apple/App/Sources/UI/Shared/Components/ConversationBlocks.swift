@@ -68,6 +68,7 @@ struct ReplyBlock: View {
         }
         .environment(\.revealEntry, entry.id)
         .roundBar(actions, bar, newest: newest)
+        .layoutValue(key: ChatAnswer.self, value: true)
     }
 
     private var actions: MessageActions { MessageActions(text: entry.text, kind: .reply, session: MessageSession(session)) }
@@ -146,6 +147,7 @@ struct LiveRound: View {
             }
         }
         .accessibilityElement(children: .contain)
+        .layoutValue(key: ChatRound.self, value: Chat.round(open, speaking: draft != nil))
     }
 
     private var figureBesideProcess: FigureLive? {

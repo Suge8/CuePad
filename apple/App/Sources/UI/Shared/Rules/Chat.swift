@@ -176,9 +176,12 @@ nonisolated enum Chat {
         }
     }
 
-    static func keys(_ tools: ChatMessage.Tools?) -> Set<String> {
-        Set(tools?.items.compactMap { $0.record?.uuidString ?? $0.calls?.first } ?? [])
-    }
+    static func keys(_ tools: ChatMessage.Tools?) -> Set<String> { Set(tools?.items.compactMap(key) ?? []) }
+
+    private static func key(_ item: ChatMessage.Tools.Item) -> String? { item.record?.uuidString ?? item.calls?.first }
+
+    /// 对话最末在跑的是哪一轮：按它头一样认；一样都还没有、只有正说着的那句的，是空串
+    static func round(_ running: ChatMessage.Tools?, speaking: Bool) -> String? { running?.items.first.flatMap(key) ?? (speaking ? "" : nil) }
 
     /// 最新那条做完的回答。被停下的那一轮说过的话也落成一条回答，后面跟着"已停止"，不算：在跑时再说一句是打断这一轮、以这句接着做，
     /// 各家这时状态一路是在跑，把那条当成在跑的这一轮的回答，角色就交给它、让开，整段思考都不见了。
