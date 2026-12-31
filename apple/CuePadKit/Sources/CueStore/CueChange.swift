@@ -2,7 +2,7 @@ import CueText
 import Foundation
 
 public struct CueChange: Equatable, Sendable {
-  public enum Kind: String, Codable, Sendable, CaseIterable {
+  public enum Kind: String, Codable, Sendable {
     case settled
     case waitingForUser
     case failed

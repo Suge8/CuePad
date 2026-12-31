@@ -123,7 +123,10 @@ extension TaskBoard {
     /// 还在等他的那几件：此刻等他的那一停，就是这一句说的那一停。他回过、之后又停下的是另一停。
     func waiting(_ matters: [CueMatter]) -> Set<CueMatter.ID> {
         let ready = Dictionary(ready.map { (CueMatter.ID.task($0.item.id), $0.asks) }) { first, _ in first }
-        return Set(matters.lazy.filter { matter in matter.left.map { left in ready[matter.id]?.contains { left.covers($0.session) } == true } == true }.map(\.id))
+        return Set(matters.compactMap { matter in
+            guard let left = matter.left, let asks = ready[matter.id], asks.contains(where: { left.covers($0.session) }) else { return nil }
+            return matter.id
+        })
     }
 }
 
