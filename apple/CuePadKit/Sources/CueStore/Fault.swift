@@ -3,8 +3,8 @@ import Foundation
 
 /// 会话出错停下时断在哪。它的 Mac 归好类（`ErrorSummary`）随会话那一行写下，怎么说、归谁、几时接着做都只从这一份推；原话在 `SessionState.detail`。
 ///
-/// 断在源头上的（`Kind.isShared`）不算哪条会话的事：同一处断的几条是一件（`Outage`），由它们的 Mac 试着接回来（App 的 `Recovery`），不叫醒 Cue，
-/// 也不各自等他；要他动手时（`needsYou`）只有一张卡。其余的只断了这一条，照旧停在他或 Cue 手里。
+/// 断在源头上的（`Kind.isShared`）不算哪条会话的事：同一处断的几条是一件（`Outage`），由它们的 Mac 试着接回来（App 的 `Recovery`），
+/// 不各自等他；要他动手时（`Outage.needsYou`）只有一张卡。只有额度叫醒 Cue，它能换个模型（`CueDuty.reroutes`）。其余的只断了这一条，照旧停在他或 Cue 手里。
 public struct Fault: StoredJSON, Hashable, Sendable {
   public enum Kind: String, Codable, Sendable, CaseIterable {
     case login, quota, busy, offline
@@ -54,7 +54,7 @@ public struct Fault: StoredJSON, Hashable, Sendable {
   public var source: Source
   /// 额度几点恢复；提供方没说的没有
   public var until: Date?
-  /// 自己接了很久也没接上（`CueStore.strand`），要他看一眼
+  /// 自己接了很久没接上，或接上几回又断（`CueStore.strand`），要他看一眼
   public var stuck: Bool
 
   public init(_ kind: Kind, at source: Source, until: Date? = nil, stuck: Bool = false) {
@@ -71,8 +71,9 @@ public struct Fault: StoredJSON, Hashable, Sendable {
 
   /// 要他动手。等得起的不算：没网、繁忙接着试，额度在一天内恢复的到点接着做
   func needsYou(since: Date) -> Bool {
-    switch kind {
-    case .offline, .busy: stuck
+    if stuck { return true }
+    return switch kind {
+    case .offline, .busy: false
     case .quota: until.map { $0.timeIntervalSince(since) > Self.patience } ?? true
     default: true
     }
@@ -121,7 +122,8 @@ extension SessionState {
   /// 停在源头断了的地方，等它接回来
   public var halt: Fault? { state == .known(.error) ? fault.flatMap { $0.kind.isShared ? $0 : nil } : nil }
 
-  public var haltNeedsYou: Bool { halt?.needsYou(since: stateSince) == true }
+  /// 不论 Cue 接不接：接得了的不找他（`CueDuty.leavesHalt`）
+  var haltNeedsYou: Bool { halt?.needsYou(since: stateSince) == true }
 }
 
 /// 一处源头断了：停在这里的几条会话，与 Cue 自己。
@@ -129,13 +131,12 @@ public struct Outage: Identifiable, Equatable, Sendable {
   public struct ID: Hashable, Sendable {
     public let host: String
     public let kind: Fault.Kind
-    /// 没网是整台 Mac 的事，不分哪家
-    public let source: Fault.Source?
+    public let source: Fault.Source
 
     init(_ fault: Fault, on host: String) {
       self.host = host
       kind = fault.kind
-      source = fault.kind == .offline ? nil : fault.source
+      source = fault.source
     }
   }
 
@@ -169,7 +170,7 @@ extension CueStore {
       let id = Outage.ID(session.fault!, on: session.hostID), index = outages.firstIndex { $0.id == id } ?? outages.endIndex
       if index == outages.endIndex { outages.append(Outage(session.fault!, on: session.hostID, since: session.stateSince)) }
       outages[index].sessions.append(session)
-      if outages[index].asker == nil, session.haltNeedsYou, !duty.reroutes(session) { outages[index].asker = session }
+      if outages[index].asker == nil, duty.leavesHalt(session) { outages[index].asker = session }
     }
     if let cue = try cueState(), let fault = cue.fault, fault.kind.isShared, let host = cue.hostID, !outages.contains(where: { $0.id == Outage.ID(fault, on: host) }) {
       outages.append(Outage(fault, on: host, since: cue.modifiedAt))
@@ -177,21 +178,30 @@ extension CueStore {
     return outages
   }
 
-  /// 接了很久也没接上：这几条要他看一眼。
+  /// 额度几点恢复：账号的用量报着用满了的，以它为准；没有就照报错里说的
+  func resetsAt(_ fault: Fault, model: ModelOption?, on host: String, at now: Date) throws -> Date? {
+    guard fault.kind == .quota, let model, let window = try model.quota(in: accountQuotas(on: host))?.binding(at: now, model: model.key.id),
+      window.used(at: now) >= 1 else { return fault.until }
+    return window.resetsAt
+  }
+
+  /// 接不上，或接上又断：这几条要他看一眼。
   public func strand(_ outage: Outage) throws {
-    try rewrite(outage) { $0.stuck = true }
+    try rewrite(outage) { fault, _ in fault.stuck = true }
   }
 
-  /// 源头换了断法（登录好了，额度又用完了）：停在这里的跟着换，原话也是新的。
+  /// 源头换了断法（登录好了，额度又用完了；说好的时刻到了额度还没恢复）：停在这里的跟着换，原话也是新的。
   public func refault(_ outage: Outage, to fault: Fault, saying detail: String) throws {
-    try rewrite(outage, detail: detail) { $0 = Fault(fault.kind, at: $0.source, until: fault.until) }
+    try rewrite(outage, detail: detail) { [now = stamp] old, session in
+      old = Fault(fault.kind, at: old.source, until: try self.resetsAt(fault, model: session.model, on: session.hostID, at: now))
+    }
   }
 
-  private func rewrite(_ outage: Outage, detail: String? = nil, _ edit: (inout Fault) -> Void) throws {
+  private func rewrite(_ outage: Outage, detail: String? = nil, _ edit: (inout Fault, SessionState) throws -> Void) throws {
     try write {
       for session in outage.sessions {
         guard let now = try sessionState(session.sessionID), now.stateSince == session.stateSince, var fault = now.halt else { continue }
-        edit(&fault)
+        try edit(&fault, now)
         guard fault != now.fault else { continue }
         try db.run(
           "UPDATE piSessionStates SET fault = ?1, detail = COALESCE(?2, detail), modifiedAt = ?3 WHERE id = ?4", [fault, detail, stamp, now.id])

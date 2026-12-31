@@ -15,6 +15,8 @@ final class Recovery {
     private struct Tries {
         var since: Date
         var count = 0
+        /// 问得通、让停着的接着做了几回
+        var resumed = 0
         var last: Date
     }
 
@@ -95,13 +97,17 @@ final class Recovery {
             tries[id]?.last = timing.now()
             do {
                 switch answer {
+                case .through where tries[id]!.resumed == Self.relapses:
+                    AppServices.log.notice("源头问得通、接着做却又断（\(id.kind.rawValue, privacy: .public)），不再接，等他看")
+                    return try await store.strand(outage)
                 case .through:
+                    tries[id]!.resumed += 1
                     AppServices.log.notice("源头通了（\(id.kind.rawValue, privacy: .public)），接着做 \(outage.sessions.count) 条")
                     for session in outage.sessions {
                         try await store.resume(session)
                         try await timing.sleep(Self.apart)
                     }
-                case .stillOut(let fault?, let detail) where fault.kind.isShared && fault.kind != id.kind:
+                case .stillOut(let fault?, let detail) where fault.kind.isShared && (fault.kind != id.kind || id.kind == .quota):
                     try await store.refault(outage, to: fault, saying: detail)
                 case .stillOut:
                     if [.busy, .offline].contains(id.kind), NetworkReturns.isOnline, let since = tries[id]?.since, timing.now().timeIntervalSince(since) > Self.patience {
@@ -153,6 +159,8 @@ final class Recovery {
     private static let margin: TimeInterval = 20
     private static let look = Duration.seconds(15), looks = 20
     private static let apart = Duration.seconds(2)
+    /// 问得通、接着做却马上又断，接这么多回就不再接：每一回都在对话里多一句、多花一次
+    private static let relapses = 3
     /// 他来回切到 CuePad 时，刚问过的不再问
     private static let lull: TimeInterval = 60
     /// 有网、接了这么久也没接上，就要他看一眼
