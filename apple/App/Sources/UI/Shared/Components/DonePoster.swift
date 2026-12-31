@@ -82,9 +82,8 @@ struct DonePoster {
         return (first..<last).formatted(.interval.month(.abbreviated).day())
     }
 
-    private var done: String { Self.tasks(counts.reduce(0, +)) }
-    private var spent: String { String(localized: "\(DoneDays.short(tokens.reduce(0, +))) token") }
-    private static func tasks(_ count: Int) -> String { String(localized: "\(count) 个任务") }
+    private var done: String { DoneDays.done(counts.reduce(0, +)) }
+    private var spent: String { DoneDays.spent(tokens.reduce(0, +)) }
 
     var spoken: String {
         ([String(localized: "两周做完"), done] + (days.hasTokens ? [String(localized: "消耗"), spent] : [])).joined(separator: " ")
@@ -154,7 +153,7 @@ struct DonePoster {
     /// 最高那天几件，写在 Cue 朝着边的那一侧，不挨着大字；边上放不下时写到另一侧
     private func peak(_ top: CGPoint, left: Bool) -> some View {
         let room = left ? Self.size.width - top.x : top.x, outward = room > 112, right = left == outward
-        return Text(verbatim: Self.tasks(counts.max() ?? 0)).font(Typography.posterNoteBold).fixedSize()
+        return Text(verbatim: DoneDays.done(counts.max() ?? 0)).font(Typography.posterNoteBold).fixedSize()
             .frame(width: 0, alignment: right ? .leading : .trailing)
             .position(x: top.x + (right ? 1 : -1) * (Self.cue / 2 + Spacing.glyph), y: Self.water - top.y - 14)
     }

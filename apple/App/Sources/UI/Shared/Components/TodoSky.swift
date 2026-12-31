@@ -88,20 +88,19 @@ struct LaneRoom: Equatable {
     let above: CGFloat
     let whole: CGFloat
 
-    /// 页头以下，这一页的头占多高：天与那道浪一样高，换页时列表从同一条线起
+    /// 页头以下，天占多高
     static let crown: CGFloat = 148
 }
 
-/// 一列单独开成一页时顶上贴着页头的那一行：左边几件，右边一句。`ink`：写的是挨着它的那道浪的数时，用那道浪的颜色。
+/// 一列单独开成一页时顶上贴着页头的那一行：左边几件，右边一句。
 struct LaneLine: View {
     let lead: String
-    var tail: String?
-    var ink: Color?
+    let tail: String?
     @Environment(\.palette) private var palette
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.group) {
-            Text(verbatim: lead).font(Typography.heading).foregroundStyle(ink ?? palette.ink).accessibilityAddTraits(.isHeader)
+            Text(verbatim: lead).font(Typography.heading).foregroundStyle(palette.ink).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
             if let tail { Text(verbatim: tail).font(Typography.secondary).foregroundStyle(palette.ink2) }
         }
