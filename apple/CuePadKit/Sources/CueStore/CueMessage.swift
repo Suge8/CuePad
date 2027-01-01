@@ -46,6 +46,21 @@ public struct CueMessage: Identifiable, Equatable, Sendable {
   }
 }
 
+extension [CueMessage] {
+  /// 对话里的先后，给按 `createdAt` 排好的：他说了之后、Cue 读到之前，Cue 说的又不是答这句的，这句接在那些后面。
+  /// 按说的时刻排的话，Cue 正说着时他插的一句落在它那条上面：看着像在答后来这句，读到那一下还把它顶下去一格。
+  /// 看答没答这句，不只看读到的时刻：没答上再交一次的，读到的时刻会往后挪，只看它那句就从原处搬走。
+  func inTalkOrder() -> [CueMessage] {
+    enumerated().map { index, message in
+      let above = message.author == .known(.you) ? message.deliveredAt.flatMap { read in
+        self[index...].prefix { $0.author != .known(.cue) || $0.writtenAt < read }
+          .lastIndex { $0.author == .known(.cue) && $0.answeredRequests?.contains(message.id) == false }
+      } : nil
+      return (place: (above ?? index, above == nil ? 0 : 1, index), message: message)
+    }.sorted { $0.place < $1.place }.map(\.message)
+  }
+}
+
 /// tools 是一轮的经过，askShots 是做完的结果上挂的图（`CueMessage.shots`），wake 是 Cue 自己醒来的那一轮为什么醒、会话说的那一条怎么叫醒它。
 extension CueMessage: Record {
   static let table = Table.cueMessages

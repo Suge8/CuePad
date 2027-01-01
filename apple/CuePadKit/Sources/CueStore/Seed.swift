@@ -130,7 +130,7 @@ extension CueStore {
     try write {
       try db.exec(
         """
-        UPDATE cueMessages SET createdAt = createdAt - \(ms);
+        UPDATE cueMessages SET createdAt = createdAt - \(ms), deliveredAt = deliveredAt - \(ms);
         UPDATE marks SET modifiedAt = modifiedAt - \(ms) WHERE kind = 'cueRead';
         UPDATE cards SET completedAt = completedAt - \(ms) WHERE id IN (SELECT taskID FROM cueMessages WHERE shownText IS NOT NULL);
         """)

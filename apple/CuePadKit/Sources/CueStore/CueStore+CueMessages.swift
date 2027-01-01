@@ -156,8 +156,9 @@ extension CueStore {
     try db.query("SELECT text FROM cueMessages WHERE author = 'you' ORDER BY createdAt DESC, rowid DESC") { $0.text(0) }
   }
 
+  /// 最近的几条，照对话里的先后（`inTalkOrder`）。
   public func cueMessages(limit: Int = 200) throws -> [CueMessage] {
-    try select(CueMessage.self, orderBy: "createdAt DESC, rowid DESC", limit: limit).reversed()
+    try select(CueMessage.self, orderBy: "createdAt DESC, rowid DESC", limit: limit).reversed().inTalkOrder()
   }
 
   /// 从那一刻起 Cue 说的、要提醒他的（`CueMessage.alerts`），先说的在前。

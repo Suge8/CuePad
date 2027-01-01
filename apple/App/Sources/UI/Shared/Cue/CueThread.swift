@@ -28,7 +28,6 @@ nonisolated struct CueThread: Equatable, Sendable {
         messages: [CueMessage], owed: Bool, shots: [UUID: [CueShown]],
         unread: Set<UUID>, lines: [UUID: CueMemoryLine], homes: [UUID: TaskHome]
     ) {
-        let messages = Self.ordered(messages)
         self.messages = messages
         self.owed = owed
         self.shots = shots
@@ -46,19 +45,6 @@ nonisolated struct CueThread: Equatable, Sendable {
         joinedBelow = Set(pairs.map(\.0.id))
         rounds = RoundEnds(rows.lazy.map { ($0.id, $0.said) })
         mine = Set(messages.lazy.filter { $0.author == .known(.you) }.map(\.id))
-    }
-
-    /// 它答着上一句时他又说的，读到了接在那条回答后面：按说的时刻排的话插到回答上面，回答一下被顶下去，看着还像在答后来这句。
-    /// 认回答记着的它答了哪几句，不只凭读到的时刻：没答上再交一次的，读到的时刻会往后挪，那句会从原处搬走。
-    private static func ordered(_ messages: [CueMessage]) -> [CueMessage] {
-        let answers = messages.filter { $0.answeredRequests?.isEmpty == false }
-        func place(_ message: CueMessage) -> (Date, Int) {
-            guard message.author == .known(.you), let read = message.deliveredAt,
-                let above = answers.last(where: { $0.createdAt > message.createdAt && $0.createdAt < read && $0.answeredRequests?.contains(message.id) == false })
-            else { return (message.createdAt, 0) }
-            return (above.createdAt, 1)
-        }
-        return messages.map { (place($0), $0) }.sorted { $0.0 < $1.0 }.map(\.1)
     }
 
     static func read(from store: isolated CueStore) throws -> CueThread {

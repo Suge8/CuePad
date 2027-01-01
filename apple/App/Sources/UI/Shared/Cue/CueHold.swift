@@ -24,7 +24,7 @@ struct CueHold: View {
     @ScaledMetric(relativeTo: .title) private var tallest: CGFloat = 280
 
     var body: some View {
-        let replyInset = active ? seat.open : seat.bare
+        let replyInset = seat.open(shown: active)
         let board = workspace.lineup.board, held = board.ready, outages = board.outages, empty = held.isEmpty && outages.isEmpty, landed = CueOpening.shared.phase == .open
         GeometryReader { room in
             let below = empty ? replyInset : replyInset + Spacing.block, space = max(0, room.size.height - below)

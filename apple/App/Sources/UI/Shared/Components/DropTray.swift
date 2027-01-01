@@ -83,6 +83,7 @@ struct DropTray<Composer: View>: View {
 /// 占里面那么高，里面的位置却从下沿往上算，同挂在输入框外面的壳一个起点：底下的框高矮变了，字与壳都当场跟着。
 /// 从上沿算的话，水滴换说法的那一下框也长高，字就照水滴的动画慢慢挪过去，壳已经在上面了
 private struct FromBelow: Layout {
+    /// 里面那一格多高：几颗水滴摞起来也到不了
     private static let reach: CGFloat = 4000
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -145,11 +146,8 @@ private struct Drop: View {
                     .glassEffectTransition(.identity)
                     .overlay { if drop.stage.failed { shape.strokeBorder(palette.failure).transition(.entry) } }
                     .modifier(Rising(from: leaves ? .below(Melt.near * 2) : nil))
-                    .onGeometryChange(for: Hanging.self) { [id = drop.id] in Hanging(id: id, seat: $0.frame(in: .named(floatingReplyPage))) } action: { path?.hangs($0.id, at: $0.seat) }
+                    .onGeometryChange(for: Hanging.self) { [id = drop.id] in Hanging(id: id, seat: $0.frame(in: .named(floatingReplyPage))) } action: { path?.hangs($0.id, at: $0.seat, face: UserBubbleFace(id: $0.id, stored: drop.text, look: look)) }
                     .onChange(of: drop.id) { old, _ in path?.gone(old) }
-                    .onChange(of: leaves ? nil : drop.id, initial: true) { _, id in
-                        if let id { path?.awaits(id, face: UserBubbleFace(id: id, stored: drop.text, look: look)) }
-                    }
                     .onDisappear { path?.gone(drop.id) }
                     #if os(iOS)
                     .contentShape(.contextMenuPreview, shape)

@@ -20,7 +20,7 @@ struct FloatingReply<Chat: View, Reply: View>: View {
     @ViewBuilder let reply: Reply
     /// 这一块的高。量到之前不排对话（同一次更新里的下一遍排版就量到了，第一帧照样有对话）：对话第一次排就按它让出底边，
     /// 不先按 0 排一遍再挪——那样滚动区的读数在打开的那一帧里多变一次，赶上推入页面时导航栏那一遍，系统丢掉第三次（`ChatScroll`）。
-    @State private var seat = ReplySeat()
+    @State private var seat: ReplySeat?
     @State private var keyboardUp = false
     @State private var path = SendPath()
 
@@ -28,7 +28,7 @@ struct FloatingReply<Chat: View, Reply: View>: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            if seat.laid {
+            if let seat {
                 chat.environment(\.replySeat, seat)
                     #if os(iOS)
                     .fadesAtPageEnds()
@@ -51,7 +51,7 @@ struct FloatingReply<Chat: View, Reply: View>: View {
                     .environment(\.glassDepth, .thick)
                     .frame(maxWidth: .infinity)
                     .backgroundPreferenceValue(ReplyParts.Key.self) { parts in
-                        Color.clear.onGeometryChange(for: ReplySeat.Size.self) { ReplySeat.Size(height: $0.size.height, parts: parts) } action: { seat.settle($0) }
+                        Color.clear.onGeometryChange(for: ReplySeat.Size.self) { ReplySeat.Size(height: $0.size.height, parts: parts) } action: { if let seat { seat.settle($0) } else { seat = ReplySeat($0) } }
                     }
                     .onChange(of: keyboard > 0, initial: true) { keyboardUp = $1 }
                     .padding(.bottom, keyboard)
@@ -74,17 +74,21 @@ nonisolated let floatingReplyPage = "FloatingReply.page"
     nonisolated struct Size: Equatable {
         var height: CGFloat = 0
         var parts = ReplyParts()
+        var open: CGFloat { height + parts.shrunk }
     }
 
-    private var size = Size()
-    private(set) var laid = false
-    /// 不算水滴，对话末尾让多高：藏着的那几面只让这么多，水滴来去不跟着重排
-    private(set) var bare: CGFloat = 0
+    private var size: Size
+    /// 不算水滴让出的高。另记一份：只读它的，水滴来去时不醒
+    private var bare: CGFloat
 
-    static let none = ReplySeat()
+    static let none = ReplySeat(Size())
+
+    fileprivate init(_ size: Size) { (self.size, bare) = (size, size.open - size.parts.drops) }
 
     /// 对话的末尾让多高
-    var open: CGFloat { size.height + size.parts.shrunk }
+    var open: CGFloat { size.open }
+    /// 与对话叠着的那几面让多高：藏着时不给水滴让，水滴来去只重排露着的
+    func open(shown: Bool) -> CGFloat { shown ? open : bare }
     /// 跟着它上沿走的（两步、滚动条、选字的那一条）让多高
     var height: CGFloat { size.height }
     /// 水滴让出的高
@@ -92,8 +96,8 @@ nonisolated let floatingReplyPage = "FloatingReply.page"
 
     fileprivate func settle(_ next: Size) {
         size = next
-        if bare != open - drops { bare = open - drops }
-        if !laid { laid = true }
+        let next = open - drops
+        if bare != next { bare = next }
     }
 }
 

@@ -37,7 +37,7 @@ struct CueMemorySheet: View {
     private var up: Bool { cue.face == .memory }
 
     var body: some View {
-        let replyInset = active ? seat.open : seat.bare
+        let replyInset = seat.open(shown: active)
         GeometryReader { room in
             // 键盘上来时纸落到回复框（正改着字时是键盘）上沿，占满剩下的；Cue 不跟着挪，在它们后面（`CueSky`）
             let keyboard = room.size.height - (room.bounds(of: .named(floatingReplyPage))?.maxY ?? room.size.height), over = replyInset + keyboard + Spacing.item
