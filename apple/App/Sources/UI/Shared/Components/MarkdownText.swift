@@ -42,11 +42,7 @@ struct MarkdownText: View, Equatable {
         let source = reveal == .speaking ? WorkReference.withoutUnfinished(source) : source
         let runs = Run.of(source, palette, spoken: spoken, notes: notes, style: style).marking(ask, palette)
         if let revealed = revealed(runs) {
-            #if os(macOS)
             UnveiledRuns(runs: runs, reveal: revealed, speaking: reveal == .speaking)
-            #else
-            RevealedRuns(runs: runs, clock: revealed.clock, speaking: reveal == .speaking)
-            #endif
         } else {
             VStack(alignment: .leading, spacing: Spacing.item) {
                 ForEach(Array(runs.enumerated()), id: \.offset) { index, run in RunView(run: run).passage(runs, at: index) }
@@ -57,12 +53,7 @@ struct MarkdownText: View, Equatable {
 
     private func revealed(_ runs: [Run]) -> Reveal? {
         guard let reveal, let revealLedger, !Motion.reduced else { return nil }
-        let now = Date.now.timeIntervalSinceReferenceDate
-        let revealed = revealLedger.reveal(for: source, of: revealEntry, length: runs.reduce(0) { $0 + $1.length }, role: reveal, at: now)
-        #if os(iOS)
-        if let clock = revealed?.clock, reveal != .speaking, now >= clock.settles + RevealClock.linger { return nil }
-        #endif
-        return revealed
+        return revealLedger.reveal(for: source, of: revealEntry, length: runs.reduce(0) { $0 + $1.length }, role: reveal, at: Date.now.timeIntervalSinceReferenceDate)
     }
 
     enum Run {

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 还在长的那几行与笔尖：盖在 `Text` 上的几格画布逐帧画（Mac 上 `UnveiledRuns`，iOS 上 `RevealingColumn`），用 `Text` 自己排好的行，与它画的同一处、同一套字形。
+/// 还在长的那几行与笔尖：盖在 `Text` 上的几格画布逐帧画（`UnveiledRuns`），用 `Text` 自己排好的行，与它画的同一处、同一套字形。
 nonisolated struct RevealPainter {
     let frame: RevealFrame
     /// 这一块第一个字在整段话里的位置、最后一个字之后的位置。
