@@ -1,4 +1,3 @@
-import CueText
 import SwiftUI
 
 extension CuePage {
@@ -24,7 +23,7 @@ extension CuePage {
         let bubble = CueBubble.padding.top + CueBubble.padding.bottom
         func width(_ fraction: CGFloat) -> CGFloat { column * fraction - CueBubble.padding.leading - CueBubble.padding.trailing }
         func said(_ text: String) -> CGFloat {
-            TextFloor.plain(CueFormat.plainText(text), width: width(UserBubble.widthFraction), limit: UserBubble.foldedLines)
+            TextFloor.plain(text, width: width(UserBubble.widthFraction), limit: UserBubble.foldedLines)
         }
         func answer(_ text: String) -> CGFloat { TextFloor.markdown(text, width: width(CueBubble.cueWidth), spacing: Typography.readingLineSpacing) }
         let body: CGFloat = switch row {

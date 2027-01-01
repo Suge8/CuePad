@@ -212,8 +212,7 @@ public actor CueStore {
       SELECT \(R.selection) FROM \(R.table.rawValue)
       WHERE \(condition) ORDER BY \(orderBy) LIMIT ? OFFSET ?
       """
-    let rows = try db.query(sql, arguments + [limit, offset]) { R(row: $0) }
-    return R.self is any AwaitsServer.Type ? try knowingReach(rows) : rows
+    return try R.completed(db.query(sql, arguments + [limit, offset]) { R(row: $0) }, from: self)
   }
 
   /// 同 `select`，先定是哪几行、再按行取：行多、一次只变一两行的用它，重读时别的行不必再解（`SQLite.rows`）。
@@ -222,7 +221,7 @@ public actor CueStore {
   ) throws -> [R] {
     let rows = try db.query(
       "SELECT rowid FROM \(R.table.rawValue) WHERE \(condition) ORDER BY \(orderBy) LIMIT ? OFFSET ?", arguments + [limit, offset]) { $0.int(0) }
-    return try db.rows(rows, of: R.table, selecting: selection) { R(row: $0) }
+    return try R.completed(db.rows(rows, of: R.table, selecting: selection) { R(row: $0) }, from: self)
   }
 
   /// 最近写进这张表的那条。认编号不认行号：最后一行删掉后，下一条会用回它的行号。

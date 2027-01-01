@@ -1,3 +1,4 @@
+import CueText
 import Foundation
 
 public struct SessionState: Identifiable, Equatable, Sendable {
@@ -24,10 +25,12 @@ public struct SessionState: Identifiable, Equatable, Sendable {
   public var fault: Fault?
   public var folder: String?
   public var lastPrompt: String?
+  /// 最近那段回答，连同里面问他的那一句
+  private(set) var reply: Opened<String?>?
   public var lastReply: String? {
-    didSet { asking = Asking() }
+    get { reply?.source }
+    set { reply = Self.opened(newValue) }
   }
-  var asking = Asking()
   public var pendingPrompt: String?
   public var pendingTools: ChatMessage.Tools?
   /// 这一轮做到哪了，一句（`CueStore.writeProgress`）
@@ -75,7 +78,7 @@ public struct SessionState: Identifiable, Equatable, Sendable {
     self.detail = detail
     self.folder = folder
     self.lastPrompt = lastPrompt
-    self.lastReply = lastReply
+    reply = Self.opened(lastReply)
     self.question = question
     self.notify = notify
     self.stateSince = stateSince
@@ -102,6 +105,8 @@ public struct SessionState: Identifiable, Equatable, Sendable {
     self.fault = fault
     self.progress = progress
   }
+
+  private static func opened(_ reply: String?) -> Opened<String?>? { reply.map { Opened($0) { MarkdownBlock.ask(in: $0) } } }
 
   public var capabilities: AgentCapabilities { agent.known.map { .of($0, model: model) } ?? [] }
 
