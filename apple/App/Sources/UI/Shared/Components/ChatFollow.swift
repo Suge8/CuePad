@@ -85,8 +85,8 @@ nonisolated struct ChatFollow: Equatable {
     /// 从 `start` 看起时它停在可见区的几成处：同跳过去的一样
     func share(of start: UUID?) -> CGFloat { (start != nil && start == toward ? Landing.flash : .step).share }
 
-    /// `start` 看过去了
-    mutating func pass(_ start: UUID?) { (passed, toward) = (start, nil) }
+    /// `start` 看过去了；此刻没有要从头看的，之前看过的照旧记着：他接着说的那句撤回了，那条又成了最新的
+    mutating func pass(_ start: UUID?) { (passed, toward) = (start ?? passed, nil) }
 
     /// `start`：停在它的头一行上，末尾还没露出来；停在末尾的没有
     mutating func land(on start: UUID?) {
