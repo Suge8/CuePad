@@ -12,6 +12,8 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
     let holding: Bool
     /// 从哪条看起（`ChatFollow`）
     let start: UUID?
+    /// 在跑的那一轮说过的各段；歇着的没有
+    var saying: [UUID]?
     /// 最新处底下还有一面（Cue 页举着的那几件）
     var below: Beyond?
     @ViewBuilder let content: (ChatWindow) -> Content
@@ -45,6 +47,9 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
                 content(ChatWindow(column: column, count: window, earlier: first > 0 ? paging.step(size, first) : 0) { showEarlier(size) })
                     .environment(\.chatMargin, margin)
             }
+            // 条来了、走了，那一轮又说一段、撤掉、落成了，是当场换上的。恰好和外面的动画同一次更新时不跟着它走：整段飞过去再飞回来，又被当成他点开了一块、慢慢变高，
+            // 底下的留白不填，贴着最新的停到留白的底，回答整条在上面，眼前一屏空白
+            .animation(nil, value: Laid(ids: ids, saying: saying))
             .overlay(alignment: .bottomTrailing) {
                 ChatSteps(place: place, ids: ids, mine: mine, followKey: followKey, reading: lift.reading, below: below?.go, follow: $follow).yieldsToLine()
             }
@@ -67,6 +72,11 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
         .environment(\.chatFolds, folds)
         .environment(\.chatJump, ChatJump(column: column) { follow.seek($0) })
         .environment(\.chatStay, ChatStay(column: column) { follow.stay($0, $1) })
+    }
+
+    private struct Laid: Equatable {
+        let ids: [UUID]
+        let saying: [UUID]?
     }
 
     private func seek(_ target: ChatFollow.Target, size: CGSize) {

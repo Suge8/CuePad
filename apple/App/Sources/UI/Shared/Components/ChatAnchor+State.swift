@@ -1,15 +1,19 @@
 import SwiftUI
 
 nonisolated extension ChatAnchor {
-    /// 记着的那一处：在哪一段、哪一条里，离那一段的上沿多远
+    /// 记着的那一处：在内容的哪，在哪一段、哪一条里，离那一段的上沿多远
     struct Mark {
+        let place: CGFloat
         let run: Span
         let row: Span?
         let point: CGFloat
         let width: CGFloat
-        /// 在跑的那一轮里的：是哪一轮（撤掉了、在等它的回答的没有），此前说完的最后一条回答是哪条
+        /// 过了最后一条的（看着在跑的那一轮、留白）：它是哪条，离它的上沿多远
+        var last: (row: UUID, gap: CGFloat)?
+        /// 在跑的那一轮里的：是哪一轮
         var round: String?
-        var answered: UUID?
+        /// 它落成的回答是 `after` 那一条之后说完的头一条，从那一轮的上沿接着认。撤掉了、回答还没到的等着：那一轮原来从 `row` 的上沿往下 `depth` 起
+        var lands: (after: UUID?, row: UUID?, depth: CGFloat)?
     }
 
     /// 钮在底边的折叠正开合着（`rises`）：留在原处的不是正在读的那一处，是钮底下的
@@ -39,8 +43,8 @@ nonisolated extension ChatAnchor {
         var round: String?
         /// 在跑的那一轮最新说的那段，从那一轮的上沿往下多远
         var spoken: (id: UUID, top: CGFloat)?
-        /// 摆着的作品各在内容的哪
-        var works: [UUID: Span] = [:]
+        /// 摆着的各组作品（按画它的视图）在哪一条里、从那一条的上沿往下多远
+        var works: [UUID: (works: [UUID], row: UUID?, top: CGFloat, height: CGFloat)] = [:]
         var real: Set<UUID> = []
         var segments: [UUID: Segment] = [:]
         /// 各条在它那段里占的高（到下一条的上沿；段里最后一条是它自己的高），按最近一次真排记。
@@ -87,7 +91,7 @@ nonisolated extension ChatAnchor {
             } else if let aim, let now = span(of: aim.row) {
                 pending += now.top - aim.top
             } else if let mark {
-                if let now = locate(mark) { pending += now - mark.run.top - mark.point }
+                if let now = locate(mark) { pending += now - mark.place }
                 if let row = mark.row, let place = span(of: row.id) {
                     // 一长串动静收成一行：读到第一千点的地方，那一条只剩三十五点。当成没挪过的话，矮掉的全算末尾收走的，底下垫出几屏空白，整段被顶出屏幕
                     if width == mark.width, mark.point - row.top > place.height { gone = true }
@@ -99,11 +103,16 @@ nonisolated extension ChatAnchor {
         }
 
         /// 他看着的那一轮撤掉了，回答还没到（手机上两样分头同步，先后不定）：原处等着，到了接着认
-        var waits: Bool { round == nil && mark.map { $0.run.id == Self.tailID && answer(after: $0.answered) == nil } == true }
+        var waits: Bool { round == nil && mark?.lands.map { answer(after: $0.after) == nil } == true }
+
+        /// 停在 `y` 的话，等着的那一轮上面的又露出来了：照它们认，不等回答了。
+        /// 只在他的位置真变了时问，不在每次重新记时问：过程撤掉的那一刻留白还没定，跟着最新的那一瞬算出来就停在上面那些条里
+        func bares(_ y: CGFloat) -> Bool { mark?.lands?.row.flatMap { span(of: $0) }.map { $0.top + $0.height > y } == true }
 
         /// 记下留在原处的那一处此刻在哪
         mutating func remark() {
-            if waits { mark?.round = nil } else { mark = mark(at: top) }
+            let lands = waits ? mark?.lands : nil
+            mark = lands.map { tailed(at: top, lands: $0) } ?? mark(at: top)
             aim = aim.flatMap { aim in span(of: aim.row).map { (aim.row, $0.top) } }
             if let hold, hold.until > .now, let foot = foot(of: hold.row) { self.hold?.foot = foot } else { hold = nil }
         }
@@ -121,6 +130,12 @@ nonisolated extension ChatAnchor {
                 if let row = segments[run.id]?.rows.first(where: { $0.id == row }) { return (run.top + row.top, row.height) }
             }
             return nil
+        }
+
+        /// `row` 里的那份作品在内容的哪；一段话里写了两处的认头一处
+        func spot(of work: UUID, in row: UUID?) -> (top: CGFloat, height: CGFloat)? {
+            let shown = works.values.filter { $0.row == row && $0.works.contains(work) }.min { $0.top < $1.top }
+            return shown.flatMap { shown in span(of: row).map { ($0.top + shown.top, shown.height) } }
         }
 
         var onScreen: Set<UUID> { Set(runs.lazy.filter { $0.top < top + height && $0.top + $0.height > top }.map(\.id)) }
@@ -144,15 +159,20 @@ nonisolated extension ChatAnchor {
         /// 对话最末那一块，当一段来认
         private var tail: Span { Span(id: Self.tailID, top: live, height: end - live) }
 
-        private func mark(at top: CGFloat) -> Mark? {
-            guard let index = runs.firstIndex(where: { $0.top + $0.height > top }) else {
-                // 歇着的不记：它上面再来的就是新到的，填进留白
-                return round != nil && top < end ? Mark(run: tail, row: nil, point: top - live, width: width, round: round, answered: answers.last?.id) : nil
-            }
+        /// 看着对话最末那一块。没有在跑的可认时，认它上面的最后一条：再上面的会变高变矮（离屏的空白换成真的、图晚到），跟着走；新来的排在它底下，填进留白
+        private func tailed(at top: CGFloat, lands: (after: UUID?, row: UUID?, depth: CGFloat)? = nil) -> Mark {
+            let last = runs.last.flatMap { segments[$0.id]?.rows.last }.flatMap { row in span(of: row.id).map { (row: row.id, top: $0.top) } }, round = top < end ? round : nil
+            let lands = lands ?? round.map { _ in (said, last?.row, live - (last?.top ?? live)) }
+            let start = lands.flatMap { lands in lands.row.flatMap { span(of: $0) }.map { $0.top + lands.depth } } ?? live
+            return Mark(place: top, run: tail, row: nil, point: top - start, width: width, last: last.map { ($0.row, top - $0.top) }, round: round, lands: lands)
+        }
+
+        private func mark(at top: CGFloat) -> Mark {
+            guard let index = runs.firstIndex(where: { $0.top + $0.height > top }) else { return tailed(at: top) }
             let run = real.contains(runs[index].id) ? runs[index] : runs[index...].first { real.contains($0.id) && $0.top < top + height } ?? runs[index]
             let inside = top - run.top
             let row = real.contains(run.id) ? segments[run.id]?.rows.first { $0.top + $0.height > inside } : nil
-            return Mark(run: run, row: row, point: inside, width: width)
+            return Mark(place: top, run: run, row: row, point: inside, width: width)
         }
 
         private func locate(_ mark: Mark) -> CGFloat? {
@@ -163,24 +183,32 @@ nonisolated extension ChatAnchor {
                let row = segments[run.id]?.rows.first(where: { $0.id == old.id }) {
                 return run.top + row.top + min(scaled(mark.point - old.top, from: old.height, to: row.height), row.height)
             }
-            // 看着的是在跑的那一轮，它落成了回答：接着认那一条。撤掉了还没落成的，这期间来的不是它的，原处不动；其余的只是头一样换了（头一步刚到）
-            if mark.run.id == Self.tailID, mark.round == nil || mark.round != round {
-                if let answer = answer(after: mark.answered) { return answer + mark.point }
-                guard mark.round != nil, round != nil else { return nil }
+            if mark.run.id == Self.tailID {
+                // 看着的是在跑的那一轮，它落成了回答：接着认那一条。它不一定排在最后：还没送达的、刚做完的在它下面
+                if mark.round == nil || mark.round != round, let lands = mark.lands, let answer = answer(after: lands.after) { return answer + mark.point }
+                // 还在跑的认它自己：头一步刚到时，只是它头一样换了
+                guard mark.round != nil, round != nil else { return mark.last.flatMap { last in span(of: last.row).map { $0.top + last.gap } } }
             }
             return (runs + [tail]).first { $0.id == mark.run.id }.map { run in run.top + scaled(mark.point, from: mark.run.height, to: run.height) }
         }
 
-        /// 说完了的各条回答从哪起
-        private var answers: [(id: UUID, top: CGFloat)] {
-            runs.flatMap { run in segments[run.id]?.rows.filter(\.answers).map { ($0.id, run.top + $0.top) } ?? [] }
+        /// 末尾连着真排着的各条里最后一条回答，一条都没有就是那里的头一条：在跑的那一轮落成的回答在它之后。
+        /// 再上面没排过的段里有没有回答不知道，不能等它露出来才见着、当成刚说完的
+        private var said: UUID? {
+            var first: UUID?
+            for run in runs.reversed() {
+                guard real.contains(run.id), let rows = segments[run.id]?.rows else { break }
+                if let answer = rows.last(where: \.answers) { return answer.id }
+                first = rows.first?.id ?? first
+            }
+            return first
         }
 
-        /// `answered` 之后又说完的头一条；它本来就没有、已经掉出窗口的，眼前的都在它之后。
+        /// `row` 之后说完的头一条回答；它已经掉出窗口的，眼前的都在它之后。
         /// 不拿那一轮的步骤、话去对回答的：只说了一句的没有步骤，被打断的落成时又去掉一样，都对不上
-        private func answer(after answered: UUID?) -> CGFloat? {
-            let answers = answers
-            return answers.dropFirst(answers.firstIndex { $0.id == answered }.map { $0 + 1 } ?? 0).first?.top
+        private func answer(after row: UUID?) -> CGFloat? {
+            let rows = runs.flatMap { run in segments[run.id]?.rows.map { (row: $0, top: run.top + $0.top) } ?? [] }
+            return rows.dropFirst(rows.firstIndex { $0.row.id == row }.map { $0 + 1 } ?? 0).first { $0.row.answers }?.top
         }
     }
 }

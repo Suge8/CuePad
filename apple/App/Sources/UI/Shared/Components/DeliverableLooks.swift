@@ -265,6 +265,7 @@ private struct LookLoader: ViewModifier {
     @Environment(AppServices.self) private var services
     @Environment(\.displayScale) private var scale
     @Environment(\.chatAnchor) private var anchor
+    @Environment(\.chatRow) private var row
     @State private var file: URL?
 
     private struct Request: Equatable {
@@ -283,7 +284,7 @@ private struct LookLoader: ViewModifier {
                 let loaded = await DeliverableLooks.load(preview, file: file, box: box, scale: scale, services)
                 guard !Task.isCancelled else { return }
                 // 对话里整个在眼前上面的不淡入：看不见，比例变了却带着整栏一起动，正在读的跟着晃
-                withAnimation(waited && anchor?.passed(preview.id) != true ? Motion.fade : nil) { look = loaded }
+                withAnimation(waited && anchor?.passed(preview.id, in: row) != true ? Motion.fade : nil) { look = loaded }
             }
             .debugSettling(file != nil && look == nil)
     }
