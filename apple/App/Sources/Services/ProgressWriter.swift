@@ -61,8 +61,8 @@ final class ProgressWriter {
         let id = session.id, sessionID = session.sessionID, pace = settings.progress.pace
         queued[sessionID]?.wait.cancel()
         let due = if let last = asked[sessionID], last.began == began { last.asksModel == pace.asksModel ? last.at + pace.interval.seconds : last.at } else { began + Self.first.seconds }
-        queued[sessionID] = Queued(began: began, wait: Task {
-            guard (try? await store.timing.sleepUntil(due)) != nil, !Task.isCancelled else { return }
+        queued[sessionID] = Queued(began: began, wait: Task { [weak self, timing = store.timing] in
+            guard (try? await timing.sleepUntil(due)) != nil, !Task.isCancelled, let self else { return }
             queued[sessionID] = nil
             await write(id, sessionID: sessionID, began: began)
         })
