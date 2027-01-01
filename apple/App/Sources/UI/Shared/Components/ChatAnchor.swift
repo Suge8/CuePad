@@ -101,7 +101,7 @@ nonisolated final class ChatAnchor: Sendable {
     }
 
     /// 他去了别处（`ContentLift.travel`）
-    func leaves() { state.withLock { ($0.trips, $0.hold) = ($0.trips + 1, nil) } }
+    func leaves() { state.withLock { ($0.trips, $0.hold, $0.mark) = ($0.trips + 1, nil, nil) } }
 
     /// `group` 那一组作品摆在 `row` 那一条里的 `place`（`WorkStand`）
     func shows(_ group: UUID, _ works: [UUID], in row: UUID?, at place: CGRect) { state.withLock { $0.works[group] = (works, row, place.minY, place.height) } }
@@ -163,16 +163,17 @@ nonisolated final class ChatAnchor: Sendable {
     /// 他去了内容的 `y`，按最近一次排版算的：在这之前攒着的挪动不再算他的。`row`：冲着哪条去的
     func put(_ y: CGFloat, for row: UUID? = nil) {
         state.withLock { state in
-            (state.place, state.pending, state.seen, state.mark, state.aim, state.held) = (y, 0, state.layout, nil, row.map { ($0, 0) }, false)
+            (state.place, state.newest, state.pending, state.seen, state.aim, state.held) = (y, y, 0, state.layout, row.map { ($0, 0) }, false)
             state.remark()
         }
     }
 
-    /// 他自己滚到了 `y`，或在那里按住了
-    func scrolled(to y: CGFloat) {
+    /// 他自己滚到了 `y`，或在那里按住了。不是他滚的（`drifts`：改窗口大小时平台自己挪的），还看着留白就接着等回答
+    func scrolled(to y: CGFloat, drifts: Bool = false) {
         state.withLock { state in
             state.settle()
-            (state.place, state.mark, state.aim, state.held) = (y, nil, nil, true)
+            if !drifts || state.bares(y) { state.mark = nil }
+            (state.place, state.aim, state.held) = (y, nil, true)
             state.remark()
         }
     }
@@ -194,8 +195,15 @@ nonisolated final class ChatAnchor: Sendable {
         }
     }
 
-    /// 他最多在 `end`：内容收短了，底下没有原处可留的停到底
-    func ends(at end: CGFloat) { state.withLock { $0.place = min($0.place, end) } }
+    /// 他最多在 `end`：内容收短了、可见区变高了，底下没有原处可留的停到底，从那里重新认
+    func ends(at end: CGFloat) {
+        state.withLock { state in
+            guard state.place - end > 1 else { return state.place = min(state.place, end) }
+            if state.bares(end) { state.mark = nil }
+            state.place = end
+            state.remark()
+        }
+    }
 
     /// 跟着最新的放回了 `y`。攒着的挪动还没取走，不动它
     func returned(to y: CGFloat) { state.withLock { ($0.place, $0.held) = (y, false) } }

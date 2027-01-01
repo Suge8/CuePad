@@ -55,11 +55,11 @@ import SwiftUI
         mark.told += way
     }
 
-    /// 当场停在最新处，不滑；这一帧里接着来的也不滑
-    func stays() {
+    /// 当场停在最新处，不滑；这一帧里接着来的也不滑。`newest`：刚留了空白、还没排出来的，算上它
+    func stays(at newest: CGFloat? = nil) {
         mark.jump()
         strayed = 0
-        rests(at: offset.newest)
+        rests(at: newest ?? offset.newest)
         move(to: bounded(offset.goal))
     }
 
@@ -135,9 +135,9 @@ import SwiftUI
         if let ease, rest == nil {
             // 眼前的还在半路，他滚了多少就算多少
             self.ease = (ease.height, ease.y + way)
-            anchor.scrolled(to: anchor.place + way)
+            anchor.scrolled(to: anchor.place + way, drifts: !scrolled)
         } else {
-            anchor.scrolled(to: inside(shown.minY))
+            anchor.scrolled(to: inside(shown.minY), drifts: !scrolled)
         }
         offset.moved(to: inside(shown.minY), by: anchor)
         tells()
