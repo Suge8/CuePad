@@ -23,7 +23,7 @@ struct SessionChat: View {
             readingWidth: readingWidth, inset: inset, follow: $follow, place: .session(session.id), mine: chat.mine, ids: items.map(\.id),
             paging: Conversation.paging,
             holding: services.syncing.isCatchingUp(on: session.hostID),
-            start: start
+            start: start, saying: session.pendingTools?.spoken.map(\.id)
         ) { window in
             conversation(window: window).equatable()
         }
@@ -34,10 +34,11 @@ struct SessionChat: View {
         }
     }
 
-    /// 从哪看起：最新那条回答；停下来等他定时，是它刚说的那段。
+    /// 从哪看起：最新那条回答，他之后又说了的没有（还挂在输入框上的也算说了）；停下来等他定时，是它刚说的那段。
     private var start: UUID? {
-        guard let running = session.pendingTools else { return chat.rounds.latest }
-        return session.runtimeState == .known(.waitingForUser) ? running.lastSaid?.record : nil
+        if let running = session.pendingTools { return session.runtimeState == .known(.waitingForUser) ? running.lastSaid?.record : nil }
+        guard let latest = chat.items.last(where: { $0.id == chat.rounds.latest }), let at = latest.at, !chat.drops.contains(where: { $0.createdAt > at }) else { return nil }
+        return latest.id
     }
 
     private func conversation(window: ChatWindow) -> Conversation {

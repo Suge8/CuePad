@@ -47,8 +47,9 @@ extension ContentLift {
         guard let content, let shown else { return }
         anchor.leaves()
         strayed = 0
-        let to = bounded(y)
-        guard abs(to - shown.minY) > 0.5 else { return rests(at: inside(to), for: row) }
+        // 滚动视图的高还在半路、够不着的，记的仍是要去的那一处：先停在它的底，长一截再放一截（`keep`）
+        let to = bounded(y), place = max(inside(to), min(y, offset.bottom))
+        guard abs(to - shown.minY) > 0.5 else { return rests(at: place, for: row) }
         if !Motion.reduced {
             // 上一趟要略过的那一截还没略过：画面仍在它前面，从那里走。照滚动位置算的话先闪去上一趟的那头，再被拉回来
             let from = shown.minY - unskip(), way = to - from, down = way > 0, sign: CGFloat = down ? 1 : -1
@@ -67,7 +68,8 @@ extension ContentLift {
         #if os(iOS)
         if finger.view !== scrollView { scrollView?.addGestureRecognizer(finger) }
         #endif
-        goes(to: to, for: row)
+        rests(at: place, for: row)
+        jump(to: to)
     }
 
     /// 滑到一半，要去的最新处自己挪了 `height`（末尾一长串动静收成一行）：滚动位置跟着挪了，画面还在出发那头，挪的这一截算进要略过的里。

@@ -66,8 +66,8 @@ nonisolated final class ChatOffset: Sendable {
     @MainActor private var delivered: Place?
 
     private var now: Place { place.withLock { $0 } }
-    /// 从头看的那一条刚出现，头一行却早已走过顶上：他看着它一路答出来的
-    @MainActor var passes: Bool { now.start.map { now.seen.minY - $0 > 1 } == true && delivered.map { $0.start == nil } == true }
+    /// 从头看的那一条刚出现，头一行却早已走过他该在的那一处（`place`）：他看着它一路答出来的，或跳到了它后头。不看滚动视图此刻在哪：它的高还没长到时够不着
+    @MainActor func passes(_ place: CGFloat) -> Bool { now.start.map { place - $0 > 1 } == true && delivered.map { $0.start == nil } == true }
     func pass() { place.withLock { $0.start = nil } }
 
     /// 去最新处是去内容的哪：从头看的那一条的头一行，没有的到底（`.infinity`）。底在哪不报数：读数里的比滚动视图真用上的早一步，到时问它自己

@@ -103,8 +103,10 @@ struct ChatWorks: View {
     var tallest = WorkGroup.tallest
     @Environment(\.works) private var session
     @Environment(\.chatAnchor) private var anchor
+    @Environment(\.chatRow) private var row
     @Environment(Workspace.self) private var workspace
     @Environment(\.openPreview) private var openPreview
+    @State private var stand = WorkStand()
 
     var body: some View {
         let shown = works.compactMap(\.item?.id)
@@ -114,14 +116,27 @@ struct ChatWorks: View {
             if let session { workspace.quote($0, in: entry, of: session.session) }
         }
         .padding(.vertical, Spacing.tight)
-        .onGeometryChange(for: Placed.self) { Placed(works: shown, frame: $0.frame(in: .named(chatContentSpace))) } action: { [anchor] in anchor?.shows($0.works, at: $0.frame) }
-        .onDisappear { [anchor] in anchor?.shows(shown, at: nil) }
+        .onGeometryChange(for: Placed.self) { Placed(works: shown, frame: $0.frame(in: .named(chatRowSpace))) } action: { [anchor, row, stand] in stand.shows($0.works, in: row, at: $0.frame, on: anchor) }
     }
 
     private nonisolated struct Placed: Equatable {
         let works: [UUID]
         let frame: CGRect
     }
+}
+
+/// 对话里的一组作品摆在哪一条里、离那一条的上沿多远，报给 `ChatAnchor`。画它的视图拿着：视图在就在，没了跟着撤，换一个视图来画同一组时各撤各的。
+/// 不在 `onDisappear` 里撤：手机上被推进来的页盖住也算 disappear，返回时位置没变、系统不再报，从作品页点回来就停不到那一份上。
+private final class WorkStand {
+    private let id = UUID()
+    private var anchor: ChatAnchor?
+
+    func shows(_ works: [UUID], in row: UUID?, at place: CGRect, on anchor: ChatAnchor?) {
+        self.anchor = anchor
+        anchor?.shows(id, works, in: row, at: place)
+    }
+
+    deinit { anchor?.drops(id) }
 }
 
 /// 几张画面排成行，排满一栏：一行里一样高、各照自己的比例，最高 `tallest`；再高一点（`give`）就满一栏的也撑满，不在右边差一小截。
