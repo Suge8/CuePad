@@ -9,6 +9,8 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
         case call(HelperCall)
         /// 在这条对话里做完的别的一件事（`Chat.marking`）
         case finished(FinishedTask)
+        /// 说的话摆在外面的一轮（`Chat.laid`）：头上那一行；说的一段，带着说完做的几步
+        case process(ChatMessage.Tools), beat(Chat.Beat)
 
         var isOutgoing: Bool { if case .outgoing = self { true } else { false } }
 
@@ -16,7 +18,7 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
             switch self {
             case .user, .answer, .outgoing: .you
             case .pi: .reply
-            case .notice, .machine, .call, .finished: nil
+            case .notice, .machine, .call, .finished, .process, .beat: nil
             }
         }
     }
@@ -31,8 +33,14 @@ nonisolated struct ChatEntry: Identifiable, Equatable, Sendable {
     var tools: ChatMessage.StoredTools?
     /// 回复：这一轮里排在它前面、收进它的过程的，早的在前（`Chat.folded`）
     var past: [ChatEntry] = []
-    /// 回复：它中途说的话还照在跑时那样摆在外面（`ChatDerived`）
-    var spoken = false
+    /// 说的话摆在外面的是哪一轮（`Chat.laid`），点开没点开按它记（`ChatFolds`）。回复没有的：过程收在它自己那一行里
+    var round: UUID?
+    /// 过程的各条：那一轮落成的回答；在跑的没有
+    var reply: UUID?
+    /// 接着同一轮的上一条，挨得近
+    var joined = false
+    /// 那一轮最新说的，与前面说过的隔开一档
+    var parted = false
     var question: String?
     var fromCue = false
     /// 叫它来帮忙的那条会话说的（`cuepad call`）：气泡上标出是哪一条，点过去。
@@ -147,17 +155,44 @@ nonisolated enum Chat {
         }
     }
 
-    /// 过程的一拍：说一句，接着做几步。开头没说就做的那几步没有话；说完没做事的 `steps` 是空的。
-    struct Beat: Hashable, Identifiable {
-        let said: Int?
-        let steps: Range<Int>
+    /// 过程的一拍：说一段，接着做几步。开头没说就做的那几步没有话；说完没做事的 `steps` 是空的。各样的编号是它在整轮里排第几。
+    struct Beat: Equatable, Identifiable, Sendable {
+        let items: ArraySlice<ChatMessage.Tools.Item>
+        /// 在跑的这一轮最新说的
+        var newest = false
 
-        var id: Int { said ?? steps.lowerBound }
+        var id: Int { items.startIndex }
+        var said: ChatMessage.Tools.Item? { items.first.flatMap { $0.kind == .said ? $0 : nil } }
+        var steps: ArraySlice<ChatMessage.Tools.Item> { said == nil ? items : items.dropFirst() }
     }
 
     static func beats(_ items: [ChatMessage.Tools.Item]) -> [Beat] {
-        let said = items.indices.filter { items[$0].kind == .said }, opening = 0..<(said.first ?? items.count)
-        return (opening.isEmpty ? [] : [Beat(said: nil, steps: opening)]) + zip(said, said.dropFirst() + [items.count]).map { Beat(said: $0, steps: ($0 + 1)..<$1) }
+        let starts = items.indices.filter { $0 == 0 || items[$0].kind == .said }
+        return zip(starts, starts.dropFirst() + [items.count]).map { Beat(items: items[$0..<$1]) }
+    }
+
+    /// 说的话摆在外面的一轮（在跑的，他看着做完的：`ChatDerived`）排成几条：头上那一行，接着说一段一条；落成了的，最后是回答（`reply`）。
+    /// 各是对话里的一条，再长也只排眼前那几段（`ChatSegments`），走一步只有最后一条变。
+    static func laid(_ tools: ChatMessage.Tools?, round: UUID, reply: ChatEntry? = nil) -> [ChatEntry] {
+        let said = beats(tools?.items ?? []).filter { $0.said != nil }, past = reply?.past ?? []
+        var rows: [ChatEntry] = []
+        if tools.map({ $0.steps > 0 || $0.cache?.recached != nil }) == true || !past.isEmpty {
+            rows.append(ChatEntry(id: round, role: .process(tools ?? ChatMessage.Tools()), text: "", took: reply?.took, past: past))
+        }
+        for (index, beat) in said.enumerated() {
+            var beat = beat
+            beat.newest = reply == nil && index == said.count - 1
+            // 说的话都有编号（`Tools.say`），就是它落成回答时的那个：最后那段落成回答，还是这一条
+            rows.append(ChatEntry(
+                id: beat.said?.record ?? ChatMessage.recordID(sessionID: round.uuidString, entryID: "\(beat.id)"), role: .beat(beat), text: beat.said?.target ?? "", at: beat.said?.at))
+        }
+        if var reply {
+            (reply.tools, reply.past) = (nil, [])
+            rows.append(reply)
+        }
+        for index in rows.indices { (rows[index].round, rows[index].reply, rows[index].joined) = (round, reply?.id, index > 0) }
+        if let last = rows.indices.last { rows[last].parted = said.count > (reply == nil ? 1 : 0) }
+        return rows
     }
 
     struct Count: Equatable {
@@ -188,12 +223,8 @@ nonisolated enum Chat {
         }
     }
 
-    static func keys(_ tools: ChatMessage.Tools?) -> Set<String> { Set(tools?.items.compactMap(key) ?? []) }
-
-    private static func key(_ item: ChatMessage.Tools.Item) -> String? { item.record?.uuidString ?? item.calls?.first }
-
-    /// 对话最末在跑的是哪一轮：按它头一样认；一样都还没有、只有正说着的那句的，是空串
-    static func round(_ running: ChatMessage.Tools?, speaking: Bool) -> String? { running?.items.first.flatMap(key) ?? (speaking ? "" : nil) }
+    /// 各样的身份：前后两份过程有一样相同，就是同一轮
+    static func keys(_ tools: ChatMessage.Tools?) -> Set<String> { Set(tools?.items.compactMap { $0.record?.uuidString ?? $0.calls?.first } ?? []) }
 
     /// 最新那条做完的回答。被停下的那一轮说过的话也落成一条回答，后面跟着"已停止"，不算：在跑时再说一句是打断这一轮、以这句接着做，
     /// 各家这时状态一路是在跑，把那条当成在跑的这一轮的回答，角色就交给它、让开，整段思考都不见了。

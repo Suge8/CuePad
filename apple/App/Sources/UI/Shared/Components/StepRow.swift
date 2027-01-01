@@ -19,7 +19,7 @@ struct StepRow: View {
     enum Opened: Equatable { case loading, ready(ToolCallDetail), refreshing(ToolCallDetail), missing(String) }
 
     var body: some View {
-        if let calls = item.calls, running == nil {
+        if let calls = item.calls, item.runningSince == nil {
             Fold(open: Binding { opened != nil } set: { $0 ? open() : close() }) {
                 row(open: opened != nil)
             } content: {
@@ -46,20 +46,17 @@ struct StepRow: View {
         text.font(Typography.caption).foregroundStyle(palette.ink3).padding(.vertical, Spacing.hair).noteGlyph(.indent).transition(.opacity)
     }
 
-    /// 会话没在跑就没有：崩了、被杀的那一刻，对话里还不知道这一步的结果不会来了
-    private var running: Date? { session.runtimeState.known?.isTurnRunning == true ? item.runningSince : nil }
-
     private func row(open: Bool?) -> some View {
         ToolRow(
-            icon: RoundProcess.icon(item.kind), target: Text(item.target), truncation: item.kind == .command ? .tail : .middle, running: running != nil, wraps: titleIsCommand
+            icon: RoundProcess.icon(item.kind), target: Text(item.target), truncation: item.kind == .command ? .tail : .middle, running: item.runningSince != nil, wraps: titleIsCommand
         ) {
             if item.failed {
                 Text("失败").font(Typography.caption).foregroundStyle(palette.failure)
             } else if item.added != nil || item.removed != nil {
                 Text(Chat.diffLabel(added: item.added, removed: item.removed)).font(Typography.caption).foregroundStyle(palette.ink3)
             }
-            StepTime(took: item.took ?? 0, runningSince: running)
-            if let open { DisclosureChevron(open: open) } else if running != nil { DisclosureChevron(open: false).hidden() }
+            StepTime(took: item.took ?? 0, runningSince: item.runningSince)
+            if let open { DisclosureChevron(open: open) } else if item.runningSince != nil { DisclosureChevron(open: false).hidden() }
         }
         .contentShape(.rect)
     }

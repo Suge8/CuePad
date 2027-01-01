@@ -208,7 +208,7 @@ final class CodexRig {
         guard let draft = bridge.slots.first(where: { $0.id == id })?.draft else { return true }
         let session = bridge.session(id: id)
         let newest = session.flatMap { try? transcript($0) }?.messages.last { $0.role == .known(.pi) }
-        return draft.landed(newestReply: newest?.at, record: newest?.id)
+        return draft.mark.landed(newestReply: newest?.at, record: newest?.id)
     }
 }
 #endif

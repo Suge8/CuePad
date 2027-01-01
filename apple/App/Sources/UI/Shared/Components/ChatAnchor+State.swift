@@ -7,14 +7,14 @@ nonisolated extension ChatAnchor {
         let row: Span?
         let point: CGFloat
         let width: CGFloat
-        /// 在跑的那一轮里的：是哪一轮（撤掉了、在等它的回答的没有），此前说完的最后一条回答是哪条
-        var round: String?
-        var answered: UUID?
+        /// 正在说的那句里的：此前说完的最后一段是哪条。它撤掉了、还没落下来，就在原处等着（`waits`）
+        var after: UUID?
+        var waits = false
     }
 
     /// 钮在底边的折叠正开合着（`rises`）：留在原处的不是正在读的那一处，是钮底下的
     struct Hold {
-        /// 它那一条；`nil`：在跑的那一轮，在对话最末
+        /// 它那一条；`nil`：对话最末那一块
         let row: UUID?
         /// 那一条的下沿在内容的哪
         var foot: CGFloat
@@ -33,20 +33,16 @@ nonisolated extension ChatAnchor {
     /// 最近一次排版摆成什么样，他看着哪一处。只在 `ChatAnchor` 的锁里用
     struct State {
         var runs: [Span] = []
-        /// 各段之后是对话最末那一块：从哪起，连它一起到哪，是在跑的哪一轮（`ChatRound`；歇着时没有，那里只是留白）
+        /// 各段之后是对话最末那一块：从哪起，连它一起到哪，摆没摆着正在说的那句（`ChatSpeaking`；没有时那里只是留白）
         var live: CGFloat = 0
         var end: CGFloat = 0
-        var round: String?
-        /// 在跑的那一轮最新说的那段，从那一轮的上沿往下多远
-        var spoken: (id: UUID, top: CGFloat)?
+        var speaking = false
         /// 摆着的作品各在内容的哪
         var works: [UUID: Span] = [:]
         var real: Set<UUID> = []
         var segments: [UUID: Segment] = [:]
         /// 各条在它那段里占的高（到下一条的上沿；段里最后一条是它自己的高），按最近一次真排记。
         var extents: [UUID: CGFloat] = [:]
-        /// 那一条从离它上沿多远看起：回答前面还摆着中途说的话时不是 0。按最近一次真排记
-        var leads: [UUID: CGFloat] = [:]
         var width: CGFloat = 0
         var layout = 0
         var seen = 0
@@ -98,12 +94,12 @@ nonisolated extension ChatAnchor {
             remark()
         }
 
-        /// 他看着的那一轮撤掉了，回答还没到（手机上两样分头同步，先后不定）：原处等着，到了接着认
-        var waits: Bool { round == nil && mark.map { $0.run.id == Self.tailID && answer(after: $0.answered) == nil } == true }
+        /// 他看着的正在说的那句撤掉了，还没落进对话：原处等着，到了接着认
+        var waits: Bool { !speaking && mark.map { $0.run.id == Self.tailID && said(after: $0.after) == nil } == true }
 
         /// 记下留在原处的那一处此刻在哪
         mutating func remark() {
-            if waits { mark?.round = nil } else { mark = mark(at: top) }
+            if waits { mark?.waits = true } else { mark = mark(at: top) }
             aim = aim.flatMap { aim in span(of: aim.row).map { (aim.row, $0.top) } }
             if let hold, hold.until > .now, let foot = foot(of: hold.row) { self.hold?.foot = foot } else { hold = nil }
         }
@@ -117,8 +113,15 @@ nonisolated extension ChatAnchor {
         /// 那一条在内容里从哪起、多高，还没真排出来的没有；`nil`：对话最末那一块
         func span(of row: UUID?) -> (top: CGFloat, height: CGFloat)? {
             guard let row else { return (live, end - live) }
+            return self.row(row).map { ($0.top, $0.height) }
+        }
+
+        func row(_ id: UUID) -> Span? {
             for run in runs where real.contains(run.id) {
-                if let row = segments[run.id]?.rows.first(where: { $0.id == row }) { return (run.top + row.top, row.height) }
+                if var row = segments[run.id]?.rows.first(where: { $0.id == id }) {
+                    row.top += run.top
+                    return row
+                }
             }
             return nil
         }
@@ -146,8 +149,8 @@ nonisolated extension ChatAnchor {
 
         private func mark(at top: CGFloat) -> Mark? {
             guard let index = runs.firstIndex(where: { $0.top + $0.height > top }) else {
-                // 歇着的不记：它上面再来的就是新到的，填进留白
-                return round != nil && top < end ? Mark(run: tail, row: nil, point: top - live, width: width, round: round, answered: answers.last?.id) : nil
+                // 没在说的不记：它上面再来的就是新到的，填进留白
+                return speaking && top < end ? Mark(run: tail, row: nil, point: top - live, width: width, after: said.last?.id) : nil
             }
             let run = real.contains(runs[index].id) ? runs[index] : runs[index...].first { real.contains($0.id) && $0.top < top + height } ?? runs[index]
             let inside = top - run.top
@@ -163,24 +166,23 @@ nonisolated extension ChatAnchor {
                let row = segments[run.id]?.rows.first(where: { $0.id == old.id }) {
                 return run.top + row.top + min(scaled(mark.point - old.top, from: old.height, to: row.height), row.height)
             }
-            // 看着的是在跑的那一轮，它落成了回答：接着认那一条。撤掉了还没落成的，这期间来的不是它的，原处不动；其余的只是头一样换了（头一步刚到）
-            if mark.run.id == Self.tailID, mark.round == nil || mark.round != round {
-                if let answer = answer(after: mark.answered) { return answer + mark.point }
-                guard mark.round != nil, round != nil else { return nil }
+            // 看着的是正在说的那句，它落进了对话：接着认那一条。撤掉了还没落下来的，这期间来的不是它的，原处不动
+            if mark.run.id == Self.tailID {
+                if let said = said(after: mark.after) { return said + mark.point }
+                guard speaking, !mark.waits else { return nil }
             }
             return (runs + [tail]).first { $0.id == mark.run.id }.map { run in run.top + scaled(mark.point, from: mark.run.height, to: run.height) }
         }
 
-        /// 说完了的各条回答从哪起
-        private var answers: [(id: UUID, top: CGFloat)] {
-            runs.flatMap { run in segments[run.id]?.rows.filter(\.answers).map { ($0.id, run.top + $0.top) } ?? [] }
+        /// 说完了的各段从哪起
+        private var said: [(id: UUID, top: CGFloat)] {
+            runs.flatMap { run in segments[run.id]?.rows.filter { $0.lead != nil }.map { ($0.id, run.top + $0.top) } ?? [] }
         }
 
-        /// `answered` 之后又说完的头一条；它本来就没有、已经掉出窗口的，眼前的都在它之后。
-        /// 不拿那一轮的步骤、话去对回答的：只说了一句的没有步骤，被打断的落成时又去掉一样，都对不上
-        private func answer(after answered: UUID?) -> CGFloat? {
-            let answers = answers
-            return answers.dropFirst(answers.firstIndex { $0.id == answered }.map { $0 + 1 } ?? 0).first?.top
+        /// `after` 之后又说完的头一段；它本来就没有、已经掉出窗口的，眼前的都在它之后。
+        private func said(after last: UUID?) -> CGFloat? {
+            let said = said
+            return said.dropFirst(said.firstIndex { $0.id == last }.map { $0 + 1 } ?? 0).first?.top
         }
     }
 }

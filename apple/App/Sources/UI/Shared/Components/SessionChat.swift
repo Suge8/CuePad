@@ -21,7 +21,7 @@ struct SessionChat: View {
         ChatColumn(
             followKey: Conversation.FollowKey(messages: digest.messages.count, previews: digest.previews.count, outgoing: chat.trips, state: session.state),
             readingWidth: readingWidth, inset: inset, follow: $follow, place: .session(session.id), mine: chat.mine, ids: items.map(\.id),
-            paging: Conversation.paging,
+            paging: Conversation.paging(items),
             holding: services.syncing.isCatchingUp(on: session.hostID),
             start: start
         ) { window in
@@ -36,13 +36,13 @@ struct SessionChat: View {
 
     /// 从哪看起：最新那条回答；停下来等他定时，是它刚说的那段。
     private var start: UUID? {
-        guard let running = session.pendingTools else { return chat.rounds.latest }
-        return session.runtimeState == .known(.waitingForUser) ? running.lastSaid?.record : nil
+        guard chat.round != nil else { return chat.rounds.latest }
+        return session.runtimeState == .known(.waitingForUser) ? session.pendingTools?.lastSaid?.record : nil
     }
 
     private func conversation(window: ChatWindow) -> Conversation {
         var conversation = Conversation(
-            session: session, items: chat.items, rounds: chat.rounds, messages: digest.messages, opening: digest.opening != nil, window: window,
+            session: session, items: chat.items, round: chat.round, rounds: chat.rounds, messages: digest.messages, opening: digest.opening != nil, window: window,
             fetching: digest.fetchingTranscript(at: services.speech))
         #if os(macOS)
         conversation.slot = slot

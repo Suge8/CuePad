@@ -14,7 +14,7 @@ struct ChatStack<Content: View>: View {
                 if tag.real { real.insert(tag.id) }
             }
             anchor?.laid(
-                runs: runs, real: real, live: placed.last?.top ?? 0, to: placed.last.map { $0.top + $0.height } ?? 0, round: placed.last?.subview[ChatRound.self], width: width)
+                runs: runs, real: real, live: placed.last?.top ?? 0, to: placed.last.map { $0.top + $0.height } ?? 0, speaking: placed.last?.subview[ChatSpeaking.self] == true, width: width)
         }) {
             content
         }
@@ -41,7 +41,7 @@ struct ChatRows<Item, Row: View>: View {
         let ids = items.map { $0[keyPath: id] }, unrolled = Set(ids.prefix { anchor?.laid($0) == false })
         RecordingStack(spacing: spacing, laid: { [anchor, run] placed, width in
             guard let run else { return }
-            anchor?.laid(rows: zip(ids, placed).map { ChatAnchor.Span(id: $0, top: $1.top, height: $1.height, answers: $1.subview[ChatAnswer.self]) }, of: ids, in: run, width: width)
+            anchor?.laid(rows: zip(ids, placed).map { ChatAnchor.Span(id: $0, top: $1.top, height: $1.height, lead: $1.subview[ChatSaid.self]) }, of: ids, in: run, width: width)
         }) {
             ForEach(items, id: id) { item in
                 let enters = enters(item)
@@ -52,7 +52,7 @@ struct ChatRows<Item, Row: View>: View {
     }
 }
 
-/// 竖着排，摆好后报出每一样从哪起、多高
+/// 竖着排，摆好后报出每一样从哪起、多高。离上一样多远：各自说了的照它（`ChatGap`），没说的都是 `spacing`
 struct RecordingStack: Layout {
     let spacing: CGFloat
     let laid: @Sendable (_ placed: [(subview: LayoutSubview, top: CGFloat, height: CGFloat)], _ width: CGFloat) -> Void
@@ -62,20 +62,23 @@ struct RecordingStack: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Measured) -> CGSize {
         let heights = heights(proposal.width, subviews, &cache)
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? subviews.map { $0.sizeThatFits(proposal).width }.max() ?? 0
-        return CGSize(width: width, height: heights.reduce(0, +) + spacing * CGFloat(max(0, heights.count - 1)))
+        return CGSize(width: width, height: heights.reduce(0, +) + subviews.dropFirst().reduce(0) { $0 + gap($1) })
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Measured) {
         var y: CGFloat = 0, placed: [(subview: LayoutSubview, top: CGFloat, height: CGFloat)] = []
         let proposal = ProposedViewSize(width: proposal.width, height: nil)
         for (subview, height) in zip(subviews, heights(proposal.width, subviews, &cache)) {
+            if !placed.isEmpty { y += gap(subview) }
             // 摆时提的尺寸与量时（`heights`）同一个：换成量出的高再提，是一个没量过的提议，每一条（连长段文字）都要再排一遍
             subview.place(at: CGPoint(x: bounds.minX, y: bounds.minY + y), anchor: .topLeading, proposal: proposal)
             placed.append((subview, y, height))
-            y += height + spacing
+            y += height
         }
         laid(placed, bounds.width)
     }
+
+    private func gap(_ subview: LayoutSubview) -> CGFloat { subview[ChatGap.self] ?? spacing }
 
     func makeCache(subviews: Subviews) -> Measured { (nil, []) }
 
@@ -96,19 +99,19 @@ nonisolated struct ChatRun: LayoutValueKey, Equatable {
     static let defaultValue: ChatRun? = nil
 }
 
-/// 对话最末在跑的是哪一轮，歇着的没有（`Chat.round`）
-nonisolated struct ChatRound: LayoutValueKey {
-    static let defaultValue: String? = nil
+/// 离上一样多远（`RecordingStack`）
+nonisolated struct ChatGap: LayoutValueKey {
+    static let defaultValue: CGFloat? = nil
 }
 
-/// 说完了的一条回答
-nonisolated struct ChatAnswer: LayoutValueKey {
+/// 对话最末那一块里正摆着在说的那句（`LiveRound`）
+nonisolated struct ChatSpeaking: LayoutValueKey {
     static let defaultValue = false
 }
 
-/// 从头看时要停的那段话：回答的正文（`ChatAnchor.leads`）；在跑的那一轮里最新说的那段（`speaks`）
-nonisolated struct ChatSpoken: LayoutValueKey {
-    static let defaultValue: UUID? = nil
+/// Agent 说完了的一段：从头看它时，上面露出上一条末尾这么高的一截
+nonisolated struct ChatSaid: LayoutValueKey {
+    static let defaultValue: CGFloat? = nil
 }
 
 extension EnvironmentValues {

@@ -5,38 +5,36 @@ import SwiftUI
 /// 一轮的过程，收在回答上面的一行里。
 /// 做完的一轮，回答前面的一切都在里面（步骤、中途说的话、先前的回复、子代理交回），行上只写用了多久：它是唯一每次都准的一个数，
 /// 改了几个文件数不准，Agent 常用命令改。点开按先后排开，一条竖线连到底，线断了就是回答。
-/// 在跑的一轮接在对话末尾，说的话照回答的样子摆在外面（`spoken`）、只收步骤，行上写做了几步；点开那一行，两句话之间的步骤在原处插回。
-/// Mac 上正在说的那句（`draft`）跟在最后。只往末尾长：正在说的那句落进过程、回答落进对话都在原处换下，不挪位置。
+/// 在跑的一轮接在对话末尾，说的话照回答的样子摆在外面、只收步骤，行上写做了几步；点开那一行，两句话之间的步骤在原处插回。
+/// 说的话与这一行各是对话里的一条（`Chat.laid`、`SpokenBeat`），正在说的那句跟在最后（`LiveRound`）。只往末尾长：正在说的那句落进过程、回答落进对话都在原处换下，不挪位置。
 /// 他看着做完的那一轮照在跑时那样摆着，离开再回来才收（`ChatDerived`）。
 /// 外面最新的那段话与前面说过的隔开一档（`apart`）：做完的是回答，在跑的是正在说的或刚说完的那句。
 /// 隔开的总是最新那段，它落进过程、落成回答时间距不变，读着的那段不跳。
-/// 开没开记在对话那一层（`ChatFolds`），按这一轮各项的身份认（`Chat.keys`）：在跑那块与回答那块有共同的项就是同一轮，在跑时点开的，回答落下后照样开着
 struct RoundProcess: View {
+    /// 开没开按它记（`ChatFolds`）
+    let round: UUID
     let tools: ChatMessage.Tools?
     var past: [ChatEntry] = []
     var notes: [ReplyNote] = []
-    var spoken = true
+    /// 说的话摆在外面：这里只收没说就做的开头那几步
+    var spoken = false
     var took: TimeInterval?
-    var draft: String?
-    var speaking = false
     let session: SessionState
-    var message: UUID?
-    var fadesIn = true
+    let message: UUID?
     @Environment(\.palette) private var palette
     @Environment(\.chatFolds) private var folds
-    @Environment(\.chatAnchor) private var anchor
 
     var body: some View {
-        let items = tools?.items ?? [], steps = tools?.steps ?? 0, says = tools?.lastSaid != nil
-        let holds = steps > 0 || !past.isEmpty || says && !spoken, recached = tools?.cache?.recached
-        if holds || recached != nil || says || draft != nil {
-            let open = folds!.open(Chat.keys(tools).union(message.map { [$0.uuidString] } ?? []))
-            RecordingStack(spacing: Spacing.item, laid: { [anchor] placed, _ in
-                for (subview, top, _) in placed { if let spoken = subview[ChatSpoken.self] { anchor?.speaks(spoken, at: top) } }
-            }) {
+        let steps = tools?.steps ?? 0, recached = tools?.cache?.recached
+        let holds = steps > 0 || !past.isEmpty || tools?.lastSaid != nil && !spoken
+        if holds || recached != nil {
+            let open = folds!.open(round)
+            VStack(alignment: .leading, spacing: Spacing.item) {
                 if holds { line(took.map { String(localized: "用时 \(SessionClock.took($0))") } ?? String(localized: "共 \(steps) 步"), open: open) }
                 if let recached { RecachedNote(tokens: recached) }
-                if spoken { outside(items, open: open.wrappedValue) }
+                if spoken, open.wrappedValue, let opening = Chat.beats(tools?.items ?? []).first, opening.said == nil {
+                    NoteThread { StepList(items: opening.steps, session: session, message: message) }
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -56,37 +54,13 @@ struct RoundProcess: View {
             if open.wrappedValue, !spoken || !past.isEmpty {
                 NoteThread {
                     ForEach(past) { entry in PastRow(entry: entry, notes: notes.filter { $0.entry == entry.id }, session: session) }
-                    if !spoken, let items = tools?.items {
-                        let beats = Chat.beats(items)
-                        ForEach(beats) { BeatRow(beat: $0, items: items, session: session, message: message, alone: beats.count == 1 && past.isEmpty) }
+                    if !spoken {
+                        let beats = Chat.beats(tools?.items ?? [])
+                        ForEach(beats) { BeatRow(beat: $0, session: session, message: message, alone: beats.count == 1 && past.isEmpty) }
                     }
                 }
             }
         }
-    }
-
-    @ViewBuilder private func outside(_ items: [ChatMessage.Tools.Item], open: Bool) -> some View {
-        let said = items.indices.filter { items[$0].kind == .said }
-        let newest = message == nil && draft == nil && said.count > 1 ? said.last : nil
-        Group {
-            ForEach(Chat.beats(items)) { beat in
-                if let index = beat.said {
-                    SaidText(text: items[index].target, spoken: items[index].record, session: MessageSession(session), reveal: message == nil && index == said.last ? .newest : .landed)
-                        .equatable()
-                        .padding(.top, index == newest ? Self.apart : 0)
-                        .id(items[index].record.map(AnyHashable.init) ?? AnyHashable(index))
-                        .transition(fadesIn ? .entry : .identity)
-                        .layoutValue(key: ChatSpoken.self, value: message == nil && index == said.last ? items[index].record : nil)
-                }
-                if open, !beat.steps.isEmpty { NoteThread { StepList(items: items[beat.steps], session: session, message: message) } }
-            }
-            if let draft {
-                MarkdownText(source: draft, spoken: session.id, reveal: speaking ? .speaking : .landed).equatable()
-                    .padding(.top, said.isEmpty || message != nil ? 0 : Self.apart)
-                    .transition(.asymmetric(insertion: .entry, removal: .identity))
-            }
-        }
-        .animation(Motion.glide, value: newest)
     }
 
     static let apart = Spacing.block - Spacing.item
@@ -103,6 +77,28 @@ struct RoundProcess: View {
         case .talk: .cue
         case .other, .start, .add, .done, .stop, .ask, .leave, .schedule: .tool
         }
+    }
+}
+
+/// 说的话摆在外面的一轮里说的一段（`Chat.laid`），点开了头上那一行（`RoundProcess`），说完接着做的几步插在它下面。
+struct SpokenBeat: View {
+    let beat: Chat.Beat
+    let round: UUID
+    let parted: Bool
+    let session: SessionState
+    let message: UUID?
+    @Environment(\.chatFolds) private var folds
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.item) {
+            if let said = beat.said {
+                SaidText(text: said.target, spoken: said.record, session: MessageSession(session), reveal: beat.newest ? .newest : .landed).equatable()
+                    .padding(.top, parted ? RoundProcess.apart : 0)
+                    .animation(Motion.glide, value: parted)
+            }
+            if !beat.steps.isEmpty, folds!.open(round).wrappedValue { NoteThread { StepList(items: beat.steps, session: session, message: message) } }
+        }
+        .environment(\.revealEntry, message)
     }
 }
 
@@ -144,8 +140,13 @@ private struct PastRow: View {
     var body: some View {
         switch entry.role {
         case .pi:
-            let tools = entry.tools?.value
-            RoundProcess(tools: tools, spoken: tools?.steps == 0, session: session, message: entry.id)
+            let tools = entry.tools?.value, aloud = tools?.steps == 0
+            RoundProcess(round: entry.id, tools: tools, spoken: aloud, session: session, message: entry.id)
+            if aloud, let said = tools?.items.filter({ $0.kind == .said }), !said.isEmpty {
+                VStack(alignment: .leading, spacing: Spacing.item) {
+                    ForEach(said.indices, id: \.self) { SaidText(text: said[$0].target, spoken: said[$0].record, session: MessageSession(session), reveal: .landed).equatable() }
+                }
+            }
             Fold(open: $open) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
                     if !open { SaidRow(text: entry.text, session: MessageSession(session), lines: 3) }
@@ -165,7 +166,7 @@ private struct PastRow: View {
             }
         case .machine: MachineCards(text: entry.text).transition(.entry)
         case .notice(let notice): NoteLine(icon: notice.icon) { Text(verbatim: notice.label) }
-        case .user, .answer, .outgoing, .call, .finished: EmptyView()
+        case .user, .answer, .outgoing, .call, .finished, .process, .beat: EmptyView()
         }
     }
 }
@@ -190,7 +191,6 @@ private struct SaidRow: View {
 /// `alone`：这一轮一句话都没说，只有这几步，直接逐条列出，不再收一层。
 private struct BeatRow: View {
     let beat: Chat.Beat
-    let items: [ChatMessage.Tools.Item]
     let session: SessionState
     let message: UUID?
     let alone: Bool
@@ -200,24 +200,24 @@ private struct BeatRow: View {
 
     var body: some View {
         row
-        if let said = beat.said, let spoken = items[said].record {
-            let works = WorkReference.all(in: items[said].target)
+        if let said = beat.said, let spoken = said.record {
+            let works = WorkReference.all(in: said.target)
             if !works.isEmpty { WrittenWorks(works: works, among: works, spoken: spoken, tallest: WorkGroup.past) }
         }
     }
 
     @ViewBuilder private var row: some View {
-        let steps = items[beat.steps], images = ChatMessage.Tools(items: Array(steps)).images
+        let steps = beat.steps, images = ChatMessage.Tools(items: Array(steps)).images
         if beat.said == nil, alone || steps.count == 1 {
             if !images.isEmpty { StepImages(hashes: images, collapsed: false) }
             StepList(items: steps, session: session, message: message)
         } else if let said = beat.said, steps.isEmpty {
-            SaidRow(text: items[said].target, session: MessageSession(session)).frame(maxWidth: .infinity, alignment: .leading)
+            SaidRow(text: said.target, session: MessageSession(session)).frame(maxWidth: .infinity, alignment: .leading)
         } else {
             Fold(open: $open) {
                 if let said = beat.said {
                     HStack(alignment: .firstTextBaseline, spacing: Spacing.item) {
-                        SaidRow(text: items[said].target, session: MessageSession(session))
+                        SaidRow(text: said.target, session: MessageSession(session))
                         Spacer(minLength: 0)
                         ending(steps)
                     }

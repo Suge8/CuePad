@@ -38,23 +38,20 @@ struct BlankChat: View {
 }
 
 
-/// 一轮留下的：过程一行，最后的回答；它写到的文件就在正文里。
+/// 一轮留下的：过程一行，最后的回答；它写到的文件就在正文里。说的话摆在外面的那几轮（`Chat.laid`），过程是它上面的几条，这里只有回答。
 struct ReplyBlock: View {
     let entry: ChatEntry
-    let tools: ChatMessage.Tools?
     let session: SessionState
     let notes: [ReplyNote]
     var newest = false
     var bar: BarReveal?
-    var fadesIn = true
     @Environment(\.chatAsk) private var ask
-    @Environment(\.chatAnchor) private var anchor
 
     var body: some View {
-        RecordingStack(spacing: Spacing.item, laid: { [anchor, id = entry.id, lead = entry.spoken ? RoundProcess.lead : nil] placed, _ in
-            anchor?.leads(lead.flatMap { lead in placed.first { $0.subview[ChatSpoken.self] == id }.map { max(0, $0.top - lead) } } ?? 0, of: id)
-        }) {
-            RoundProcess(tools: tools, past: entry.past, notes: notes, spoken: entry.spoken, took: entry.took, session: session, message: entry.id, fadesIn: fadesIn)
+        VStack(alignment: .leading, spacing: Spacing.item) {
+            if entry.round == nil {
+                RoundProcess(round: entry.id, tools: entry.tools?.value, past: entry.past, notes: notes, took: entry.took, session: session, message: entry.id)
+            }
             MarkdownText(source: entry.text, spoken: entry.id, notes: notes.filter { $0.entry == entry.id }, ask: newest ? ask : nil, reveal: newest ? .newest : .landed).equatable()
                 #if os(iOS)
                 .environment(\.passageEntry, entry.id)
@@ -62,13 +59,12 @@ struct ReplyBlock: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(.rect)
                 .roundMenu(actions)
-                .padding(.top, entry.spoken && tools?.lastSaid != nil ? RoundProcess.apart : 0)
-                .layoutValue(key: ChatSpoken.self, value: entry.id)
+                .padding(.top, entry.parted ? RoundProcess.apart : 0)
             UnwrittenWorks(reply: entry.id)
         }
         .environment(\.revealEntry, entry.id)
         .roundBar(actions, bar, newest: newest)
-        .layoutValue(key: ChatAnswer.self, value: true)
+        .layoutValue(key: ChatSaid.self, value: entry.joined ? RoundProcess.lead : 0)
     }
 
     private var actions: MessageActions { MessageActions(text: entry.text, kind: .reply, session: MessageSession(session)) }
@@ -108,21 +104,20 @@ private struct MachineCard: View {
 }
 
 
-/// 在跑的一轮：过程接在对话末尾，Mac 上正在说的那句跟在最后，角色在下面。这一轮做完，对话里的回答（`ReplyBlock`）在原处接上同样的排法。
+/// 对话最末的一块：正在说的那句（Mac 上），角色在下面。在跑的这一轮的过程是它上面的几条（`Chat.laid`）；这句说完了落进过程、落成回答，都在原处接上。
 /// 子代理的读数跟着角色（它右边第一行末尾）；Agent 歇了、子代理也都停了就没有角色，读数自己一行留在原处。
 /// 读数所在的那一行整行是名册的开合钮，名册朝上长（`RisingFold`）：钮在对话最末，它与回复框都不动
 /// 在跑的那一步只在一处说：过程收着时由角色旁说，展开着由列表那行说（这家跑完才列得出的除外，`listsRunningSteps`）。
 /// 只看开合，不等那一行到了才让：它攒一秒才写进库（`AppServices.progressPace`），等的话每步开头命令都先在角色旁闪一下；
 /// 手机上状态又比过程晚，刚跑完的那一步会在角色旁再冒出来
-/// 摆不摆过程只看库里这一轮还开着没有（`pendingTools`），不看 Agent 此刻的状态：Mac 上状态先歇下，回答过一会儿才读进库。
-/// 手机上状态与对话分两条队列同步，谁先到都有：回答先到时，已经落进回答的那份读出来就没有了（`CueStore.withProcess`）；
-/// 状态先到时过程先撤、回答随后接上，不在这里猜后面还有没有回答（一句没说就收尾的轮猜不出来）
 struct LiveRound: View {
     let session: SessionState
-    let messages: [ChatMessage]
+    /// 在跑的那一轮，过程已经有几条排在上面了的才有
+    let round: UUID?
+    /// 正在说的那句前面，这一轮说没说过别的
+    let parted: Bool
     var draft: String?
     var speaking = false
-    var swapsInPlace = false
     /// 角色此刻摆不摆：Mac 上正在说的那句出来时它先让开（`nil`），会话仍在跑
     let figure: FigureLive?
     let handoff: FigureHandoff
@@ -133,11 +128,14 @@ struct LiveRound: View {
     @Environment(\.chatFolds) private var folds
 
     var body: some View {
-        let open = session.pendingTools
         let agents = session.runtimeSubagents, helpers = SubagentSummary(agents)
         VStack(alignment: .leading, spacing: Conversation.spacing) {
-            RoundProcess(tools: open, draft: draft, speaking: speaking, session: session, fadesIn: !swapsInPlace)
-                .transition(swapsInPlace ? .asymmetric(insertion: .entry, removal: .identity) : .entry)
+            if let draft {
+                MarkdownText(source: draft, spoken: session.id, reveal: speaking ? .speaking : .landed).equatable()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, parted ? RoundProcess.apart : 0)
+                    .transition(.asymmetric(insertion: .entry, removal: .identity))
+            }
             ChatLiveSlot(spacing: Conversation.spacing, floating: floating, taken: taken) {
                 RisingFold(open: $rosterOpen, toggles: helpers != nil, press: .mark) {
                     FigureRow(helpers: helpers, open: rosterOpen, alone: FigureLive(session: session) == nil, figure: figureBesideProcess, handoff: handoff)
@@ -147,11 +145,12 @@ struct LiveRound: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .layoutValue(key: ChatRound.self, value: Chat.round(open, speaking: draft != nil))
+        .layoutValue(key: ChatSpeaking.self, value: draft != nil)
+        .layoutValue(key: ChatGap.self, value: draft != nil && round != nil ? Spacing.item : nil)
     }
 
     private var figureBesideProcess: FigureLive? {
-        let tools = session.pendingTools, unfolded = folds?.unfolded(tools) == true
+        let tools = session.pendingTools, unfolded = tools != nil && round.map { folds?.open($0).wrappedValue == true } == true
         let listsRunning = tools?.items.last?.runningSince != nil || session.agent.known?.listsRunningSteps == true
         var live = figure
         live?.saysStep = !(unfolded && listsRunning)

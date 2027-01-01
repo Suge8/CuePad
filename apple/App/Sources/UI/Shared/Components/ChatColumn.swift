@@ -92,7 +92,19 @@ nonisolated struct ChatPaging {
     let first: (_ size: CGSize, _ above: Int) -> Int
     let step: (_ size: CGSize, _ above: Int) -> Int
 
-    static func fixed(first: Int, step: Int) -> ChatPaging { ChatPaging(first: { _, _ in first }, step: { _, _ in step }) }
+    /// 刚打开排满一屏，往上翻一次再排半屏、最多 `step` 条。`floor`：第几条在这么宽的一栏里至少多高（`TextFloor`），数多了就排不满。
+    /// `covered`：屏底下被盖住的一截
+    static func filling(step: Int, covered: CGFloat = 0, _ floor: @escaping (_ row: Int, _ width: CGFloat) -> CGFloat) -> ChatPaging {
+        func count(_ height: CGFloat, _ width: CGFloat, above: Int) -> Int {
+            var sum: CGFloat = 0, count = 0
+            while count < above, sum < height {
+                count += 1
+                sum += floor(above - count, width)
+            }
+            return max(count, 1)
+        }
+        return ChatPaging(first: { count($0.height - covered, $0.width, above: $1) }, step: { min(count($0.height / 2, $0.width, above: $1), step) })
+    }
 }
 
 struct ChatWindow: Equatable {

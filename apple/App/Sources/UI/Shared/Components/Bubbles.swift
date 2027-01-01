@@ -125,7 +125,7 @@ private struct SkillBody: View {
     @Environment(\.chatFolds) private var folds
 
     var body: some View {
-        let open = folds!.open([id.uuidString], preset: false)
+        let open = folds!.open(id, preset: false)
         Fold(open: open) {
             NoteLine(icon: .readFile, open: open.wrappedValue) { Text("技能 \(skill.name) 的正文").foregroundStyle(palette.ink3) }
         } content: {
