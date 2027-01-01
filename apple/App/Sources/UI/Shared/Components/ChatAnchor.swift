@@ -123,7 +123,7 @@ nonisolated final class ChatAnchor: Sendable {
     }
 
     /// 各段换成空白时的高：这一段量过就是实测；没量过的按段里各条量过的高加起来，没量过的条按这几段里量过的条的平均补。
-    /// 一条都没量过时没得估（`nil`），只能真排。
+    /// 一条都没量过时没得估（`nil`），只能真排。正在读的那一条在里面的也是：别处来了、挪了一条，它可能刚划进这一段，换成空白就认不出它在哪，画面跟着它原来那一段走。
     func blanks(_ runs: [(id: UUID, rows: [UUID])]) -> [CGFloat?] {
         state.withLock { state in
             var known: CGFloat = 0, count = 0
@@ -140,6 +140,7 @@ nonisolated final class ChatAnchor: Sendable {
             }
             let average = count > 0 ? known / CGFloat(count) : nil
             return zip(runs, sums).map { run, sum in
+                if let row = state.mark?.row, run.rows.contains(row.id) { return nil }
                 if let segment = state.segments[run.id], segment.ids == run.rows, let height = segment.height { return height }
                 return sum.unknown == 0 ? sum.height : average.map { sum.height + $0 * CGFloat(sum.unknown) }
             }
@@ -147,9 +148,6 @@ nonisolated final class ChatAnchor: Sendable {
     }
 
     var place: CGFloat { state.withLock(\.place) }
-
-    /// 正在读的是哪一条
-    var row: UUID? { state.withLock { $0.mark?.row?.id } }
 
     func edge(_ y: CGFloat) -> Edge { state.withLock { $0.edge(y) } }
 
