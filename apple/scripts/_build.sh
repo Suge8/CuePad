@@ -57,7 +57,7 @@ own_warnings() {
   [ ! -s "$record" ]
 }
 
-# no_warnings <记录…>：build release、check 与整套 test 的最后一道，列出的构建记下的自己源文件的警告，有一条就列出来、失败。
+# no_warnings <记录…>：package、build release、check 与整套 test 的最后一道，列出的构建记下的自己源文件的警告，有一条就列出来、失败。
 # 跳过了编译的那一处读的是上一次的记录：有警告的构建不记编过（`built`），跳得过的一定是没警告的那次
 no_warnings() {
   local warnings

@@ -28,7 +28,6 @@ jobs:
     env:
       # 同 swift.yml：测试起的 node 脚本（MCP 替身等）要找得到 node
       TEST_RUNNER_PATH: /opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
-      CUEPAD_RELEASE_CONFIGURATION: Release
       CUEPAD_HOLD_LIMIT: 2640
     steps:
       # lint 要 origin/main 与发布标签

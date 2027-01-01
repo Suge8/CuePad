@@ -17,7 +17,7 @@ team_signing=()
 release_versions() {
   local number
   if [ -n "${1:-}" ]; then
-    number="$(TZ=Asia/Shanghai git -C "$REPO_DIR" show -s --format=%cd --date=format-local:%y%m%d%H%M "$1")"
+    number="$(TZ=Asia/Shanghai git -C "${REPO_DIR:-$APPLE_DIR}" show -s --format=%cd --date=format-local:%y%m%d%H%M "$1")"
   else
     number="$(TZ=Asia/Shanghai date +%y%m%d%H%M)"
   fi

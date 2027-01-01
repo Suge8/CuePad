@@ -224,8 +224,7 @@ def ride():
     say(f"{time.strftime('%H:%M')} 检查 {names(riders)}（日志 {LOG}）")
     LOG.parent.mkdir(exist_ok=True)
     LOG.write_text("")
-    docs_only = git("diff", "--quiet", base, commit, "--", "apple", "relay", check=False).returncode == 0
-    report = check(*(["lint"] if docs_only else []))
+    report = check()
     flaky = report["flaky"]
     if red := still(report["red"], flaky) or still(report["unrun"], flaky):
         return turn_back(base, car, red)
