@@ -9,7 +9,7 @@ struct Parking: Equatable {
 
 extension Workspace {
     /// 等你的这一件；不在等你的是 nil。会话行、会话页标题、任务卡的菜单都问它。
-    func held(_ task: UUID) -> TaskBoard.Held? { lineup.board.held.first { $0.item.id == task } }
+    func held(_ task: UUID) -> TaskBoard.Held? { lineup.held.first { $0.item.id == task } }
 
     /// 这张卡此刻在哪：能对它做什么只看这个（`CardMenu`）。
     func place(of card: Card) -> CardMenu.Place { held(card.id).map { .waiting(later: $0.later) } ?? CardMenu.Place(card) }

@@ -18,12 +18,15 @@ import SwiftUI
 
     private(set) var rail = SessionRailData(waiting: [], advancing: [])
     private(set) var board = TaskBoard.empty
+    /// 看板上等你的那一列：只看它的读这两份，进行中的每走一步不跟着重算
+    private(set) var held: [TaskBoard.Held] = []
+    private(set) var outages: [Outage] = []
     /// 会话条里展开着的项目各自底下的行
     private(set) var children: [UUID: RailProjectData] = [:]
     /// nil 是还没读到
     private(set) var projects: [Project]?
     private(set) var moving = 0
-    private(set) var pulses: [String: BoardPulse] = [:]
+    let pulses = Cells<String, BoardPulse>()
     /// Cue 刚派出去的：新开的那一行与它同一次换上，光起飞时落点已经排好
     private(set) var flight: CueFlight?
     /// 这一次换了位的、从别的列来的那几件，走在让路的上面
@@ -36,23 +39,27 @@ import SwiftUI
     /// 一件事常分两三次写库，这台 Mac 上的又比库里早一点：攒这么久一起换，也就是一秒最多换十次
     fileprivate static let gather = Duration.milliseconds(100)
 
-    private var now: Frame { Frame(rail: rail, board: board, children: children, projects: projects, moving: moving, pulses: pulses, flight: flight) }
+    /// 摆着的这一份
+    @ObservationIgnored private var now = Frame()
 
     func show(_ next: Frame, _ animation: Animation? = nil) {
         let now = now
         guard next != now else { return }
+        self.now = next
         let old = now.projects?.map(\.id) ?? [], new = next.projects?.map(\.id) ?? []
         let jumped = animation == nil ? [] : Self.jumped(from: old, to: new)
         withAnimation(animation) {
             if next.board != now.board {
                 for board in boards.values { board(next.board) }
                 board = next.board
+                if next.board.held != now.board.held { held = next.board.held }
+                if next.board.outages != now.board.outages { outages = next.board.outages }
             }
             if next.rail != now.rail { rail = next.rail }
             if next.children != now.children { children = next.children }
             if next.projects != now.projects { projects = next.projects }
             if next.moving != now.moving { moving = next.moving }
-            if next.pulses != now.pulses { pulses = next.pulses }
+            pulses.show(next.pulses)
             if next.flight != now.flight { flight = next.flight }
             let from = now.advancing, to = next.advancing, lifted = Self.jumped(from: from, to: to).union(Set(to).subtracting(from))
             if !lifted.isEmpty { movers = lifted }

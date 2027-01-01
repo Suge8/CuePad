@@ -14,7 +14,7 @@ struct CueNoteLog: View {
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
-        let waiting = workspace.lineup.board.waiting(notes.matters)
+        let waiting = workspace.lineup.held.waiting(notes.matters)
         let shown = waiting.union(held), out = notes.matters.filter { shown.contains($0.id) }, rest = notes.matters.filter { !shown.contains($0.id) }
         VStack(alignment: .leading, spacing: 0) {
             if let stamp { SkyStamp(date: stamp, rail: .below) }
@@ -63,7 +63,7 @@ struct CueNoteLog: View {
         answered.forEach(flare)
         Task {
             try? await Task.sleep(for: Motion.Star.rests)
-            withAnimation(Motion.glide ?? Motion.fade) { held.subtract(answered.subtracting(workspace.lineup.board.waiting(notes.matters))) }
+            withAnimation(Motion.glide ?? Motion.fade) { held.subtract(answered.subtracting(workspace.lineup.held.waiting(notes.matters))) }
         }
     }
 
