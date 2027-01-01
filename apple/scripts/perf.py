@@ -63,10 +63,10 @@ def idle(app, derived, platform, runs, seconds, extra, sim):
         # 渲染服务（rusage.py 的 render*）：Mac 是 WindowServer，iOS 是这台模拟器的 launchd_sim（参数里带 UDID）下的 backboardd
         if platform == "mac":
             proc = mac(app, library, args, ready)
-            pid, quit = proc.pid, lambda: stop(proc)
+            pid, quit, log = proc.pid, lambda: stop(proc), f"{library}.stderr"
             render = pgrep("-x", "WindowServer")
         else:
-            pid, quit = sim.launch(library, args, ready), sim.terminate
+            pid, quit, log = sim.launch(library, args, ready), sim.terminate, sim.log
             render = pgrep("-P", pgrep("-f", f"launchd_sim .*{sim.device}"), "backboardd")
             if os.environ.get("CUEPAD_IDLE_BACKGROUND"):
                 on_ready = ["xcrun", "simctl", "launch", sim.device, "com.apple.Preferences"]
@@ -77,7 +77,7 @@ def idle(app, derived, platform, runs, seconds, extra, sim):
             during = ["xcrun", "xctrace", "record", "--template", TRACE, *target, "--time-limit", f"{seconds:g}s", "--output", trace]
             print(f"trace：CuePad PID {pid}", file=sys.stderr)
         try:
-            rows.append(rusage.measure(pid, ready, settle, seconds, render, on_ready=on_ready, during=during))
+            rows.append(rusage.measure(pid, ready, log, settle, seconds, render, on_ready=on_ready, during=during))
         finally:
             quit()
         print(json.dumps(rows[-1]), flush=True)
