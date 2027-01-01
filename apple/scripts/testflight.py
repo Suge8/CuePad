@@ -16,7 +16,7 @@
                                     把旧构建设为过期（不可撤销；已装的照常用到它自己的 90 天）：只留最近上传的 3 个与公测组里最新的那个，
                                     测试员在 TestFlight 里能退回去装的就这几个。internal 加完新构建后跑：新构建处理完才列得出来，早跑会多留一个
 --dry-run 只打印要发的写请求（方法、路径、请求体），读请求照发。
-beta 读凭据文件（asc.py）里这几项，整个文件会被 bash source，含空格的值用双引号包起来；只在本机，不进云端的发布凭据。
+beta 读凭据文件（asc.py）里这几项，整个文件会被 bash source，含空格的值用双引号包起来。
 每项只能写一行（按行读，测试描述与审核备注也不能换行）；值里的 $ 会被当成变量展开，要字面的 $ 就别写：
   CUEPAD_BETA_DESCRIPTION_ZH、CUEPAD_BETA_DESCRIPTION_EN  测试描述（测试员在 TestFlight 里看到的 App 介绍）
   CUEPAD_BETA_FEEDBACK_EMAIL                              测试员反馈发到的邮箱

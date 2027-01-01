@@ -4,7 +4,7 @@ set -euo pipefail
 case "${1:-help}" in help|-h|--help) exec cat "$(dirname "$0")/xc-help.txt" ;; esac
 
 APPLE_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-[ "${1:-}" != release ] || exec python3 "$APPLE_DIR/scripts/release-context.py" run "${@:2}"
+[ "${1:-}" != release ] || exec python3 "$APPLE_DIR/scripts/release.py" "${@:2}"
 # shellcheck source=_signing.sh source-path=SCRIPTDIR
 . "$APPLE_DIR/scripts/_signing.sh"
 # shellcheck source=_sim.sh source-path=SCRIPTDIR
@@ -69,12 +69,12 @@ if [ "$cmd" = perf ] || [ "$cmd" = build-perf ]; then
   # shellcheck disable=SC2016 # $(inherited) 由 xcodebuild 展开
   build_settings=('SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) DEBUG' CODE_SIGN_IDENTITY=- ENABLE_HARDENED_RUNTIME=NO)
 elif [ "$cmd" = package ]; then
-  # 发给用户的 Mac 包（只有 Apple 芯片的：generate_appcast 照包里的架构给更新条目写 hardwareRequirements，Intel 的 Mac 看不到它）
+  # 发给用户的 Mac 包（只有 Apple 芯片的：generate_appcast 照包里的架构给更新条目写 hardwareRequirements，Intel 的 Mac 看不到它）：合并前的门编它，合并后 release.py 把它发出去。
   # 用 build 不用 archive：archive 每次从头编四分钟。最后两项是 archive 与 build 的差别，补上后两边的包一样，只差每次编都变的（LC_UUID、图标库里的时间戳与随机名、签名时刻；2027-01-01 逐文件比过）。
-  # 不盖时间戳：那要联网，断网不该算改动的错
+  # 不盖时间戳：那要联网，断网不该算改动的错；发布时换签、盖上（release-beta.sh）
   DERIVED="$APPLE_DIR/.derived-package"; configuration=Release
   require_asc
-  build_settings=("${team_signing[@]}" "$(release_versions HEAD)" CUEPAD_RELEASE=YES ARCHS=arm64 OTHER_CODE_SIGN_FLAGS=--timestamp=none DEPLOYMENT_POSTPROCESSING=YES CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO)
+  build_settings=("${team_signing[@]}" CURRENT_PROJECT_VERSION="$(build_number HEAD)" CUEPAD_RELEASE=YES ARCHS=arm64 OTHER_CODE_SIGN_FLAGS=--timestamp=none DEPLOYMENT_POSTPROCESSING=YES CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO)
 elif [ "$cmd $platform" = "build release" ]; then
   # 和 package 编的是同一份，只是不签名：没有发布证书的贡献者靠它看正式版那一边（#if DEBUG 的另一边、只开优化才报的）编不编得过，别处都只编 DEBUG 那边。
   # iOS 不另编一遍：调试入口的两边这里编到，只在 iOS 的声明只有一份（DebugHooks+Values.swift）。剩下漏得过的是 iOS 独有的界面
@@ -103,7 +103,7 @@ esac
 # 这里的 Mac 构建在包里声明成 UIElement：谁起的（测试宿主、截图、测量、会话自己写的脚本）、怎么结束的，都不进程序坞、不占菜单栏。
 # 写在包里而不按启动时的环境切换：脚本直接起的实例不带那些环境变量，进了程序坞的图标退出后又可能撤不掉。
 # （程序坞里成堆的 CuePad 图标另有来源：挂在正式版底下的 Agent 跑的工具，见 CuePadKit 的 ChildProcess 头注释）
-# 人用 Xcode ⌘R 起的不经这里，照常进程序坞；正式版由 release-mac.sh 构建
+# 人用 Xcode ⌘R 起的不经这里，照常进程序坞；正式版是 package 编的，不带它
 if [ "$platform" = mac ]; then build_settings+=(INFOPLIST_KEY_LSUIElement=YES); fi
 # CUEPAD_SIGN=development：ad-hoc 构建完只给主程序换签名（provision.py resign）。不在 xcodebuild 里换：
 # 签名设置覆盖到每个 target，框架与命令行工具会要团队、bundle id；内嵌的仍是 ad-hoc，没开 Hardened Runtime 就照常加载。
@@ -143,7 +143,7 @@ case "$cmd" in
     rm -rf "$probe_home"
     grep -qF "/Library/Application Support/CuePad/Library/cuepad.db" <<<"$probe" || { echo "包里的命令行没去找正式资料库：$probe" >&2; exit 1; }
     codesign --verify --deep --strict "$app"
-    echo "$app" ;;
+    echo "$app" ;;  # 最后一行是包在哪：release.py 从这里拿
   build-perf) built "$DERIVED/build-key-$platform" "$app" all xcb -quiet build ;;
   test) xc_test "$@" ;;
   shot|rec|run)

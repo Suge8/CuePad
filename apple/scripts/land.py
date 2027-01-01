@@ -3,7 +3,8 @@
 
 排着的一起检查：拿到锁的那个进程领头，把此刻排着的依次合到最新主干上，整套检查（xc.sh gate）只跑一遍，绿了一次推进主干；
 这期间新来的等下一车，锁一放由它们中的一个接着领头。没有常驻进程，也没有要收拾的状态：一条排队只在它的进程活着时算数，领头的死了锁跟着放。
-推进主干的就是检查过的那棵树，主干不会出现"各自都绿、合起来才坏"。不用先把主干合进自己的分支，这里会合。排的是当时那个提交，之后又推的要再 land。
+推进主干的就是检查过的那棵树，主干不会出现"各自都绿、合起来才坏"，合并后不再查第二遍。检查里打好的包就是这一版，领头的接着把它发到测试通道（publish）。
+不用先把主干合进自己的分支，这里会合。排的是当时那个提交，之后又推的要再 land。
 红了只重跑没过的那部分：都过了算偶发，照合；还红就从主干起二分，找第一条合上去就红的，退回它，其余的留着下一趟接着合。主干自己就红的谁也不怪，照实说。
 在专用检出 WORK 里跑：它一直留着编译产物，每趟只编变了的；删了会重建，头一趟从零编。
 
@@ -30,6 +31,8 @@ FLAKY_LEDGER = "187"
 LOG = WORK / "apple/.derived/land.log"
 REPORT = WORK / "apple/.derived/gate.json"
 NO_ANSWER, RETRY, PATIENCE = 120, 15, 900
+# 在专用检出里跑的都用它：各会话给自己设的 CUEPAD_*、TEST_RUNNER_* 不带进去
+ENV = {k: v for k, v in os.environ.items() if not k.startswith(("CUEPAD_", "TEST_RUNNER_"))}
 # 等一会儿再来就好的：断线，或别的会话正好也在拉主干
 TRANSIENT = re.compile(r"Could not resolve|unable to access|onnection (?:reset|refused|closed|timed out)|SSL_|error connecting|Operation timed out|TLS handshake|EOF|i/o timeout|nreachable|o route to host|HTTP 5\d\d|没有回音|cannot lock ref")
 
@@ -78,6 +81,14 @@ def enqueue(ref):
               "pid": os.getpid(), "start": processes([os.getpid()])[os.getpid()][1], "at": time.time()}
     write(result(pr["number"]).with_suffix(".json"), ticket)
     return pr["number"]
+
+
+def queue_lock():
+    """合并队列的锁。检查与备包也拿着它（描述符传下去）：领头的被杀、它们还在跑时，下一个等它们停了才接手，不会在它们底下换源码、读到它们的结果"""
+    QUEUE.mkdir(parents=True, exist_ok=True)
+    lock = open(QUEUE / "lock", "w")
+    os.set_inheritable(lock.fileno(), True)
+    return lock
 
 
 def result(pr):
@@ -144,11 +155,10 @@ def stack(batch):
 
 def check(*lane):
     """在专用检出里跑整套检查，给了 lane 就只跑这一段：它的结论（gate.py 的 gate.json）；没有结论就是没跑到头，算红。
-    输出进日志；领头的被叫停时它跟着停。各会话给自己设的 CUEPAD_*、TEST_RUNNER_* 不带进去；队列锁带进去（main）"""
+    输出进日志；领头的被叫停时它跟着停。队列锁带进去（main）"""
     REPORT.unlink(missing_ok=True)
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("CUEPAD_", "TEST_RUNNER_"))} | {"CUEPAD_LANDING": "1"}
     with open(LOG, "a") as log:
-        job = subprocess.Popen([WORK / "apple/scripts/xc.sh", "gate", *lane], cwd=WORK, env=env, stdout=log, stderr=log, close_fds=False)
+        job = subprocess.Popen([WORK / "apple/scripts/xc.sh", "gate", *lane], cwd=WORK, env=ENV | {"CUEPAD_LANDING": "1"}, stdout=log, stderr=log, close_fds=False)
         try:
             job.wait()
         finally:
@@ -199,27 +209,51 @@ def turn_back(base, car, red):
 
 
 def aftermath():
-    """进了主干之后要让人知道的：主检出快进没有，主干云端、每周换新的真 Agent 是不是红着（都不挡合并）"""
+    """进了主干之后要让人知道的：主检出快进没有，每周换新的真 Agent（agents.yml）是不是红着（都不挡合并）"""
     news, main = [], git("worktree", "list", "--porcelain", cwd=CHECKOUT).stdout.split("\n", 1)[0].removeprefix("worktree ")
     if git("merge", "-q", "--ff-only", "@{upstream}", cwd=main, check=False).returncode:
         news.append("主检出没快进（多半被本地改动挡住）：留着，在交回里说")
-    for workflow, red, fix in (
-        ("swift.yml", "主干云端最近一遍是红的，绿之前发不了版", "和你的改动有关就修"),
-        ("agents.yml", "各家 Agent 的最新版没过测试，用户手上的可能已经坏了", "要修：xc.sh agents latest 换成最新版重现，修好连清单一起合进来"),
-    ):
-        runs = remote("gh", "run", "list", "--branch", "main", "--workflow", workflow, "--status", "completed", "--limit", "10", "--json", "databaseId,conclusion,displayTitle", patience=0)
-        latest = next((r for r in json.loads(runs.stdout or "[]") if r["conclusion"] != "cancelled"), None)
-        if latest and latest["conclusion"] != "success":
-            cases = remote(f"{CHECKOUT}/apple/scripts/red_cases.sh", str(latest["databaseId"]), patience=0).stdout.strip()
-            news.append(f"{red}：{latest['displayTitle']}（run {latest['databaseId']}）\n{cases}\n{fix}；偶发的重跑：gh run rerun {latest['databaseId']} --failed")
+    runs = remote("gh", "run", "list", "--branch", "main", "--workflow", "agents.yml", "--status", "completed", "--limit", "10", "--json", "databaseId,conclusion,displayTitle", patience=0)
+    latest = next((r for r in json.loads(runs.stdout or "[]") if r["conclusion"] != "cancelled"), None)
+    if latest and latest["conclusion"] != "success":
+        cases = remote(f"{CHECKOUT}/apple/scripts/red_cases.sh", str(latest["databaseId"]), patience=0).stdout.strip()
+        news.append(f"各家 Agent 的最新版没过测试，用户手上的可能已经坏了：{latest['displayTitle']}（run {latest['databaseId']}）\n{cases}\n"
+                    f"要修：xc.sh agents latest 换成最新版重现，修好连清单一起合进来；偶发的重跑：gh run rerun {latest['databaseId']} --failed")
     return news
 
 
+def publish(lock):
+    """专用检出停着的主干最新这一版发到测试通道（release.py；App 没变的它自己认得出、不发），交回成没成。先把编好的包拷成一份（编和拷的时候同 check 一样拿着队列锁），
+    就放下队列让下一车用这个检出，发布的一两分钟不占队。发布另起一个会话：等它的人半路被停，它照样发完，不会停在换更新源的中间"""
+    copied = subprocess.run([WORK / "apple/scripts/xc.sh", "release", "stage"], cwd=WORK, env=ENV, capture_output=True, text=True, close_fds=False)
+    fcntl.flock(lock, fcntl.LOCK_UN)
+    said, code = copied.stderr, copied.returncode
+    if code == 0:
+        out = copied.stdout.split()[-1]
+        with open(f"{out}/log", "w+") as log:
+            code = subprocess.Popen([f"{out}/source/apple/scripts/xc.sh", "release", "beta", out], env=ENV, stdout=log, stderr=log, start_new_session=True).wait()
+            log.seek(0)
+            said = log.read()
+    said = said.strip().splitlines()
+    print("\n".join(said[-1:] if code == 0 else ["内测版没发成（已经进了主干的不受影响）：", *said[-25:], "解决后跑 apple/scripts/xc.sh release beta；不急就不用管，下一次合并会连它一起发"]), flush=True)
+    return code == 0
+
+
+def beta():
+    """不合什么，只把主干最新的发一遍（xc.sh release beta）：轮到了就走合并后的那一段"""
+    with queue_lock() as lock:
+        if not take(lock):
+            say("等这一车合完")
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        stack([])
+        return publish(lock)
+
+
 def ride():
-    """一趟：绿了整车进主干，红了退回一条"""
+    """一趟：绿了整车进主干，红了退回一条。交回主干往前了没有"""
     base, car = stack(queued())
     if not car:
-        return
+        return False
     began, riders, commit = time.monotonic(), [t for t, _ in car], car[-1][1]
     say(f"{time.strftime('%H:%M')} 检查 {names(riders)}（日志 {LOG}）")
     LOG.parent.mkdir(exist_ok=True)
@@ -227,11 +261,13 @@ def ride():
     report = check()
     flaky = report["flaky"]
     if red := still(report["red"], flaky) or still(report["unrun"], flaky):
-        return turn_back(base, car, red)
+        turn_back(base, car, red)
+        return False
     took = clock(time.monotonic() - began)
     pushed = remote("git", "push", "-q", "origin", f"{commit}:refs/heads/main", cwd=WORK)
     if "[rejected]" in pushed.stderr:
-        return say("主干刚被别处推前了，合到新主干上重新检查")
+        say("主干刚被别处推前了，合到新主干上重新检查")
+        return False
     if pushed.returncode:
         raise SystemExit(f"检查过了，推不进主干：{pushed.stderr.strip()}")
     news = aftermath()
@@ -240,6 +276,18 @@ def ride():
     if flaky:
         told = remote("gh", "issue", "comment", FLAKY_LEDGER, "--body", "\n".join([f"合并检查里头一遍红、重跑就过（{names(riders)}）：", "```", *flaky, "```"]))
         say("偶发红记进了 #" + FLAKY_LEDGER if told.returncode == 0 else f"偶发红没记上 #{FLAKY_LEDGER}（{told.stderr.strip()}）：\n" + "\n".join(flaky))
+    return True
+
+
+def collect(mine):
+    """等着的里有了结果的：说出来、从 mine 去掉；有没合上的交回真"""
+    settled = [result(pr) for pr in mine if result(pr).exists()]
+    found = [json.loads(path.read_text()) for path in settled]
+    for path, outcome in zip(settled, found):
+        path.unlink()
+        mine.remove(int(path.name.split("-")[0]))
+        print(outcome["text"], flush=True)
+    return not all(outcome["landed"] for outcome in found)
 
 
 def main(refs):
@@ -247,20 +295,14 @@ def main(refs):
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     mine, failed = list(dict.fromkeys(enqueue(ref) for ref in refs or [None])), False
     say(f"{time.strftime('%H:%M')} 排进合并队列：{' '.join(f'#{pr}' for pr in mine)}")
-    with open(QUEUE / "lock", "w") as lock:
-        # 检查也拿着这把锁：领头的被杀、检查还在跑时，下一个等它停了才接手，不会在它底下换源码、读到它的结果
-        os.set_inheritable(lock.fileno(), True)
+    with queue_lock() as lock:
         while mine:
             leading = take(lock)  # 先拿锁再看结果：上一个领头的放锁前已经写好
-            for pr in [pr for pr in mine if result(pr).exists()]:
-                settled = json.loads(result(pr).read_text())
-                result(pr).unlink()
-                mine.remove(pr)
-                print(settled["text"], flush=True)
-                failed = failed or not settled["landed"]
+            failed = collect(mine) or failed
             if leading:
-                if mine:
-                    ride()
+                if mine and ride():
+                    failed = collect(mine) or failed
+                    publish(lock)
                 fcntl.flock(lock, fcntl.LOCK_UN)
             elif mine:
                 time.sleep(2)
