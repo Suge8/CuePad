@@ -20,6 +20,7 @@ struct FloatingReply<Chat: View, Reply: View>: View {
     @ViewBuilder let reply: Reply
     /// 这一块的高。量到之前不排对话（同一次更新里的下一遍排版就量到了，第一帧照样有对话）：对话第一次排就按它让出底边，
     /// 不先按 0 排一遍再挪——那样滚动区的读数在打开的那一帧里多变一次，赶上推入页面时导航栏那一遍，系统丢掉第三次（`ChatScroll`）。
+    /// 这一页自己还是 0 宽时量的不算（iPad 上新摆进来的一块头一遍就是）：对话会整段按一字一行排一遍，短句也被当成要折起来的，多出的钮收走后底下空着一截。
     @State private var seat: ReplySeat?
     @State private var keyboardUp = false
     @State private var path = SendPath()
@@ -51,7 +52,12 @@ struct FloatingReply<Chat: View, Reply: View>: View {
                     .environment(\.glassDepth, .thick)
                     .frame(maxWidth: .infinity)
                     .backgroundPreferenceValue(ReplyParts.Key.self) { parts in
-                        Color.clear.onGeometryChange(for: ReplySeat.Size.self) { ReplySeat.Size(height: $0.size.height, parts: parts) } action: { if let seat { seat.settle($0) } else { seat = ReplySeat($0) } }
+                        Color.clear.onGeometryChange(for: ReplySeat.Size?.self) { [laid = proxy.size.width > 0] in
+                            laid ? ReplySeat.Size(height: $0.size.height, parts: parts) : nil
+                        } action: { size in
+                            guard let size else { return }
+                            if let seat { seat.settle(size) } else { seat = ReplySeat(size) }
+                        }
                     }
                     .onChange(of: keyboard > 0, initial: true) { keyboardUp = $1 }
                     .padding(.bottom, keyboard)

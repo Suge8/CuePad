@@ -56,11 +56,11 @@ import SwiftUI
         mark.told += way
     }
 
-    /// 当场停在最新处，不滑；这一帧里接着来的也不滑
-    func stays() {
+    /// 当场停在最新处，不滑；这一帧里接着来的也不滑。`newest`：刚留了空白、还没排出来的，算上它
+    func stays(at newest: CGFloat? = nil) {
         mark.jump()
         strayed = 0
-        rests(at: offset.newest)
+        rests(at: newest ?? offset.newest)
         move(to: bounded(offset.goal))
     }
 
@@ -136,9 +136,9 @@ import SwiftUI
         if let ease, rest == nil {
             // 眼前的还在半路，他滚了多少就算多少
             self.ease = (ease.height, ease.y + way)
-            anchor.scrolled(to: anchor.place + way)
+            anchor.scrolled(to: anchor.place + way, drifts: !scrolled)
         } else {
-            anchor.scrolled(to: inside(shown.minY))
+            anchor.scrolled(to: inside(shown.minY), drifts: !scrolled)
         }
         offset.moved(to: inside(shown.minY), by: anchor)
         tells()
@@ -156,12 +156,6 @@ import SwiftUI
         taken(true)
     }
 
-    /// 去滚动视图的 `y`
-    func goes(to y: CGFloat, for row: UUID? = nil) {
-        rests(at: inside(y), for: row)
-        jump(to: y)
-    }
-
     /// 他在滚动视图的 `y` 接过去了
     func caught(at y: CGFloat) {
         ease = nil
@@ -169,7 +163,8 @@ import SwiftUI
         jump(to: y)
     }
 
-    private func jump(to y: CGFloat) {
+    /// 去滚动视图的 `y`
+    func jump(to y: CGFloat) {
         guard let shown else { return }
         mark.told += y - shown.minY
         move(to: y)
@@ -199,8 +194,11 @@ import SwiftUI
     func tells() {
         guard let shown else { return }
         let away = bounded(.infinity) - reached(shown.minY) > ChatFollow.slack, edge = anchor.edge(inside(shown.minY))
+        guard reading.away != away || reading.edge != edge else { return }
         if reading.away != away { reading.away = away }
         if reading.edge != edge { reading.edge = edge }
+        // 写进去的那一下，系统常当场把排着队的更新跑完：里面又挪过、认过了，这里写的已经旧了，再认一次
+        tells()
     }
 
     #if os(iOS)
