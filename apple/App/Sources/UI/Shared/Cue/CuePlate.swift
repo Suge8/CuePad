@@ -92,7 +92,6 @@ private struct PlateLayout: Layout {
     }
 
     private static func lerp(_ a: CGFloat, _ b: CGFloat, _ t: CGFloat) -> CGFloat { a + (b - a) * t }
-    private static func ease(_ t: CGFloat) -> CGFloat { let t = min(max(t, 0), 1); return t * t * (3 - 2 * t) }
 
     private func collapsed(_ width: CGFloat?) -> CGFloat { style.width ?? width ?? 0 }
 
@@ -119,7 +118,7 @@ private struct PlateLayout: Layout {
         let center = CGPoint(
             x: Self.lerp(style.inset + small, w / 2, p),
             y: Self.lerp(style.height / 2, Self.cardTop + large, p))
-        let down = Self.ease(p / Self.turn), across = Self.ease((p - Self.turn) / (1 - Self.turn))
+        let down = Motion.smooth(p / Self.turn), across = Motion.smooth((p - Self.turn) / (1 - Self.turn))
         let top = Self.lerp(center.y - words / 2, center.y + radius + Self.cardGap, down)
         let clear = Self.lerp(0, style.inset + style.face + style.nameGap, home)
         func rest(_ width: CGFloat) -> CGFloat {

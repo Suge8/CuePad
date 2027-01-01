@@ -2,14 +2,20 @@ import SwiftUI
 
 /// 每一帧照这一帧上屏的时刻（`Date` 的参考时刻起算）重画一遍，`paused` 时停在最后画的那一刻。
 /// 同 `TimelineView(.animation)`，只是明着要高刷屏的 120 帧（`Motion.Glide.frames`）：那边走多少帧系统没有写明，整屏的字跟着它往上走时，60 帧看得出一格一格。
+/// 里面的换了也等下一帧一起换上：当场换的话，来一截字的那一帧里整栏排两遍，晚一帧。
 struct EachFrame<Content: View>: View {
     let paused: Bool
     @ViewBuilder let content: (_ t: Double) -> Content
-    @State private var t = Date.now.timeIntervalSinceReferenceDate
+    @State private var drawn: (t: Double, content: (Double) -> Content)?
 
     var body: some View {
+        let (t, content) = (paused ? nil : drawn) ?? (Date.now.timeIntervalSinceReferenceDate, content)
         content(t).background(alignment: .topLeading) {
-            if !paused { FrameBeat { t = $0 }.frame(width: 1, height: 1).readerHidden(true) }
+            if !paused {
+                FrameBeat { drawn = ($0, self.content) }.frame(width: 1, height: 1).readerHidden(true)
+                    .onAppear { drawn = (t, content) }
+                    .onDisappear { drawn = nil }
+            }
         }
     }
 }

@@ -13,7 +13,7 @@ nonisolated enum RevealRole: Equatable {
     case landed
 }
 
-/// 一段一段的匀速：每次来字从此刻显示到的地方接着走，速度取基本速度与"积压在 `catchUp` 秒内追平"中较快的。
+/// 一段一段的匀速：每次来字从此刻显示到的地方接着走，速度取基本速度与"来的字 `catchUp` 秒内出完"中较快的。
 /// 每个字落下的时刻由它所在那一段算出，显影只看落下了多久：快慢不同时每个字长出来的样子一样。
 /// 位置按 UTF-16 数，与系统给字形的位置同一个数法。
 nonisolated struct RevealClock: Equatable {
@@ -26,15 +26,15 @@ nonisolated struct RevealClock: Equatable {
 
     private var legs: [Leg]
     private(set) var length: Int
+    /// 最后一次来字
+    private(set) var fedAt: Double
 
     init(shown length: Int, at t: Double) {
-        self.length = length
+        (self.length, fedAt) = (length, t)
         legs = [Leg(at: t, from: Double(length), to: Double(length), rate: Motion.Reveal.pace)]
     }
 
     var settles: Double { legs.last?.ends ?? 0 }
-    /// 最后一次来字
-    var fedAt: Double { (legs.last?.at ?? 0) - Motion.Reveal.lead }
 
     /// `t` 时正走着的那一段
     private func leg(_ t: Double) -> Leg { legs.last { $0.at <= t } ?? legs[0] }
@@ -50,19 +50,22 @@ nonisolated struct RevealClock: Equatable {
         return ends <= t ? ends : nil
     }
 
-    /// `t` 时来的，`Motion.Reveal.lead` 之后才接着往下落：这之前会落到哪、露多高都早已定了，来多少、来得多密都不让它们跳。
+    /// `t` 时来的，`wait` 之后才接着往下落：这之前会落到哪、露多高都早已定了，来多少、来得多密都不让它们跳。
     /// 里面的字都显完了的那几段不留，查不到段就当显完。
-    mutating func receive(_ count: Int, at t: Double) {
+    mutating func receive(_ count: Int, at t: Double, after wait: Double = Motion.Reveal.lead) {
         legs.removeFirst(legs.dropFirst().prefix { $0.at + Motion.Reveal.develop < t }.count)
-        let at = t + Motion.Reveal.lead, head = head(at)
-        legs.append(Leg(at: at, from: head, to: Double(count), rate: max(Motion.Reveal.pace, (Double(count) - head) / Motion.Reveal.catchUp)))
-        length = count
+        let at = t + wait, head = head(at)
+        legs.append(Leg(at: at, from: head, to: Double(count), rate: max(Motion.Reveal.pace, (Double(count) - head) / (Motion.Reveal.catchUp - wait))))
+        (length, fedAt) = (count, t)
     }
 
-    /// 以第 `index` 个字开头的那一行让出几成：它落下之前就开始让，落下时正好让完。`row`：一整行多少个字
+    /// 以第 `index` 个字开头的那一行最早什么时候开始让出来
+    func opens(_ index: Int) -> Double { time(of: index) - Motion.Reveal.lead }
+
+    /// 它让出了几成：落下时正好让完。`row`：一整行多少个字
     func opened(_ index: Int, row: Int, at t: Double) -> Double {
         guard let leg = leg(of: index) else { return 1 }
-        return smooth(1 - (leg.time(of: index) - t) / min(Motion.Reveal.lead, Motion.Reveal.rows * Double(row) / leg.rate))
+        return Motion.smooth(1 - (leg.time(of: index) - t) / min(Motion.Reveal.lead, Motion.Reveal.rows * Double(row) / leg.rate))
     }
 
     /// 0 到 1；还没落下的是 nil。
@@ -92,12 +95,6 @@ nonisolated struct RevealClock: Equatable {
 
     /// 最后一个字落下后，显影与笔尖淡完要这么久
     static let linger = max(Motion.Reveal.develop, Motion.Reveal.penFade)
-}
-
-/// 两头慢、中间快，头尾都停得住
-nonisolated func smooth(_ x: Double) -> Double {
-    let t = min(max(x, 0), 1)
-    return t * t * (3 - 2 * t)
 }
 
 /// 一段话出到哪：它的时钟，与排好的行。正在说的那句落进对话换一个视图来画时，照这份行接着画，不用等新的那份排完。
@@ -159,7 +156,7 @@ nonisolated struct Reveal {
         let clock: RevealClock? = switch role {
         case .speaking: Self.start(shown: opening ? length : 0, of: length, at: t)
         // 整条一起到的当场就落：后面有哪几行都已知道，头几行要的地方随它一起来
-        case .newest where !opening: Self.start(shown: 0, of: length, at: t - Motion.Reveal.lead)
+        case .newest where !opening: Self.start(shown: 0, of: length, at: t, after: 0)
         case .newest, .landed: nil
         }
         // 最新那条一直记着：在跑的一轮中途说得多时把它挤掉的话，往上翻回去看它，会当成新来的从头出一遍
@@ -173,9 +170,9 @@ nonisolated struct Reveal {
         entry.owner == owner || entry.owner == nil && owner == newest && owner != entry.after
     }
 
-    private static func start(shown: Int, of length: Int, at t: Double) -> RevealClock {
+    private static func start(shown: Int, of length: Int, at t: Double, after wait: Double = Motion.Reveal.lead) -> RevealClock {
         var clock = RevealClock(shown: shown, at: t)
-        if shown < length { clock.receive(length, at: t) }
+        if shown < length { clock.receive(length, at: t, after: wait) }
         return clock
     }
 

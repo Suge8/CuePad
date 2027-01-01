@@ -96,7 +96,13 @@ extension Motion {
     /// 进展页第一张卡来时，空库那片云海整片沉下去（`BoardBlank`）：一辈子一次的一幕，比挪一张卡慢，看得清它往哪去。
     @MainActor static var curtain: Animation? { spatial(.spring(duration: 0.7)) }
 
-    /// 出字（`RevealClock`）：平时一秒 `pace` 个字；积压多了提速，在 `catchUp` 秒内追平。手机上回答整段一次到，追平给得宽些，不一闪而过。
+    /// 两头慢、中间快，头尾都停得住：0 到 1 走到几成，出了头尾就停在头尾
+    nonisolated static func smooth(_ x: Double) -> Double {
+        let t = min(max(x, 0), 1)
+        return t * t * (3 - 2 * t)
+    }
+
+    /// 出字（`RevealClock`）：平时一秒 `pace` 个字；来得多了提速，`catchUp` 秒内出完。手机上回答整段一次到，给得宽些，不一闪而过。
     /// 每个字落下后 `develop` 秒显影完：短于 0.4 秒几乎看不出，长于 0.6 秒带色的尾巴拖得太长。
     /// 追得快时同时在显影的不超过 `front` 个字（每个字显影得更快）：一次几百个字半显半隐是一片发灰的字，笔尖跑在空白里。
     nonisolated enum Reveal {
@@ -109,8 +115,9 @@ extension Motion {
         static let develop = 0.4
         static let front = 40.0
         static let penFade = 0.45
-        /// 来的字等这么久才落下，地方先让出来：每一行在它头一个字落下之前的这段时间里从无到有地让出它那么高（`RevealClock.opened`），字落下时正好让完。
-        /// 一行行出得快时几行叠着让，看着就是匀着长；再短就看得出一行一顿，再长字就来得慢了。
+        /// 边说边来的字等这么久才落下，地方先让出来：每一行在它头一个字落下之前的这段时间里从无到有地让出它那么高（`RevealClock.opened`），字落下时正好让完。
+        /// 算在 `catchUp` 里：来得快时照样 `catchUp` 秒内出完，不更晚。一行行出得快时几行叠着让，看着就是匀着长；
+        /// 再短就看得出一行一停：一行二十字、一秒八十字时，走得最慢的那一刻是平均的七成，0.25 秒只剩三成。
         static let lead = 0.3
         /// 追得快时只提前出这么几行字的工夫让：照 `lead` 让的话，一秒十几行时字底下空着四行。
         static let rows = 2.5
