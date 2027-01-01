@@ -8,12 +8,14 @@ struct ChatSteps<Key: Equatable>: View {
     let ids: [UUID]
     let mine: Set<UUID>
     let followKey: Key
-    let reading: ChatReading
+    let lift: ContentLift
     let below: (() -> Void)?
     @Binding var follow: ChatFollow
     /// 离开最新处那一刻：到了哪，底下是不是已经攒着没看的
     @State private var left: (at: Key, missed: Bool)?
     @Environment(\.replySeat) private var seat
+
+    private var reading: ChatReading { lift.reading }
 
     private var previous: UUID? {
         let at = switch reading.edge {
@@ -46,6 +48,7 @@ struct ChatSteps<Key: Equatable>: View {
     }
 
     private func take(_ step: ChatStep) {
+        lift.tells()
         switch step {
         case .previous: if let previous { follow.seek(previous, landing: .step) }
         // 刚点了 ↑、还没动身就改主意的也算

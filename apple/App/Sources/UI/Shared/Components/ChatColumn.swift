@@ -51,7 +51,7 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
             // 底下的留白不填，贴着最新的停到留白的底，回答整条在上面，眼前一屏空白
             .animation(nil, value: ids)
             .overlay(alignment: .bottomTrailing) {
-                ChatSteps(place: place, ids: ids, mine: mine, followKey: followKey, reading: lift.reading, below: below?.go, follow: $follow).yieldsToLine()
+                ChatSteps(place: place, ids: ids, mine: mine, followKey: followKey, lift: lift, below: below?.go, follow: $follow).yieldsToLine()
             }
             .onChange(of: ids, initial: true) {
                 let index = self.first ?? ids.count - self.window(size)
