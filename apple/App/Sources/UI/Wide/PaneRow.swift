@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 宽屏主区的一排（Mac 的 `MainWindow`、iPad 的 `SplitRoot` 共用）。每一块一个托管视图，按它是什么认（`WideMetrics.Piece`），不按排第几：
 /// 换了位置、挤宽挤窄都还是那一个视图，位置与宽只是给它的数，页不重摆，焦点、滚动、选区留在原处。
-/// 页那一块一直挂着：不在这一排时垫在最左那块底下藏着，里面一页都不露，回来不用重排。从右头走掉的块滑出去之前照旧画着；
+/// 页那一块一直挂着：不在这一排时垫在最左那块底下藏着，回来不用重排。从右头走掉的块滑出去之前照旧画着；
 /// 被原地换下的块留在原格、垫在新块底下，新块盖在上面淡入（`WideColumnSlide.Arrival`），这一排落定才藏起（`Workspace.leaving`）。
 /// 兄弟视图的先后只看块是什么、与位置无关（`Item.id`）：换位时系统不用挪视图。垫着的块例外，排在最底下、先换下的更靠下。
 struct PaneRow: View {
@@ -41,14 +41,6 @@ struct PaneRow: View {
         return left.filter(\.inSlot) + (items + left.filter { !$0.inSlot }).sorted { $0.id < $1.id }
     }
 
-    /// 原地换块时新旧两块的胶囊互相交接（`CapsuleSpan`）：新块认它换下的那一块，垫在底下的旧块认换下它的那一块。
-    private func handoff(_ item: Item) -> CapsuleHandoff? {
-        if item.placed { return workspace.leaving.last { $0.under == item.index }.map { .replaces($0.pane) } }
-        // 不在这一排的还有挂着的页（`pane` 为 nil）与从右头滑走的（`inSlot` 为否），都不是被换下的
-        let panes = workspace.panes
-        return item.pane != nil && item.inSlot && panes.indices.contains(item.index) ? .replacedBy(panes[item.index]) : nil
-    }
-
     private func arrival(_ item: Item, before: WideMetrics) -> WideColumnSlide.Arrival {
         if before.widths.count < sizes.widths.count, item.index == sizes.widths.count - 1 { return .slides(from: sizes.window, before: before.shape) }
         return item.placed && workspace.leaving.contains { $0.under == item.index } ? .covers : .waits
@@ -69,7 +61,6 @@ struct PaneRow: View {
                 ) {
                     PaneColumn(pane: item.pane, index: item.index, placed: item.placed)
                         .environment(\.headInset, inset(item.index))
-                        .environment(\.capsuleHandoff, handoff(item))
                         .environment(\.paneCapsules, focus.capsules)
                         #if os(macOS)
                         .pageActive(!(leading && sizes.fill))

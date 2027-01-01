@@ -3,6 +3,7 @@ import CueStore
 import SwiftUI
 
 struct PageStack: View {
+    /// 眼前的那一页（含刚被换下、还垫在底下的）。没有时画着的还是最后露过的那一页：整块已经藏起（`PaneRow`），藏和回来都不用重排它。
     let current: Route?
     @Environment(Workspace.self) private var workspace
 
@@ -13,16 +14,16 @@ struct PageStack: View {
     }
 
     var body: some View {
-        let leaving = workspace.pages.leaving
+        let leaving = workspace.pages.leaving, shown = current ?? workspace.pages.shown
         PageStackLayout(active: current) {
             ForEach(pages, id: \.self) { page in
-                let active = page == current
+                let active = page == shown
                 content(page)
                     .layoutValue(key: PageKey.self, value: page)
                     .opacity(active ? 1 : 0)
                     .allowsHitTesting(active)
                     .accessibilityHidden(!active)
-                    .pageActive(active || page == leaving)
+                    .pageActive(page == current || page == leaving)
                     .environment(\.pagePrefetch, !active && workspace.pages.isPremounted(page))
             }
         }
