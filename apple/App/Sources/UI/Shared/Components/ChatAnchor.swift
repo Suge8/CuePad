@@ -148,6 +148,9 @@ nonisolated final class ChatAnchor: Sendable {
 
     var place: CGFloat { state.withLock(\.place) }
 
+    /// 正在读的是哪一条
+    var row: UUID? { state.withLock { $0.mark?.row?.id } }
+
     func edge(_ y: CGFloat) -> Edge { state.withLock { $0.edge(y) } }
 
     /// 没跟着最新，停在他翻到的地方
