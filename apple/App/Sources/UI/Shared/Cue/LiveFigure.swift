@@ -63,6 +63,9 @@ private extension CueBeat {
 /// 连同记着的上一次在场的样子（`last`）。否决过一步步推的状态机（来、停一下、走、歇着、没有，各步等上一步的通知）：
 /// 一帧里接连变几次时系统漏掉后面的通知，它就卡在「在场、却已经走了」，之后整轮都看不见它。
 struct LiveFigure: View {
+    /// 它站着时这一行多高
+    static let side = FigureRow.side
+
     let live: FigureLive?
     let handoff: FigureHandoff
     /// 接在右边第一行末尾。它画在留在原处的那一层里（`Unlifted`），界面树上设的环境带不进那一层：开合、悬停都由这份值带进去

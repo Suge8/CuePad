@@ -75,7 +75,7 @@ extension VoiceService {
         let requests: [UUID]
 
         init?(_ keeper: CueKeeper) {
-            guard let turn = keeper.turn, let latest = keeper.speech.latest, latest.since >= turn.round.startedAt else { return nil }
+            guard let turn = keeper.turn, let latest = keeper.speech.latest, latest.mark.since >= turn.round.startedAt else { return nil }
             text = latest.text
             round = turn.round.startedAt
             done = keeper.speech.draft == nil

@@ -73,7 +73,7 @@ extension ClaudeTestbed {
             return newest.map { $0.at >= start(of: id) } ?? false
         }
         guard let draft = bridge.slots.first(where: { $0.id == id })?.draft else { return }
-        #expect(draft.landed(newestReply: newest?.at, record: newest?.id), "正在说的话起点 \(draft.since.timeIntervalSince1970)，最近一条回答 \(String(describing: newest?.at.timeIntervalSince1970))")
+        #expect(draft.mark.landed(newestReply: newest?.at, record: newest?.id), "正在说的话起点 \(draft.mark.since.timeIntervalSince1970)，最近一条回答 \(String(describing: newest?.at.timeIntervalSince1970))")
     }
 
     private func start(of id: Session.ID) -> Date {

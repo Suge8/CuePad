@@ -12,11 +12,10 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
     let holding: Bool
     /// 从哪条看起（`ChatFollow`）
     let start: UUID?
-    /// 在跑的那一轮说过的各段；歇着的没有
-    var saying: [UUID]?
     /// 最新处底下还有一面（Cue 页举着的那几件）
     var below: Beyond?
     @ViewBuilder let content: (ChatWindow) -> Content
+    @Environment(\.chatBottomInset) private var bottomInset
     /// 连后面的一起记：那一条自己掉出了读的范围（排开到了最早那头，来一句新的它就掉出去），从它后面还在的第一条排（`start`），不缩回一屏——缩回去内容一下矮了几屏，可见区落在内容外、整屏空白。
     /// 在同一次更新里就接上：等 `onChange` 改记已晚了一帧，那一帧缩回去又长回来，正在看的先被甩到最早那头再滑回来。
     @State private var shown: ArraySlice<UUID>?
@@ -41,15 +40,16 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let size = proxy.size, window = self.window(size), first = ids.count - window
+            // 排几条只看看得见的那一块：回复框占着的底下没有对话
+            let size = CGSize(width: proxy.size.width, height: max(0, proxy.size.height - bottomInset)), window = self.window(size), first = ids.count - window
             let margin = ChatLayout.margin(size.width, readingWidth: readingWidth, inset: inset)
             ChatScroll(readingWidth: readingWidth, inset: inset, follow: $follow, holding: holding, below: below, lift: lift, start: start) {
                 content(ChatWindow(column: column, count: window, earlier: first > 0 ? paging.step(size, first) : 0) { showEarlier(size) })
                     .environment(\.chatMargin, margin)
             }
-            // 条来了、走了，那一轮又说一段、撤掉、落成了，是当场换上的。恰好和外面的动画同一次更新时不跟着它走：整段飞过去再飞回来，又被当成他点开了一块、慢慢变高，
+            // 条来了、走了，是当场换上的。恰好和外面的动画同一次更新时不跟着它走：整段飞过去再飞回来，又被当成他点开了一块、慢慢变高，
             // 底下的留白不填，贴着最新的停到留白的底，回答整条在上面，眼前一屏空白
-            .animation(nil, value: Laid(ids: ids, saying: saying))
+            .animation(nil, value: ids)
             .overlay(alignment: .bottomTrailing) {
                 ChatSteps(place: place, ids: ids, mine: mine, followKey: followKey, reading: lift.reading, below: below?.go, follow: $follow).yieldsToLine()
             }
@@ -61,6 +61,8 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
                 guard wants else { return }
                 Task {
                     await NextFrame.drawn()
+                    // 刚打开时回复框也等头一帧画完才摆上：再让一帧，两件重活不挤在一起
+                    await NextFrame.wait()
                     if follow.wantsEarlier { showEarlier(size) }
                 }
             }
@@ -72,11 +74,6 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
         .environment(\.chatFolds, folds)
         .environment(\.chatJump, ChatJump(column: column) { follow.seek($0) })
         .environment(\.chatStay, ChatStay(column: column) { follow.stay($0, $1) })
-    }
-
-    private struct Laid: Equatable {
-        let ids: [UUID]
-        let saying: [UUID]?
     }
 
     private func seek(_ target: ChatFollow.Target, size: CGSize) {
@@ -102,7 +99,19 @@ nonisolated struct ChatPaging {
     let first: (_ size: CGSize, _ above: Int) -> Int
     let step: (_ size: CGSize, _ above: Int) -> Int
 
-    static func fixed(first: Int, step: Int) -> ChatPaging { ChatPaging(first: { _, _ in first }, step: { _, _ in step }) }
+    /// 刚打开排满一屏，往上翻一次再排半屏、最多 `step` 条。`floor`：第几条在这么宽的一栏里至少多高（`TextFloor`），数多了就排不满。
+    /// `below`：最后一条底下还站着的
+    static func filling(step: Int, below: CGFloat = 0, _ floor: @escaping (_ row: Int, _ width: CGFloat) -> CGFloat) -> ChatPaging {
+        func count(_ height: CGFloat, _ width: CGFloat, above: Int) -> Int {
+            var sum: CGFloat = 0, count = 0
+            while count < above, sum < height {
+                count += 1
+                sum += floor(above - count, width)
+            }
+            return max(count, 1)
+        }
+        return ChatPaging(first: { count($0.height - below, $0.width, above: $1) }, step: { min(count($0.height / 2, $0.width, above: $1), step) })
+    }
 }
 
 struct ChatWindow: Equatable {

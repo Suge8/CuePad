@@ -1783,6 +1783,22 @@
         }
       }
     },
+    "先看两边出字的节奏差在哪。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "First, how the pacing differs between the two sides."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先看两边出字的节奏差在哪。"
+          }
+        }
+      }
+    },
     "先看圆桌：乱序会影响所有 5 人以上的房间。" : {
       "localizations" : {
         "en" : {
@@ -5987,6 +6003,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "日志里是 errSecItemNotFound：令牌写进了另一个访问组。上下文快满了，换一条会话接着改。"
+          }
+        }
+      }
+    },
+    "日志里每 100 毫秒才换一次字，接着看是谁在攒。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The log shows text changing only every 100 ms. Next, finding what holds it back."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日志里每 100 毫秒才换一次字，接着看是谁在攒。"
           }
         }
       }
