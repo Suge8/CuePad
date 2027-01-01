@@ -7,7 +7,7 @@ extension SessionPageBody {
         let close = workspace.isSplit ? { workspace.closeColumn(column) } : nil, facts = draft?.facts
         if session != nil || facts != nil {
             let menu = Group {
-                if let session { if secondary { self.menu(session, digest) } } else if let facts { TaskDraftMenu(card: facts.card) }
+                if let session { self.menu(session, digest) } else if let facts { TaskDraftMenu(card: facts.card) }
             }
             PaneHead {
                 PaneTitle(

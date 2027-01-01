@@ -35,18 +35,15 @@ struct PaneRow: View {
     private var items: [Item] {
         let panes = workspace.panes
         var items = panes.indices.map { Item(pane: panes[$0], index: $0, placed: true) }
-        if !panes.contains(where: { $0.page != nil }) { items.append(Item(pane: nil, index: 0, placed: false)) }
         let placed = Set(items.map(\.id))
         let left = workspace.leaving.map { Item(pane: $0.pane, index: $0.under ?? panes.count, placed: false, inSlot: $0.under != nil) }.filter { !placed.contains($0.id) }
+        if !(items + left).contains(where: { $0.pane?.page != nil }) { items.append(Item(pane: nil, index: 0, placed: false)) }
         return left.filter(\.inSlot) + (items + left.filter { !$0.inSlot }).sorted { $0.id < $1.id }
     }
 
-    /// 原地换块时新旧两块的胶囊互相交接（`CapsuleSpan`）：新块认它换下的那一块，垫在底下的旧块认换下它的那一块。
-    private func handoff(_ item: Item) -> CapsuleHandoff? {
-        if item.placed { return workspace.leaving.last { $0.under == item.index }.map { .replaces($0.pane) } }
-        // 不在这一排的还有挂着的页（`pane` 为 nil）与从右头滑走的（`inSlot` 为否），都不是被换下的
-        let panes = workspace.panes
-        return item.pane != nil && item.inSlot && panes.indices.contains(item.index) ? .replacedBy(panes[item.index]) : nil
+    private func arrival(_ item: Item, before: WideMetrics) -> WideColumnSlide.Arrival {
+        if before.widths.count < sizes.widths.count, item.index == sizes.widths.count - 1 { return .slides(from: sizes.window, before: before.shape) }
+        return item.placed && workspace.leaving.contains { $0.under == item.index } ? .covers : .waits
     }
 
     var body: some View {
@@ -57,15 +54,13 @@ struct PaneRow: View {
                 let origin = item.inSlot ? sizes.origin(item.index) : window
                 let left = item.inSlot ? nil : item.pane.flatMap { before?.spans[WideMetrics.Piece($0)] }
                 let width = left?.width ?? sizes.width(item.index)
-                let grew = before.map { $0.widths.count < sizes.widths.count } == true && item.index == sizes.widths.count - 1
                 WideColumnHost(
                     slot: item.placed ? .pane(Workspace.Column(index: item.index)) : nil, focus: focus, origin: origin, width: width, top: sizes.margin, shape: sizes.shape,
                     hidden: !item.placed || (leading ? sizes.fill : origin >= window), rounds: item.inSlot ? sizes.rounds(item.index) : (true, true),
-                    arrival: before.map { .init(before: $0.shape, edge: grew ? window : nil, swaps: item.placed && item.pane?.page == nil && workspace.leaving.contains { $0.under == item.index }) }
+                    arrival: before.map { arrival(item, before: $0) }
                 ) {
                     PaneColumn(pane: item.pane, index: item.index, placed: item.placed)
                         .environment(\.headInset, inset(item.index))
-                        .environment(\.capsuleHandoff, handoff(item))
                         .environment(\.paneCapsules, focus.capsules)
                         #if os(macOS)
                         .pageActive(!(leading && sizes.fill))
@@ -102,7 +97,7 @@ private struct PaneColumn: View {
             case .works(let owner)?: WorksPane(session: owner)
             case .preview(let owner)?:
                 if let preview = workspace.livePreviews[owner] { LivePreviewPane(preview: preview) }
-            case .page?, nil: PageLayer(column: workspace.pageHost)
+            case .page?, nil: PageLayer(route: pane?.page, column: column)
             }
             if placed, column == workspace.pageHost { CoverLayer() }
         }

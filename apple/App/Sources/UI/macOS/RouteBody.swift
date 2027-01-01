@@ -14,7 +14,7 @@ struct RouteBody: View {
         case .libraryFile(let file)?:
             LibraryFilePage(file: file)
         default:
-            PageStack().overlay(alignment: .bottom) { SelectionSlot() }
+            PageStack(current: route).overlay(alignment: .bottom) { SelectionSlot() }
         }
     }
 }

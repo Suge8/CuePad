@@ -151,10 +151,19 @@ struct PaneTitle<Items: View, Marks: View, Tools: View>: View {
     var widths: [WideNavigation.Pane: CGFloat] = [:]
 }
 
-/// 这一块的胶囊同哪一块的交接（`PaneRow` 按 `Workspace.leaving` 给）：它原地换下了那一块，或被那一块原地换下、还垫在底下。
-enum CapsuleHandoff: Equatable {
+/// 这一块的胶囊同哪一块的交接：它原地换下了那一块，或被那一块原地换下、还垫在底下。
+private enum CapsuleHandoff {
     case replaces(WideNavigation.Pane)
     case replacedBy(WideNavigation.Pane)
+}
+
+private extension Workspace {
+    /// 由胶囊自己来问，不按值放进这一块的环境：放进去的话，换块与落定时整页的字、钮、玻璃都跟着环境重算一遍。
+    func handoff(of pane: WideNavigation.Pane) -> CapsuleHandoff? {
+        if let index = panes.firstIndex(of: pane) { return leaving.last { $0.under == index }.map { .replaces($0.pane) } }
+        guard let under = leaving.first(where: { $0.pane == pane })?.under, panes.indices.contains(under) else { return nil }
+        return .replacedBy(panes[under])
+    }
 }
 
 /// 原地换会话时两颗胶囊走同一条路：新的从旧的宽走到自己的宽，垫在底下的旧的从自己的宽走到新的宽，变短就缩、变长就伸。
@@ -166,11 +175,11 @@ private struct CapsuleSpan: ViewModifier {
     let pane: WideNavigation.Pane?
     @State private var arrived: CGFloat = 0
     @State private var left: CGFloat = 0
-    @Environment(\.capsuleHandoff) private var handoff
+    @Environment(Workspace.self) private var workspace
     @Environment(\.paneCapsules) private var capsules
 
     func body(content: Content) -> some View {
-        let own = pane.flatMap { capsules?.widths[$0] }
+        let own = pane.flatMap { capsules?.widths[$0] }, handoff = pane.flatMap(workspace.handoff)
         let from: CGFloat? = if case .replaces(let old)? = handoff { capsules?.widths[old] } else { nil }
         let toward: CGFloat? = if case .replacedBy(let new)? = handoff { capsules?.widths[new] } else { nil }
         SpanLayout(from: from, arrived: arrived, toward: toward, left: left) {
@@ -310,7 +319,6 @@ struct HeadTool: View {
 
 extension EnvironmentValues {
     @Entry var headInset = EdgeInsets(top: 0, leading: Spacing.page, bottom: 0, trailing: Spacing.page)
-    @Entry var capsuleHandoff: CapsuleHandoff?
     @Entry var paneCapsules: PaneCapsules?
 }
 

@@ -17,12 +17,8 @@ extension SessionPageBody {
                     box: session.map { services.settings.replyDraftBinding(for: $0.id) } ?? .constant(ComposerDraft()), look: .session, session: session.map(MessageSession.init)
                 ) {
                     if let session {
-                        if secondary {
-                            SessionDock(session: session, digest: digest, chat: chat, finished: finished(session, digest) != nil, revealNote: { reveal($0.entry, work: $0.preview, in: chat) },
-                                        go: { workspace.openSession($0.id, sessionID: $0.sessionID, in: column) }) { follow.sent() }
-                        } else {
-                            Color.clear.frame(height: TaskLetter.shut)
-                        }
+                        SessionDock(session: session, digest: digest, chat: chat, finished: finished(session, digest) != nil, revealNote: { reveal($0.entry, work: $0.preview, in: chat) },
+                                    go: { workspace.openSession($0.id, sessionID: $0.sessionID, in: column) }) { follow.sent() }
                     } else if let draft {
                         if draft.closed { ClosedReply(draft: draft) } else { TaskLetter(draft: draft) }
                     }

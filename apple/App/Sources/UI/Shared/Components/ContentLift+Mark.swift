@@ -12,7 +12,7 @@ extension ContentLift {
         }
 
         /// 直接归过位（`follow` 不滑的那种），或它还没画出来过：和屏上画着的不连着了，这一帧里再来的也直接放好。
-        /// 刚打开时一帧里要排好几遍（补上更早的、回复框换成真的），拿屏上画着的去减就是整屏从底下滑上来。
+        /// 刚打开时一帧里要排好几遍（补上更早的、回复框变了高），拿屏上画着的去减就是整屏从底下滑上来。
         var jumped: Bool { layer.map { $0.presentation()?.anchorPointZ != $0.anchorPointZ } ?? false }
 
         func jump() { write { $0.anchorPointZ += 1 } }
