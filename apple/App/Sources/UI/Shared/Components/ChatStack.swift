@@ -118,7 +118,7 @@ extension EnvironmentValues {
     @Entry var chatAnchor: ChatAnchor?
     /// 排着的这几条是哪一段（`ChatSegments`）
     @Entry var chatRun: UUID?
-    /// 排着的是哪一条（`ChatRows`）；在跑的那一轮的没有
+    /// 排着的是哪一条（`ChatRows`）；正在说的那句没有
     @Entry var chatRow: UUID?
     @Entry var chatOnScreen: Set<UUID> = []
 }

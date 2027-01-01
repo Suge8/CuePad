@@ -238,11 +238,14 @@ private struct ChatSegment: View, Equatable {
                 actions: MessageActions(text: entry.text, kind: .mine, session: MessageSession(session)))
         case .pi:
             ReplyBlock(entry: entry, session: session, notes: notes.filter { entry.holds($0.entry) }, newest: entry.id == newest, bar: bars[entry.id])
+        // 在跑的那一轮会在眼前带着动画动（步数滚过去，又说一段时让开一档），成组的只管里面。上面恰好多出一条，滚动位置是当场跟过去的（`ContentLift`）：
+        // 那一截也慢慢走的话，眼前的先跳开，再滑回来。哪一块会这样动，哪一块自己成组（Cue 页的动静也是）；不给每一条都挂：长对话每条一层，滚动白费
         case .process(let tools):
             RoundProcess(
-                round: entry.id, tools: tools, past: entry.past, notes: notes.filter { entry.holds($0.entry) }, spoken: true, took: entry.took, session: session, message: entry.reply)
+                round: entry.id, tools: tools, past: entry.past, notes: notes.filter { entry.holds($0.entry) }, spoken: true, took: entry.took, session: session, message: entry.reply
+            ).geometryGroup()
         case .beat(let beat):
-            SpokenBeat(beat: beat, round: entry.round!, parted: entry.parted, session: session, message: entry.reply)
+            SpokenBeat(beat: beat, round: entry.round!, parted: entry.parted, session: session, message: entry.reply).geometryGroup()
         case .call(let call): HelperCard(call: call)
         case .finished(let task): FinishLine(task: task)
         case .notice(let notice) where notice.changesContext:

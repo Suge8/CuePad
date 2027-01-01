@@ -95,9 +95,6 @@ struct SpokenBeat: View {
                 SaidText(text: said.target, spoken: said.record, session: MessageSession(session), reveal: beat.newest ? .newest : .landed).equatable()
                     .padding(.top, parted ? RoundProcess.apart : 0)
                     .animation(Motion.glide, value: parted)
-                    // 它又说一段时带着动画让开一档，只管里面的。上面恰好多出一条，滚动位置是当场跟过去的（`ContentLift`）：那一截也慢慢走的话，眼前的先跳开，再滑回来。
-                    // 哪一块会在眼前这样挪，哪一块自己挂（Cue 页的动静也是）。不给每一条都挂：长对话每条一层，滚动白费
-                    .geometryGroup()
             }
             if !beat.steps.isEmpty, folds!.open(round).wrappedValue { NoteThread { StepList(items: beat.steps, session: session, message: message) } }
         }
