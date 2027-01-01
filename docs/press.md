@@ -17,7 +17,7 @@ CuePad 是 Mac、iPhone、iPad 上的原生 Agent 笔记本。你对里面的经
 ## Facts
 
 - Open source, Apache 2.0. Source: <https://github.com/Suge8/CuePad>
-- Native Swift, one app for Mac, iPhone and iPad. Requires macOS 26 or iOS 26.
+- Native Swift, one app for Mac, iPhone and iPad. Requires macOS 26 on Apple silicon, or iOS 26.
 - Free. The Mac app is a download or `brew install --cask suge8/tap/cuepad`; the iPhone and iPad app is a [TestFlight public beta](https://testflight.apple.com/join/JWSNdWyE).
 - No account, no analytics, no telemetry. Where data goes, with the code behind each claim: [privacy facts](privacy-facts.md).
 - It does not manage git: no worktrees, commits or pull requests. On iPhone and iPad you can read what an agent changed; the rest stays in the tools you already use.
