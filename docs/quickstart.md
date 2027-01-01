@@ -6,7 +6,7 @@ For developers who already use Claude Code, Codex or Pi in a terminal. It takes 
 
 ## Run it in three minutes
 
-**Install.** Download [CuePad-mac.zip](https://github.com/Suge8/CuePad/releases/latest/download/CuePad-mac.zip), unzip it and drag CuePad to Applications. Or run `brew install --cask suge8/tap/cuepad`. It needs macOS 26 and updates itself. There is no account to create.
+**Install.** Download [CuePad-mac.zip](https://github.com/Suge8/CuePad/releases/latest/download/CuePad-mac.zip), unzip it and drag CuePad to Applications. Or run `brew install --cask suge8/tap/cuepad`. It needs macOS 26 on Apple silicon and updates itself. There is no account to create.
 
 **First open.** A panel called "Turn on Cue" lists the agents CuePad found on this Mac (Pi, Claude Code, Codex, OpenCode, Grok Build, DeepSeek Harness, Antigravity). CuePad has no model of its own. Cue and your tasks run on an agent you are signed in to, under your own subscription.
 
