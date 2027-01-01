@@ -31,10 +31,11 @@ extension CueStore {
   /// 本进程到此刻数到的提交号：本进程的每次写入、收到的每次别的进程写入通知各数一次。
   public nonisolated var commits: Int { subscriptions.commits }
 
+  /// `earlier`：同一个 `read` 上次读出的，接着它读（`tracked`）
   @MainActor
-  public func snapshot<T: Sendable>(_ read: @Sendable (isolated CueStore) throws -> T) throws -> Snapshot<T> {
+  public func snapshot<T: Sendable>(after earlier: Snapshot<T>? = nil, _ read: @Sendable (isolated CueStore) throws -> T) throws -> Snapshot<T> {
     let since = subscriptions.commits
-    return try reader!.assumeIsolated { try $0.tracked(read, at: since) }
+    return try reader!.assumeIsolated { try $0.tracked(read, at: since, after: earlier) }
   }
 
   /// `version`：开始读之前数到的提交号。`earlier`：接着它读，那之后没改过的不再读；那之后改了什么说不全的，从头读。
