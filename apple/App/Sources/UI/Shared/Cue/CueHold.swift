@@ -22,7 +22,7 @@ struct CueHold: View {
     @ScaledMetric(relativeTo: .title) private var tallest: CGFloat = 280
 
     var body: some View {
-        let board = workspace.lineup.board, held = board.ready, outages = board.outages, empty = held.isEmpty && outages.isEmpty, landed = CueOpening.shared.phase == .open
+        let held = workspace.lineup.held.filter { !$0.later }, outages = workspace.lineup.outages, empty = held.isEmpty && outages.isEmpty, landed = CueOpening.shared.phase == .open
         GeometryReader { room in
             let below = empty ? replyInset : replyInset + Spacing.block, space = max(0, room.size.height - below)
             let most = max(Self.least, min(tallest, space - Self.lift - CueDeck.edge))
@@ -66,7 +66,7 @@ struct CueHold: View {
     private func log(in free: CGFloat) -> CueNotes? {
         let room = min(Self.lines, Int(free / CueMatterRow.height))
         guard room > 1, case .notes(let notes)? = thread.rows.last(where: { if case .notes = $0 { true } else { false } }) else { return nil }
-        let waiting = workspace.lineup.board.waiting(notes.matters)
+        let waiting = workspace.lineup.held.waiting(notes.matters)
         let shown = Set(notes.matters.map(\.id).filter { !waiting.contains($0) }.suffix(room))
         return notes.only { shown.contains($0.id) }
     }

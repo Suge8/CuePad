@@ -8,7 +8,8 @@ public actor CueStore {
   public nonisolated var unownedExecutor: UnownedSerialExecutor { executor }
   nonisolated let reader: CueStore?
   nonisolated let rereader: CueStore?
-  nonisolated let subscriptions = Subscriptions()
+  /// 同一个库的读写各实例共用一份
+  nonisolated let subscriptions: Subscriptions
   public nonisolated let files: AttachmentFiles
   public nonisolated let libraryDirectory: URL
   public nonisolated let databasePath: String
@@ -20,10 +21,7 @@ public actor CueStore {
   /// 同一台 Mac 上的命令行由环境变量 `hostEnvironmentKey` 给（Cue 的工具进程由 App 给）；没给的写完由 App 收到改动后再判（`settleHostedSessions`）。
   public nonisolated let host: String?
   public static let hostEnvironmentKey = "CUEPAD_HOST"
-  var readExpiry: Date?
   var readsLastHeard = false
-  var readScopes: [Table: [RowScope]]?
-  var readAfter: EarlierRead?
   private var syncSubscribers: [UUID: AsyncStream<SyncChange>.Continuation] = [:]
   private(set) var syncGeneration = 0
   private(set) var syncDeltas: [(generation: Int, delta: PendingSync?)] = []
@@ -31,6 +29,8 @@ public actor CueStore {
   private let notificationNames: [Table: String]
   private let changeListener: ChangeListener?
   private var seenVersions: [Table: Int64]
+  /// 上一次数提交时，别的进程写到了哪（`SQLite.landed`）
+  private var others: Int64?
 
   public init(location: LibraryLocation, timing: Timing = .system, host: String? = nil) throws {
     for table in Table.allCases { table.record?.checkDeclaration() }
@@ -50,11 +50,14 @@ public actor CueStore {
     let listener = ChangeListener(names: names)
     self.queue = queue
     executor = queue.asUnownedSerialExecutor()
-    let remote = RemoteControl(), hearing = Hearing()
+    let remote = RemoteControl(), hearing = Hearing(), subscriptions = Subscriptions()
     self.remote = remote
     self.hearing = hearing
-    reader = try CueStore(reading: location, timing: timing, remote: remote, hearing: hearing, on: nil)
-    rereader = try CueStore(reading: location, timing: timing, remote: remote, hearing: hearing, on: DispatchSerialQueue(label: "CueStore.rereads", qos: .userInitiated))
+    self.subscriptions = subscriptions
+    reader = try CueStore(reading: location, timing: timing, remote: remote, hearing: hearing, subscriptions: subscriptions, on: nil)
+    rereader = try CueStore(
+      reading: location, timing: timing, remote: remote, hearing: hearing, subscriptions: subscriptions,
+      on: DispatchSerialQueue(label: "CueStore.rereads", qos: .userInitiated))
     db = connection
     self.timing = timing
     self.host = host
@@ -65,6 +68,7 @@ public actor CueStore {
     changeListener = listener
     let dataVersion = try connection.first("PRAGMA data_version") { $0.int(0) } ?? 0
     seenVersions = Dictionary(uniqueKeysWithValues: Table.allCases.map { ($0, dataVersion) })
+    others = dataVersion
     Task { [weak self, events = listener.events] in
       for await _ in events { await self?.externalChangeNotified() }
     }
@@ -89,7 +93,9 @@ public actor CueStore {
     }
   }
 
-  private init(reading location: LibraryLocation, timing: Timing, remote: RemoteControl, hearing: Hearing, on queue: DispatchSerialQueue?) throws {
+  private init(
+    reading location: LibraryLocation, timing: Timing, remote: RemoteControl, hearing: Hearing, subscriptions: Subscriptions, on queue: DispatchSerialQueue?
+  ) throws {
     let connection = try SQLite(path: location.databaseURL.path)
     try connection.exec(Self.shadowedEmptyTasks)
     try connection.exec("PRAGMA query_only = ON")
@@ -99,6 +105,7 @@ public actor CueStore {
     rereader = nil
     self.remote = remote
     self.hearing = hearing
+    self.subscriptions = subscriptions
     host = nil
     db = connection
     self.timing = timing
@@ -131,11 +138,21 @@ public actor CueStore {
     if host != nil, !changed.isDisjoint(with: [.cards, .projects, .deliveryRequests]) {
       Self.logged("本机别的进程改了库之后没判成会话要不要休眠") { try write { try settleHostedSessions() } }
     }
-    let (commit, subscribers) = subscriptions.committed(changed, nil)
-    subscriptions.wake(subscribers.map(\.token), at: commit)
+    committed(changed, nil)
     if !changed.isDisjoint(with: Table.synced) {
       syncChanged(nil, in: changed, urgent: changed.contains { if case .gathered = Table.live[$0] { false } else { Table.live[$0] != nil } })
     }
+  }
+
+  /// 数一次提交，叫醒读过它改的那些的。`changes` 为 nil：只知道动了哪几张表。
+  func committed(_ tables: Set<Table>, _ changes: Changes?) {
+    let (revision, others) = db.landed()
+    let (commit, subscribers) = subscriptions.committed(tables, others == self.others ? changes : nil, at: revision)
+    self.others = others
+    let woken = subscribers.filter { subscriber in
+      changes.map { touches(tables, $0, reading: subscriber.reads, scopes: subscriber.scopes) } ?? true
+    }
+    subscriptions.wake(woken.map(\.token), at: commit)
   }
 
   /// 库里"现在几点"只从这里取：本机的钟，取整到库里存的毫秒。
@@ -147,13 +164,10 @@ public actor CueStore {
       try collectSettledConflictCopies()
       try reconcileTaskSessionEvents()
       return value
-    } landing: { subscriptions.landing($0) }
-    let tables = Set(changes.tables.compactMap(Table.init(rawValue:)))
-    if !tables.isEmpty {
-      let (commit, subscribers) = subscriptions.committed(tables, changes)
-      subscriptions.wake(subscribers.filter { touches(tables, changes, reading: $0.reads, scopes: $0.scopes) }.map(\.token), at: commit)
-      for table in tables { ChangeNotification.post(notificationNames[table]!) }
     }
+    let tables = Set(changes.tables.compactMap(Table.init(rawValue:)))
+    committed(tables, changes)
+    for table in tables { ChangeNotification.post(notificationNames[table]!) }
     if !tables.isDisjoint(with: Table.synced) || tables.contains(.syncRecords) {
       let delta = Self.logged("算不出待推送增量") { try pendingSync(in: changes) }
       let deleted = !changes.deletedFrom.isDisjoint(with: Table.synced.map(\.rawValue))
@@ -198,11 +212,17 @@ public actor CueStore {
       SELECT \(R.selection) FROM \(R.table.rawValue)
       WHERE \(condition) ORDER BY \(orderBy) LIMIT ? OFFSET ?
       """
-    let arguments = arguments + [limit, offset]
-    guard R.self is any AwaitsServer.Type else { return try db.query(sql, arguments) { R(row: $0) } }
-    let rows = try db.untracked(.syncRecords) { try db.query(sql, arguments) { R(row: $0) } }
-    try dependOnUnsent(rows.compactMap { ($0 as? any AwaitsServer)?.unsentName })
-    return rows
+    let rows = try db.query(sql, arguments + [limit, offset]) { R(row: $0) }
+    return R.self is any AwaitsServer.Type ? try knowingReach(rows) : rows
+  }
+
+  /// 同 `select`，先定是哪几行、再按行取：行多、一次只变一两行的用它，重读时别的行不必再解（`SQLite.rows`）。
+  func gather<R: Record>(
+    _ type: R.Type, where condition: String, _ arguments: [any SQLBindable], orderBy: String, limit: Int = -1, offset: Int = 0, selection: String = R.selection
+  ) throws -> [R] {
+    let rows = try db.query(
+      "SELECT rowid FROM \(R.table.rawValue) WHERE \(condition) ORDER BY \(orderBy) LIMIT ? OFFSET ?", arguments + [limit, offset]) { $0.int(0) }
+    return try db.rows(rows, of: R.table, selecting: selection) { R(row: $0) }
   }
 
   /// 最近写进这张表的那条。认编号不认行号：最后一行删掉后，下一条会用回它的行号。

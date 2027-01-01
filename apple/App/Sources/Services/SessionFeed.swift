@@ -8,6 +8,8 @@ import Synchronization
 @Observable
 final class SessionFeed {
     private(set) var items: [SessionListItem] = []
+    /// 同 `items`，按会话名记：只看其中一条的读这里
+    let sessions = Cells<String, SessionListItem>()
     private(set) var total = 0
     private(set) var live: [SessionListItem] = []
     private(set) var current: [SessionListItem] = []
@@ -16,6 +18,8 @@ final class SessionFeed {
     private(set) var renames: [String: DeliveryRequest] = [:]
     private(set) var undelivered: [String: Int] = [:]
     private(set) var tasks: [String: SessionTask] = [:]
+    /// 没结束的各用着哪个模型
+    private(set) var models: [String: ModelOption] = [:]
     private(set) var handoffs: [String: CueHandoff] = [:]
     private(set) var cue = CueDuty.off
     private(set) var recentlyEnded: [SessionState] = []
@@ -23,6 +27,7 @@ final class SessionFeed {
     private(set) var flight: CueFlight?
     private(set) var rail = SessionRailData(waiting: [], advancing: [])
     private(set) var board = TaskBoard.empty
+    private(set) var links = AgentLinks()
     /// 会话条里展开着的项目各自底下的行（`list`）
     private(set) var children: [UUID: RailProjectData] = [:]
     let cueFeed: CueFeed
@@ -102,6 +107,7 @@ final class SessionFeed {
         var board: TaskBoard
         var cueRead: CueFeed.Read
         var marks: [String: SessionMarks]
+        var links: AgentLinks
         var children: Children
 
         static func read(
@@ -115,7 +121,7 @@ final class SessionFeed {
                 cue: cue, handoffs: try store.handoffs(items.map(\.state), cue), relays: try CueFlight.Facts.read(from: store),
                 rail: try SessionRailData.read(from: store, tally: tally), board: try TaskBoard.read(from: store, tally: tally, done: done),
                 cueRead: try CueFeed.Read.read(from: store, widget: widget, tally: tally, done: done), marks: try store.sessionMarks(),
-                children: try Children.read(children, from: store))
+                links: try store.part(AgentLinks.self), children: try Children.read(children, from: store))
         }
     }
 
@@ -141,6 +147,11 @@ final class SessionFeed {
             get { state.withLock { $0 } }
             set { state.withLock { $0 = newValue } }
         }
+    }
+
+    /// 这张卡交给的那条会话
+    func session(on card: UUID) -> SessionListItem? {
+        links.sessions[card].flatMap { sessions[$0] ?? links.ended[$0] }
     }
 
     /// 展开一个项目，或换它列几条。`lister` 是要它的那一处：收起又马上展开时，旧的那处后走，不把新的也收了。
@@ -217,14 +228,17 @@ final class SessionFeed {
     }
 
     private func snapshot(_ store: CueStore) throws -> Snapshot<Page> {
-        try store.snapshot { [since = launchedAt, host, widget, listing] in try Page.read(from: $0, endedOn: host, since: since, widget: widget, children: listing.ask) }
+        try store.snapshot(after: start) { [since = launchedAt, host, widget, listing] in try Page.read(from: $0, endedOn: host, since: since, widget: widget, children: listing.ask) }
     }
 
     func apply(_ page: Page, at moment: Speech.Moment) {
         self.page = page
         listing.ask.at = moment
         settleChildren()
-        if page.items != items { items = page.items }
+        if page.items != items {
+            items = page.items
+            sessions.show(Dictionary(items.map { ($0.state.sessionID, $0) }) { first, _ in first })
+        }
         if page.total != total { total = page.total }
         set(\.recentlyEnded, page.ended)
         set(\.live, page.items.filter { $0.state.state != .known(.ended) })
@@ -234,11 +248,13 @@ final class SessionFeed {
         set(\.renames, Dictionary(current.compactMap { item in item.rename.map { (item.state.sessionID, $0) } }) { first, _ in first })
         set(\.undelivered, SessionListItem.undelivered(live, at: moment))
         set(\.tasks, Dictionary(live.compactMap { item in item.task.map { (item.state.sessionID, $0) } }) { first, _ in first })
+        set(\.models, Dictionary(live.compactMap { item in item.state.model.map { (item.state.sessionID, $0) } }) { first, _ in first })
         set(\.handoffs, page.handoffs)
         set(\.cue, page.cue)
         set(\.rail, page.rail)
         set(\.board, page.board)
         set(\.marks, page.marks)
+        set(\.links, page.links)
     }
 
     private func set<Value: Equatable>(_ path: ReferenceWritableKeyPath<SessionFeed, Value>, _ value: Value) {

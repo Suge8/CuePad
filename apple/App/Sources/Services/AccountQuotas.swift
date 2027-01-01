@@ -98,7 +98,7 @@ extension AppServices {
     /// 有没结束的会话正用着的号：会话自己报的模型连着号（`quota(in:)`），会话列表本来就在跟，不另订阅
     var quotasInUse: Set<UUID> {
         let quotas = accountQuotas.items
-        return Set(sessionFeed.live.compactMap { $0.state.model?.quota(in: quotas)?.id })
+        return Set(sessionFeed.models.values.compactMap { $0.quota(in: quotas)?.id })
     }
 
     #if os(macOS)

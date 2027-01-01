@@ -59,11 +59,11 @@ extension CueHostTests {
         }
         let first = try await matter()
         #expect(first.title == title && first.said == "有新回复" && first.target == .session(SessionState.recordID(sessionID: session.sessionID), sessionID: nil), "\(first)")
-        #expect(try await TaskBoard.read(from: rig.store).waiting([first]) == [first.id], "留给他的还在等他")
+        #expect(try await TaskBoard.read(from: rig.store).held.waiting([first]) == [first.id], "留给他的还在等他")
 
         session.setState(["kind": "thinking"])
         try await eventually("又在干活") { try await rig.store.sessions(matching: session.sessionID).first?.state.isWorking == true }
-        #expect(try await TaskBoard.read(from: rig.store).waiting([first]).isEmpty)
+        #expect(try await TaskBoard.read(from: rig.store).held.waiting([first]).isEmpty)
         session.setState(["kind": "idle"])
         try await rig.answered(session.sessionID)
         try await eventually("又被叫醒的那一轮做完") { woke(2) }

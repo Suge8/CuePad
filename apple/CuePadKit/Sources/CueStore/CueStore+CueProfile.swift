@@ -86,7 +86,7 @@ extension CueStore {
     let current = try cueState()
     let replaced = Set(given.map(\.sessionID) + removing)
     let others = current?.left.filter { !replaced.contains($0.sessionID) } ?? []
-    let live = try select(SessionState.self, where: "sessionID IN (SELECT value FROM json_each(?))", [JSONColumn.encode(others.map(\.sessionID))])
+    let live = try select(SessionState.self, where: "sessionID IN (SELECT value FROM json_each(?))", [Self.idList(others.map(\.sessionID))])
     let left = others.filter { entry in live.contains { entry.holds(for: $0) || entry.waiting($0) != nil } } + given
     guard Set(left) != Set(current?.left ?? []) else { return false }
     let next = CueState(

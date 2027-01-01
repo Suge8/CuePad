@@ -143,7 +143,7 @@ extension CueStore {
     guard !keys.isEmpty else { return [:] }
     return Dictionary(
       try db.query(
-        "SELECT \(key), MAX(writeSeq) FROM \(table.rawValue) WHERE \(key) IN (SELECT value FROM json_each(?)) GROUP BY \(key)", [JSONColumn.encode(keys)]
+        "SELECT \(key), MAX(writeSeq) FROM \(table.rawValue) WHERE \(key) IN (SELECT value FROM json_each(?)) GROUP BY \(key)", [Self.idList(keys)]
       ) { ($0.text(0), Int($0.int(1))) },
       uniquingKeysWith: { first, _ in first })
   }
@@ -151,10 +151,8 @@ extension CueStore {
   func selectWritten<R: Record>(
     _ type: R.Type, where condition: String, _ arguments: [any SQLBindable], orderBy: String
   ) throws -> [(R, Int)] {
-    try db.untracked(.syncRecords) {
-      try db.query(
-        "SELECT \(R.selection), writeSeq FROM \(R.table.rawValue) WHERE \(condition) ORDER BY \(orderBy)", arguments
-      ) { (R(row: $0), Int($0.int($0.index(of: "writeSeq")!))) }
+    try db.query("SELECT \(R.selection), writeSeq FROM \(R.table.rawValue) WHERE \(condition) ORDER BY \(orderBy)", arguments) {
+      (R(row: $0), Int($0.int($0.index(of: "writeSeq")!)))
     }
   }
 }

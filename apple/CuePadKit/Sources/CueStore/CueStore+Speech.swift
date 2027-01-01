@@ -1,26 +1,15 @@
 import Foundation
 
-extension Speech {
-  static func reachedServerSQL(_ alias: String) -> String {
-    "EXISTS (SELECT 1 FROM syncRecords s WHERE s.recordName = \(alias).id AND s.pushedModifiedAt IS NOT NULL)"
-  }
-}
-
+/// 说出去的话。还没交到对方手上的，到没到服务器决定写「发送中」还是「已发送」（`CueStore.knowingReach`）；交到了的不再问，都算到了。
 protocol AwaitsServer: Record {
-  var unsentName: String? { get }
+  var id: UUID { get }
+  var waits: Bool { get }
+  var reachedServer: Bool { get set }
 }
 
-extension AwaitsServer {
-  static var selection: String { (columns.names + ["\(Speech.reachedServerSQL(table.rawValue)) AS reachedServer"]).joined(separator: ", ") }
-}
+extension DeliveryRequest: AwaitsServer { var waits: Bool { isWithdrawable } }
 
-extension DeliveryRequest: AwaitsServer {
-  var unsentName: String? { !reachedServer && isWithdrawable ? id.uuidString.lowercased() : nil }
-}
-
-extension CueMessage: AwaitsServer {
-  var unsentName: String? { !reachedServer && author == .known(.you) && deliveredAt == nil ? id.uuidString.lowercased() : nil }
-}
+extension CueMessage: AwaitsServer { var waits: Bool { author == .known(.you) && deliveredAt == nil } }
 
 extension CueStore {
   public func holdsSpeech(_ id: UUID) throws -> Bool {
@@ -28,22 +17,36 @@ extension CueStore {
   }
 
   public func cueLastYou() throws -> (id: UUID?, said: Date, delivered: Date?, reachedServer: Bool)? {
-    let last = try db.untracked(.syncRecords) {
-      try db.first(
-        """
-        SELECT id, \(CueMessage.writtenAt), deliveredAt, \(Speech.reachedServerSQL("cueMessages")) FROM cueMessages WHERE author = 'you'
-        ORDER BY createdAt DESC, rowid DESC LIMIT 1
-        """
-      ) { (id: $0.text(0), said: $0.date(1), delivered: $0.dateOrNil(2), reachedServer: $0.bool(3)) }
+    let last = try db.first(
+      """
+      SELECT id, \(CueMessage.writtenAt), deliveredAt FROM cueMessages WHERE author = 'you' ORDER BY createdAt DESC, rowid DESC LIMIT 1
+      """
+    ) { (id: $0.text(0), said: $0.date(1), delivered: $0.dateOrNil(2)) }
+    return try last.map { last in
+      (UUID(uuidString: last.id), last.said, last.delivered, try last.delivered != nil || !reachedServer([last.id]).isEmpty)
     }
-    if let last, last.delivered == nil, !last.reachedServer { try dependOnUnsent([last.id]) }
-    return last.map { (UUID(uuidString: $0.id), $0.said, $0.delivered, $0.reachedServer) }
   }
 
-  func dependOnUnsent(_ names: [String]) throws {
-    guard readScopes != nil, !names.isEmpty else { return }
+  func knowingReach<R: Record>(_ rows: [R]) throws -> [R] {
+    let waiting = rows.indices.filter { (rows[$0] as! any AwaitsServer).waits }
+    guard !waiting.isEmpty else { return rows }
+    let names = waiting.map { (rows[$0] as! any AwaitsServer).id.uuidString.lowercased() }, reached = try reachedServer(names)
+    var rows = rows
+    for (index, name) in zip(waiting, names) where !reached.contains(name) {
+      var speech = rows[index] as! any AwaitsServer
+      speech.reachedServer = false
+      rows[index] = speech as! R
+    }
+    return rows
+  }
+
+  /// 这几条里推上去了的。只靠它们自己的记账行：别的记录推没推上去碰不到这次读取。
+  private func reachedServer(_ names: [String]) throws -> Set<String> {
     try narrow(
       .syncRecords, column: "recordName", candidates: "pushedModifiedAt IS NOT NULL AND recordName IN (SELECT value FROM json_each(?))",
-      arguments: [JSONColumn.encode(names)], to: { _ in true }) { _ in }
+      arguments: [Self.idList(names)], to: { _ in true }
+    ) { rows in
+      Set(try db.query("SELECT recordName FROM syncRecords WHERE rowid IN (SELECT value FROM json_each(?))", [Self.idList(rows)]) { $0.text(0) })
+    }
   }
 }

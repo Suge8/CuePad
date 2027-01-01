@@ -23,7 +23,7 @@ struct TaskFlowTests {
         #expect(task.title == "修乱序" && task.rest == "日志在 logs/0918.txt")
         #expect(try await store.trashedCards().map(\.id) == [idea.id])
         #expect(try await store.children(of: task.id).isEmpty)
-        #expect(try await next(task) == .start(leaf: task))
+        #expect(next(task) == .start(leaf: task))
 
         try await StateRecorder(store: store, hostID: "mac-a").update(sessionID: "s1", state: .settled, title: "atlas", hosted: true)
         let session = try #require(try await store.allSessionStates().first)
@@ -35,11 +35,11 @@ struct TaskFlowTests {
         }
         await workspace.speak(task.handout, to: .session(session, mode: .send, card: task.id)).value
         let request = try #require(try await store.deliveryRequests().first)
-        guard case .agent(let sending, _) = try await next(task) else { throw Unexpected.next }
+        guard case .agent(let sending, _) = next(task) else { throw Unexpected.next }
         #expect(sending.isRunning && sending.undelivered == nil)
         try await executor.start()
         _ = try await eventually(store, { try $0.deliveryRequest(request.id)?.status }) { $0 == .known(.failed) }
-        guard case .agent(let failed, _) = try await next(task) else { throw Unexpected.next }
+        guard case .agent(let failed, _) = next(task) else { throw Unexpected.next }
         #expect(failed.undelivered != nil)
 
         delivers.withLock { $0 = true }
@@ -134,19 +134,19 @@ struct TaskFlowTests {
         let project = try await store.createProject(name: "圆桌", color: "#000000")
         try await store.setDirectory("/tmp/roundtable", for: project.id)
         let task = try await store.createTask("修发言乱序", in: project.id)
-        #expect(try await next(task) == .start(leaf: task))
+        #expect(next(task) == .start(leaf: task))
 
         workspace.handOff(task.id)
         let launch = try await eventually(store, { try $0.deliveryRequests().first { $0.mode == .known(.start) } }) { $0 != nil }
         let request = try #require(launch)
         #expect(request.launch?.project == project.id)
-        #expect(try await next(task) == nil)
+        #expect(next(task) == nil)
 
         let executor = DeliveryExecutor(store: store, hostID: request.hostID, onIssue: { Issue.record("\($0)") }) { _, _ in .failed(.verbatim("这台 Mac 上开不了会话")) }
         try await executor.start()
         _ = try await eventually(store, { try $0.deliveryRequest(request.id)?.status }) { $0 == .known(.failed) }
         await executor.stop()
-        #expect(try await next(task) == .start(leaf: task))
+        #expect(next(task) == .start(leaf: task))
         #expect(try await store.card(task.id)?.status == .todo, "没开成的会话就是一件还没开始的任务")
         try await eventually("没开成的原因留在任务上") {
             workspace.sessionLaunching(.card(task.id)).outcome(at: rig.services.speech)?.text == "这台 Mac 上开不了会话"
@@ -313,8 +313,5 @@ struct TaskFlowTests {
 
     private enum Unexpected: Error { case next }
 
-    private func next(_ task: Card) async throws -> TaskNext? {
-        let agents = try await AgentLinks.read(from: store)
-        return Workspace(services: rig.services).next(for: task, in: agents, steps: nil)
-    }
+    private func next(_ task: Card) -> TaskNext? { Workspace(services: rig.services).next(for: task, steps: nil) }
 }

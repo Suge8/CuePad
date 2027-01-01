@@ -19,8 +19,7 @@ struct ProjectWall: View {
     }
 
     private var mood: CueBeat {
-        let agents = workspace.agentLinks
-        let waits = data.tasks.ordered.contains { workspace.agent(of: $0.id, in: agents)?.shown.needsYou ?? false }
+        let waits = data.tasks.ordered.contains { workspace.agent(of: $0.id)?.shown.needsYou ?? false }
         if waits { return .waiting }
         return data.doneCount > 0 && data.tasks.isEmpty ? .done : .resting
     }

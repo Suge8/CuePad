@@ -133,7 +133,7 @@ extension CueStore {
   func sessionStates(_ sessionIDs: [String], selection: String = SessionState.selection) throws -> [String: SessionState] {
     guard !sessionIDs.isEmpty else { return [:] }
     return Dictionary(
-      try select(SessionState.self, where: "sessionID IN (SELECT value FROM json_each(?))", [JSONColumn.encode(sessionIDs)], selection: selection)
+      try select(SessionState.self, where: "sessionID IN (SELECT value FROM json_each(?))", [Self.idList(sessionIDs)], selection: selection)
         .map { ($0.sessionID, $0) },
       uniquingKeysWith: { first, _ in first })
   }
