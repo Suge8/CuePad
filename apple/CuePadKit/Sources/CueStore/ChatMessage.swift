@@ -238,6 +238,8 @@ extension ChatMessage {
     public var items: [Item]
     /// 这一轮前面还有几样不在 `items` 里，各拍自成一条（`say`）；`steps` 数的总是整轮
     public private(set) var earlier: Int? = nil
+    /// 这是从何时起的那一轮，同它各拍与回答上的 `roundStartedAt`。只有会话那一行带着的过程有；不知道从何时起的没有
+    public var since: Date? = nil
 
     public var images: [String] {
       var seen = Set<String>()
@@ -315,6 +317,13 @@ extension ChatMessage {
       whole.items = before.flatMap(\.items) + items
       whole.earlier = from(before.first ?? self) > 0 ? from(before.first ?? self) : nil
       return whole
+    }
+
+    /// 在 `time` 说完的回答，那一轮从 `round` 起，是不是它（或它后面的一轮）落成的。会话那一行没带着从何时起的（没更新的 Mac 写的）按先后猜
+    public func landed(by time: Date?, of round: Date?) -> Bool {
+      if let since, let round { return since.stored <= round.stored }
+      guard let time, let began = items.lazy.compactMap(\.at).first else { return false }
+      return began.stored <= time.stored
     }
 
     public var lastSaid: Item? { items.last { $0.kind == .said } }

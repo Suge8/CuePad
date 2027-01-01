@@ -69,7 +69,7 @@ enum CodexHistory {
             }
             cp.said(said, History.Entry(id: id, seq: cp.seq, at: at), deliveryID: String(id.dropFirst(itemPrefix.count)), into: &transcript)
         case ("event_msg", "task_started"):
-            cp.roundStarted(at: at)
+            cp.roundStarted(at: at, into: &transcript)
         case ("event_msg", "turn_aborted"):
             cp.interrupted(History.Entry(id: "aborted-\(cp.seq)", seq: cp.seq, at: at), into: &transcript)
         case ("event_msg", "task_complete"):

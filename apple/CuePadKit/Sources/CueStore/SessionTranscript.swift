@@ -51,23 +51,24 @@ extension CueStore {
 
   private static let beats = "sessionID = ? AND role = '\(ChatRole.beat.rawValue)'"
 
-  private func beats(of sessionID: String) throws -> [ChatMessage.Tools] {
+  /// `since`：只要从那时起的那一轮的
+  private func beats(of sessionID: String, since: Date? = nil) throws -> [ChatMessage.Tools] {
     try narrow(.piMessages, column: "sessionID", candidates: Self.beats, arguments: [sessionID], to: { _ in true }) { _ in
-      try gather(ChatMessage.self, where: Self.beats, [sessionID], orderBy: "rowid").compactMap(\.tools)
+      try gather(ChatMessage.self, where: Self.beats, [sessionID], orderBy: "rowid")
+        .filter { beat in since.map { $0.stored == beat.roundStartedAt?.stored } ?? true }.compactMap(\.tools)
     }
   }
 
   /// 会话那一行只带着在跑的这一轮最后两拍（`ChatMessage.Tools.say`）：接上说完了的各拍，是整轮的过程。
-  /// 手机上那一行与对话分两条队列到：回答先到的，这一轮已经不在跑。
+  /// 手机上那一行与对话分两条队列到：回答先到的，这一轮已经不在跑；又起了一轮、前一轮的回答还在路上的，前一轮的各拍不算它的。
   func withProcess(_ session: SessionState) throws -> SessionState {
     guard let last = session.pendingTools else { return session }
     let answers = "sessionID = ? AND role = '\(ChatRole.pi.rawValue)'"
     let answered = try narrow(.piMessages, column: "sessionID", candidates: answers, arguments: [session.sessionID], to: { _ in true }) { _ in
-      try db.first("SELECT MAX(at) FROM piMessages WHERE \(answers)", [session.sessionID]) { $0.dateOrNil(0) } ?? nil
+      try db.first("SELECT MAX(at), MAX(roundStartedAt) FROM piMessages WHERE \(answers)", [session.sessionID]) { (at: $0.dateOrNil(0), round: $0.dateOrNil(1)) }
     }
     var session = session
-    let landed = last.items.lazy.compactMap(\.at).first.map { began in answered.map { began.stored <= $0.stored } ?? false } ?? false
-    session.pendingTools = landed ? nil : last.following(try beats(of: session.sessionID))
+    session.pendingTools = last.landed(by: answered?.at, of: answered?.round) ? nil : last.following(try beats(of: session.sessionID, since: last.since))
     return session
   }
 
