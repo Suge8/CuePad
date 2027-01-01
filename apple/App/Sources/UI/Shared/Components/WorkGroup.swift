@@ -118,10 +118,10 @@ struct ChatWorks: View {
         }
         .padding(.vertical, Spacing.tight)
         // 那一条从哪起问排版的记录（排好它才量得到里面的，两样出自同一次）。不给每一条都挂坐标空间来量：长对话每条一层，滚动白费
-        .onGeometryChange(for: Placed.self) { [anchor, row, run] in
+        .onGeometryChange(for: Placed?.self) { [anchor, row, run] in
             let place = $0.frame(in: .named(chatContentSpace))
-            return Placed(works: shown, top: place.minY - (anchor?.top(of: row, in: run) ?? 0), height: place.height)
-        } action: { [anchor, row, stand] in stand.shows($0, in: row, on: anchor) }
+            return anchor?.top(of: row, in: run).map { Placed(works: shown, top: place.minY - $0, height: place.height) }
+        } action: { [anchor, row, stand] in if let placed = $0 { stand.shows(placed, in: row, on: anchor) } }
     }
 
     /// 从那一条的上沿往下多远
