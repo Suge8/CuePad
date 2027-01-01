@@ -193,8 +193,11 @@ import SwiftUI
     func tells() {
         guard let shown else { return }
         let away = bounded(.infinity) - reached(shown.minY) > ChatFollow.slack, edge = anchor.edge(inside(shown.minY))
+        guard reading.away != away || reading.edge != edge else { return }
         if reading.away != away { reading.away = away }
         if reading.edge != edge { reading.edge = edge }
+        // 写进去的那一下，系统常当场把排着队的更新跑完：里面又挪过、认过了，这里写的已经旧了，再认一次
+        tells()
     }
 
     #if os(iOS)
