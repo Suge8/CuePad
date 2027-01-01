@@ -186,7 +186,7 @@ final class AppServices {
         let tasks = Followers()
         self.tasks = tasks
         syncStart = status
-        sessionFeed = try SessionFeed(store: store, endedOn: mac.hostID, widget: false, at: speechClock.moment)
+        sessionFeed = try SessionFeed(store: store, widget: false, at: speechClock.moment)
         timing = mac.timing
         hostID = mac.hostID
         workspaces = mac.workspaces
@@ -232,7 +232,7 @@ final class AppServices {
         let tasks = Followers()
         self.tasks = tasks
         syncStart = status
-        sessionFeed = try SessionFeed(store: store, endedOn: nil, widget: true, at: speechClock.moment)
+        sessionFeed = try SessionFeed(store: store, widget: true, at: speechClock.moment)
         self.timing = timing
         self.pasteboard = pasteboard
         let activitySync: (any SyncControlling)? = if case .iCloud = sync, location.touchesRealWorld { self.sync } else { nil }

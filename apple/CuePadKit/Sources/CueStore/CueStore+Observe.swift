@@ -58,7 +58,7 @@ extension CueStore {
       Set(try db.query("SELECT rowid, \(column) FROM \(table.rawValue) WHERE \(candidates)", arguments) { ($0.int(0), $0.text(1)) }
         .filter { includes($0.1) }.map(\.0))
     }
-    let (value, columns) = try db.reading(table, within: rows) { try body(rows) }
+    let (value, columns) = try db.reading(table) { try body(rows) }
     db.tracked?.basis.scopes[table, default: []].append(
       RowScope(
         column: column, candidates: candidates, arguments: arguments.map(\.sqlValue), includes: includes, rows: rows, columns: columns.union([column])))

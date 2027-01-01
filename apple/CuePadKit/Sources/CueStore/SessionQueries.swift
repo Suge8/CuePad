@@ -238,12 +238,6 @@ extension CueStore {
     return latest
   }
 
-  public func endedSessions(on host: String, since: Date, limit: Int) throws -> [SessionState] {
-    try select(
-      SessionState.self, where: "state = ? AND hostID = ? AND stateSince >= ?", [WorkState.ended.rawValue, host, since],
-      orderBy: "stateSince DESC, id", limit: limit, selection: SessionState.listed)
-  }
-
   public func lastModel(ofSession sessionID: String) throws -> ModelKey? {
     try find(SessionState.self, SessionState.recordID(sessionID: sessionID))?.model?.key
   }
