@@ -182,9 +182,14 @@ nonisolated final class ChatAnchor: Sendable {
             (state.pending, state.gone) = (0, false)
             // 上面不够滚的挪到头为止
             state.place = max(state.place + moved, state.highest)
+            state.pushed = state.last.flatMap { last in state.span(of: last.row).map { $0.top - last.top - moved } } ?? 0
+            state.last = state.runs.last.flatMap { state.segments[$0.id]?.rows.last }.flatMap { row in state.span(of: row.id).map { (row.id, $0.top) } }
             return (moved, state.keeping, gone)
         }
     }
+
+    /// 上次取走时排在最后的那一条，被它上面长出来的推下去了多少（收走的是负的）
+    var pushed: CGFloat { state.withLock(\.pushed) }
 
     /// 他最多在 `end`：内容收短了，底下没有原处可留的停到底
     func ends(at end: CGFloat) { state.withLock { $0.place = min($0.place, end) } }

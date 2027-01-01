@@ -72,6 +72,8 @@ struct LiveFigure: View {
     /// 露着才画；藏着（Cue 页举着那几件时）只留着它的位置：读秒每秒叫醒主线程一次，Cue 干着活时静置的指令多出一半
     var drawn = true
     @State private var last: Last?
+    /// 走过几趟：每来一趟都是新的一份，让开后马上又来的也照新来的弹出来、站稳了再开口
+    @State private var left = 0
     /// 在场、滚得到眼前的时候为真：名牌里的那只这时让出来（`CueWatch.working`）
     var appears: (Bool) -> Void = { _ in }
     /// 排出来过：之后来的才弹出来，一打开就在的不弹
@@ -135,6 +137,7 @@ struct LiveFigure: View {
                 FigureRow(
                     live: shown, done: stage.done || last?.over == true, leaving: !holds, since: shown.since ?? last?.since ?? .now, helpers: helpers, onSky: onSky,
                     arrives: laid && last == nil)
+                    .id(left)
             }
         }
         .frame(maxWidth: .infinity, minHeight: holds ? FigureRow.side : 0, maxHeight: holds ? FigureRow.side : 0, alignment: .topLeading)
@@ -155,7 +158,7 @@ struct LiveFigure: View {
                 last?.over = true
             case .leaving:
                 guard (try? await Task.sleep(for: Self.clears)) != nil else { return }
-                last = nil
+                (last, left) = (nil, left + 1)
             }
         }
     }
