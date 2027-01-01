@@ -97,6 +97,9 @@ nonisolated struct ChatRun: LayoutValueKey, Equatable {
     let real: Bool
 
     static let defaultValue: ChatRun? = nil
+
+    /// 新的一段从这一条起
+    static func begins(_ row: UUID, size: Int) -> Bool { UInt(bitPattern: row.hashValue) % UInt(size) == 0 }
 }
 
 /// 离上一样多远（`RecordingStack`）

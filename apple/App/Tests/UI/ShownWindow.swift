@@ -71,7 +71,7 @@ extension ShownWindow {
         unsafeBitCast(set, to: (@convention(c) (Int32) -> Void).self)(on ? 1 : 0)
     }
 
-    private static func elements(in node: NSObject) -> [NSObject] {
+    static func elements(in node: NSObject) -> [NSObject] {
         if node.isAccessibilityElement { return [node] }
         if let elements = node.accessibilityElements as? [NSObject] { return elements.flatMap { Self.elements(in: $0) } }
         guard let view = node as? UIView else { return [] }
