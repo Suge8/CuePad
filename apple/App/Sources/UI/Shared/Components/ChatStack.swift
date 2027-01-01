@@ -37,6 +37,7 @@ struct ChatRows<Item, Row: View>: View {
 
     /// 排在排过的前面的，是往上排开的：本来就在，直接摆着。照新到的那样进来的话，刚打开、往上翻时你说的那几颗要晚三分之一秒才淡进来。
     /// 否决的方案：排开的那一次更新里关掉动画——恰好在同一次里新到的、开合的、回复框变高的也跟着没了动画。
+    /// 走的当场撤，不淡出：底下的当场就补上来了。多半也没真走，是上面插进来的一条新起了一段、把它划了过去，在那里重建：旧的那份还留着淡的话，错开插进来的那么高，叠在别的字上。
     var body: some View {
         let ids = items.map { $0[keyPath: id] }, unrolled = Set(ids.prefix { anchor?.laid($0) == false })
         RecordingStack(spacing: spacing, laid: { [anchor, run] placed, width in
@@ -44,9 +45,8 @@ struct ChatRows<Item, Row: View>: View {
             anchor?.laid(rows: zip(ids, placed).map { ChatAnchor.Span(id: $0, top: $1.top, height: $1.height, lead: $1.subview[ChatSaid.self]) }, of: ids, in: run, width: width)
         }) {
             ForEach(items, id: id) { item in
-                let enters = enters(item)
                 row(item).environment(\.chatRow, item[keyPath: id])
-                    .transition(unrolled.contains(item[keyPath: id]) ? .asymmetric(insertion: .identity, removal: enters) : enters)
+                    .transition(.asymmetric(insertion: unrolled.contains(item[keyPath: id]) ? .identity : enters(item), removal: .identity))
             }
         }
     }
