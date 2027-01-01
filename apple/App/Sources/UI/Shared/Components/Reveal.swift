@@ -114,7 +114,7 @@ nonisolated struct Reveal {
     /// 离开（页不在前台、窗口看不见、应用在后台）后回来：接下来排出来的是离开期间到的，和刚打开时一样直接显示。
     func reopen() { opened = Date.now.timeIntervalSinceReferenceDate }
 
-    /// 没出过字的是 `nil`；出完了的照样给，换不换回平时那份由画它的定
+    /// 没出过字的是 `nil`；出完了的照样给
     func reveal(for source: String, of owner: UUID?, length: @autoclosure () -> Int, role: RevealRole, at t: Double) -> Reveal? {
         let text = source.trimmingCharacters(in: .whitespacesAndNewlines)
         let opening = covered || t - opened < Self.opening
@@ -233,11 +233,13 @@ nonisolated final class RevealLines: @unchecked Sendable {
 
     private let lock = NSLock()
     /// 各份 `Text`，按它的头一个字
-    private var rows: [Int: Row] = [:]
-    private var stored: [RevealLine] = []
+    private var rows: [Int: Row] = [:] {
+        didSet { joined = nil }
+    }
+    private var joined: [RevealLine]?
 
     /// 一份 `Text` 排成的行：里面各段从整段话的第几个字起，这一份到哪为止。这一截字以前是分成几份、还是断在别处记的，都由它接替。
-    @discardableResult func store(_ layout: Text.Layout, starts: [Int], end: Int) -> [RevealLine] {
+    func store(_ layout: Text.Layout, starts: [Int], end: Int) {
         var paragraph = -1
         let lines = layout.numbered(after: &paragraph).filter { starts.indices.contains($0.paragraph) }
             .map { RevealLine(line: $0.line, base: starts[$0.paragraph], low: $0.low, high: $0.high) }
@@ -245,9 +247,7 @@ nonisolated final class RevealLines: @unchecked Sendable {
             rows = rows.filter { $0.key <= starts[0] || $0.key >= end }
             rows[starts[0], default: Row()].lines = lines
             rows[starts[0]]?.end = end
-            join()
         }
-        return lines
     }
 
     /// 几份 `Text`（按头一个字）的顶
@@ -255,28 +255,28 @@ nonisolated final class RevealLines: @unchecked Sendable {
         lock.withLock {
             guard tops.contains(where: { rows[$0]?.top != $1 }) else { return }
             for (start, top) in tops { rows[start, default: Row()].top = top }
-            join()
         }
     }
-
-    /// 从上往下。
-    var all: [RevealLine] { lock.withLock { stored } }
 
     /// 在 `span` 里的那几行，从上往下；`whole`：这一块的字都在里面了，没有刚到、还没排完的
     func laid(in span: Range<Int>) -> (lines: [RevealLine], whole: Bool) {
         lock.withLock {
-            (stored.filter { span.contains($0.base) }, rows.contains { span.contains($0.key) && $0.value.end == span.upperBound })
+            (all().filter { span.contains($0.base) }, rows.contains { span.contains($0.key) && $0.value.end == span.upperBound })
         }
     }
 
-    private func join() {
-        stored = rows.sorted { $0.key < $1.key }.flatMap { _, row in
+    /// 从上往下。各份一份份记进来，要读时才接成一串
+    private func all() -> [RevealLine] {
+        if let joined { return joined }
+        let all = rows.sorted { $0.key < $1.key }.flatMap { _, row in
             row.lines.map { line in
                 var line = line
                 line.top = row.top
                 return line
             }
         }
+        joined = all
+        return all
     }
 }
 

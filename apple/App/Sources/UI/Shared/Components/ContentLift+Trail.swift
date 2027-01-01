@@ -19,8 +19,10 @@ extension ContentLift {
     }
 
     /// 末尾长出来、整段却没跟着滑的那一截（底下留着白，或他停在别处）：留在原处的那几块在屏上真被推下去了，看着它从原处走到新位置，不是换个地方出现。收走的反着走上来。
+    /// 紧挨着它的那条也被推下去的（上面的正文还在出字），它跟着那条当场挪，只走两者之间多出来的：它自己慢慢走的话，那条先挪到它身上、压着字。
     /// 不到一点的是对齐到像素差的；从头到尾都在屏外的不动：停在一条长回答的头一行时，它一行行长在底下。
     func push(by height: CGFloat) {
+        let height = height - min(max(anchor.pushed, min(0, height)), max(0, height))
         guard abs(height) >= 1, !mark.jumped, !carried, !Motion.reduced, let content, let shown else { return }
         let near = shown.insetBy(dx: 0, dy: -abs(height))
         for view in still.allObjects where !Mark(layer: layer(of: view)).jumped && near.intersects(view.convert(view.bounds, to: content)) {

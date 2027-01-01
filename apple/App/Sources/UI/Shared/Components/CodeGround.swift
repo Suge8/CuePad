@@ -15,7 +15,7 @@ struct GroundedColumn<Rows: View>: View {
     /// 每个代码块占哪几行
     let codes: [Range<Int>]
     let spacing: CGFloat
-    /// 末行不量，占满给的宽和剩下的高；给的高没到的底不垫、只到一半的垫到那里（出字时一截截露出来，`UnveiledRuns`）
+    /// 末行不量，占满给的宽和剩下的高
     var fills = false
     /// 出字中的那几段摆在哪，告诉逐帧画它们的那一层
     var lines: RevealLines?
@@ -27,10 +27,13 @@ struct GroundedColumn<Rows: View>: View {
             ForEach(codes, id: \.lowerBound) { _ in ChatBlock.shape.fill(palette.fill) }
             rows
         }
+        #if os(iOS)
+        .accessibilityElement(children: .combine)
+        #endif
     }
 }
 
-/// 子视图先是各块的底，再是各行。
+/// 子视图先是各块的底，再是各行。给的高没到的底不垫、只到一半的垫到那里：出字时一截截露出来（`UnveiledRuns`）。
 private struct GroundedLayout: Layout {
     let codes: [Range<Int>]
     let spacing: CGFloat
@@ -50,7 +53,7 @@ private struct GroundedLayout: Layout {
             if let start = row[RevealStart.self] { growing[start] = frame.minY }
         }
         lines?.place(growing)
-        let shown = fills ? proposal.height ?? .infinity : .infinity
+        let shown = proposal.height ?? .infinity
         for (ground, code) in zip(subviews, codes) {
             let top = rows[code.lowerBound].minY, bottom = min(rows[code.upperBound - 1].maxY, shown)
             guard top < shown else {
