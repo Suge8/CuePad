@@ -318,6 +318,7 @@ struct PreviewOpens: ViewModifier {
 
     func body(content: Content) -> some View {
         content.task(id: items.count) {
+            guard DebugScene.args.quotePreview != nil || DebugScene.args.openPreview != nil else { return }
             let openings = items.flatMap { entry in
                 let batch = works.map { $0.written(WorkReference.all(in: entry.text), in: entry.id) + $0.unwritten(in: entry.id) }?.compactMap(\.item).filter { !$0.isMissing } ?? []
                 return batch.map { PreviewOpening(preview: $0, batch: batch, group: entry.id.uuidString) }

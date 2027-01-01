@@ -8,26 +8,33 @@ extension DebugScene {
 
     static func seedLongChat(_ store: CueStore, project: UUID?) async throws {
         _ = try await demoRecorder(store).update(
-            sessionID: longChat, state: runningBefore == 0 ? .settled : .tool, title: longChat, directory: longChat, projectID: project)
+            sessionID: longChat, state: args.driveOpts.streamBefore == nil ? .settled : .tool, title: longChat, directory: longChat, projectID: project)
         let start = Date.now.addingTimeInterval(-Double(longChatRounds) * 240)
         let turns = (0..<longChatRounds).map { round in
             let asked = start.addingTimeInterval(Double(round) * 240)
             return ChatTurn(you: longChatPrompt(round), pi: longChatReply(round), tools: longChatTools(round), asked: asked, answered: asked.addingTimeInterval(60))
         }
         try await writeChat(longChat, turns, store: store)
-        guard runningBefore > 0 else { return }
-        let you = ChatMessage(sessionID: longChat, entryID: "running", seq: Int64(longChatRounds * 2), role: .user, text: longChatPrompt(1), at: .now)
-        var round = RunningRound(asking: you, before: runningBefore)
+        guard let before = args.driveOpts.streamBefore else { return }
+        let you = ask(longChat, 0, at: .now)
+        var round = RunningRound(asking: you, before: before)
         try await store.writeTranscript(SessionTranscript(
-            sessionID: longChat, messages: [you] + round.takeOver(), recap: Recap(pendingPrompt: you.text, pendingTools: round.tools)))
+            sessionID: longChat, messages: [you] + round.takeOver(), recap: Recap(pendingPrompt: you.text, pendingTools: before == 0 ? nil : round.tools)))
+        under = round
     }
 
-    private static var runningBefore: Int { args.driveOpts.streamBefore ?? 0 }
+    /// 先已有过程、在跑着的那一轮（`streamBefore`）：`stream` 接着它往下走
+    private static var under: RunningRound?
+
+    /// 追加的第几轮，你说的那句
+    private static func ask(_ sessionID: String, _ round: Int, at: Date) -> ChatMessage {
+        ChatMessage(sessionID: sessionID, entryID: "stream-u\(round)", seq: Int64(1_000_000 + round * 3), role: .user, text: longChatPrompt(round + 1), at: at)
+    }
 
     /// 在跑的一轮：说完了的各拍自成一条，同读会话记录时（`HistoryCheckpoint.spoke`）
     struct RunningRound {
         /// 他问的那句：各拍跟着它在哪条会话、什么时候问的
-        private let you: ChatMessage
+        let you: ChatMessage
         private(set) var tools = ChatMessage.Tools()
         /// 说完了、还没写进库的
         private var over: [ChatMessage] = []
@@ -96,12 +103,12 @@ extension DebugScene {
         func write(_ messages: [ChatMessage], _ recap: Recap) async throws {
             try await store.writeTranscript(SessionTranscript(sessionID: sessionID, messages: messages, recap: recap))
         }
-        for round in 0..<rounds {
-            let seq = Int64(1_000_000 + round * 3)
-            let you = ChatMessage(sessionID: sessionID, entryID: "stream-u\(round)", seq: seq, role: .user, text: longChatPrompt(round + 1), at: .now)
-            var running = RunningRound(asking: you, before: runningBefore)
-            try await write([you] + running.takeOver(), Recap(pendingPrompt: you.text, pendingTools: runningBefore == 0 ? nil : running.tools))
-            for step in 0..<15 {
+        let under = sessionID == longChat ? under : nil
+        for round in 0..<(under == nil ? rounds : 1) {
+            let you = under?.you ?? ask(sessionID, round, at: .now), seq = you.seq
+            var running = under ?? RunningRound(asking: you, before: 0)
+            if under == nil { try await write([you], Recap(pendingPrompt: you.text)) }
+            for step in 0..<(under == nil ? 15 : 15 * rounds) {
                 await Task.wait(for: .milliseconds(200))
                 running.go(runningStep(step, "stream-\(round)"))
                 try await write(running.takeOver(), Recap(pendingPrompt: you.text, pendingTools: running.tools))
