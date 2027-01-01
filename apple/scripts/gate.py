@@ -44,6 +44,9 @@ LANES = [
 # 真 Agent 用例（CueBridgeTests/RealAgents.swift）跑全量的：Kit 里除了不和 Agent 打交道的这几个模块都算。没动到时只跑每家的冒烟
 AGENTS = ["apple/CuePadKit", "apple/scripts/agents.py", *(f":(exclude)apple/CuePadKit/{kind}/{module}*" for kind in ("Sources", "Tests") for module in ("CueText", "CueStore", "CueSync", "CueEditor", "CueScreen"))]
 
+# 对话停在哪的那一组（ChatPlaceTests）：对话里画的都在这一个目录，动了才跑
+PLACE = ["apple/App/Sources/UI/Shared/Components", "apple/App/Tests/ChatPlace"]
+
 
 def touched(paths):
     """相对主干动到这些路径没有"""
@@ -79,10 +82,11 @@ def main(asked):
     if spared := [shlex.join(lane) for lane, _ in LANES if not asked and lane not in lanes]:
         print(f"相对主干没动到、不跑的：{'、'.join(spared)}", flush=True)
     agents = "all" if asked or touched(AGENTS) else "smoke"
+    place = "on" if asked or touched(PLACE) else "off"
     for old in [*glob(OUT), *glob(f"{APPLE}/.derived/test-*.json")]:
         os.remove(old)
     subprocess.run([XC, "agents", "install"], check=True, stdout=sys.stderr)
-    env = dict(os.environ, TEST_RUNNER_CUEPAD_AGENT_MATRIX="full", TEST_RUNNER_CUEPAD_AGENT_TESTS=agents)
+    env = dict(os.environ, TEST_RUNNER_CUEPAD_AGENT_MATRIX="full", TEST_RUNNER_CUEPAD_AGENT_TESTS=agents, TEST_RUNNER_CUEPAD_PLACE_TESTS=place)
     began, running, red, unrun, flaky = time.monotonic(), [], [], [], []
     for lane in lanes:
         path = f"{APPLE}/.derived/gate-{'-'.join(lane[:2])}.log"

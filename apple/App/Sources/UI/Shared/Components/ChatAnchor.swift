@@ -183,6 +183,9 @@ nonisolated final class ChatAnchor: Sendable {
         }
     }
 
+    /// 停在 `read` 时离他该在的那一处还差多少，没取走的（`take`）不算。跟着最新、他没动手的没有；不到一点的是平台对齐到像素差的
+    func owed(at read: CGFloat) -> CGFloat { state.withLock { $0.keeping || $0.held ? ($0.place - read).rounded() : 0 } }
+
     /// 他松手了
     func released() { state.withLock { $0.held = false } }
 
