@@ -228,7 +228,7 @@ final class SessionFeed {
     }
 
     private func snapshot(_ store: CueStore) throws -> Snapshot<Page> {
-        try store.snapshot { [since = launchedAt, host, widget, listing] in try Page.read(from: $0, endedOn: host, since: since, widget: widget, children: listing.ask) }
+        try store.snapshot(after: start) { [since = launchedAt, host, widget, listing] in try Page.read(from: $0, endedOn: host, since: since, widget: widget, children: listing.ask) }
     }
 
     func apply(_ page: Page, at moment: Speech.Moment) {
