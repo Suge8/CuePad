@@ -48,7 +48,7 @@ struct LoginPanel: View {
 
     /// 那一处还断着。登好了那台 Mac 自己接上，这里跟着收
     private var broken: Bool {
-        workspace.lineup.board.outages.contains { $0.id.kind == .login && $0.id.host == ask.host && $0.fault.source == ask.source }
+        workspace.lineup.outages.contains { $0.id.kind == .login && $0.id.host == ask.host && $0.fault.source == ask.source }
     }
 
     private var code: String? {

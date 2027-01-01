@@ -103,7 +103,7 @@ struct OutageCard: View {
     private var stopped: String {
         guard let first = outage.sessions.first else { return workspace.cue.name }
         guard outage.sessions.count == 1 else { return String(localized: "停了 \(outage.sessions.count) 件") }
-        return workspace.services.sessionFeed.live.first { $0.id == first.id }?.name(at: workspace.services.speech).title ?? first.title
+        return workspace.services.sessionFeed.sessions[first.sessionID]?.name(at: workspace.services.speech).title ?? first.title
     }
 
     /// 几张卡的浪各从各的一刻起

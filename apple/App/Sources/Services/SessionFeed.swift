@@ -8,6 +8,8 @@ import Synchronization
 @Observable
 final class SessionFeed {
     private(set) var items: [SessionListItem] = []
+    /// 同 `items`，按会话名记：只看其中一条的读这里
+    let sessions = Cells<String, SessionListItem>()
     private(set) var total = 0
     private(set) var live: [SessionListItem] = []
     private(set) var current: [SessionListItem] = []
@@ -16,6 +18,8 @@ final class SessionFeed {
     private(set) var renames: [String: DeliveryRequest] = [:]
     private(set) var undelivered: [String: Int] = [:]
     private(set) var tasks: [String: SessionTask] = [:]
+    /// 没结束的各用着哪个模型
+    private(set) var models: [String: ModelOption] = [:]
     private(set) var handoffs: [String: CueHandoff] = [:]
     private(set) var cue = CueDuty.off
     private(set) var recentlyEnded: [SessionState] = []
@@ -147,7 +151,7 @@ final class SessionFeed {
 
     /// 这张卡交给的那条会话
     func session(on card: UUID) -> SessionListItem? {
-        links.sessions[card].flatMap { id in items.first { $0.state.sessionID == id } ?? links.ended[id] }
+        links.sessions[card].flatMap { sessions[$0] ?? links.ended[$0] }
     }
 
     /// 展开一个项目，或换它列几条。`lister` 是要它的那一处：收起又马上展开时，旧的那处后走，不把新的也收了。
@@ -231,7 +235,10 @@ final class SessionFeed {
         self.page = page
         listing.ask.at = moment
         settleChildren()
-        if page.items != items { items = page.items }
+        if page.items != items {
+            items = page.items
+            sessions.show(Dictionary(items.map { ($0.state.sessionID, $0) }) { first, _ in first })
+        }
         if page.total != total { total = page.total }
         set(\.recentlyEnded, page.ended)
         set(\.live, page.items.filter { $0.state.state != .known(.ended) })
@@ -241,6 +248,7 @@ final class SessionFeed {
         set(\.renames, Dictionary(current.compactMap { item in item.rename.map { (item.state.sessionID, $0) } }) { first, _ in first })
         set(\.undelivered, SessionListItem.undelivered(live, at: moment))
         set(\.tasks, Dictionary(live.compactMap { item in item.task.map { (item.state.sessionID, $0) } }) { first, _ in first })
+        set(\.models, Dictionary(live.compactMap { item in item.state.model.map { (item.state.sessionID, $0) } }) { first, _ in first })
         set(\.handoffs, page.handoffs)
         set(\.cue, page.cue)
         set(\.rail, page.rail)

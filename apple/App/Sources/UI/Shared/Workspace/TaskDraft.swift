@@ -74,7 +74,7 @@ nonisolated struct TaskFacts: Sendable, Equatable {
         switch target {
         case .planned: facts?.options.planned
         case .fresh: nil
-        case .session(let id): workspace.services.sessionFeed.items.first { $0.state.sessionID == id }
+        case .session(let id): workspace.services.sessionFeed.sessions[id]
         }
     }
 
