@@ -218,6 +218,6 @@ extension CueStore {
       projects: try projects(),
       cards: try select(Card.self, where: Self.cardVisible, orderBy: "sortKey, id"),
       memory: try select(CueMemoryLine.self, where: "remindAt IS NULL AND deletedAt IS NULL", orderBy: Self.lineOrder),
-      conversation: try select(CueMessage.self, where: "author IN ('you', 'cue')", orderBy: "createdAt, rowid"))
+      conversation: try select(CueMessage.self, where: "author IN ('you', 'cue')", orderBy: "createdAt, rowid").inTalkOrder())
   }
 }

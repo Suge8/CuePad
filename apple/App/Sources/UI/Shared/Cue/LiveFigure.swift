@@ -177,6 +177,8 @@ private struct FigureRow: View {
     let onSky: Bool
     /// 里面那一层晚一步才建，那时 `last` 已经记下了：新来的这件事在它进场时就定下
     @State private var arrives: Bool
+    /// 新来的先只占位，这一帧画出去了再建：它来的那一刻正是你那句落进对话的那一刻，一起建的话落下先停一两帧
+    @State private var built: Bool
     @State private var speaks: Bool
     /// 正写着的那一步与从什么时候写起：每步至少写够 `dwell`，一闪而过的读不到
     @State private var said: (live: FigureLive, at: Date)
@@ -189,6 +191,7 @@ private struct FigureRow: View {
     init(live: FigureLive, done: Bool, leaving: Bool, since: Date, helpers: SubagentReadout?, onSky: Bool, arrives: Bool) {
         (self.live, self.done, self.leaving, self.since, self.helpers, self.onSky) = (live, done, leaving, since, helpers, onSky)
         _arrives = State(initialValue: arrives)
+        _built = State(initialValue: !arrives)
         _speaks = State(initialValue: !arrives || Motion.reduced)
         _said = State(initialValue: (live, .now))
     }
@@ -201,17 +204,25 @@ private struct FigureRow: View {
     }
 
     var body: some View {
-        Unlifted(holds: !leaving) {
-            HStack(alignment: .center, spacing: Spacing.item) {
-                CueAvatar(done ? .done : shown.beat, size: .heroLarge, plate: false)
-                    .modifier(Hop(leaving: leaving, came: !arrives))
-                FigureStatus(live: shown, since: since, helpers: helpers, onSky: onSky)
-                    .opacity(leaving || !speaks ? 0 : 1)
-                    .animation(Motion.fade, value: speaks)
+        ZStack {
+            if built {
+                Unlifted(holds: !leaving) {
+                    HStack(alignment: .center, spacing: Spacing.item) {
+                        CueAvatar(done ? .done : shown.beat, size: .heroLarge, plate: false)
+                            .modifier(Hop(leaving: leaving, came: !arrives))
+                        FigureStatus(live: shown, since: since, helpers: helpers, onSky: onSky)
+                            .opacity(leaving || !speaks ? 0 : 1)
+                            .animation(Motion.fade, value: speaks)
+                    }
+                }
             }
         }
         .frame(height: Self.side)
         .task {
+            if !built {
+                await NextFrame.drawn()
+                built = true
+            }
             guard !speaks, (try? await Task.sleep(for: Self.speakAfter)) != nil else { return }
             speaks = true
         }

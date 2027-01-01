@@ -82,11 +82,11 @@ struct CueViewing: ViewModifier {
 /// 字全露着也读不到它。拆掉时（读过了不再是新消息、离屏远的段换成空白）报一次不在：甩过去的不留下"看见了"。
 struct CueEndProbe: View {
     let seen: (Bool) -> Void
-    @Environment(\.chatBottomInset) private var covered
+    @Environment(\.replySeat) private var seat
 
     var body: some View {
         Color.clear.frame(height: 1)
-            .onGeometryChange(for: Bool.self) { [covered] proxy in
+            .onGeometryChange(for: Bool.self) { [covered = seat.open] proxy in
                 guard let visible = proxy.bounds(of: .scrollView) else { return false }
                 return visible.minY <= ChatLayout.edge && 1 <= visible.maxY + ChatLayout.edge - covered
             } action: { seen($0) }

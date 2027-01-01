@@ -21,7 +21,7 @@ struct BlankChat: View {
     let shown: Bool
     let readingWidth: CGFloat
     let inset: CGFloat
-    @Environment(\.chatBottomInset) private var bottomInset
+    @Environment(\.replySeat) private var seat
 
     var body: some View {
         GeometryReader { proxy in
@@ -29,7 +29,7 @@ struct BlankChat: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding(.horizontal, ChatLayout.margin(proxy.size.width, readingWidth: readingWidth, inset: inset))
         }
-            .padding(.bottom, bottomInset)
+            .padding(.bottom, seat.open)
             .opacity(shown ? 1 : 0)
             .animation(Motion.fade, value: shown)
             .allowsHitTesting(false)

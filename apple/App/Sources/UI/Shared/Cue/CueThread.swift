@@ -7,7 +7,7 @@ nonisolated struct CueThread: Equatable, Sendable {
     let rows: [Row]
     /// 它还没读到的几句：摆成输入框上的水滴（`DropTray`），不在对话里
     let drops: [CueMessage]
-    /// 他最后说的那句它读到了、还没答（`CueDigest.LastYou.owed`）。不按先后认：它答着上一句时他说的，读到后排在那句回答的前面
+    /// 他最后说的那句它读到了、还没答（`CueDigest.LastYou.owed`）
     let owed: Bool
     let joined: Set<UUID>
     /// 下一条紧挨着它（`joined`），底下没有空
@@ -16,6 +16,11 @@ nonisolated struct CueThread: Equatable, Sendable {
     let mine: Set<UUID>
     let unread: Set<UUID>
     let rounds: RoundEnds
+
+    var newestNotes: CueNotes? {
+        for case .notes(let notes) in rows.reversed() { return notes }
+        return nil
+    }
 
     static let limit = 200
 
