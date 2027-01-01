@@ -2,12 +2,13 @@ import CueStore
 import SwiftUI
 
 nonisolated struct CueThread: Equatable, Sendable {
+    /// 他说的排在它读到的那一刻（`place`）
     let messages: [CueMessage]
     let shots: [UUID: [CueShown]]
     let rows: [Row]
     /// 它还没读到的几句：摆成输入框上的水滴（`DropTray`），不在对话里
     let drops: [CueMessage]
-    /// 他最后说的那句它读到了、还没答（`CueDigest.LastYou.owed`）。不按先后认：它答着上一句时他说的，读到后排在那句回答的前面
+    /// 他最后说的那句它读到了、还没答（`CueDigest.LastYou.owed`）
     let owed: Bool
     let joined: Set<UUID>
     /// 下一条紧挨着它（`joined`），底下没有空
@@ -28,6 +29,7 @@ nonisolated struct CueThread: Equatable, Sendable {
         messages: [CueMessage], owed: Bool, shots: [UUID: [CueShown]],
         unread: Set<UUID>, lines: [UUID: CueMemoryLine], homes: [UUID: TaskHome]
     ) {
+        let messages = messages.sorted { Self.place($0) < Self.place($1) }
         self.messages = messages
         self.owed = owed
         self.shots = shots
@@ -45,6 +47,11 @@ nonisolated struct CueThread: Equatable, Sendable {
         joinedBelow = Set(pairs.map(\.0.id))
         rounds = RoundEnds(rows.lazy.map { ($0.id, $0.said) })
         mine = Set(messages.lazy.filter { $0.author == .known(.you) }.map(\.id))
+    }
+
+    /// 它答着上一句时他又说的，读到了接在那句回答后面：按说的时刻排的话插到回答上面，回答一下被顶下去，看着还像在答后来这句。
+    private static func place(_ message: CueMessage) -> Date {
+        message.author == .known(.you) ? max(message.createdAt, message.deliveredAt ?? .distantPast) : message.createdAt
     }
 
     static func read(from store: isolated CueStore) throws -> CueThread {
