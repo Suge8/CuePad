@@ -34,7 +34,6 @@ struct SessionPageBody: View {
     @State var task: SessionTaskLink?
     @State var follow: ChatFollow
     @State private var derived = ChatDerived()
-    @State var secondary = Self.dockAtOnce
     /// 人看到过这一页（`seeing` 为真过）
     @State private var watched = false
     /// 他离开这一页了，离开时没翻开别处（`ChatFollow.rests`）：摆着的可以收进经过（`ChatDerived`）。往上翻着看到一半离开的不收，回来还在原处
@@ -83,12 +82,6 @@ struct SessionPageBody: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(palette.desk)
         .background { if let draft { TaskDraftReading(draft: draft) } }
-        #if os(macOS)
-        .task {
-            await NextFrame.drawn()
-            secondary = true
-        }
-        #endif
         .observing(services.store, id: DigestKey(id: id, sessionID: sessionID ?? session?.sessionID), into: $stored, from: route.seed, onError: workspace.fail) {
             [id, sessionID = sessionID ?? session?.sessionID] store in try SessionDigest.read(id, sessionID: sessionID, from: store)
         }
@@ -176,12 +169,6 @@ struct SessionPageBody: View {
         sought = entry
         follow.seek(entry, work: work)
     }
-
-    #if os(macOS)
-    private static let dockAtOnce = false
-    #else
-    private static let dockAtOnce = true
-    #endif
 }
 
 private struct DigestKey: Equatable {
