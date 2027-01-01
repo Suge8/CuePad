@@ -126,6 +126,10 @@ extension ContentLift {
 
     var travels: Bool { !trails([.catchUp, .travel]).isEmpty }
 
+    /// 点 ↑ 从哪往上找：照他此刻看到的。末尾长出来、正自己滑过去的，滚动位置早在终点：照那里找，往上的一小步恰好被滑下去的抵掉，看着像没点着。
+    /// 正往回落的、他自己要去的都照终点：照看到的找，前一种会找到终点底下的那句，去不了；后一种连着点接不上。
+    var above: ChatAnchor.Edge { shown.map { anchor.edge(inside($0.minY - (trails([.travel]).isEmpty ? max(0, behind()) : 0))) } ?? .unlaid }
+
     /// `skip`：`catchUp`、`travel` 等着略过的那一截
     enum Trail: String, CaseIterable { case slide, catchUp, travel, skip }
 

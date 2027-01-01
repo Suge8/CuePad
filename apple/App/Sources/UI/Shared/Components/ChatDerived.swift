@@ -29,13 +29,21 @@ final class ChatDerived {
         let away: Bool
     }
 
+    /// 说的话都摆着、还没见到回答的一轮
+    private struct Round {
+        let id: UUID
+        let tools: ChatMessage.Tools
+        let turning: Bool
+        let rows: [ChatEntry]
+    }
+
     private var key: Key?
-    /// 落进对话的，在跑的那一轮不在里面
+    /// 落进对话的，还没见到回答的不在里面
     private var facts = Facts()
     /// 摆出来的那些条
     private var shown: Set<UUID> = []
-    /// 在跑的那一轮，说的话都摆着；落成了回答就归 `spoken`
-    private var running: (round: UUID, tools: ChatMessage.Tools, turning: Bool, rows: [ChatEntry])?
+    /// 在跑的那一轮，前面是会话已经说又起了一轮、回答还在路上的；落成了回答就归 `spoken`
+    private var open: [Round] = []
     /// 他看着做完的那几轮（回答，那一轮）：接着照在跑时那样摆，直到他离开
     private var spoken: [UUID: UUID] = [:]
 
@@ -56,10 +64,10 @@ final class ChatDerived {
             settle(digest, key)
         }
         follow(digest.session, away: away)
-        guard let running else { return facts }
+        guard let running = open.last else { return facts }
         var facts = facts
-        facts.round = running.round
-        facts.items += running.rows
+        facts.round = running.id
+        facts.items += open.flatMap(\.rows)
         return facts
     }
 
@@ -70,9 +78,10 @@ final class ChatDerived {
         var (items, folded) = Chat.folded(entries, keeping: (key.away || shown.isEmpty ? key.noted : shown).union(key.sought.map { [$0] } ?? []))
         let tidied = facts.tidied + (shown.isDisjoint(with: folded) && (spoken.isEmpty || !key.away) ? 0 : 1)
         if key.away { spoken = [:] }
-        if let running, let reply = entries.first(where: { $0.role == .pi && !shown.contains($0.id) && $0.at.map(running.tools.answered) == true }) {
-            if !key.away, reply.tools != nil { spoken[reply.id] = running.round }
-            self.running = nil
+        for reply in digest.messages where reply.role == .known(.pi) && !shown.contains(reply.id) {
+            guard let index = open.lastIndex(where: { $0.tools.landed(by: reply.at, of: reply.roundStartedAt) }) else { continue }
+            if !key.away, reply.storedTools != nil { spoken[reply.id] = open[index].id }
+            open.remove(at: index)
         }
         let drops = Self.drops(items)
         items.removeAll { drops.contains($0.id) }
@@ -84,21 +93,30 @@ final class ChatDerived {
     }
 
     /// 手机上会话那一行与对话分两条队列到，谁先到都接得上：回答先到，那一轮就不算在跑了（`CueStore.withProcess`）；会话先歇下，
-    /// 它带着回答的开头（`lastReply`），回答到之前那一轮原样摆着。没有回答的一轮是空的，跟着撤。
+    /// 它带着回答的开头（`lastReply`），回答到之前那一轮原样摆着；会话先说又起了一轮，前面那轮说过话的也是：它的回答就是最后说的那段。
+    /// 没有回答的一轮是空的，跟着撤。他不在看，不留等着的。
     private func follow(_ session: SessionState?, away: Bool) {
-        guard let session, let tools = session.pendingTools else {
-            if away || session?.lastReply?.isEmpty != false || session?.state == .known(.ended) { running = nil }
+        guard let session, session.state != .known(.ended), !away || session.pendingTools != nil else { return open = [] }
+        if away { open = Array(open.suffix(1)) }
+        guard let tools = session.pendingTools else {
+            if session.lastReply?.isEmpty != false { open.removeAll { $0.tools.lastSaid == nil } }
             return
         }
         let turning = session.runtimeState.known?.isTurnRunning == true
-        guard tools != running?.tools || turning != running?.turning else { return }
-        let same = running.map { !Chat.keys($0.tools).isDisjoint(with: Chat.keys(tools)) } ?? false
-        let round = same ? running!.round : UUID()
-        running = (round, tools, turning, Chat.laid(turning ? tools : tools.stopped, round: round))
+        guard tools != open.last?.tools || turning != open.last?.turning else { return }
+        let same = open.lastIndex { $0.tools.isSameRound(as: tools) }, id = same.map { open[$0].id } ?? UUID()
+        let waiting = open[..<(same ?? open.endIndex)].filter { tools.since != nil && $0.tools.since != nil && $0.tools.lastSaid != nil }
+        open = waiting + [Round(id: id, tools: tools, turning: turning, rows: Chat.laid(turning ? tools : tools.stopped, round: id))]
     }
 }
 
 private extension ChatMessage.Tools {
+    /// 前后两份过程是不是同一轮的：会话那一行没带着从何时起的，看有没有一样相同
+    func isSameRound(as other: Self) -> Bool {
+        if let since, let began = other.since { return since.stored == began.stored }
+        return !Chat.keys(self).isDisjoint(with: Chat.keys(other))
+    }
+
     /// 会话没在跑了（崩了、被杀的那一刻）：对话里还不知道没做完的那几步不会有结果
     var stopped: Self {
         var tools = self
