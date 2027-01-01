@@ -92,7 +92,7 @@ private struct TaskSpot: ViewModifier {
     @Environment(Workspace.self) private var workspace
 
     func body(content: Content) -> some View {
-        content.modifier(EndMark(spot: task.map { .task($0, session: workspace.agentLinks.items[$0]?.state.sessionID) }, edge: edge))
+        content.modifier(EndMark(spot: task.map { .task($0, session: workspace.services.sessionFeed.session(on: $0)?.state.sessionID) }, edge: edge))
     }
 }
 

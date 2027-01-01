@@ -68,7 +68,7 @@ extension CueStore {
     for state in states { if case .session(let other)? = duty.wait(of: state) { waits[state.sessionID] = other.on } }
     guard !waits.isEmpty else { return [:] }
     let awaited = try select(
-      SessionState.self, where: "sessionID IN (SELECT value FROM json_each(?))", [JSONColumn.encode(Set(waits.values).sorted())], selection: SessionState.listed)
+      SessionState.self, where: "sessionID IN (SELECT value FROM json_each(?))", [Self.idList(Set(waits.values))], selection: SessionState.listed)
     let named = try names(of: awaited), places = Dictionary(awaited.map { ($0.sessionID, $0) }) { first, _ in first }
     return waits.compactMapValues { other in places[other].map { CueHandoff(session: $0.id, name: named[other]?.title ?? $0.title) } }
   }

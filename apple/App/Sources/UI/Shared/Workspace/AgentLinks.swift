@@ -1,16 +1,18 @@
 import CueStore
 import SwiftUI
 
-nonisolated struct AgentLinks: Sendable, Equatable {
-    var items: [UUID: SessionListItem]
-    var launching: [UUID: AgentKind]
+/// 每张卡交给了谁。还活着的会话不在这里：它们每走一步都变，样子在同一次读出的会话里（`SessionFeed.session(on:)`）。
+nonisolated struct AgentLinks: LibraryPart, Equatable {
+    var sessions: [UUID: String] = [:]
+    var launching: [UUID: AgentKind] = [:]
+    /// 其中结束了的那几条
+    var ended: [String: SessionListItem] = [:]
 
     static func read(from store: isolated CueStore) throws -> AgentLinks {
-        let handed = try store.handedSessions()
-        let sessions = try store.sessionItems(sessionIDs: handed.values.compactMap { if case .session(let id) = $0 { id } else { nil } })
+        let handed = try store.handedSessions(), sessions = handed.compactMapValues { if case .session(let id) = $0 { id } else { nil } }
         return AgentLinks(
-            items: handed.compactMapValues { if case .session(let id) = $0 { sessions[id] } else { nil } },
-            launching: handed.compactMapValues { if case .launching(let kind) = $0 { kind } else { nil } })
+            sessions: sessions, launching: handed.compactMapValues { if case .launching(let kind) = $0 { kind } else { nil } },
+            ended: try store.endedItems(among: Array(Set(sessions.values))))
     }
 }
 
@@ -22,18 +24,17 @@ struct AgentDot: View {
     #else
     private static let side: CGFloat = 12
     #endif
-    private var agents: AgentLinks { workspace.agentLinks }
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
-        if workspace.isLaunching(card, in: agents) {
+        if workspace.isLaunching(card) {
             StateSign(shown: SessionShown(status: .delivery(.inTransit(.waking))), side: Self.side)
                 .relaySpot(task: card)
                 .frame(width: 28, height: 28)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("正在新建会话")
                 .help("正在新建会话")
-        } else if let item = agents.items[card] {
+        } else if let item = workspace.services.sessionFeed.session(on: card) {
             let shown = workspace.shown(item), name = item.name(at: workspace.services.speech).title
             #if os(iOS)
             Button { workspace.openSession(item.state.id, sessionID: item.state.sessionID) } label: {

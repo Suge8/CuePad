@@ -9,7 +9,7 @@ extension CueStore {
   }
 
   public func cueMessages(_ ids: [UUID]) throws -> [CueMessage] {
-    try select(CueMessage.self, where: "id IN (SELECT lower(value) FROM json_each(?))", [JSONColumn.encode(ids)])
+    try select(CueMessage.self, where: "id IN (SELECT value FROM json_each(?))", [Self.idList(ids)])
   }
 
   public func cueMessagePage(after cursor: Int, limit: Int = 64) throws -> CueMessagePage {

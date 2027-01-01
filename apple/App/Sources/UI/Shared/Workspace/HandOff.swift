@@ -78,9 +78,7 @@ extension Workspace {
         }
     }
 
-    func isLaunching(_ task: UUID, in agents: AgentLinks) -> Bool {
-        agents.launching[task] != nil && !launchUnsettled(task)
-    }
+    func isLaunching(_ task: UUID) -> Bool { services.sessionFeed.links.launching[task] != nil && !launchUnsettled(task) }
 }
 
 nonisolated extension SessionLaunch {
