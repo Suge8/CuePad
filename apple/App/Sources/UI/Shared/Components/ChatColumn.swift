@@ -61,6 +61,8 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
                 guard wants else { return }
                 Task {
                     await NextFrame.drawn()
+                    // 刚打开时回复框也等头一帧画完才摆上：再让一帧，两件重活不挤在一起
+                    await NextFrame.wait()
                     if follow.wantsEarlier { showEarlier(size) }
                 }
             }
