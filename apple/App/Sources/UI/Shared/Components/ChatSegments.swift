@@ -30,7 +30,7 @@ struct ChatSegments<Item: Identifiable, Segment: View>: View where Item.ID == UU
     @ViewBuilder let segment: (ArraySlice<Item>) -> Segment
     @Environment(\.chatTarget) private var target
     @Environment(\.chatAnchor) private var anchor
-    @Environment(\.chatOnScreen) private var onScreen
+    @Environment(\.chatLift) private var lift
 
     private struct Run: Identifiable {
         let id: Item.ID
@@ -39,7 +39,7 @@ struct ChatSegments<Item: Identifiable, Segment: View>: View where Item.ID == UU
     }
 
     var body: some View {
-        let from = max(0, items.count - window.count)
+        let from = max(0, items.count - window.count), onScreen = lift?.reading.onScreen ?? []
         let runs = Self.runs(items, size: size, from: from)
         let target = target.flatMap { id in items.firstIndex { $0.id == id } }
         let shown = runs.filter { run in

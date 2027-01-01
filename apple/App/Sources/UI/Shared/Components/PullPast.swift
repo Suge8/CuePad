@@ -1,11 +1,5 @@
 import SwiftUI
 
-/// 滚到头，外面还有另一面。两条路去：点钮一步到，拉着走到哪露到哪。
-struct Beyond {
-    let go: () -> Void
-    let pulled: (PullPast.Stroke) -> Void
-}
-
 /// 滚到头还往外拉，外面是另一面（Cue 页的两面，`CueWatch.pull`）。这里只报拉出了多远，走到哪、落在哪一面归接的人。
 /// 挂在滚动区的内容里（`.background`）：到没到头问那块系统的滚动区。
 ///

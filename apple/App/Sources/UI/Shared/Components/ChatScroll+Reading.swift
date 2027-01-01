@@ -13,7 +13,9 @@ extension ChatScroll {
             follow.wrappedValue.pass(start)
             offset.pass()
         }
-        let (place, before) = offset.deliver(), last = before ?? place
+        let (place, before) = offset.deliver()
+        // 水滴来去常和一条新的同一拍到：那一条先填掉的空白上次就算过了，不能再算成水滴让出的
+        let last = before.map { $0.room == place.room ? $0 : $0.floating(bottomPadding(place.container, over: $0.inset)) } ?? place
         // 滚动视图刚建好时在顶上，哪也没去过：不管之后跟不跟，先停在最新处
         if before == nil { lift.stays() }
         if before?.start != nil, place.start == nil { follow.wrappedValue.unstand() }
@@ -21,8 +23,8 @@ extension ChatScroll {
         let short = place.container - last.height - last.floating, spare = max(0, short), taller = place.height - last.height
         let glides = last.wrap == place.wrap
         // 正滑过去时出发的那一处还露着，不换成空白
-        let onScreen = lift.travels ? self.onScreen.union(place.tracked.onScreen) : place.tracked.onScreen
-        if onScreen != self.onScreen { self.onScreen = onScreen }
+        let reading = lift.reading, onScreen = lift.travels ? reading.onScreen.union(place.tracked.onScreen) : place.tracked.onScreen
+        if onScreen != reading.onScreen { reading.onScreen = onScreen }
         // 他正滚着的不拽回最新处。问滚动视图自己，不等 `onScrollPhaseChange` 报：滚起来的头一下它排在这次读数后面，
         // 滚轮拨得快、甩得急时一下就越过 `slack`，下下都被拽回来，往上怎么都滚不动
         let scrolling = lift.scrolled, following = follow.wrappedValue.pinned && !scrolling
@@ -60,8 +62,8 @@ extension ChatScroll {
         let holds = keeps || !following || !next.pinned
         if !next.pinned { anchor.keeps() }
         land()
-        // 底在哪，连同已经定了、还没排出来的留白
-        let bottom = place.bottom + bottomPadding(place.container) - place.floating
+        // 底在哪，连同已经定了、还没排出来的留白；水滴刚让出的不在内，它自己下一次读数到（`hung`）
+        let bottom = place.bottom + bottomPadding(place.container, over: place.inset) - place.floating
         // 带着动画变的，和它还没走完时又来的：滚动视图的高还在半路，不动留白。留白一下就扣掉、添上，整段先跳一截再回来
         if eased || lift.easing {
             let from = anchor.place

@@ -169,7 +169,7 @@ struct ClosedTask: View {
     let shots: [CueShown]
     @State private var opened: PreviewOpening?
     @State private var folds = ChatFolds()
-    @Environment(\.chatBottomInset) private var bottom
+    @Environment(\.replySeat) private var seat
 
     var body: some View {
         ScrollView {
@@ -182,7 +182,7 @@ struct ClosedTask: View {
             .frame(maxWidth: Spacing.reading + 2 * Spacing.page).frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .safeAreaPadding(.bottom, bottom)
+        .safeAreaPadding(.bottom, seat.open)
         .environment(\.chatFolds, folds)
         .previewPresenter($opened, reply: .cue)
     }

@@ -15,7 +15,7 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
     /// 最新处底下还有一面（Cue 页举着的那几件）
     var below: Beyond?
     @ViewBuilder let content: (ChatWindow) -> Content
-    @Environment(\.chatBottomInset) private var bottomInset
+    @Environment(\.replySeat) private var seat
     /// 连后面的一起记：那一条自己掉出了读的范围（排开到了最早那头，来一句新的它就掉出去），从它后面还在的第一条排（`start`），不缩回一屏——缩回去内容一下矮了几屏，可见区落在内容外、整屏空白。
     /// 在同一次更新里就接上：等 `onChange` 改记已晚了一帧，那一帧缩回去又长回来，正在看的先被甩到最早那头再滑回来。
     @State private var shown: ArraySlice<UUID>?
@@ -40,8 +40,8 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
 
     var body: some View {
         GeometryReader { proxy in
-            // 排几条只看看得见的那一块：回复框占着的底下没有对话
-            let size = CGSize(width: proxy.size.width, height: max(0, proxy.size.height - bottomInset)), window = self.window(size), first = ids.count - window
+            // 排几条只看看得见的那一块：回复框占着的底下没有对话。水滴不算：它一来一去，整列都要重算
+            let size = CGSize(width: proxy.size.width, height: max(0, proxy.size.height - seat.open(shown: false))), window = self.window(size), first = ids.count - window
             let margin = ChatLayout.margin(size.width, readingWidth: readingWidth, inset: inset)
             ChatScroll(readingWidth: readingWidth, inset: inset, follow: $follow, holding: holding, below: below, lift: lift, start: start) {
                 content(ChatWindow(column: column, count: window, earlier: first > 0 ? paging.step(size, first) : 0) { showEarlier(size) })
