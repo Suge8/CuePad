@@ -18,10 +18,11 @@ struct FreshRim<Outline: InsettableShape>: View {
         ZStack {
             if let drawn {
                 let ramp = palette.grain(.reply), line = outline.inset(by: Self.line / 2).trim(from: 0, to: drawn)
-                let ink = LinearGradient(colors: [ramp[2], ramp[3], ramp[2]], startPoint: .topLeading, endPoint: .bottomTrailing), pen = StrokeStyle(lineWidth: Self.line, lineCap: .round)
+                let ink = LinearGradient(colors: [ramp[2], ramp[3], ramp[2]], startPoint: .topLeading, endPoint: .bottomTrailing)
+                // 线当遮罩，渐变在底下。直接拿渐变去描的话，线每走一步、气泡每长一点，系统都在主线程上把整颗气泡那么大的一张图重画一遍（iOS、macOS 27 实测）
                 ZStack {
-                    line.stroke(ink, style: StrokeStyle(lineWidth: 3 * Self.line)).blur(radius: 5).opacity(0.6)
-                    line.stroke(ink, style: pen)
+                    ink.padding(-Self.line).mask { line.stroke(style: StrokeStyle(lineWidth: 3 * Self.line)) }.blur(radius: 5).opacity(0.6)
+                    ink.mask { line.stroke(style: StrokeStyle(lineWidth: Self.line, lineCap: .round)) }
                 }
                 .opacity(fresh ? 1 : 0)
                 .animation(Motion.Rim.fade, value: fresh)
