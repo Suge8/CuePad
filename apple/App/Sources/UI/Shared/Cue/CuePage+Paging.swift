@@ -12,18 +12,10 @@ extension CuePage {
     static let stampAbove = Spacing.block, stampBelow = Spacing.tight
 
     static func paging(_ thread: CueThread) -> ChatPaging {
-        .filling(step: segment, covered: covered) { index, width in
+        .filling(step: segment) { index, width in
             let row = thread.rows[index]
             return floor(row, shots: thread.shots[row.id]?.count ?? 0, joined: thread.joined.contains(row.id), stamped: thread.stamps[row.id] != nil, column: min(width, readingWidth) - 2 * inset)
         }
-    }
-
-    private static var covered: CGFloat {
-        #if os(macOS)
-        ComposerMetrics.textTop + ComposerMetrics.textBottomOpen + ComposerMetrics.slot + Spacing.replyBottom
-        #else
-        0
-        #endif
     }
 
     private static func floor(_ row: CueThread.Row, shots: Int, joined: Bool, stamped: Bool, column: CGFloat) -> CGFloat {

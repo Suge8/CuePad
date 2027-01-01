@@ -21,7 +21,7 @@ struct SessionChat: View {
         ChatColumn(
             followKey: Conversation.FollowKey(messages: digest.messages.count, previews: digest.previews.count, outgoing: chat.trips, state: session.state),
             readingWidth: readingWidth, inset: inset, follow: $follow, place: .session(session.id), mine: chat.mine, ids: items.map(\.id),
-            paging: Conversation.paging(items),
+            paging: Conversation.paging(items, chat.rounds, figure: FigureLive(session: session) != nil),
             holding: services.syncing.isCatchingUp(on: session.hostID),
             start: start
         ) { window in

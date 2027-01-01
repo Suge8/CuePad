@@ -68,16 +68,23 @@ struct Conversation: View, Equatable {
     static var spacing: CGFloat { Spacing.block }
     static let segment = 5
 
-    static func paging(_ items: [ChatEntry]) -> ChatPaging {
-        .filling(step: segment) { index, width in (items[index].gap ?? spacing) + floor(items[index], column: min(width, Spacing.reading) - 2 * Spacing.page) }
+    /// `figure`：末尾站着角色
+    static func paging(_ items: [ChatEntry], _ rounds: RoundEnds, figure: Bool) -> ChatPaging {
+        .filling(step: segment, below: figure ? spacing + LiveFigure.side : 0) { index, width in
+            let entry = items[index], bar = rounds.bar(under: entry.id, resting: false, last: nil) == nil ? 0 : MessageBar.taken
+            return (entry.gap ?? spacing) + floor(entry, column: min(width, Spacing.reading) - 2 * Spacing.page) + bar
+        }
     }
 
     private static func floor(_ entry: ChatEntry, column: CGFloat) -> CGFloat {
         switch entry.role {
         case .user, .outgoing, .answer:
             let padding = BubbleLook.session.padding, width = column * UserBubble.widthFraction - padding.leading - padding.trailing
-            return padding.top + TextFloor.plain(CueFormat.plainText(SkillCall.shown(entry.text)), width: width, limit: UserBubble.foldedLines) + padding.bottom
-        case .pi, .beat: return TextFloor.markdown(entry.text, width: column, spacing: Typography.readingLineSpacing)
+            return (entry.role == .answer ? 0 : ChatSegment.turnGap) + padding.top
+                + TextFloor.plain(CueFormat.plainText(SkillCall.shown(entry.text)), width: width, limit: UserBubble.foldedLines) + padding.bottom
+        case .pi, .beat:
+            let process = entry.round == nil && (entry.tools != nil || !entry.past.isEmpty) ? Note.lineHeight + Spacing.item : 0
+            return process + TextFloor.markdown(entry.text, width: column, spacing: Typography.readingLineSpacing)
         case .notice, .machine, .call, .finished, .process: return 12
         }
     }
@@ -202,7 +209,7 @@ private struct ChatSegment: View, Equatable {
             && lhs.session.id == rhs.session.id && lhs.session.projectID == rhs.session.projectID
     }
 
-    private static var turnGap: CGFloat { Spacing.block }
+    static var turnGap: CGFloat { Spacing.block }
 
     var body: some View {
         ChatRows(Array(items.enumerated()), id: \.element.id, spacing: Conversation.spacing, enters: { enters($0.element) }) { _, item in
