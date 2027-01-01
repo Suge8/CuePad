@@ -99,6 +99,7 @@ struct SpokenBeat: View {
             if !beat.steps.isEmpty, folds!.open(round).wrappedValue { NoteThread { StepList(items: beat.steps, session: session, message: message) } }
         }
         .environment(\.revealEntry, message)
+        .layoutValue(key: ChatSaid.self, value: 0)
     }
 }
 
