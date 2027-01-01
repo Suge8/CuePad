@@ -23,7 +23,7 @@ nonisolated struct CueLineOverlay: @unchecked Sendable {
         let changes: [CAKeyframeAnimation]
     }
 
-    /// 颜色流动的环在这组里的渐变铺满整张画布，渐变中心跟着环心走
+    /// 颜色流动的环在这组里铺满整张画布，圆盘跟着环心走
     private static let canvas = CGRect(x: -20, y: -20, width: 140, height: 140)
 
     private let course: CueLineCourse
@@ -99,13 +99,13 @@ nonisolated struct CueLineOverlay: @unchecked Sendable {
                 let layer = CueLineRigView.Paints.shape(shape.path, fill: shape.fill.map { paints.of($0, shape.beat) }, width: shape.stroke?.width ?? 0)
                 (layer.strokeStart, layer.strokeEnd) = (shape.trim.lowerBound, shape.trim.upperBound)
                 for change in shape.changes { add(change, change.keyPath!, to: layer) }
-                let painted = shape.stroke.map { paints.paint(layer, $0.paint, shape.beat, ring: Self.canvas, at: centers[0]) } ?? layer
-                holder.addSublayer(painted)
-                guard let gradient = painted as? CAGradientLayer else { continue }
-                let ends = centers.map { CueLineRigView.Paints.center(gradient, at: $0) }
-                add(Self.keyframes("startPoint", ends.map(\.start), over: duration), "start", to: gradient)
-                add(Self.keyframes("endPoint", ends.map(\.end), over: duration), "end", to: gradient)
-                paints.flow(gradient, shape.beat, since: (course.leg.since(of: shape.beat) ?? start) + begin - start)
+                let painted = shape.stroke.map { paints.paint(layer, $0.paint, shape.beat, ring: Self.canvas, at: centers[0]) }
+                holder.addSublayer(painted?.layer ?? layer)
+                guard let ring = painted?.ring else { continue }
+                let centers = Self.keyframes("position", centers, over: duration)
+                centers.beginTime = begin
+                ring.follow(centers)
+                ring.flow(shape.beat, since: (course.leg.since(of: shape.beat) ?? start) + begin - start)
             }
         }
         overlay.opacity = 0

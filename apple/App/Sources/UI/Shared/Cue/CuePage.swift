@@ -8,7 +8,6 @@ struct CuePage: View {
     @State private var follow = ChatFollow()
     @State private var opened: PreviewOpening?
     @State private var seen: [UUID: Date] = [:]
-    @State private var reveals = RevealLedger()
 
     static let readingWidth = Spacing.reading
     static let inset = Spacing.page
@@ -51,14 +50,11 @@ struct CuePage: View {
     }
     #endif
 
-    /// 停在最新处时右下角可能叠着两步（`ChatSteps`）：宽屏的右栏里，字排到它跟前，末尾给上面那一步让出一格。手机上字在它左边就排完了。
-    private var stepsInset: CGFloat { workspace.layout == .wide ? FloatingGlyph.face : 0 }
-
     /// 读不出来时也排一个真的视图：读库的订阅挂在页上，等视图出现才启动。
     private var chat: some View {
         ZStack {
             Group { faces }.modifier(Behind(cue: cue))
-            CueMemoryFace(below: beyond(.memory), said: thread?.messages.last { $0.author == .known(.cue) })
+            CueMemoryFace(below: Beyond(cue: cue, side: .memory), said: thread?.messages.last { $0.author == .known(.cue) })
         }
     }
 
@@ -66,9 +62,9 @@ struct CuePage: View {
         Group {
             if let thread, !thread.rows.isEmpty {
                 CueFaces {
-                    CueHold(thread: thread, above: beyond(.hold))
+                    CueHold(notes: thread.newestNotes, above: Beyond(cue: cue, side: .hold))
                 } talk: {
-                    conversation(thread)
+                    CueTalk(thread: thread, presence: cue.presence.caughtUp(owed: thread.owed), catchingUp: catchingUp, follow: $follow, opened: $opened, seen: $seen)
                 }
                 .transition(.identity)
             } else if thread != nil {
@@ -79,64 +75,6 @@ struct CuePage: View {
         }
         // 说出第一句时它带你的那几句与右边那几下淡出，不在一帧里换成对话；对话照它自己的出场（发出的那句从输入框飞进来）
         .animation(Motion.fade, value: thread?.rows.isEmpty)
-    }
-
-    /// side 那面滚到头，外面是另一面。拉着时走到哪露到哪；松手接着手上的速度落到一头，这之前他点了钮、离开了这一页的，已经落好了。
-    private func beyond(_ side: CueFace) -> Beyond {
-        Beyond { cue.turn(to: cue.beyond(side)) } pulled: { stroke in
-            switch stroke {
-            case .moved(let part): cue.pull(part, from: side)
-            case .released(let part, let speed):
-                guard let pulled = cue.pulled else { return }
-                let part = min(part, 1), crosses = Motion.lands(part, speed: speed), left = (crosses ? 1 : 0) - part
-                withAnimation(Motion.travel(velocity: left == 0 ? 0 : speed / left) ?? Motion.fade) { cue.turn(to: crosses ? pulled.to : side) }
-            }
-        }
-    }
-
-    private func conversation(_ thread: CueThread) -> some View {
-        let rows = thread.rows, presence = cue.presence.caughtUp(owed: thread.owed)
-        return ChatColumn(
-            followKey: FollowKey(thread, live: presence.shown != nil), readingWidth: Self.readingWidth, inset: Self.inset, follow: $follow,
-            place: .cue, mine: thread.mine, ids: rows.map(\.id), paging: Self.paging(thread),
-            holding: catchingUp, start: workspace.launching.contains(.cue) ? nil : rows.first { thread.unread.contains($0.id) }?.id, below: beyond(.talk)
-        ) { window in
-            let last = rows.last?.id, resting = presence.shown == nil
-            let newest = thread.messages.last { $0.author == .known(.cue) }
-            ChatStack(spacing: 0) {
-                ChatSegments(items: rows, window: window, size: Self.segment, spare: Self.spare, arrives: { CueRow.arrives($0, swapsInPlace: services.cueOnDutyHere) ? .arrival : nil }) { items in
-                    CueSegment(rows: items.map { item in
-                        CueRow(
-                            row: item, shots: thread.shots[item.id] ?? [],
-                            joined: thread.joined.contains(item.id),
-                            stamp: thread.stamps[item.id],
-                            unread: thread.unread.contains(item.id), settled: item.id != last,
-                            bar: thread.rounds.bar(under: item.id, resting: resting, last: last),
-                            acts: thread.joinedBelow.contains(item.id) ? .menu : .platform, opened: $opened, seen: $seen)
-                    })
-                    .equatable()
-                }
-                CueEnding(presence: presence, newestSaid: newest?.writtenAt, joined: rows.last?.speaker == .leading,
-                    taken: thread.rounds.latest != nil && thread.rounds.latest == last ? MessageBar.taken : 0)
-                    .padding(.bottom, stepsInset)
-            }
-            .reveals(reveals, newest: newest?.id)
-            #if os(iOS)
-            .environment(\.inlineTextSelection, false)
-            #endif
-        }
-    }
-
-    private struct FollowKey: Equatable {
-        var count: Int
-        var last: Date?
-        var live: Bool
-
-        init(_ thread: CueThread, live: Bool) {
-            count = thread.messages.count
-            last = thread.messages.last?.modifiedAt
-            self.live = live
-        }
     }
 
     private func bottom() -> some View {
@@ -180,6 +118,86 @@ struct CuePage: View {
         #else
         false
         #endif
+    }
+}
+
+/// 对话那一面。只收它要画的：近况换了说法、水滴来去都重画整页，它收到的没变就不重排。
+private struct CueTalk: View {
+    let thread: CueThread
+    let presence: CuePresence
+    let catchingUp: Bool
+    @Binding var follow: ChatFollow
+    @Binding var opened: PreviewOpening?
+    @Binding var seen: [UUID: Date]
+    @Environment(Workspace.self) private var workspace
+    @Environment(AppServices.self) private var services
+    @State private var reveals = RevealLedger()
+
+    /// 停在最新处时右下角可能叠着两步（`ChatSteps`）：宽屏的右栏里，字排到它跟前，末尾给上面那一步让出一格。手机上字在它左边就排完了。
+    private var stepsInset: CGFloat { workspace.layout == .wide ? FloatingGlyph.face : 0 }
+
+    var body: some View {
+        let rows = thread.rows
+        ChatColumn(
+            followKey: FollowKey(thread, live: presence.shown != nil), readingWidth: CuePage.readingWidth, inset: CuePage.inset, follow: $follow,
+            place: .cue, mine: thread.mine, ids: rows.map(\.id), paging: CuePage.paging(thread),
+            holding: catchingUp, start: workspace.launching.contains(.cue) ? nil : rows.first { thread.unread.contains($0.id) }?.id, below: Beyond(cue: workspace.cue, side: .talk)
+        ) { window in
+            let last = rows.last?.id, resting = presence.shown == nil
+            let newest = thread.messages.last { $0.author == .known(.cue) }
+            ChatStack(spacing: 0) {
+                ChatSegments(items: rows, window: window, size: CuePage.segment, spare: CuePage.spare, arrives: { CueRow.arrives($0, swapsInPlace: services.cueOnDutyHere) ? .arrival : nil }) { items in
+                    CueSegment(rows: items.map { item in
+                        CueRow(
+                            row: item, shots: thread.shots[item.id] ?? [],
+                            joined: thread.joined.contains(item.id),
+                            stamp: thread.stamps[item.id],
+                            unread: thread.unread.contains(item.id), settled: item.id != last,
+                            bar: thread.rounds.bar(under: item.id, resting: resting, last: last),
+                            acts: thread.joinedBelow.contains(item.id) ? .menu : .platform, opened: $opened, seen: $seen)
+                    })
+                    .equatable()
+                }
+                CueEnding(presence: presence, newestSaid: newest?.writtenAt, joined: rows.last?.speaker == .leading,
+                    taken: thread.rounds.latest != nil && thread.rounds.latest == last ? MessageBar.taken : 0)
+                    .padding(.bottom, stepsInset)
+            }
+            .reveals(reveals, newest: newest?.id)
+            #if os(iOS)
+            .environment(\.inlineTextSelection, false)
+            #endif
+        }
+    }
+
+    private struct FollowKey: Equatable {
+        var count: Int
+        var last: Date?
+        var live: Bool
+
+        init(_ thread: CueThread, live: Bool) {
+            count = thread.messages.count
+            last = thread.messages.last?.modifiedAt
+            self.live = live
+        }
+    }
+}
+
+/// side 那面滚到头，外面是另一面。两条路去：点钮一步到，拉着走到哪露到哪；松手接着手上的速度落到一头，这之前他点了钮、离开了这一页的，已经落好了。
+/// 记的是哪一面，不是两个闭包：闭包之间比不出一样，拿着它的那面每次都要跟着重排。
+struct Beyond {
+    let cue: CueWatch
+    let side: CueFace
+
+    func go() { cue.turn(to: cue.beyond(side)) }
+
+    func pulled(_ stroke: PullPast.Stroke) {
+        switch stroke {
+        case .moved(let part): cue.pull(part, from: side)
+        case .released(let part, let speed):
+            guard let pulled = cue.pulled else { return }
+            let part = min(part, 1), crosses = Motion.lands(part, speed: speed), left = (crosses ? 1 : 0) - part
+            withAnimation(Motion.travel(velocity: left == 0 ? 0 : speed / left) ?? Motion.fade) { cue.turn(to: crosses ? pulled.to : side) }
+        }
     }
 }
 
@@ -273,7 +291,7 @@ nonisolated struct DrawnAt: GeometryEffect {
 
 /// Cue 的话贴着小人头顶往上排（`CueSky.reach`）：空着时天空与小人就是这一页的底，它在说话。
 private struct CueWelcomeChat: View {
-    @Environment(\.chatBottomInset) private var replyInset
+    @Environment(\.replySeat) private var seat
 
     var body: some View {
         GeometryReader { room in
@@ -281,9 +299,9 @@ private struct CueWelcomeChat: View {
                 CueWelcome(intro: true)
                     .padding(.horizontal, CuePage.inset)
                     .frame(maxWidth: CuePage.readingWidth)
-                    .frame(maxWidth: .infinity, minHeight: max(0, room.size.height - max(replyInset, CueSky.reach)), alignment: .bottom)
+                    .frame(maxWidth: .infinity, minHeight: max(0, room.size.height - max(seat.open, CueSky.reach)), alignment: .bottom)
             }
-            .safeAreaPadding(.bottom, max(replyInset, CueSky.reach))
+            .safeAreaPadding(.bottom, max(seat.open, CueSky.reach))
             .scrollBounceBehavior(.basedOnSize)
         }
     }

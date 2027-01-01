@@ -14,8 +14,10 @@ nonisolated final class ChatOffset: Sendable {
         /// 露着的那一片，与内容多高
         var seen = CGRect.zero
         var total: CGFloat = 0
-        /// 其中浮着的那块占的
+        /// 其中浮着的那块占的，连同留着的空白（`ChatFloor.Held`）
         var floating: CGFloat = 0
+        /// 不连空白
+        var inset: CGFloat = 0
         /// 那块里水滴占的（`ReplyParts.drops`）
         var room: CGFloat = 0
         /// 正在读的那一处：挪了、可见区还没跟过去的那一截，露着的是哪几段
@@ -45,6 +47,13 @@ nonisolated final class ChatOffset: Sendable {
         /// 贴着最新。原处等着回答的不算：底下空着，不是他翻到了最底
         var nearNewest: Bool { near && !tracked.waits }
         var nearOldest: Bool { seen.minY + tracked.shift < seen.height }
+
+        /// 底下让出的是 `floating` 的话
+        func floating(_ floating: CGFloat) -> Place {
+            var place = self
+            (place.total, place.floating) = (total + floating - self.floating, floating)
+            return place
+        }
     }
 
     /// 只在它变了时叫一次 `ChatScroll`，滚动时每帧不碰页面的状态；所以可见区自己的尺寸与位置（每帧都变）只记在 `Place`，不进这里。
@@ -84,9 +93,9 @@ nonisolated final class ChatOffset: Sendable {
     var near: Bool { now.near }
     var container: CGFloat { now.container }
 
-    /// 露着 `seen` 这一片、内容高 `total`（其中浮着的那块占 `floating`），从 `start` 那一条看起（停在可见区的 `share` 成处）：记下来，报出读数
-    func reading(_ seen: CGRect, of total: CGFloat, floating: CGFloat, room: CGFloat, wrap: Wrap, anchor: ChatAnchor, keeping: Bool, start: UUID?, share: CGFloat) -> Reading {
-        var now = Place(seen: seen, total: total, floating: floating, room: room, wrap: wrap)
+    /// 露着 `seen` 这一片、内容高 `total`（其中浮着的那块占 `floating`，不连空白 `inset`），从 `start` 那一条看起（停在可见区的 `share` 成处）：记下来，报出读数
+    func reading(_ seen: CGRect, of total: CGFloat, floating: CGFloat, inset: CGFloat, room: CGFloat, wrap: Wrap, anchor: ChatAnchor, keeping: Bool, start: UUID?, share: CGFloat) -> Reading {
+        var now = Place(seen: seen, total: total, floating: floating, inset: inset, room: room, wrap: wrap)
         now.start = start.flatMap { anchor.start(of: $0, share: share, in: seen.height) }
         now.tracked = anchor.track(read: seen.minY, height: seen.height, bottom: now.bottom, newest: now.newest, keeping: keeping)
         place.withLock { $0 = now }

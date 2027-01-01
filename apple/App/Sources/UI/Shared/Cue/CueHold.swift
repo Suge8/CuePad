@@ -12,16 +12,19 @@ enum CueFace {
 /// 宽屏的右栏高，页头底下空得下几行时写它最近经手的；手机上留着天。
 /// 全定完了留在原处说一句，不自己翻去对话。
 struct CueHold: View {
-    let thread: CueThread
+    /// 对话里最近那一段动静
+    let notes: CueNotes?
     /// 上面的对话
     let above: Beyond
     @Environment(AppServices.self) private var services
     @Environment(Workspace.self) private var workspace
-    @Environment(\.chatBottomInset) private var replyInset
+    @Environment(\.replySeat) private var seat
+    @PageActive private var active
     @Environment(\.skyGround) private var ground
     @ScaledMetric(relativeTo: .title) private var tallest: CGFloat = 280
 
     var body: some View {
+        let replyInset = seat.open(shown: active)
         let held = workspace.lineup.held.filter { !$0.later }, outages = workspace.lineup.outages, empty = held.isEmpty && outages.isEmpty, landed = CueOpening.shared.phase == .open
         GeometryReader { room in
             let below = empty ? replyInset : replyInset + Spacing.block, space = max(0, room.size.height - below)
@@ -65,7 +68,7 @@ struct CueHold: View {
     /// 最近那一段动静的末几件，等他的那几件底下举着、不写：放得下几件写几件，只剩一件的地方不写。
     private func log(in free: CGFloat) -> CueNotes? {
         let room = min(Self.lines, Int(free / CueMatterRow.height))
-        guard room > 1, case .notes(let notes)? = thread.rows.last(where: { if case .notes = $0 { true } else { false } }) else { return nil }
+        guard room > 1, let notes else { return nil }
         let waiting = workspace.lineup.held.waiting(notes.matters)
         let shown = Set(notes.matters.map(\.id).filter { !waiting.contains($0) }.suffix(room))
         return notes.only { shown.contains($0.id) }

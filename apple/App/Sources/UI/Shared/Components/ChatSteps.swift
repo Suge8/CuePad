@@ -13,8 +13,7 @@ struct ChatSteps<Key: Equatable>: View {
     @Binding var follow: ChatFollow
     /// 离开最新处那一刻：到了哪，底下是不是已经攒着没看的
     @State private var left: (at: Key, missed: Bool)?
-    @Environment(\.replyHeight) private var replyHeight
-    @Environment(\.dropRoom) private var room
+    @Environment(\.replySeat) private var seat
 
     private var previous: UUID? {
         let at = switch reading.edge {
@@ -35,13 +34,13 @@ struct ChatSteps<Key: Equatable>: View {
                     if previous != nil { button(.previous, label: ChatStep.previous.title) }
                     if down { button(.latest, label: !away ? "查看等你的" : unseen ? "回到最新，有新内容" : ChatStep.latest.title) }
                 }
-                .chatSteps(bottom: replyHeight)
+                .chatSteps(bottom: seat.height)
                 .transition(Motion.pop)
             }
         }
         .animation(Motion.glide, value: Shown(up: previous != nil, down: down))
         .animation(Motion.fade, value: unseen)
-        .animation(Motion.reduced ? nil : Motion.Send.lift, value: room)
+        .animation(Motion.reduced ? nil : Motion.Send.lift, value: seat.drops)
         .onChange(of: Left(atNewest: follow.atNewest, landed: follow.arrival == .landed)) { left = follow.atNewest ? nil : (followKey, follow.deferred) }
         .onChatStep(at: place, take)
     }
@@ -130,12 +129,14 @@ private struct KeyedStep: ViewModifier {
     }
 }
 
-/// 画面此刻真停在哪。只由 `ContentLift` 写；`ChatSteps` 照它显示，对话不跟着重算。
+/// 画面此刻真停在哪：`ChatSteps` 照它显示，`ChatSegments` 照它定哪几段排真的，别处不跟着重算。
 @Observable final class ChatReading {
     /// 上一条从哪往上找
     var edge = ChatAnchor.Edge.unlaid
     /// 离开最新处了，底下还有没露出来的
     var away = false
+    /// 露着的那几段
+    var onScreen: Set<UUID> = []
 }
 
 nonisolated enum ChatPlace: Hashable {

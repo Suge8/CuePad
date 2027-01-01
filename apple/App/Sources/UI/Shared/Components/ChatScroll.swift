@@ -26,37 +26,36 @@ struct ChatScroll<Content: View>: View {
     /// 从哪条看起：它的头一行最多走到顶上（`ChatFollow`）
     let start: UUID?
     @ViewBuilder let content: Content
-    @Environment(\.chatBottomInset) var bottomInset
-    @Environment(\.replyHeight) private var replyHeight
-    @Environment(\.dropRoom) private var room
+    @Environment(\.replySeat) private var seat
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.legibilityWeight) private var typeWeight
     @Environment(\.chatLooked) var looked
-    @State var onScreen: Set<UUID> = []
-    @State var held: Held?
+
+    var bottomInset: CGFloat { seat.open }
 
     var body: some View {
         GeometryReader { proxy in
-            let screen = max(0, proxy.size.height - 2 * ChatLayout.edge), padding = bottomPadding(screen.rounded()), keeping = !follow.wrappedValue.pinned
+            let screen = max(0, proxy.size.height - 2 * ChatLayout.edge), keeping = !follow.wrappedValue.pinned
             let start = follow.wrappedValue.start(start), share = follow.wrappedValue.share(of: start)
             ScrollView {
                 // 满一屏多高按外面量到的：键盘收放时它和回复框在同一次带动画的更新里变。
                 // 问滚动区自己（`containerRelativeFrame`）晚一步、不带动画，键盘一收整段当场掉到底，回复框还在半路。
                 ChatFill(screen: screen) {
-                    content.padding(.bottom, padding).background { ContentLift.Anchor(lift: lift).transaction { [anchor] in anchor.eases($0.animation != nil) } }
-                        .background { if let below { PullPast(edge: .bottom, pulled: below.pulled) } }
-                        .coordinateSpace(.named(chatContentSpace))
-                        .environment(\.chatAnchor, anchor)
-                        .environment(\.chatLift, lift)
-                        .environment(\.chatOnScreen, onScreen)
-                        .onGeometryChange(for: ChatOffset.Reading.self) { [offset, anchor, room, typeSize, typeWeight] proxy in
-                            let seen = proxy.bounds(of: .scrollView) ?? .zero, wrap = ChatOffset.Wrap(width: seen.width.rounded(), size: typeSize, weight: typeWeight)
-                            return offset.reading(seen, of: proxy.size.height, floating: padding, room: room, wrap: wrap, anchor: anchor, keeping: keeping, start: start, share: share)
-                        } action: { _ in take() }
+                    content.modifier(BottomRoom(screen: screen.rounded(), floor: lift.floor) { [offset, anchor, typeSize, typeWeight] proxy, room in
+                        let seen = proxy.bounds(of: .scrollView) ?? .zero, wrap = ChatOffset.Wrap(width: seen.width.rounded(), size: typeSize, weight: typeWeight)
+                        return offset.reading(
+                            seen, of: proxy.size.height, floating: room.padding, inset: room.inset, room: room.drops, wrap: wrap, anchor: anchor, keeping: keeping, start: start, share: share)
+                    } changed: {
+                        take()
+                    })
+                    .background { ContentLift.Anchor(lift: lift).transaction { [anchor] in anchor.eases($0.animation != nil) } }
+                    .background { if let below { PullPast(edge: .bottom, pulled: below.pulled) } }
+                    .coordinateSpace(.named(chatContentSpace))
                 }
             }
-                // 空白当场留、当场填：同一次更新里外面正起着动画（气泡落下）时，滚动区的高会被一起带着变，整段先窜上去再落回来
-                .animation(nil, value: held?.height)
+                .modifier(HeldAtOnce(floor: lift.floor))
+                .environment(\.chatAnchor, anchor)
+                .environment(\.chatLift, lift)
                 .environment(\.readingColumnBleeds, proxy.size.width <= readingWidth)
                 .safeAreaPadding(.horizontal, margin(proxy.size.width))
                 .safeAreaPadding(.vertical, ChatLayout.edge)
@@ -65,7 +64,8 @@ struct ChatScroll<Content: View>: View {
                 #else
                 .contentMargins(.horizontal, -margin(proxy.size.width), for: .scrollIndicators)
                 .contentMargins(.top, -ChatLayout.edge, for: .scrollIndicators)
-                .contentMargins(.bottom, replyHeight - ChatLayout.edge, for: .scrollIndicators)
+                // 不跟水滴、也不跟收起的回复框：这一道边经环境往下传，它一变里面每段字都醒来核对一遍
+                .contentMargins(.bottom, seat.open(shown: false) - ChatLayout.edge, for: .scrollIndicators)
                 #endif
                 .onScrollPhaseChange { was, phase in
                     // 带动画的滚动只有系统的（点状态栏回顶、旁白翻页），也是他要滚的
@@ -110,10 +110,53 @@ struct ChatScroll<Content: View>: View {
                     }
                 }
                 #if os(iOS)
-                .passageBar(bottom: replyHeight)
+                .passageBar()
                 #endif
         }
     }
+}
+
+/// 对话底下留着的空白（`ChatScroll+Scrolling.swift`）
+@Observable final class ChatFloor {
+    struct Held {
+        var height: CGFloat
+        /// 留下时回复框让出多高、对话露着多高。刚发出的（`sent`）留的正是回复框要收起的那截，不从里面扣
+        var inset: CGFloat
+        var screen: CGFloat
+
+        func left(over inset: CGFloat, in screen: CGFloat) -> CGFloat { height - max(0, self.inset - inset) - max(0, self.screen - screen) }
+    }
+
+    var held: Held?
+
+    /// 回复框让出 `inset`、对话露着 `screen` 时，底下一共空多高
+    func padding(over inset: CGFloat, in screen: CGFloat) -> CGFloat { max(inset, held?.left(over: inset, in: screen) ?? 0) }
+}
+
+/// 对话底下空多高，只有这一层跟着变：写在滚动区身上的话，水滴一来一去滚动区整个重算，里面每段字都醒来核对一遍，落下那一刻多忙四毫秒。
+private struct BottomRoom: ViewModifier {
+    struct Room {
+        let padding: CGFloat, inset: CGFloat, drops: CGFloat
+    }
+
+    let screen: CGFloat
+    let floor: ChatFloor
+    let read: @Sendable (GeometryProxy, Room) -> ChatOffset.Reading
+    let changed: () -> Void
+    @Environment(\.replySeat) private var seat
+
+    func body(content: Content) -> some View {
+        let inset = seat.open, room = Room(padding: floor.padding(over: inset, in: screen), inset: inset, drops: seat.drops)
+        content.padding(.bottom, room.padding)
+            .onGeometryChange(for: ChatOffset.Reading.self) { [read] in read($0, room) } action: { _ in changed() }
+    }
+}
+
+/// 空白当场留、当场填：同一次更新里外面正起着动画（气泡落下）时，滚动区的高会被一起带着变，整段先窜上去再落回来
+private struct HeldAtOnce: ViewModifier {
+    let floor: ChatFloor
+
+    func body(content: Content) -> some View { content.animation(nil, value: floor.held?.height) }
 }
 
 nonisolated let chatContentSpace = "ChatScroll.content"

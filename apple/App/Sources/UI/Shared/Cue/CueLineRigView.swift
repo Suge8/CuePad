@@ -20,7 +20,7 @@ struct CueLineRigView {
         private var stirred: CueMoments?
         /// 每笔：挂变换与不透明度的那层（前后挨着、挂在同一串框上的几笔共用一层），各笔画的层（与 `CueLineBake.strokes` 同序）
         private var layers: [(holder: CALayer, strokes: [CAShapeLayer])] = []
-        private var gradients: [CAGradientLayer] = []
+        private var rings: [Ring] = []
         private var generation = 0
 
         init() {
@@ -195,7 +195,7 @@ struct CueLineRigView {
             if built?.tier != tier || built?.paints != paints || steadyBeat != beat { draw(beat, tier, paints) }
             steadySince = since
             guard let since else { return }
-            for gradient in gradients { paints.flow(gradient, beat, since: since) }
+            for ring in rings { ring.flow(beat, since: since) }
             let token = generation
             Task { [weak self] in
                 let bake = await CueLineBake.of(beat, tier: tier)
@@ -207,7 +207,7 @@ struct CueLineRigView {
         private func draw(_ beat: CueBeat, _ tier: CueLine.Tier, _ paints: Paints) {
             (built, steadyBeat) = ((tier, paints), beat)
             steady.sublayers?.forEach { $0.removeFromSuperlayer() }
-            (layers, gradients) = ([], [])
+            (layers, rings) = ([], [])
             let drawing = CueLineBake.still(beat, tier: tier)
             var last: (chain: [CueLine.Frame], holder: CALayer)?
             for piece in drawing.pieces {
@@ -223,10 +223,11 @@ struct CueLineRigView {
                 for (s, stroke) in CueLineBake.strokes(piece).enumerated() {
                     let shape = Paints.shape(piece.path, fill: s == 0 ? piece.fill.map { paints.of($0, beat) } : nil, width: stroke?.width ?? 0)
                     (shape.strokeStart, shape.strokeEnd) = (piece.trim.lowerBound, piece.trim.upperBound)
-                    if let stroke { holder.addSublayer(paints.paint(shape, stroke.paint, beat, ring: CueLineBake.box(piece), at: .zero)) } else { holder.addSublayer(shape) }
+                    let painted = stroke.map { paints.paint(shape, $0.paint, beat, ring: CueLineBake.box(piece), at: .zero) }
+                    holder.addSublayer(painted?.layer ?? shape)
+                    if let ring = painted?.ring { rings.append(ring) }
                     strokes.append(shape)
                 }
-                gradients += holder.sublayers?.compactMap { $0 as? CAGradientLayer } ?? []
                 layers.append((holder, strokes))
             }
         }
@@ -254,7 +255,7 @@ struct CueLineRigView {
                 }
             }
             guard tier.rigid else { return }
-            for holder in steady.sublayers ?? [] where !reshaped.contains(ObjectIdentifier(holder)) && !(holder.sublayers ?? []).contains(where: { $0 is CAGradientLayer }) {
+            for holder in steady.sublayers ?? [] where !reshaped.contains(ObjectIdentifier(holder)) && !rings.contains(where: { $0.layer.superlayer === holder }) {
                 holder.shouldRasterize = true
                 holder.rasterizationScale = holder.sublayers?.first?.contentsScale ?? 2
             }
@@ -264,7 +265,7 @@ struct CueLineRigView {
             generation += 1
             performing?.cancel()
             for (holder, strokes) in layers { ([holder] + strokes).forEach { $0.removeAllAnimations() } }
-            gradients.forEach { $0.removeAllAnimations() }
+            rings.forEach { $0.stop() }
             [steady, overlay].forEach { $0.removeAllAnimations() }
             overlay.sublayers = nil
         }

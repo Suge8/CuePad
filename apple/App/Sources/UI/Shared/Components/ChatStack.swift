@@ -120,5 +120,4 @@ extension EnvironmentValues {
     @Entry var chatRun: UUID?
     /// 排着的是哪一条（`ChatRows`）；正在说的那句没有
     @Entry var chatRow: UUID?
-    @Entry var chatOnScreen: Set<UUID> = []
 }
