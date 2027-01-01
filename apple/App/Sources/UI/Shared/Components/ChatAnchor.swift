@@ -103,8 +103,11 @@ nonisolated final class ChatAnchor: Sendable {
     /// 他去了别处（`ContentLift.travel`）
     func leaves() { state.withLock { ($0.trips, $0.hold, $0.mark) = ($0.trips + 1, nil, nil) } }
 
-    /// `group` 那一组作品摆在 `row` 那一条里的 `place`（`WorkStand`）
-    func shows(_ group: UUID, _ works: [UUID], in row: UUID?, at place: CGRect) { state.withLock { $0.works[group] = (works, row, place.minY, place.height) } }
+    /// 排在 `run` 那一段里的 `row` 从内容的哪起；在跑的那一轮两样都没有
+    func top(of row: UUID?, in run: UUID?) -> CGFloat? { state.withLock { $0.top(of: row, in: run) } }
+
+    /// `group` 那一组作品摆在 `row` 那一条里、从它的上沿往下 `top`（`WorkStand`）
+    func shows(_ group: UUID, _ works: [UUID], in row: UUID?, top: CGFloat, height: CGFloat) { state.withLock { $0.works[group] = (works, row, top, height) } }
 
     func drops(_ group: UUID) { state.withLock { $0.works[group] = nil } }
 

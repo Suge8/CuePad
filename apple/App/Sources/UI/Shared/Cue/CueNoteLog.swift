@@ -43,6 +43,8 @@ struct CueNoteLog: View {
         .onSky()
         .animation(Motion.fade, value: notes)
         .animation(Motion.glide, value: settled)
+        // 后面来了回复，上面那条的操作排同一次撤掉：矮掉的那一截当场到位，不跟着收拢慢慢滑（同 `LiveRound`）
+        .geometryGroup()
         .transition(.entry)
         .onChange(of: notes) { old, new in
             let was = Dictionary(old.matters.map { ($0.id, $0.at) }) { first, _ in first }
