@@ -164,10 +164,11 @@ public final class AgyRuntime: AgentRuntime {
 
     private func index() async {
         do {
+            // 先看库里有哪些再列：列要几秒，这工夫里在 CuePad 里开过的（也许已经结束了）列表里没有，不是它那边删掉了
+            let stored = Dictionary(
+                try await store.indexedSessions().filter { $0.agent == .agy }.map { ($0.id, $0.lastActivityAt) }, uniquingKeysWith: { first, _ in first })
             try await withAgy { [self] connection in
                 let listed = try await list(on: connection)
-                let stored = Dictionary(
-                    try await store.indexedSessions().filter { $0.agent == .agy }.map { ($0.id, $0.lastActivityAt) }, uniquingKeysWith: { first, _ in first })
                 let recent = Date.now.addingTimeInterval(-transcriptWindow)
                 var wrote = false
                 for (session, title) in listed {
@@ -185,9 +186,8 @@ public final class AgyRuntime: AgentRuntime {
                     guard try await store.indexedSession(session.id)?.lastActivityAt == known else { continue }
                     _ = try await store.upsertSessions([upsert], host: hostID)
                 }
-                // 托管着的也留：列的工夫里新开的，列表里还没有它
-                let kept = Set(listed.map(\.session.id)).union(live.keys)
-                if wrote || !kept.isSuperset(of: stored.keys) { try await store.retainSessions(paths: Set(kept.map(Self.path)), agent: .agy, host: hostID) }
+                let gone = Set(stored.keys).subtracting(listed.map(\.session.id)).subtracting(live.keys)
+                if wrote || !gone.isEmpty { try await store.dropSessions(gone, of: .agy, host: hostID) }
             }
         } catch is CancellationError {
         } catch {

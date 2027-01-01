@@ -26,8 +26,9 @@ final class PiConnections {
     }
 
     /// 桥上没有、进程还在的（App 刚起来还没认回它，它正在重新载入扩展）：等它连回来，不给同一个会话另起一个进程。
-    /// 没有这样的进程、它退出了、到时限还没回来是 nil。
+    /// 没有这样的进程、它退出了、到时限还没回来是 nil；问的这一刻已经连回来了的就是它。
     func returning(_ sessionID: String) async -> Session.ID? {
+        if let back = bridge?.session(sessionID: sessionID) { return back.id }
         guard isAway(sessionID) else { return nil }
         return try? await returns.request(sessionID) {}
     }

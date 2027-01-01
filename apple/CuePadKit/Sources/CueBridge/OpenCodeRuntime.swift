@@ -32,7 +32,6 @@ public final class OpenCodeRuntime: AgentRuntime, SessionLink {
     var childTurns: [String: OpenCodeTurn] = [:]
     var ended: [String: Date] = [:]
     var catalogs: [String: Catalog] = [:]
-    var checkpoints: [String: OpenCodeHistory.Checkpoint] = [:]
     var ingestQueue: [String] = []
     var ingesting: Task<Void, Never>?
     var startedService: (executable: URL, environment: [String: String])?
@@ -114,7 +113,6 @@ public final class OpenCodeRuntime: AgentRuntime, SessionLink {
         watcher?.stop()
         watcher = nil
         disconnect()
-        checkpoints = [:]
         ingesting?.cancel()
         let ingesting = ingesting
         self.ingesting = nil

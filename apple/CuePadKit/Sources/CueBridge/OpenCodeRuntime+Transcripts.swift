@@ -62,8 +62,7 @@ extension OpenCodeRuntime {
 
     func dropIndex(_ gone: Set<String>) async {
         do {
-            let kept = try await store.indexedSessions().filter { $0.agent == .opencode && !gone.contains($0.id) }.map(\.path)
-            try await store.retainSessions(paths: Set(kept), agent: .opencode, host: hostID)
+            try await store.dropSessions(gone, of: .opencode, host: hostID)
         } catch {
             Self.log.error("OpenCode 会话索引对账失败：\(String(describing: error), privacy: .public)")
         }
@@ -87,8 +86,7 @@ extension OpenCodeRuntime {
     }
 
     func checkpoint(of sessionID: String) async throws -> OpenCodeHistory.Checkpoint? {
-        if let checkpoint = checkpoints[sessionID] { return checkpoint }
-        return try await store.checkpoint(of: sessionID).flatMap { try? JSONDecoder().decode(OpenCodeHistory.Checkpoint.self, from: $0) }
+        try await store.checkpoint(of: sessionID).flatMap { try? JSONDecoder().decode(OpenCodeHistory.Checkpoint.self, from: $0) }
     }
 
     private func ingest(_ sessionID: String) async {
@@ -106,7 +104,6 @@ extension OpenCodeRuntime {
             guard broken.isEmpty else { return enqueueIngest(sessionID, urgent: true) }
             try await store.recordTokens([TokenFile(path: Self.path(sessionID), agent: .opencode, days: next.tokens, whole: true)], host: hostID)
             guard self.connection === connection else { return }
-            checkpoints[sessionID] = next
             if sessions[sessionID]?.firstMessage == nil, let first = next.history.firstMessage {
                 sessions[sessionID]?.firstMessage = first
                 publish(sessionID)
