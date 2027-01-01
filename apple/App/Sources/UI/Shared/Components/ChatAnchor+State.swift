@@ -71,6 +71,9 @@ nonisolated extension ChatAnchor {
         var held = false
         /// 停在最新处时露着的从哪起
         var newest: CGFloat = 0
+        /// 上次取走（`take`）时最后那一条从哪起，与它被推下去了多少
+        var last: (row: UUID, top: CGFloat)?
+        var pushed: CGFloat = 0
         /// 跟过去之后露着的从哪起。跟着最新的按马上要停的那一处认，不按读数：放过去之前的那次读数里，那里还是别的几条
         var top: CGFloat { keeping || held ? max(place + pending, highest) : newest }
         var eased = false

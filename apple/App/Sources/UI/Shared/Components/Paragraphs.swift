@@ -4,17 +4,11 @@ import SwiftUI
 /// 一段 8000 字也只要 26 毫秒；一条长回答整串一个 `Text` 时，会话页一打开就把主线程占住好几秒，宽度每变一次（推入转场里就有几次）再排一遍。
 /// Mac 的排版与段数无关（同一条 8000 字 6 毫秒），整串一个 `Text`，一条回答、一颗气泡里能跨段拖选。
 /// 分开排与整串排一样高：段与段之间隔的就是行距；空段（Markdown 的段距行、空行）是一个带着那个换行字体的空格。
-/// iOS 上出字时（`revealing`，这段文字的起点在整段话里的位置与时钟）只排到出字到的那一段为止，那一段整段排好、没出到的字不画（`RevealingText`）：
-/// 段在出字时不再重排（iOS 的 `Text` 排一段时整段权衡断点，段长一个字前面几行的断点就跟着变），高度一段一段长；显完的段换回普通的 `Text`。
-/// Mac 上整串一次排好，出字时从上往下揭开（`UnveiledRuns`）。
+/// 看着它出来的（`UnveiledRuns`）照同样的分法（`pieces`）排。
 struct Paragraphs: View {
     let text: AttributedString
     @ScaledMetric private var lineSpacing: CGFloat
     var lineLimit: Int?
-    #if os(iOS)
-    private var revealing: RevealSource?
-    private var paragraphs: Int?
-    #endif
 
     init(_ text: AttributedString, lineSpacing: CGFloat = 0, lineLimit: Int? = nil) {
         self.text = text
@@ -33,65 +27,37 @@ struct Paragraphs: View {
             #if os(macOS)
             Text(text).lineSpacing(lineSpacing).selectable().background { CodeGrounds(under: text, lineSpacing: lineSpacing) }
             #else
-            if let revealing {
-                revealed(revealing)
-            } else {
-                column(Self.paragraphs(text).prefix(paragraphs ?? .max)) { _, paragraph in Text(paragraph).lineSpacing(lineSpacing).selectable() }
+            let pieces = Self.pieces(text)
+            GroundedColumn(codes: Self.codes(pieces[...]), spacing: lineSpacing) {
+                ForEach(pieces.indices, id: \.self) { Text(pieces[$0].text).lineSpacing(lineSpacing).selectable() }
             }
             #endif
         }
     }
 
-    #if os(iOS)
-    /// 只排前几段：在出字（`source`），或是垫在出字那一层底下占位的那一份（`RevealedRuns`），不画、与出字的同样高。
-    func first(_ paragraphs: Int?, revealing source: RevealSource? = nil) -> Self {
-        var first = self
-        (first.paragraphs, first.revealing) = (paragraphs, source)
-        return first
+    /// 一份 `Text`：`starts` 是里面各段从整段话的第几个字起（UTF-16）
+    typealias Piece = (text: AttributedString, starts: [Int])
+
+    /// 分成几份来排。iOS 一段一份。Mac 整串一份，正在说的攒够六百字另起一份：来一小截只重排、重画最后那一份；一段一份的话视图太多，说到七千字时主线程错过的刷新多两倍。
+    static func pieces(_ text: AttributedString, speaking: Bool = false) -> [Piece] {
+        #if os(macOS)
+        split(text, every: speaking ? 600 : .max)
+        #else
+        split(text, every: 0)
+        #endif
     }
 
-    private func revealed(_ source: RevealSource) -> some View {
-        let rows = Self.paragraphs(text), starts = Self.starts(text).map { source.offset + $0 }
-        let shown = min(paragraphs ?? starts.count, starts.count)
-        let end = (shown < starts.count ? starts[shown] - 1 : source.offset + text.utf16.count)
-        let developed = source.clock.developed(Date.now.timeIntervalSinceReferenceDate)
-        return RevealingColumn(start: source.offset, end: end, source: source) { page in
-            column(rows.prefix(shown), lines: page.lines) { index, paragraph in
-                let end = index + 1 < shown ? starts[index + 1] - 1 : end
-                if Double(end) + 1 < developed {
-                    Text(paragraph).lineSpacing(lineSpacing).selectable()
-                } else {
-                    RevealingText(text: paragraph, lineSpacing: lineSpacing, start: starts[index], end: end, page: page)
-                }
-            }
-        }
-    }
-
-    /// 从上往下一段一个。
-    private func column(
-        _ paragraphs: ArraySlice<AttributedString>, lines: RevealLines? = nil, @ViewBuilder row: @escaping (Int, AttributedString) -> some View
-    ) -> some View {
-        GroundedColumn(codes: Self.codes(paragraphs), spacing: lineSpacing, lines: lines) {
-            ForEach(paragraphs.indices, id: \.self) { row($0, paragraphs[$0]) }
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    /// 同一个代码块的几段挨在一起。
-    private static func codes(_ paragraphs: ArraySlice<AttributedString>) -> [Range<Int>] {
-        paragraphs.indices.reduce(into: []) { codes, index in
-            guard paragraphs[index].runs.first?[CodeBlockKey.self] == true else { return }
+    /// 各个代码块占哪几份。Mac 上一份里有字有代码，从这里认不出来（`CodeGrounds`）。
+    static func codes(_ pieces: ArraySlice<Piece>) -> [Range<Int>] {
+        #if os(macOS)
+        []
+        #else
+        pieces.indices.reduce(into: []) { codes, index in
+            guard pieces[index].text.runs.first?[CodeBlockKey.self] == true else { return }
             if codes.last?.upperBound == index { codes[codes.count - 1] = codes[codes.count - 1].lowerBound..<index + 1 } else { codes.append(index..<index + 1) }
         }
+        #endif
     }
-
-    /// 出字到 `head` 时排到第几段。
-    static func shown(_ text: AttributedString, from offset: Int, head: Double) -> Int {
-        max(1, starts(text).prefix { Double(offset + $0) < head }.count)
-    }
-
-    private static func paragraphs(_ text: AttributedString) -> [AttributedString] { split(text, every: 0).map(\.text) }
-    #endif
 
     /// 单独排的一截（`end` 停在它后面那个换行上）：末尾是空行的补一个带着那个换行字体的空格，不然少排一行、或排成别的高。
     static func row(_ text: AttributedString, _ range: Range<AttributedString.Index>) -> AttributedString {
@@ -113,10 +79,10 @@ struct Paragraphs: View {
         return starts
     }
 
-    /// 几段并成一份来排：攒够 `size` 个字另起一份，0 是一段一份。从哪断开只看前面的字，后面再来字时排好的几份不变。`starts`：里面各段从整段话的第几个字起（UTF-16）。
-    static func split(_ text: AttributedString, every size: Int) -> [(text: AttributedString, starts: [Int])] {
+    /// 几段并成一份：攒够 `size` 个字另起一份，0 是一段一份。从哪断开只看前面的字，后面再来字时排好的几份不变。
+    private static func split(_ text: AttributedString, every size: Int) -> [Piece] {
         let characters = text.characters
-        var pieces: [(text: AttributedString, starts: [Int])] = [], from = text.startIndex, starts = [0], at = 0
+        var pieces: [Piece] = [], from = text.startIndex, starts = [0], at = 0
         for index in characters.indices {
             let character = characters[index]
             at += character.utf16.count
