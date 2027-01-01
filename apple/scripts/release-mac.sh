@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Mac 版的候选（xc.sh release mac [提交]，主干上 swift.yml 的 package 与测试同时跑）：
-#     归档（带正式版标记）→ Developer ID 导出 → 核对身份、标记与资料库位置 → 公证 → 装订 → zip → 测试版条目与更新说明，放进 apple/.derived/release/mac
+#     归档（带正式版标记，只编 Apple 芯片的：generate_appcast 照包里的架构给条目写 hardwareRequirements，Intel 的 Mac 看不到这一版）→ Developer ID 导出 → 核对身份、标记与资料库位置 → 公证 → 装订 → zip → 测试版条目与更新说明，放进 apple/.derived/release/mac
 #   要 Mac、要钥匙串的活都在这一步做完，什么都不发、不打标签。那一遍全绿后 release-beta.sh 把它原样发到测试通道，转正（release-promote.sh）还是这个文件：包只打一次。
 #   线上那一版以来没动过 apple/（文档、落地页）的不留候选。
 # 打包前先核对生产环境的 CloudKit 结构（ck-production.sh），缺字段就不打；待部署清单只拦 iOS（release-ios.sh）。
@@ -28,7 +28,7 @@ python3 "$APPLE_DIR/scripts/provision.py" developer-id
 read -ra versions <<<"$(release_versions "$source_commit")"
 archive="$OUT/CuePad.xcarchive"
 xcodebuild archive -project "$APPLE_DIR/CuePad.xcodeproj" -scheme CuePad -destination 'generic/platform=macOS' \
-  -archivePath "$archive" -derivedDataPath "$OUT/build" "${versions[@]}" "${team_signing[@]}" CUEPAD_RELEASE=YES
+  -archivePath "$archive" -derivedDataPath "$OUT/build" "${versions[@]}" "${team_signing[@]}" CUEPAD_RELEASE=YES ARCHS=arm64
 python3 "$APPLE_DIR/scripts/provision.py" export-options mac "$OUT/export.plist"
 xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist "$OUT/export.plist" -exportPath "$OUT/export"
 signing_end

@@ -6,7 +6,7 @@ CuePad builds from a fresh clone with no Apple developer account. Code comments 
 
 | | |
 |---|---|
-| Mac | Apple silicon. Intel Macs are untested, and one of the pinned test agents (Grok) only ships for arm64. |
+| Mac | Apple silicon. CuePad and one of the pinned test agents (Grok) only ship for arm64. |
 | macOS | 26.6 or later (Xcode 27's minimum). |
 | Xcode | 27.0 (27A266a), the version the project and CI build with. Later 27.x releases are untested: `xc.sh check` fails on any compiler warning in our own code, so a newer compiler's new warnings turn it red. |
 | iOS platform | Install iOS 27 in Xcode › Settings › Components (or `xcodebuild -downloadPlatform iOS`). `xc.sh check` compiles the iPhone app even if you only touch the Mac. |

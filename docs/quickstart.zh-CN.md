@@ -6,7 +6,7 @@
 
 ## 三分钟跑起来
 
-**安装。** 下载 [CuePad-mac.zip](https://github.com/Suge8/CuePad/releases/latest/download/CuePad-mac.zip)，解压后把 CuePad 拖进"应用程序"；或者运行 `brew install --cask suge8/tap/cuepad`。需要 macOS 26，之后自动更新。不用注册账号。
+**安装。** 下载 [CuePad-mac.zip](https://github.com/Suge8/CuePad/releases/latest/download/CuePad-mac.zip)，解压后把 CuePad 拖进"应用程序"；或者运行 `brew install --cask suge8/tap/cuepad`。需要 macOS 26、Apple 芯片的 Mac，之后自动更新。不用注册账号。
 
 **第一次打开。** 弹出「启用 Cue」面板，列出 CuePad 在这台 Mac 上找到的 Agent（Pi、Claude Code、Codex、OpenCode、Grok Build、DeepSeek Harness、Antigravity）。CuePad 不带模型：Cue 和你的任务都借一家你已登录的 Agent 来做，用你自己的订阅。
 
