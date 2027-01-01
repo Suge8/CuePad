@@ -16,28 +16,32 @@ extension DebugScene {
         }
         try await writeChat(longChat, turns, store: store)
         guard runningBefore > 0 else { return }
-        var round = RunningRound(before: runningBefore)
+        let you = ChatMessage(sessionID: longChat, entryID: "running", seq: Int64(longChatRounds * 2), role: .user, text: longChatPrompt(1), at: .now)
+        var round = RunningRound(asking: you, before: runningBefore)
         try await store.writeTranscript(SessionTranscript(
-            sessionID: longChat, messages: round.takeOver(), recap: Recap(pendingPrompt: longChatPrompt(1), pendingTools: round.tools)))
+            sessionID: longChat, messages: [you] + round.takeOver(), recap: Recap(pendingPrompt: you.text, pendingTools: round.tools)))
     }
 
     private static var runningBefore: Int { args.driveOpts.streamBefore ?? 0 }
 
     /// 在跑的一轮：说完了的各拍自成一条，同读会话记录时（`HistoryCheckpoint.spoke`）
     struct RunningRound {
+        /// 他问的那句：各拍跟着它在哪条会话、什么时候问的
+        private let you: ChatMessage
         private(set) var tools = ChatMessage.Tools()
         /// 说完了、还没写进库的
         private var over: [ChatMessage] = []
-        private let began = Date.now
 
-        init(before count: Int) {
+        init(asking you: ChatMessage, before count: Int) {
+            self.you = you
             for item in DebugScene.runningItems(count) { go(item) }
         }
 
         mutating func go(_ item: ChatMessage.Tools.Item) {
             guard item.kind == .said else { return tools.record(item) }
             guard let beat = tools.say(.init(id: item.record ?? UUID(), text: item.target, at: item.at ?? .now)) else { return }
-            over.append(ChatMessage(sessionID: longChat, entryID: "beat/\(began.stored)/\(beat.earlier ?? 0)", seq: 0, role: .beat, text: "", at: .now, tools: beat, roundStartedAt: began))
+            over.append(ChatMessage(
+                sessionID: you.sessionID, entryID: "beat/\(you.at.stored)/\(beat.earlier ?? 0)", seq: you.seq, role: .beat, text: "", at: .now, tools: beat, roundStartedAt: you.at))
         }
 
         mutating func takeOver() -> [ChatMessage] {
@@ -74,6 +78,10 @@ extension DebugScene {
         return item
     }
 
+    static func streamIfAsked(_ store: CueStore) async {
+        if args.driveOpts.stream { await stream(args.session ?? "homepage", store: store) }
+    }
+
     static func stream(_ sessionID: String, rounds: Int = 100, store: CueStore) async {
         await running("追加对话") { try await appendRounds(sessionID, rounds: rounds, store: store) }
     }
@@ -91,7 +99,7 @@ extension DebugScene {
         for round in 0..<rounds {
             let seq = Int64(1_000_000 + round * 3)
             let you = ChatMessage(sessionID: sessionID, entryID: "stream-u\(round)", seq: seq, role: .user, text: longChatPrompt(round + 1), at: .now)
-            var running = RunningRound(before: runningBefore)
+            var running = RunningRound(asking: you, before: runningBefore)
             try await write([you] + running.takeOver(), Recap(pendingPrompt: you.text, pendingTools: runningBefore == 0 ? nil : running.tools))
             for step in 0..<15 {
                 await Task.wait(for: .milliseconds(200))

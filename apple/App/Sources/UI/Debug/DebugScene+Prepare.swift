@@ -117,6 +117,7 @@ extension DebugScene {
             { await cycleIfAsked(services) },
             { await stateTourIfAsked(services.store) },
             { launchArtIfAsked() },
+            { await streamIfAsked(services.store) },
         ]
         #if os(macOS)
         let from = workspace.mainRoute
@@ -126,6 +127,7 @@ extension DebugScene {
             { await closeIfAsked(workspace) },
             { logReadingIfAsked(workspace) },
             { await openMenuIfAsked(workspace) },
+            { await speakIfAsked(services) },
         ]
         #else
         let from = (workspace.mainRoute, workspace.path)

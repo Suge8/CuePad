@@ -77,7 +77,7 @@ nonisolated struct DriveArgs: Decodable, DebugArgGroup {
     let speech: String?
     /// `-CuePadStateTour <会话名>`：这条会话每 2.5 秒换一次状态，工作中与等你回答、空闲、出错轮着来，一直循环
     let stateTour: String?
-    /// `-CuePadStream YES`（配 session 画面，或 progress 画面加 `-CuePadSession`）：打开会话后像真的 Agent 那样一轮一轮追加：看新内容到达时停在哪
+    /// `-CuePadStream YES`（配 session 画面，或 progress 画面加 `-CuePadSession`）：画面就绪以后像真的 Agent 那样一轮一轮追加：看新内容到达时停在哪
     let stream: Bool
     /// `-CuePadStreamBefore <项数>`（配 `-CuePadLongChat YES`）：在跑的那一轮先已有这么多项过程，约每 6 项说一段（真实库里最长的一轮 1437 项、241 段话）：量跑了几小时的一轮怎么打开、每走一步多重
     let streamBefore: Int?

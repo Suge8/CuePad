@@ -8,7 +8,7 @@ extension SyncBench {
     /// - 手机：`steps-watch [open]` 从此读到的项数一变就记 `step-seen n=`；`open` 是手机开着这条会话。
     enum Steps {
         private static let name = DebugScene.longChat
-        private static var round = DebugScene.RunningRound(before: 0)
+        private static var round = DebugScene.RunningRound(asking: you, before: 0)
         private static let you = ChatMessage(sessionID: name, entryID: "steps", seq: 1, role: .user, text: DebugScene.longChatPrompt(1), at: .now)
 
         static func command(_ words: [String], _ workspace: Workspace) async -> Bool {
@@ -16,7 +16,7 @@ extension SyncBench {
             do {
                 switch words.first {
                 case "steps-begin":
-                    round = DebugScene.RunningRound(before: Int(words[1])!)
+                    round = DebugScene.RunningRound(asking: you, before: Int(words[1])!)
                     try await write(.tool, [you], store, host)
                 case "steps-go":
                     for step in 0..<Int(words[1])! {
