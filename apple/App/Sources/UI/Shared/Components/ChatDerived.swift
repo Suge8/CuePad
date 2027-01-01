@@ -105,7 +105,7 @@ final class ChatDerived {
         let turning = session.runtimeState.known?.isTurnRunning == true
         guard tools != open.last?.tools || turning != open.last?.turning else { return }
         let same = open.lastIndex { $0.tools.isSameRound(as: tools) }, id = same.map { open[$0].id } ?? UUID()
-        let waiting = open[..<(same ?? open.endIndex)].filter { $0.tools.since != nil && $0.tools.lastSaid != nil }
+        let waiting = open[..<(same ?? open.endIndex)].filter { tools.since != nil && $0.tools.since != nil && $0.tools.lastSaid != nil }
         open = waiting + [Round(id: id, tools: tools, turning: turning, rows: Chat.laid(turning ? tools : tools.stopped, round: id))]
     }
 }
