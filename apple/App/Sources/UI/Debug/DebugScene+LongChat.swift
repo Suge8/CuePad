@@ -78,6 +78,10 @@ extension DebugScene {
         return item
     }
 
+    static func streamIfAsked(_ store: CueStore) async {
+        if args.driveOpts.stream { await stream(args.session ?? "homepage", store: store) }
+    }
+
     static func stream(_ sessionID: String, rounds: Int = 100, store: CueStore) async {
         await running("追加对话") { try await appendRounds(sessionID, rounds: rounds, store: store) }
     }
