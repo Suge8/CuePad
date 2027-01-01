@@ -59,8 +59,8 @@ def quit_mac(proc):
         proc.wait()
 
 
-def wait_ready(path, pid, log="", timeout=READY_TIMEOUT):
-    """等就绪文件出现；App 先退出（多半是崩了）或超过 timeout 秒就失败。"""
+def wait_ready(path, pid, log, timeout=READY_TIMEOUT):
+    """等就绪文件出现；App 先退出（画面没摆好它自己退，原因写在 log 里；没写的是崩了）或超过 timeout 秒就失败。"""
     queue, folder = select.kqueue(), os.open(os.path.dirname(path), os.O_RDONLY)
     try:
         watch = [select.kevent(folder, select.KQ_FILTER_VNODE, select.KQ_EV_ADD | select.KQ_EV_CLEAR, select.KQ_NOTE_WRITE),
@@ -74,11 +74,11 @@ def wait_ready(path, pid, log="", timeout=READY_TIMEOUT):
         while not os.path.exists(path):
             if exited:
                 # 原因当场印出来，不只给路径：一次拍几张时下一张起实例就把这份输出重写了
-                said = log and "".join(open(log, errors="replace").readlines()[-8:]).strip()
+                said = "".join(open(log, errors="replace").readlines()[-8:]).strip()
                 die(f"App 在画面就绪前退出了，它最后的输出：\n{said or '（没有输出）'}\n崩了的话崩溃报告在 ~/Library/Logs/DiagnosticReports/CuePad-*.ips")
             left = deadline - time.monotonic()
             if left <= 0:
-                die(f"{timeout:g} 秒内画面没有就绪（没有写下 {path}）{log and '，输出在 ' + log}")
+                die(f"{timeout:g} 秒内画面没有就绪（没有写下 {path}），输出在 {log}")
             exited = any(e.filter == select.KQ_FILTER_PROC for e in queue.control(None, 2, left))
     finally:
         os.close(folder)

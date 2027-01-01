@@ -1,6 +1,6 @@
 """进程的空闲与常驻开销，从外面读内核的记账（proc_pid_rusage），App 里不加测量代码；模拟器里的 App 也是本机进程，一样读。
 
-perf.py idle 调 measure(pid, 就绪标记, 静置秒, 量的秒数, 渲染服务 PID, on_ready=命令, during=命令)：
+perf.py idle 调 measure(pid, 就绪标记, App 的输出, 静置秒, 量的秒数, 渲染服务 PID, on_ready=命令, during=命令)：
 等就绪标记出现（app_proc.wait_ready：kqueue，最多 60 秒，App 先退出就失败），记下启动到就绪的毫秒；跑 on_ready（如切到别的 App）；
 至少静置 <静置秒>，再等到连续 QUIET_SPAN 秒安静（每秒指令低于 QUIET_RATE），然后量一个窗口，窗口开始时起 during（如 xctrace，量完最多等它 DURING_WAIT 秒写完，超了结束它并失败），返回一行的各项：
 QUIET_LIMIT 秒内等不到安静就失败（SystemExit，不出结果）：那时量到的是启动收尾或别的负载，不是静置基线。CUEPAD_IDLE_ALLOW_NOISY=1 才照量，结果行 quiet 为 false，数不可当静置基线：
@@ -97,8 +97,8 @@ def wait_quiet(pid):
     return last, True
 
 
-def measure(pid, ready, settle, seconds, render, on_ready=None, during=None):
-    wait_ready(ready, pid)
+def measure(pid, ready, log, settle, seconds, render, on_ready=None, during=None):
+    wait_ready(ready, pid, log)
     # time.monotonic_ns 在 macOS 上就是 mach_absolute_time 换成纳秒，与内核记账同一个钟
     ready_at = time.monotonic_ns()
     ready_ms = (ready_at - started_ns(pid)) / 1e6
