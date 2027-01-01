@@ -8,18 +8,19 @@ final class MacPages {
 
     private(set) var leaving: Route?
 
-    /// 最后露过的那一页
-    private(set) var shown: Route?
-
     @ObservationIgnored private var lastSeen: [Route: Int] = [:]
     @ObservationIgnored private var visits = 0
     @ObservationIgnored private var trimTask: Task<Void, Never>?
     static let keptPages = 4
 
+    /// 最近露过的那一页
+    var latest: Route? { byRecency.last { !isPremounted($0) } }
+
+    private var byRecency: [Route] { kept.sorted { lastSeen[$0, default: 0] < lastSeen[$1, default: 0] } }
+
     func visit(from left: Route?, to page: Route?) {
         if let left { keep(left) }
         if let page { keep(page) }
-        if let last = page ?? left, last != shown { shown = last }
         guard let left, left != page else { return }
         leaving = left
         Task { [weak self] in
@@ -45,7 +46,6 @@ final class MacPages {
 
     func forget(where gone: (Route) -> Bool) {
         if kept.contains(where: gone) { kept.removeAll(where: gone) }
-        if let last = shown, gone(last) { shown = nil }
     }
 
     private func scheduleTrim() {
@@ -58,7 +58,7 @@ final class MacPages {
     }
 
     private func trim() {
-        let stale = kept.filter { $0 != shown }.sorted { lastSeen[$0, default: 0] < lastSeen[$1, default: 0] }.prefix(max(0, kept.count - Self.keptPages))
+        let stale = byRecency.prefix(max(0, kept.count - Self.keptPages))
         if !stale.isEmpty { kept.removeAll { stale.contains($0) } }
     }
 }
