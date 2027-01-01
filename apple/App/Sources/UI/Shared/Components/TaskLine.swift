@@ -26,7 +26,7 @@ struct TaskLine: View {
         let next = workspace.next(for: task, in: agents, steps: subtasks)
         let done = task.status == .done
         framed(line(next: next, done: done))
-            .taskSpoken(task, title: workspace.shownTitle(of: task), subtasks: subtasks, next: next, aside: task.isPinned ? String(localized: "已置顶") : nil, open: open) { start(next) }
+            .taskSpoken(task, title: workspace.shownTitle(of: task), subtasks: subtasks, next: next, aside: task.isPinned ? String(localized: "已置顶") : nil, open: open)
     }
 
     private func line(next: TaskNext?, done: Bool) -> some View {
@@ -95,10 +95,6 @@ struct TaskLine: View {
     }
 
     private func open() { workspace.enter(task: task.id, grows: true) }
-
-    private func start(_ next: TaskNext?) {
-        if let next { workspace.follow(next) }
-    }
 
     #if os(iOS)
     private var inline: Bool { sizeClass == .regular }

@@ -27,11 +27,12 @@ public struct TaskTalk: Sendable, Equatable {
 }
 
 extension CueStore {
-  /// 一件任务（或其中一步）的对话：在做、做过它的那条会话；自己没有会话、在别的会话里顺手做成的，是 Cue 点完成时记下的那条（`CueSolved`）。
+  /// 一件任务（或其中一步）的对话：在做、做过它的那条会话，话还在路上的也算；自己没有会话、在别的会话里顺手做成的，是 Cue 点完成时记下的那条（`CueSolved`）。
   /// 点任务去哪只在这里定。还没有对话的（没开工，或不经会话就做完了）是 nil。
   public func talk(of task: UUID) throws -> TaskTalk? {
     guard let card = try find(Card.self, task), card.isTask else { return nil }
-    guard let session = try boardItems([card]).first?.session ?? latestSession(of: task) else {
+    let item = try boardItems([card]).first
+    guard let session = try item?.session ?? item?.handed.flatMap(sessionState) ?? latestSession(of: task) else {
       guard card.status == .done, let solved = try cueResults(of: [card])[task]?.solved, let session = try sessionState(solved.session) else { return nil }
       return TaskTalk(session: session, finish: task)
     }

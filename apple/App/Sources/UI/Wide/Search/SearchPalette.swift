@@ -388,8 +388,10 @@ struct SearchPalette: View {
         selection = all[min(max(index + step, 0), all.count - 1)]
     }
 
+    /// 灵感与文件夹先翻到它在的那一页：编辑器盖在那上面。任务进它的对话，别的块不动。
     private func open(_ card: Card) {
         workspace.searching = false
+        if card.isTask { return workspace.open(card) }
         if let folder = workspace.catalog?.folders.holding(card) {
             workspace.show(.folder(folder.id))
         } else if card.projectID != workspace.currentProject || workspace.currentFolder != nil {

@@ -120,34 +120,53 @@ extension Workspace {
             let (card, talk) = try services.store.snapshot { store in (try store.card(id), try store.talk(of: id)) }.value
             guard let card, card.deletedAt == nil else { return say("这件任务已删除", tone: .plain(.trash)) }
             guard let talk else { return open(SessionRoute(task: id, grows: grows && card.status != .done), in: column) }
-            guard var route = sessionRoute(talk.session.id, sessionID: talk.session.sessionID) else { return }
-            if let finish = talk.finish {
-                // 新打开的一页一出来就停在那里（`ChatFollow.toward`）；已经开着的滑过去
-                route.finish = finish
-                chatSought = ChatSought(session: route.id, entry: finish, work: nil)
-            }
-            open(route, in: column)
+            guard let route = sessionRoute(talk.session.id, sessionID: talk.session.sessionID) else { return }
+            open(aimed(route, at: talk.finish), in: column)
         } catch {
             fail(error)
         }
     }
 
-    /// 还没有对话的那件有了会话（发出去开成了、交给了开着的、在别处开了工）：开着它的那一页就地换成这条会话，对话先读好，换过去的那一帧就在。
-    func begin(_ task: UUID, as sessionID: String) {
-        guard shownRoutes.contains(.task(task)) else { return }
-        let id = SessionState.recordID(sessionID: sessionID)
-        let route = SessionRoute(id: id, sessionID: sessionID, seed: try? services.store.snapshot { try SessionDigest.read(id, sessionID: sessionID, from: $0) })
-        #if os(iOS)
-        pictures[.session(route)] = pictures.removeValue(forKey: .task(task))
-        #endif
-        switch navigation {
-        case .narrow(var state):
-            state.begin(task, as: route)
-            navigation = .narrow(state)
-        case .wide(var state):
-            state.begin(task, as: route)
-            navigation = .wide(state)
+    /// 停在 `finish` 那一行：新打开的一页一出来就在那里（`ChatFollow.toward`），已经开着的滑过去。
+    private func aimed(_ route: SessionRoute, at finish: UUID?) -> SessionRoute {
+        guard let finish else { return route }
+        chatSought = ChatSought(session: route.id, entry: finish, work: nil)
+        var route = route
+        route.finish = finish
+        return route
+    }
+
+    /// 开着的、还没有对话的那几件，有了对话的就地换成它。有没有、在哪条只听 `CueStore.talk` 的；对话先读好，换过去的那一帧就在。
+    /// 这边交出去的有了着落（`SessionLaunching`）、在别处开了工（`followShownCards`）时来换。正有一句在写进库就等它写完那一下：换早了，那句话还没处摆。
+    func begin() {
+        guard !launches.values.contains(where: { $0.sending != nil }) else { return }
+        do {
+            for task in shownRoutes.compactMap(\.unbegun) {
+                guard let talk = try services.store.snapshot({ try $0.talk(of: task) }).value else { continue }
+                let id = talk.session.id, sessionID = talk.session.sessionID
+                let route = aimed(
+                    SessionRoute(id: id, sessionID: sessionID, seed: try services.store.snapshot { try SessionDigest.read(id, sessionID: sessionID, from: $0) }), at: talk.finish)
+                #if os(iOS)
+                pictures[.session(route)] = pictures.removeValue(forKey: .task(task))
+                #endif
+                switch navigation {
+                case .narrow(var state):
+                    state.begin(task, as: route)
+                    navigation = .narrow(state)
+                case .wide(var state):
+                    state.begin(task, as: route)
+                    navigation = .wide(state)
+                }
+            }
+        } catch {
+            fail(error)
         }
+    }
+
+    /// 这一页此刻是哪条：任务的那一页换成对话（`begin`）的那一下，页栈晚一轮才把新的传进来，页不等它。
+    func current(_ page: SessionRoute) -> SessionRoute {
+        guard page.unbegun != nil else { return page }
+        return shownRoutes.lazy.compactMap { if case .session(let route) = $0, route.page == page.page { route } else { nil } }.first ?? page
     }
 
     func go(to link: Route) {
@@ -155,13 +174,6 @@ extension Workspace {
         guard case .session(let route) = link else { return show(link) }
         if let task = route.unbegun { return enter(task: task) }
         openSession(route.id, sessionID: route.sessionID)
-    }
-
-    func follow(_ next: TaskNext) {
-        switch next {
-        case .agent(_, let session): openSession(session.id, sessionID: session.sessionID)
-        case .start(let leaf): start(leaf)
-        }
     }
 
     func showProject(number: Int) {

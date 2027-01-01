@@ -13,10 +13,6 @@ nonisolated struct TaskFacts: Sendable, Equatable {
     let shots: [CueShown]
     let schedules: [CueScheduled]
     let options: HandOffTargets.Options
-    /// 它的对话：发出去开成了，或在别处开了工
-    let session: String?
-    /// 开场的那句：在路上的那次开会话；会话开出来了、还没读到的也是
-    let opening: DeliveryRequest?
 
     /// 交出去的是哪一张：分了几步的是手上那一步
     var leaf: UUID { openers[openers.count - 1].id }
@@ -25,11 +21,11 @@ nonisolated struct TaskFacts: Sendable, Equatable {
     static func read(_ id: UUID, here: String?, from store: isolated CueStore) throws -> TaskFacts? {
         guard let card = try store.card(id), card.deletedAt == nil else { return nil }
         let leaf = try store.workingLeaf(of: id).id, openers = try store.openers(of: leaf, true), steps = try store.children(of: id).filter(\.isTask), ids = Set([id] + steps.map(\.id))
-        let session = try store.talk(of: id)?.session, finish = try store.finish(of: card), shots = finish?.shots ?? []
+        let finish = try store.finish(of: card), shots = finish?.shots ?? []
         return TaskFacts(
             card: card, project: try store.project(card.projectID), openers: openers, steps: steps, finish: finish,
-            shots: shots.shown(in: try store.previews(shots.map(\.preview))), schedules: try store.cueSchedules().filter { $0.line.task.map(ids.contains) == true }, options: try HandOffTargets.Options(leaf, here: here, in: store),
-            session: session?.sessionID, opening: try store.unresolvedLaunches(for: leaf).first ?? session.flatMap { try store.opening(of: $0) })
+            shots: shots.shown(in: try store.previews(shots.map(\.preview))), schedules: try store.cueSchedules().filter { $0.line.task.map(ids.contains) == true },
+            options: try HandOffTargets.Options(leaf, here: here, in: store))
     }
 }
 
@@ -57,32 +53,36 @@ nonisolated struct TaskFacts: Sendable, Equatable {
 
     func launching(in workspace: Workspace) -> SessionLaunching { workspace.sessionLaunching(.card(facts?.leaf ?? task)) }
 
-    /// 交出去了、在等会话开出来。开成的那一刻「在路上」与「有了会话」分两路读到，两路都看，中间不退回来闪一下
-    func away(in workspace: Workspace) -> Bool {
-        let moment = workspace.services.speech
-        return facts?.session != nil || launching(in: workspace).inFlight(at: moment)
-            || facts?.opening.map { LaunchProgress(launch: $0.id, request: $0).phase(at: moment).inFlight } == true
-    }
+    /// 交出去了、在等会话开出来。有了着落的那一下这一页就换成对话（`Workspace.begin`），没开成的退回来
+    func away(in workspace: Workspace) -> Bool { launching(in: workspace).inFlight(at: workspace.services.speech) }
 
     /// 它那片天还盖着这一页。做完了的没有天
     var overcast: Bool { !closed && sky == .whole }
 
     /// 离了手的那句，挂在输入框上；有了对话由对话页接着摆，是同一颗（同一个编号）
     func drops(in workspace: Workspace) -> [SpokenDrop] {
-        guard away(in: workspace), let facts, let id = launching(in: workspace).opening ?? facts.opening?.id else { return [] }
-        guard let request = facts.opening, request.id == id else {
+        let launching = launching(in: workspace)
+        guard away(in: workspace), let facts, let id = launching.opening else { return [] }
+        guard let request = launching.progress?.request, request.id == id else {
             return [SpokenDrop(id: id, text: said.isEmpty ? facts.card.handout : said, stage: .underway)]
         }
         return SpokenDrop(.request(request), at: workspace.services.speech).map { [$0] } ?? []
     }
 
-    /// 交给哪条开着的会话；新开一条的没有
-    var session: String? {
+    /// 交给哪条已有的会话；新开一条的没有。页上写着的与发出去交给的都是它
+    func taker(in workspace: Workspace) -> SessionListItem? {
         switch target {
         case .planned: facts?.options.planned
         case .fresh: nil
-        case .session(let id): id
+        case .session(let id): workspace.services.sessionFeed.items.first { $0.state.sessionID == id }
         }
+    }
+
+    /// 输入框旁边写的：上次为什么没开成，或没有 Mac、Agent 能开。交出去了的由页头第二行说（`TaskStage`）
+    func status(in workspace: Workspace) -> LaunchStatus? {
+        guard let facts, !away(in: workspace) else { return nil }
+        let fresh = taker(in: workspace) == nil
+        return LaunchStatus(launching(in: workspace), noMac: fresh && facts.options.host == nil, agents: fresh ? agents : nil, at: workspace.services.speech)
     }
 
     func choice(in workspace: Workspace) -> AgentModelChoice? {
@@ -92,18 +92,18 @@ nonisolated struct TaskFacts: Sendable, Equatable {
     func sendable(in workspace: Workspace) -> Bool {
         guard let facts, facts.card.archivedAt == nil, !away(in: workspace), launching(in: workspace).canSubmit(at: workspace.services.speech) else { return false }
         let wordless = closed ? reply.isEmpty(accepting: [.files, .cards]) : editing?.text.allSatisfy(\.isWhitespace) != false
-        return !wordless && (session != nil || choice(in: workspace) != nil)
+        return !wordless && (taker(in: workspace) != nil || choice(in: workspace) != nil)
     }
 
     /// 发出去：写着的先存进任务，再交给挑好的那个。交出去了，返回这句在库里的编号。
     func send(in workspace: Workspace) -> UUID? {
         guard sendable(in: workspace), let facts else { return nil }
-        let store = workspace.services.store, words = reply, editing = editing, claim = workspace.claimImports(words)
-        let handed = workspace.handOff(facts.leaf, to: session == nil ? .fresh : target) { [task, closed] in
+        let store = workspace.services.store, words = reply, editing = editing, claim = workspace.claimImports(words), fresh = taker(in: workspace) == nil
+        let handed = workspace.handOff(facts.leaf, to: fresh ? .fresh : target) { [task, closed] in
             if closed { try await store.reopen(task, saying: await claim.settled().stored) } else { _ = try await editing?.flushed() }
         }
         guard handed != nil else { return nil }
-        var openers = session == nil ? facts.openers : facts.openers.suffix(1)
+        var openers = fresh ? facts.openers : facts.openers.suffix(1)
         if closed {
             openers.append(openers.removeLast().adding(words.stored))
         } else if let editing, let own = openers.firstIndex(where: { $0.id == task }) {
@@ -128,7 +128,7 @@ nonisolated struct TaskFacts: Sendable, Equatable {
     }
 }
 
-/// 替它读库、盯着有没有了对话。只在还没有对话时挂着。
+/// 替它读库。只在还没有对话时挂着。
 struct TaskDraftReading: View {
     @Bindable var draft: TaskDraft
     @Environment(Workspace.self) private var workspace
@@ -147,7 +147,6 @@ struct TaskDraftReading: View {
             .observingLaunchAgents(id: draft.facts?.options.host, into: $draft.agents, onError: workspace.fail) { [host = draft.facts?.options.host] _ in host }
             .onAppear { draft.settle(in: workspace) }
             .onChange(of: Turn(facts: draft.facts, away: draft.away(in: workspace))) { draft.settle(in: workspace) }
-            .onChange(of: draft.facts?.session, initial: true) { _, session in if let session { workspace.begin(draft.task, as: session) } }
             .onDisappear { draft.leave(workspace) }
             .confirmsLaunchAgain(draft.launching(in: workspace))
     }
