@@ -34,14 +34,6 @@ struct Answers: Sendable {
   struct Answer: Sendable {
     let rows: any Sendable
     let reads: Reads
-    /// 其中只读了这几行的表（`SQLite.reading(_:within:)`）
-    let within: [Table: Set<Int64>]
-  }
-
-  /// 按行取过的（`SQLite.rows`）：`rows` 是 `[行号: 解出来的]`
-  struct Fetched: Sendable {
-    let rows: any Sendable
-    let reads: Reads
   }
 
   /// 自成一段的（`CueStore.part`）：拼好的样子，连同它靠什么
@@ -51,7 +43,8 @@ struct Answers: Sendable {
   }
 
   var known: [Question: Answer] = [:]
-  var fetched: [Question: Fetched] = [:]
+  /// 按行取过的（`SQLite.rows`）：`rows` 是 `[行号: 解出来的]`
+  var fetched: [Question: Answer] = [:]
   var parts: [ObjectIdentifier: Part] = [:]
 }
 
@@ -60,8 +53,6 @@ extension SQLite {
 
   final class Tracking {
     var basis = Basis()
-    /// 眼下只读这几行的表（`reading`）
-    var within: [Table: Set<Int64>] = [:]
     let earlier: Earlier?
 
     init(after earlier: Earlier?) { self.earlier = earlier }
@@ -75,7 +66,8 @@ extension SQLite {
     return (try body(), tracking.basis)
   }
 
-  /// `map` 只看这一行与 `arguments`：观察接着上一次重读时，这一句读过的没变就交回上次取出的，不再跑它（`tracking`）。
+  /// 观察接着上一次重读时，这一句读过的没变就交回上次取出的，不再跑它（`tracking`）：`map` 用到的值要么在这一行里，要么写进 `sql` 或 `arguments`，
+  /// 从外面带进别的（此刻几点、界面选了什么），那样变了这里认不出，交回的是旧样子。
   func query<T: Sendable>(_ sql: String, _ arguments: [any SQLBindable] = [], _ map: @Sendable (Row) throws -> T) throws -> [T] {
     let arguments = arguments.map(\.sqlValue)
     guard let tracked else { return try run(sql, arguments, map).rows }
@@ -83,24 +75,16 @@ extension SQLite {
     let answer: Answers.Answer
     if let known = tracked.basis.answers.known[question] {
       answer = known
-    } else if let earlier = tracked.earlier, let kept = earlier.answers.known[question], stands(kept, within: tracked.within, after: earlier.since) {
+    } else if let earlier = tracked.earlier, let kept = earlier.answers.known[question], !earlier.since.touches(kept.reads) {
       answer = kept
       tracked.basis.answers.known[question] = kept
     } else {
       let (rows, compiled) = try run(sql, arguments, map)
-      answer = Answers.Answer(rows: rows, reads: compiled.reads, within: tracked.within)
+      answer = Answers.Answer(rows: rows, reads: compiled.reads)
       if compiled.opaque { tracked.basis.opaque = true } else { tracked.basis.answers.known[question] = answer }
     }
     tracked.basis.reads.merge(answer.reads) { $0.union($1) }
     return answer.rows as! [T]
-  }
-
-  private func stands(_ answer: Answers.Answer, within: [Table: Set<Int64>], after changes: Changes) -> Bool {
-    !answer.reads.contains { table, columns in
-      if let rows = within[table], rows == answer.within[table] { changes.touches(table, columns: columns, within: rows) } else {
-        changes.touches(table, columns: columns)
-      }
-    }
   }
 
   func first<T: Sendable>(_ sql: String, _ arguments: [any SQLBindable] = [], _ map: @Sendable (Row) throws -> T) throws -> T? {
@@ -115,7 +99,7 @@ extension SQLite {
     var rows: [Int64: T] = [:], reads: Reads = [:], keeps = true
     if let asked = tracked?.basis.answers.fetched.removeValue(forKey: question) { (rows, reads) = (asked.rows as! [Int64: T], asked.reads) }
     if let earlier = tracked?.earlier, let kept = earlier.answers.fetched[question],
-      !kept.reads.contains(where: { $0 != table && earlier.since.touches($0, columns: $1) }) {
+      !earlier.since.touches(kept.reads.filter { $0.key != table }) {
       let known = kept.rows as! [Int64: T], stale = earlier.since.touched(table, columns: kept.reads[table] ?? [])
       for id in ids where rows[id] == nil && !stale.contains(id) { rows[id] = known[id] }
       reads = kept.reads
@@ -126,7 +110,7 @@ extension SQLite {
       for (id, row) in fresh { rows[id] = row }
       (reads, keeps) = (compiled.reads, !compiled.opaque)
     }
-    if keeps { tracked?.basis.answers.fetched[question] = Answers.Fetched(rows: rows, reads: reads) } else { tracked?.basis.opaque = true }
+    if keeps { tracked?.basis.answers.fetched[question] = Answers.Answer(rows: rows, reads: reads) } else { tracked?.basis.opaque = true }
     tracked?.basis.reads.merge(reads) { $0.union($1) }
     return ids.compactMap { rows[$0] }
   }
@@ -137,15 +121,11 @@ extension SQLite {
     return try body()
   }
 
-  /// 照常读，但 `body` 只读这张表的这几行：交回读到的是哪些列，不记进这次读取，调用处按行另记（`CueStore.narrow`）。
-  func reading<T>(_ table: Table, within rows: Set<Int64>, _ body: () throws -> T) rethrows -> (value: T, columns: Set<String>) {
-    let had = tracked?.basis.reads[table], outer = tracked?.within[table]
+  /// 照常读，但这张表读到哪些列不记进这次读取，交给调用处按行另记（`CueStore.narrow`）。
+  func reading<T>(_ table: Table, _ body: () throws -> T) rethrows -> (value: T, columns: Set<String>) {
+    let had = tracked?.basis.reads[table]
     tracked?.basis.reads[table] = nil
-    tracked?.within[table] = rows
-    defer {
-      tracked?.basis.reads[table] = had
-      tracked?.within[table] = outer
-    }
+    defer { tracked?.basis.reads[table] = had }
     let value = try body()
     return (value, tracked?.basis.reads[table] ?? [])
   }

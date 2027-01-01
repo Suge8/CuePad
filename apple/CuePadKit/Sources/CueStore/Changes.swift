@@ -26,6 +26,8 @@ struct Changes {
     return rows[name]?.contains(where: read.contains) == true && touches(table, columns: columns)
   }
 
+  func touches(_ reads: Reads) -> Bool { reads.contains { touches($0.key, columns: $0.value) } }
+
   /// 这几列变过的行，连同删了的。
   func touched(_ table: Table, columns: Set<String>) -> Set<Int64> {
     let name = table.rawValue
