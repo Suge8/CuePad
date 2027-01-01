@@ -1,5 +1,5 @@
 name: Xcode
-description: 选中本项目开发用的 Xcode（swift.yml 与 release.yml 共用，换版本只改这里）
+description: 选中本项目开发用的 Xcode（云端各流程共用，换版本只改这里）
 runs:
   using: composite
   steps:

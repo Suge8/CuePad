@@ -41,7 +41,7 @@ _dsyms = {}
 
 def dsyms(build):
     """UUID → 归档里 dSYM 的 DWARF 文件；看这个构建号两个平台的归档（release 脚本按"CuePad <平台> <构建号>"命名），哪份是哪个平台由 UUID 定。
-    不按诊断里的系统版本猜平台：App 自己写的那份是本地化的（"版本27.3"）。本机一份都没有时取云端发的 Mac 版那份。"""
+    不按诊断里的系统版本猜平台：App 自己写的那份是本地化的（"版本27.3"）。Mac 版的不在本机，去 GitHub 取（fetch_dsyms）。"""
     if build not in _dsyms:
         found = {}
         pattern = f"{ARCHIVES}/*/CuePad * {glob.escape(build)}*.xcarchive/dSYMs/*.dSYM/Contents/Resources/DWARF/*"
@@ -55,7 +55,7 @@ def dsyms(build):
     return _dsyms[build]
 
 def fetch_dsyms(build):
-    """在云端发的 Mac 版，归档不在本机：取 release-beta.sh 传进草稿发布 dsyms 的那份，解进归档目录同样的位置（没有就算了，由调用处报缺）。"""
+    """Mac 版的 dSYM 由 release-beta.sh 传进草稿发布 dsyms（留最近 KEEP 版与正式版）：取来解进归档目录同样的位置（没有就算了，由调用处报缺）。"""
     with tempfile.TemporaryDirectory() as tmp:
         got = subprocess.run(["gh", "release", "download", "dsyms", "-p", f"CuePad-mac-{build}-dSYMs.zip", "-D", tmp], capture_output=True, cwd=CHECKOUT)
         if got.returncode == 0:
