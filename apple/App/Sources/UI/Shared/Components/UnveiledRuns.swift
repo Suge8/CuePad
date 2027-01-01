@@ -27,7 +27,7 @@ struct UnveiledRuns: View {
         let reveal = reveal.lines.finished ? reveal.whole : reveal
         let clock = reveal.clock, now = Date.now.timeIntervalSinceReferenceDate, still = clock.settles + (speaking ? Motion.Reveal.develop : RevealClock.linger)
         let starts = runs.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.length) }
-        let due = runs.indices.prefix { clock.time(of: starts[$0]) <= now + Motion.Reveal.lead }.count
+        let due = runs.indices.prefix { clock.opens(starts[$0]) <= now }.count
         return VStack(alignment: .leading, spacing: Spacing.item) {
             ForEach(0..<min(max(reached, due), runs.count), id: \.self) { index in
                 if case .prose(let text) = runs[index] {
@@ -41,7 +41,7 @@ struct UnveiledRuns: View {
         .preference(key: StillRevealing.self, value: settledAt != still && now < still)
         .task(id: still) {
             for index in runs.indices.dropFirst(due) {
-                guard await waits(until: clock.time(of: starts[index]) - Motion.Reveal.lead) else { return }
+                guard await waits(until: clock.opens(starts[index])) else { return }
                 reached = index + 1
             }
             guard await waits(until: still) else { return }
@@ -62,8 +62,8 @@ private struct FadingRun: View {
     @State private var shownAt: Double?
 
     var body: some View {
-        TimelineView(.animation(paused: shownAt == clock.settles)) { context in
-            let progress = clock.progress(offset, at: context.date.timeIntervalSinceReferenceDate) ?? 0
+        EachFrame(paused: shownAt == clock.settles) { t in
+            let progress = clock.progress(offset, at: t) ?? 0
             RunView(run: run).opacity(progress)
                 .onChange(of: progress >= 1 ? clock.settles : nil, initial: true) { shownAt = $1 }
         }
@@ -73,8 +73,8 @@ private struct FadingRun: View {
 /// 一块正文从上往下揭开。各份 `Text` 出到之前就排好、画好，之后不为出字再排、再画；每一帧只由时钟和排好的行算一遍，要改的都在这一遍里改完：
 /// - 露多高（`Unveiled`）：每一行在它头一个字落下之前平滑地让出来（`RevealClock.opened`）。气泡、它的光边、底下的几条、对话停在哪都跟着这一个高走，
 ///   字总在里面，来得再快也是匀着往上走。
-/// - 定住的几行就是那份 `Text`，裁到最后一行定住的为止。
-/// - 还在长的几行由上面几格画布照着 `Text` 排好的行画（`RevealPainter`）。
+/// - 定住的几行就是那份 `Text`，裁到最后一行定住的为止。它跟在后面换字（`printed`）：刚摆出来、刚来一截的那一帧里两份一起排、一起画的话，那一帧就晚了。
+/// - 还在长的、它还没换上的几行由上面几格画布照着垫着的那份排好的行画（`RevealPainter`）。
 ///
 /// 行排在哪，由垫在同一处、只排不画的另一份报（`LineRecorder`），出完就撤。两份分成一样的几份 `Text`（`Paragraphs.pieces`），折在一样的地方（`laidAsRecorded`）。
 ///
@@ -95,8 +95,10 @@ private struct UnveiledProse: View {
     @Environment(\.displayScale) private var scale
     @Environment(\.chatAnchor) private var anchor
     @State private var rested: Rest?
-    /// 排了几份：一份一份来，各在头一行要让出来之前 0.1 秒排好。一段一份的（iOS）一起排的话，回答落下那一刻要停两三帧
+    /// 排了几份：各在头一行要让出来之前 0.1 秒排好。一段一份的（iOS）一起排的话，回答落下那一刻要停两三帧
     @State private var laid = 1
+    /// 看得见的那份此刻排的是哪些字：显影过了它的末尾，才一次换成那时的全部
+    @State private var printed = AttributedString()
 
     private struct Rest: Equatable {
         let settles: Double
@@ -108,10 +110,13 @@ private struct UnveiledProse: View {
         // 字都定住、笔尖也去了后面那块的，与早就出完、这会儿才重新摆出来的（离开又回来）：不再揭
         let passed = clock.developed(now) >= Double(span.upperBound) && clock.head(now) > Double(span.upperBound) + 1
         let growing = rested != rest && !passed && (speaking || now < clock.settles + RevealClock.linger)
-        let pieces = Paragraphs.pieces(text, speaking: speaking), due = due(pieces, by: now)
+        let pieces = Paragraphs.pieces(text, speaking: speaking), due = max(1, pieces.prefix { opens($0) <= now }.count)
         let count = growing ? min(max(laid, due), pieces.count) : pieces.count, codes = Paragraphs.codes(pieces.prefix(count))
+        // 前面的字改了样（刚收尾的粗体）就不能再用，先空着
+        let inked = !growing ? text : text.starts(with: printed) ? printed : AttributedString(), ready = span.lowerBound + inked.utf16.count
+        let inks = ready == span.upperBound ? pieces : Paragraphs.pieces(inked, speaking: speaking)
         // 出着字时代码块的底归下面那份：这份裁到定住的那一行，底要垫到露出来的那么高
-        let words = column(count, codes: growing ? [] : codes) { Text(pieces[$0].text).lineSpacing(lineSpacing).laidAsRecorded() }
+        let words = column(min(count, inks.count), codes: growing ? [] : codes) { Text(inks[$0].text).lineSpacing(lineSpacing).laidAsRecorded() }
         let recorded = column(count, codes: codes, lines: reveal.lines) { index in
             let starts = pieces[index].starts.map { span.lowerBound + $0 }, end = index + 1 < pieces.count ? span.lowerBound + pieces[index + 1].starts[0] : span.upperBound
             Text(pieces[index].text).lineSpacing(lineSpacing)
@@ -122,7 +127,7 @@ private struct UnveiledProse: View {
         let grounds = CodeGrounds(under: text, lineSpacing: lineSpacing)
         #endif
         EachFrame(paused: !growing) { t in
-            let veil = growing ? Veil(clock: clock, span: span, laid: reveal.lines.laid(in: span), at: t) : nil
+            let veil = growing ? Veil(clock: clock, span: span, laid: reveal.lines.laid(in: span), ready: ready, at: t) : nil
             Unveiled(veil: veil, anchor: anchor) {
                 if growing { recorded.allowsHitTesting(false).readerHidden(true) }
                 words.clipShape(Above(y: veil?.settledTo ?? .infinity))
@@ -146,20 +151,17 @@ private struct UnveiledProse: View {
                     .allowsHitTesting(false)
                     .readerHidden(true)
                     .onChange(of: veil.settled && (!painter.penHere || speaking && !rest.breathing), initial: true) { _, done in if done { rested = rest } }
+                    .onChange(of: t) {
+                        laid = max(count, pieces.prefix { opens($0) - 0.1 <= t }.count)
+                        if ready < span.upperBound, clock.developed(t) > Double(ready) { printed = text }
+                    }
                 }
             }
         }
-        .task(id: clock.settles) {
-            laid = due
-            while laid < pieces.count, await waits(until: start(pieces[laid]) - Motion.Reveal.lead - 0.1) { laid += 1 }
-        }
     }
 
-    /// 那一份的头一个字什么时候出
-    private func start(_ piece: Paragraphs.Piece) -> Double { reveal.clock.time(of: span.lowerBound + piece.starts[0]) }
-
-    /// `t` 时有几份的头一行已经在让出来了
-    private func due(_ pieces: [Paragraphs.Piece], by t: Double) -> Int { max(1, pieces.prefix { start($0) <= t + Motion.Reveal.lead }.count) }
+    /// 那一份的头一行什么时候开始让出来
+    private func opens(_ piece: Paragraphs.Piece) -> Double { reveal.clock.opens(span.lowerBound + piece.starts[0]) }
 
     private func column(_ pieces: Int, codes: [Range<Int>], lines: RevealLines? = nil, @ViewBuilder piece: @escaping (Int) -> some View) -> some View {
         GroundedColumn(codes: codes, spacing: lineSpacing, lines: lines) { ForEach(0..<pieces, id: \.self, content: piece) }
@@ -182,13 +184,15 @@ nonisolated private struct Veil {
     /// 这一块的字都排在 `lines` 里了
     private let whole: Bool
 
-    init(clock: RevealClock, span: Range<Int>, laid: (lines: [RevealLine], whole: Bool), at t: Double) {
+    /// `ready`：看得见的那份排到第几个字为止
+    init(clock: RevealClock, span: Range<Int>, laid: (lines: [RevealLine], whole: Bool), ready: Int, at t: Double) {
         let head = clock.head(t), developed = clock.developed(t)
         (lines, whole) = laid
         (self.clock, self.t) = (clock, t)
-        settled = developed >= Double(span.upperBound)
-        // 刚又来了一截、那一段还没重新排完的一两帧：最后一行还会变，不算定住
-        let done = min(lines.prefix { Double($0.base + $0.high) <= developed }.count, max(0, whole ? lines.count : lines.count - 1))
+        settled = developed >= Double(span.upperBound) && ready == span.upperBound
+        // 后面还有字没排完的：两份里最后那一行都还会变，不算定住
+        let sure = whole && ready == span.upperBound ? lines.count : max(0, lines.prefix { $0.end <= ready }.count - 1)
+        let done = min(lines.prefix { Double($0.base + $0.high) <= developed }.count, sure)
         settledTo = settled || done > 0 && done == lines.count ? .infinity : done == 0 ? 0 : (lines[done - 1].rect.maxY + lines[done].rect.minY) / 2
         inked = done == 0 ? span.lowerBound : lines[done - 1].end
         growing = Array(lines[max(0, done - 1)...].prefix { Double($0.start) < head })
@@ -250,6 +254,13 @@ private struct Unveiled: Layout, Equatable {
         if let was = cache.flatMap({ veil?.height(at: $0) }) { anchor?.unveils(bounds.height - min(was, bounds.height)) }
         cache = veil?.t
         for view in subviews { view.place(at: bounds.origin, proposal: ProposedViewSize(width: proposal.width, height: bounds.height)) }
+    }
+}
+
+private extension AttributedString {
+    /// 开头就是 `other`，样子也一样
+    func starts(with other: AttributedString) -> Bool {
+        characters.index(startIndex, offsetBy: other.characters.count, limitedBy: endIndex).map { self[..<$0] == other } ?? false
     }
 }
 

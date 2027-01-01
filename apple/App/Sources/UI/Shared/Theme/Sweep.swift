@@ -84,7 +84,7 @@ nonisolated enum Sweep: Hashable, Sendable {
                 }
             }
         case .swell:
-            let crest = -0.25 + 1.55 * (0.5 * Self.smooth(p) + 0.5 * p), rise = sin(.pi * min(p * 1.05, 1))
+            let crest = -0.25 + 1.55 * (0.5 * Motion.smooth(p) + 0.5 * p), rise = sin(.pi * min(p * 1.05, 1))
             let wave = (0..<columns).map { x in
                 let away = across(x) - crest, shape = exp(-away * away / (away > 0 ? 0.012 : 0.075))
                 return (shape: shape, top: (0.12 + 0.88 * shape) * rise * (0.94 + 0.06 * sin(across(x) * 40 + p * 9)))
@@ -100,8 +100,6 @@ nonisolated enum Sweep: Hashable, Sendable {
             }
         }
     }
-
-    private static func smooth(_ t: Double) -> Double { t * t * (3 - 2 * t) }
 
     /// 把一格格方块刻成一颗颗点的那张网：每一行都一样，画好一行照着铺
     static func gaps(columns: Int, rows: Int, pixels: Int) -> IOSurface {

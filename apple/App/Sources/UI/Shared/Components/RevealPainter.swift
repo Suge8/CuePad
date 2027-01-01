@@ -71,7 +71,7 @@ nonisolated struct RevealPainter {
 
     /// 浮上来、网点聚成实心、从玫红经紫冷却回字自己的颜色，刚落下那一下带一点光。
     private func develop(_ slice: Text.Layout.RunSlice, _ p: Double, in context: inout GraphicsContext) {
-        let rise = smooth(p / 0.4), cover = smooth(p / 0.45), heat = 1 - smooth(p / 0.32), glow = 1 - smooth(p / 0.22)
+        let rise = Motion.smooth(p / 0.4), cover = Motion.smooth(p / 0.45), heat = 1 - Motion.smooth(p / 0.32), glow = 1 - Motion.smooth(p / 0.22)
         let rect = slice.typographicBounds.rect.insetBy(dx: -2, dy: -2)
         context.translateBy(x: 0, y: (1 - rise) * 3)
         if glow > 0 {

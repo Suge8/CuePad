@@ -144,10 +144,7 @@ nonisolated struct OpeningLight: Sendable {
         return mix(paint.ramp[low], paint.ramp[low + 1], step - Double(low))
     }
 
-    fileprivate static func smoothstep(_ a: Double, _ b: Double, _ x: Double) -> Double {
-        let t = min(1, max(0, (x - a) / (b - a)))
-        return t * t * (3 - 2 * t)
-    }
+    fileprivate static func smoothstep(_ a: Double, _ b: Double, _ x: Double) -> Double { Motion.smooth((x - a) / (b - a)) }
 
     fileprivate static func min1(_ c: RGB) -> RGB { c.clamped(lowerBound: .zero, upperBound: .one) }
 
