@@ -89,9 +89,7 @@ extension CueStore {
     _ type: SessionState.Type, where condition: String = "1", _ arguments: [any SQLBindable] = [],
     orderBy: String = "rowid", limit: Int = -1, offset: Int = 0, selection: String = SessionState.selection
   ) throws -> [SessionState] {
-    try runtimeProjection(db.query(
-      "SELECT \(selection) FROM piSessionStates WHERE \(condition) ORDER BY \(orderBy) LIMIT ? OFFSET ?",
-      arguments + [limit, offset]) { SessionState(row: $0) })
+    try runtimeProjection(gather(type, where: condition, arguments, orderBy: orderBy, limit: limit, offset: offset, selection: selection))
   }
 
   func find(_ type: SessionState.Type, _ id: any SQLBindable) throws -> SessionState? {

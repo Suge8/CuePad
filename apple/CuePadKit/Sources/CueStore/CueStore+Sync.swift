@@ -377,5 +377,7 @@ extension CueStore {
       try files.removeAll()
     }
     try db.exec("INSERT INTO searchIndex(searchIndex) VALUES('optimize'); VACUUM; PRAGMA wal_checkpoint(TRUNCATE);")
+    // VACUUM 会重排行号，按行号记着读过什么的都得重读
+    committed(Set(Table.allCases), nil)
   }
 }

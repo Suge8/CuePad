@@ -83,10 +83,19 @@ extension CueStore {
 
   @discardableResult
   public func retainSessions(paths: Set<String>, agent: AgentKind, host: String) throws -> Int {
+    try dropSessions(of: agent, host: host) { !paths.contains($0.path) }
+  }
+
+  /// 它那边已经没有了的这几条。问它的工夫里新来的不在里面，碰不到
+  public func dropSessions(_ gone: Set<String>, of agent: AgentKind, host: String) throws {
+    _ = try dropSessions(of: agent, host: host) { gone.contains($0.id) }
+  }
+
+  private func dropSessions(of agent: AgentKind, host: String, where gone: (_ session: (id: String, path: String)) -> Bool) throws -> Int {
     try write {
-      let indexed = try db.query("SELECT id, path FROM piSessions WHERE agent = ?", [agent.rawValue]) { ($0.text(0), $0.text(1)) }
+      let indexed = try db.query("SELECT id, path FROM piSessions WHERE agent = ?", [agent.rawValue]) { (id: $0.text(0), path: $0.text(1)) }
       let retained = agent.deliveryProof != .unknowable ? Set(try deliveryHistoryFiles(on: host).map(\.path)) : []
-      let stale = indexed.filter { !paths.contains($0.1) && !retained.contains($0.1) }
+      let stale = indexed.filter { gone($0) && !retained.contains($0.path) }
       for (id, _) in stale { try db.run("DELETE FROM piSessions WHERE id = ?", [id]) }
       try db.run(
         """

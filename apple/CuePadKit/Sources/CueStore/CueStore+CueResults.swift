@@ -13,7 +13,7 @@ extension CueStore {
 
   private func reports<T: Sendable>(_ condition: String, _ argument: String, _ read: (_ rows: String) throws -> T) throws -> T {
     try narrow(.cueMessages, column: "author", candidates: "\(Self.reports) AND \(condition)", arguments: [argument], to: { _ in true }) {
-      try read(JSONColumn.encode($0.sorted()))
+      try read(Self.idList($0))
     }
   }
 

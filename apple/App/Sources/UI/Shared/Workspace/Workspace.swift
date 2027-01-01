@@ -170,7 +170,6 @@ final class Workspace {
     /// 页不自己一摆出来就拿：启动时几页一起摆出来、答完题输入框重新出来，都会从别处把焦点拿走。
     var replyFocus: UUID?
 
-    private(set) var agentLinks = AgentLinks(items: [:], launching: [:])
     private(set) var library: AgentLibrary?
     #if os(macOS)
     private(set) var localAgents: MacAgents?
@@ -281,7 +280,6 @@ final class Workspace {
     func follow() async {
         async let catalog: Void = followCatalog()
         async let lineup: Void = followLineup()
-        async let links: Void = followAgentLinks()
         async let launches: Void = followUnresolvedLaunches()
         async let cue: Void = followCue()
         async let opens: Void = openLinks()
@@ -304,7 +302,7 @@ final class Workspace {
         #if os(iOS)
         await returns
         #endif
-        _ = await (catalog, lineup, links, launches, cue, opens, library, quota, stopped, cards, files)
+        _ = await (catalog, lineup, launches, cue, opens, library, quota, stopped, cards, files)
     }
 
     private func followFilesQuota() async {
@@ -333,8 +331,6 @@ final class Workspace {
     #if os(macOS)
     private func followLocalAgents() async { await follow(\.localAgents) { [host = services.hostID] in try $0.macAgents(on: host) } }
     #endif
-
-    private func followAgentLinks() async { await follow(\.agentLinks) { try AgentLinks.read(from: $0) } }
 
     private func readLibrary() {
         let host = localHost

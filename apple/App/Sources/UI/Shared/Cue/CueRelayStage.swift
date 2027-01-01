@@ -44,7 +44,7 @@ struct CueRelayStage: ViewModifier {
             let feed = workspace.services.sessionFeed
             var end = end
             end.task = end.task ?? feed.tasks[end.session]?.id
-            end.project = feed.items.first { $0.state.sessionID == end.session }.map { $0.state.projectID ?? Project.defaultID }
+            end.project = feed.sessions[end.session].map { $0.state.projectID ?? Project.defaultID }
             return end
         }
     }

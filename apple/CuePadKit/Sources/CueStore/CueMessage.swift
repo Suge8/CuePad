@@ -84,7 +84,7 @@ extension CueMessage: Record {
       taskID: row[\.taskID], deliveredAt: row[\.deliveredAt], createdAt: row[\.createdAt], modifiedAt: row[\.modifiedAt], tools: row[\.tools],
       answeredRequests: JSONColumn.decode([UUID].self, from: row[\.answeredJSON]), wake: row[\.wake],
       places: JSONColumn.decode([String: CuePlace].self, from: row[\.placesJSON]) ?? [:], notify: row[\.notify],
-      reachedServer: row.extra("reachedServer"))
+      reachedServer: true)
   }
 }
 

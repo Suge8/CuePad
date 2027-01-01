@@ -146,7 +146,7 @@ private struct CueTalk: View {
             let last = rows.last?.id, resting = presence.shown == nil
             let newest = thread.messages.last { $0.author == .known(.cue) }
             ChatStack(spacing: 0) {
-                ChatSegments(items: rows, window: window, size: CuePage.segment, spare: CuePage.spare, arrivesLate: { CueRow.arrives($0, swapsInPlace: services.cueOnDutyHere) }) { items in
+                ChatSegments(items: rows, window: window, size: CuePage.segment, spare: CuePage.spare, arrives: { CueRow.arrives($0, swapsInPlace: services.cueOnDutyHere) ? .arrival : nil }) { items in
                     CueSegment(rows: items.map { item in
                         CueRow(
                             row: item, shots: thread.shots[item.id] ?? [],

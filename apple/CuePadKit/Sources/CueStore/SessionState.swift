@@ -24,7 +24,10 @@ public struct SessionState: Identifiable, Equatable, Sendable {
   public var fault: Fault?
   public var folder: String?
   public var lastPrompt: String?
-  public var lastReply: String?
+  public var lastReply: String? {
+    didSet { asking = Asking() }
+  }
+  var asking = Asking()
   public var pendingPrompt: String?
   public var pendingTools: ChatMessage.Tools?
   /// 这一轮做到哪了，一句（`CueStore.writeProgress`）

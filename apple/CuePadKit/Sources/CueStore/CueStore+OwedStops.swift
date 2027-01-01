@@ -49,7 +49,7 @@ extension CueStore {
         AND NOT EXISTS (SELECT 1 FROM cards WHERE piSessionID = s.sessionID AND \(Self.taskOpen))
         AND EXISTS (SELECT 1 FROM cards WHERE piSessionID = s.sessionID AND todoAt IS NOT NULL
           AND MAX(COALESCE(completedAt, 0), COALESCE(archivedAt, 0), COALESCE(deletedAt, 0)) >= COALESCE(s.turnStartedAt, s.stateSince))
-      """, [JSONColumn.encode(sessions)]) { $0.text(0) }
+      """, [Self.idList(sessions)]) { $0.text(0) }
   }
 
   /// 他手里的停里最早哪一刻轮到 Cue：到点由值班自己醒来看，库里没有别的动静。

@@ -1,4 +1,5 @@
 import CueStore
+import CueText
 import SwiftUI
 #if os(macOS)
 import CueBridge
@@ -8,6 +9,8 @@ import CueBridge
 struct Conversation: View, Equatable {
     let session: SessionState
     let items: [ChatEntry]
+    /// 在跑的那一轮，它的过程排在 `items` 末尾
+    let round: UUID?
     let rounds: RoundEnds
     let messages: [ChatMessage]
     /// 开场的那句还摆在输入框上（`DropTray`）
@@ -26,7 +29,7 @@ struct Conversation: View, Equatable {
     @State private var reveals = RevealLedger()
 
     var body: some View {
-        let all = items
+        let speaking = speaking, all = speaking ? quieted : items
         let notes = services.settings.replyNotes(for: session.id)
         let newest = all.last { $0.role == .pi }?.id, last = all.last?.id, resting = resting
         ChatStack(spacing: Self.spacing) {
@@ -34,13 +37,16 @@ struct Conversation: View, Equatable {
                 Label("正在从 Mac 读取…", icon: .fetching).font(Typography.meta).foregroundStyle(palette.ink3).frame(maxWidth: .infinity)
             }
             if messages.isEmpty, !opening, let prompt = session.pendingPrompt ?? session.lastPrompt { RecapPreview(session: session, prompt: prompt) }
-            ChatSegments(items: all, window: window, size: Self.segment, arrivesLate: { $0.arrivesLate && path?.held($0.id) != true }) { items in
+            ChatSegments(
+                items: all, window: window, size: Self.segment, gap: \.gap,
+                arrives: { path?.held($0.id) == true ? nil : $0.arrivesLate ? .arrival : $0.role.isBeat && !swapsInPlace ? .entry : nil }
+            ) { items in
                 ChatSegment(
                     items: Array(items), session: session, newest: newest, notes: notes, swapsInPlace: swapsInPlace
                 ) { rounds.bar(under: $0, resting: resting, last: last) }
                     .equatable()
             }
-            ending
+            ending(speaking)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .reveals(reveals, newest: newest)
@@ -52,7 +58,7 @@ struct Conversation: View, Equatable {
     }
 
     nonisolated static func == (a: Self, b: Self) -> Bool {
-        var same = a.session == b.session && a.items == b.items && a.messages == b.messages && a.opening == b.opening && a.window == b.window && a.fetching == b.fetching
+        var same = a.session == b.session && a.items == b.items && a.round == b.round && a.messages == b.messages && a.opening == b.opening && a.window == b.window && a.fetching == b.fetching
         #if os(macOS)
         same = same && a.slot === b.slot
         #endif
@@ -60,8 +66,28 @@ struct Conversation: View, Equatable {
     }
 
     static var spacing: CGFloat { Spacing.block }
-    static let firstWindow = 4, segment = 5
-    static let paging = ChatPaging.fixed(first: firstWindow, step: segment)
+    static let segment = 5
+
+    /// `figure`：末尾站着角色
+    static func paging(_ items: [ChatEntry], _ rounds: RoundEnds, figure: Bool) -> ChatPaging {
+        .filling(step: segment, below: figure ? spacing + LiveFigure.side : 0) { index, width in
+            let entry = items[index], bar = rounds.bar(under: entry.id, resting: false, last: nil) == nil ? 0 : MessageBar.taken
+            return (entry.gap ?? spacing) + floor(entry, column: min(width, Spacing.reading) - 2 * Spacing.page) + bar
+        }
+    }
+
+    private static func floor(_ entry: ChatEntry, column: CGFloat) -> CGFloat {
+        switch entry.role {
+        case .user, .outgoing, .answer:
+            let padding = BubbleLook.session.padding, width = column * UserBubble.widthFraction - padding.leading - padding.trailing
+            return (entry.role == .answer ? 0 : ChatSegment.turnGap) + padding.top
+                + TextFloor.plain(CueFormat.plainText(SkillCall.shown(entry.text)), width: width, limit: UserBubble.foldedLines) + padding.bottom
+        case .pi, .beat:
+            let process = entry.round == nil && (entry.tools != nil || !entry.past.isEmpty) ? Note.lineHeight + Spacing.item : 0
+            return process + TextFloor.markdown(entry.text, width: column, spacing: Typography.readingLineSpacing)
+        case .notice, .machine, .call, .finished, .process: return 12
+        }
+    }
 
     /// 最末那一轮收尾了：没有角色在跑（`FigureLive`），也没停在等你回答的半路上
     private var resting: Bool { FigureLive(session: session) == nil && session.runtimeState != .known(.waitingForUser) }
@@ -74,12 +100,37 @@ struct Conversation: View, Equatable {
         #endif
     }
 
-    @ViewBuilder private var ending: some View {
+    /// 末尾正摆着在说的那句：它才是最新的，与前面说过的隔开一档的是它
+    private var quieted: [ChatEntry] {
+        guard laid != nil, let last = items.indices.last else { return items }
+        var quieted = items
+        quieted[last].parted = false
+        return quieted
+    }
+
+    /// 末尾摆不摆正在说的那句。说完了（转去调工具）也留在原处，直到它落进过程或回答，没有一下空白
+    private var speaking: Bool {
+        #if os(macOS)
+        guard let slot else { return cutOff != nil }
+        guard let saying = slot.saying, slot.speaking || session.runtimeState.known?.isTurnRunning == true else { return false }
+        let newest = messages.last { $0.role == .known(.pi) }, said = session.pendingTools?.lastSaid
+        return !saying.landed(newestReply: newest?.at, record: newest?.id) && !saying.landed(newestReply: said?.at, record: said?.record)
+        #else
+        false
+        #endif
+    }
+
+    #if os(macOS)
+    /// 做到一半进程没了：说了一半的那句
+    private var cutOff: LiveDraft? { session.state == .known(.interrupted) ? services.bridge.cutOff(sessionID: session.sessionID)?.draft : nil }
+    #endif
+
+    @ViewBuilder private func ending(_ speaking: Bool) -> some View {
         #if os(macOS)
         if let slot {
-            SessionDraft(slot: slot, session: session, messages: messages, floating: floating, taken: taken)
-        } else if session.state == .known(.interrupted), let cutOff = services.bridge.cutOff(sessionID: session.sessionID)?.draft {
-            LiveRound(session: session, messages: messages, draft: cutOff.text, figure: nil, handoff: FigureHandoff(reply: nil), floating: floating, taken: taken)
+            SessionDraft(slot: slot, shown: speaking, session: session, messages: messages, round: laid, parted: says, floating: floating, taken: taken)
+        } else if let cutOff {
+            LiveRound(session: session, round: laid, parted: says, draft: cutOff.text, figure: nil, handoff: FigureHandoff(reply: nil), floating: floating, taken: taken)
         } else {
             liveRound
         }
@@ -88,41 +139,43 @@ struct Conversation: View, Equatable {
         #endif
     }
 
+    /// 在跑的这一轮，过程已经有几条排在上面了的才有
+    private var laid: UUID? { round.flatMap { items.last?.round == $0 ? $0 : nil } }
+    /// 它说过话了
+    private var says: Bool { laid != nil && items.last?.role.isBeat == true }
     private var taken: CGFloat { rounds.latest != nil && rounds.latest == items.last?.id ? MessageBar.taken : 0 }
     private var floating: CGFloat { ComposerMetrics.noticeClearance(textHeight: noticeText) }
 
     private var liveRound: some View {
         LiveRound(
-            session: session, messages: messages, figure: FigureLive(session: session), handoff: FigureHandoff(reply: Chat.answer(in: messages)?.at), floating: floating,
+            session: session, round: laid, parted: says, figure: FigureLive(session: session), handoff: FigureHandoff(reply: Chat.answer(in: messages)?.at), floating: floating,
             taken: taken)
     }
 }
 
 
 #if os(macOS)
-/// Mac 上开着的会话：正在说的那句逐字接在过程后面，说完（转去调工具）也留在原处，直到它落进过程或回答，没有一下空白。
+/// Mac 上开着的会话：正在说的那句逐字接在过程后面（`Conversation.speaking`）。每来几个字只重算这里。
 /// 说着的时候与回答已落进对话、这一轮还没收尾时，角色先让开。被停下的那一轮落成的那条不是这一轮的回答（`Chat.answer`）：
 /// 那句已经在对话里、不再摆，角色留着
 struct SessionDraft: View {
     let slot: Bridge.Slot
+    let shown: Bool
     let session: SessionState
     let messages: [ChatMessage]
+    let round: UUID?
+    let parted: Bool
     let floating: CGFloat
     let taken: CGFloat
 
     var body: some View {
-        let draft = slot.draft, newestReply = messages.last { $0.role == .known(.pi) }
-        let landed = draft?.landed(newestReply: newestReply?.at, record: newestReply?.id) ?? false
-        let answer = Chat.answer(in: messages)
-        let answered = landed && answer?.id == newestReply?.id
-        let said = session.pendingTools?.lastSaid
-        let inProcess = draft.map { draft in said.map { draft.landed(newestReply: $0.at, record: $0.record) } ?? false } ?? false
-        let running = session.runtimeState.known?.isTurnRunning == true
-        let shown = draft.flatMap { !landed && !inProcess && (slot.speaking || running) ? $0 : nil }
-        let speaking = slot.speaking && shown != nil
+        let answer = Chat.answer(in: messages), newest = messages.last { $0.role == .known(.pi) }
+        let answered = answer?.id == newest?.id && slot.saying?.landed(newestReply: newest?.at, record: newest?.id) == true
+        let speaking = slot.speaking && shown
         LiveRound(
-            session: session, messages: messages, draft: shown?.text, speaking: speaking, swapsInPlace: true,
-            figure: speaking || answered && running ? nil : FigureLive(session: session), handoff: FigureHandoff(reply: answer?.at, speaking: speaking), floating: floating, taken: taken)
+            session: session, round: round, parted: parted, draft: shown ? slot.draft?.text : nil, speaking: speaking,
+            figure: speaking || answered && session.runtimeState.known?.isTurnRunning == true ? nil : FigureLive(session: session), handoff: FigureHandoff(reply: answer?.at, speaking: speaking),
+            floating: floating, taken: taken)
     }
 }
 #endif
@@ -156,11 +209,11 @@ private struct ChatSegment: View, Equatable {
             && lhs.session.id == rhs.session.id && lhs.session.projectID == rhs.session.projectID
     }
 
-    private static var turnGap: CGFloat { Spacing.block }
+    static var turnGap: CGFloat { Spacing.block }
 
     var body: some View {
         ChatRows(Array(items.enumerated()), id: \.element.id, spacing: Conversation.spacing, enters: { enters($0.element) }) { _, item in
-            row(item).benchSpot(item.id)
+            row(item).benchSpot(item.id).layoutValue(key: ChatGap.self, value: item.gap)
         }
     }
 
@@ -170,7 +223,8 @@ private struct ChatSegment: View, Equatable {
         if entry.arrivesLate { return .arrival }
         return switch entry.role {
         case .pi: swapsInPlace ? .identity : .entry
-        case .outgoing, .machine, .notice: .entry
+        case .beat: swapsInPlace ? .identity : .entry
+        case .outgoing, .notice: .entry
         default: .identity
         }
     }
@@ -183,9 +237,12 @@ private struct ChatSegment: View, Equatable {
                 id: entry.id, answer: entry.text, quote: entry.question.map { BubbleQuote(text: $0) }, look: .session,
                 actions: MessageActions(text: entry.text, kind: .mine, session: MessageSession(session)))
         case .pi:
-            ReplyBlock(
-                entry: entry, tools: entry.tools?.value, session: session, notes: notes.filter { entry.holds($0.entry) }, newest: entry.id == newest, bar: bars[entry.id],
-                fadesIn: !swapsInPlace)
+            ReplyBlock(entry: entry, session: session, notes: notes.filter { entry.holds($0.entry) }, newest: entry.id == newest, bar: bars[entry.id])
+        case .process(let tools):
+            RoundProcess(
+                round: entry.id, tools: tools, past: entry.past, notes: notes.filter { entry.holds($0.entry) }, spoken: true, took: entry.took, session: session, message: entry.reply)
+        case .beat(let beat):
+            SpokenBeat(beat: beat, round: entry.round!, parted: entry.parted, session: session, message: entry.reply)
         case .call(let call): HelperCard(call: call)
         case .finished(let task): FinishLine(task: task)
         case .notice(let notice) where notice.changesContext:
@@ -210,6 +267,15 @@ extension ChatSegment {
             actions: underway.map { workspace.actions(on: $0.said, $0.stage, from: message, box: $0.box) }
                 ?? MessageActions(text: SkillCall.shown(entry.text), kind: .mine, session: message))
     }
+}
+
+private extension ChatEntry {
+    /// 同一轮的几条挨得近，别的照各条之间
+    var gap: CGFloat? { joined ? Spacing.item : nil }
+}
+
+private extension ChatEntry.Role {
+    var isBeat: Bool { if case .beat = self { true } else { false } }
 }
 
 extension ChatNotice {

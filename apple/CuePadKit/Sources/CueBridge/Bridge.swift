@@ -12,6 +12,7 @@ public final class Bridge {
         public nonisolated let cwd: URL
         public internal(set) var session: Session
         public var draft: LiveDraft? { feed.latest }
+        public var saying: LiveDraft.Mark? { feed.saying }
         public var speaking: Bool { feed.speaking }
         /// 做到一半进程没了（崩溃、被杀）：槽位留着，已经流出来、还没落进会话文件的那段（`draft`）给对话照原样摆着，
         /// 这个会话再接上时换掉。只在这台 Mac 上、只到 CuePad 退出：说着的那段本来就只在桥上

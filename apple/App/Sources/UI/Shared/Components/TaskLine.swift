@@ -3,7 +3,7 @@ import SwiftUI
 
 extension Workspace {
     /// 列表里这一行叫什么：没起名的用它会话的标题。
-    func shownTitle(of task: Card) -> String { task.name(session: agentLinks.items[task.id]?.sessionTitle(at: services.speech)).title }
+    func shownTitle(of task: Card) -> String { task.name(session: services.sessionFeed.session(on: task.id)?.sessionTitle(at: services.speech)).title }
 }
 
 /// 一行只说一遍状态：进行中是静止开口弧，子任务做到哪是圈的分段（所以不写"1/4"），会话在做什么是那个会动的状态标；不写分组标题、不写状态词胶囊。要你管的（`BoardPulse`）才写状态词，它占时间那一格的位置。
@@ -14,7 +14,6 @@ struct TaskLine: View {
     var subtasks: TaskProgress?
     var step = false
     @Environment(Workspace.self) private var workspace
-    private var agents: AgentLinks { workspace.agentLinks }
     @Environment(\.palette) private var palette
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -23,7 +22,7 @@ struct TaskLine: View {
     #endif
 
     var body: some View {
-        let next = workspace.next(for: task, in: agents, steps: subtasks)
+        let next = workspace.next(for: task, steps: subtasks)
         let done = task.status == .done
         framed(line(next: next, done: done))
             .taskSpoken(task, title: workspace.shownTitle(of: task), subtasks: subtasks, next: next, aside: task.isPinned ? String(localized: "已置顶") : nil, open: open)
@@ -70,7 +69,7 @@ struct TaskLine: View {
     private var titleInk: Color { task.status == .done ? palette.ink2 : palette.ink }
 
     @ViewBuilder private func notes(next: TaskNext?, done: Bool) -> some View {
-        let pulse = workspace.pulse(of: agents.items[task.id])
+        let pulse = workspace.pulse(of: workspace.services.sessionFeed.session(on: task.id))
         if !done, let next, inlines(next) { TaskNextMark(next: next).yields(first: false, ever: !next.speaks).transition(.opacity) }
         if !done, let meter = pulse.fullContext { ContextFact(meter: meter).font(TaskMetrics.caption).fixedSize() }
         if !done, !pulse.speaks, pulse.fullContext == nil, let pace = TaskPace.of(task, steps: subtasks) {
@@ -125,7 +124,7 @@ struct TaskLine: View {
             .benchSpot(task.id)
             .onTapGesture(perform: open)
             .contextMenu {
-                let session = agents.items[task.id]?.state
+                let session = workspace.services.sessionFeed.session(on: task.id)?.state
                 CardActions(card: task, session: session)
             }
             .padding(.vertical, TaskMetrics.rowGap)

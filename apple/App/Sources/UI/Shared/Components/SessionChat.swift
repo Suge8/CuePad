@@ -21,9 +21,9 @@ struct SessionChat: View {
         ChatColumn(
             followKey: Conversation.FollowKey(messages: digest.messages.count, previews: digest.previews.count, outgoing: chat.trips, state: session.state),
             readingWidth: readingWidth, inset: inset, follow: $follow, place: .session(session.id), mine: chat.mine, ids: items.map(\.id),
-            paging: Conversation.paging,
+            paging: Conversation.paging(items, chat.rounds, figure: FigureLive(session: session) != nil),
             holding: services.syncing.isCatchingUp(on: session.hostID),
-            start: start, saying: session.pendingTools?.spoken.map(\.id)
+            start: start
         ) { window in
             conversation(window: window).equatable()
         }
@@ -36,14 +36,14 @@ struct SessionChat: View {
 
     /// 从哪看起：最新那条回答，他之后又说了的没有（还挂在输入框上的也算说了）；停下来等他定时，是它刚说的那段。
     private var start: UUID? {
-        if let running = session.pendingTools { return session.runtimeState == .known(.waitingForUser) ? running.lastSaid?.record : nil }
+        if chat.round != nil { return session.runtimeState == .known(.waitingForUser) ? session.pendingTools?.lastSaid?.record : nil }
         guard let latest = chat.items.last(where: { $0.id == chat.rounds.latest }), let at = latest.at, !chat.drops.contains(where: { $0.createdAt > at }) else { return nil }
         return latest.id
     }
 
     private func conversation(window: ChatWindow) -> Conversation {
         var conversation = Conversation(
-            session: session, items: chat.items, rounds: chat.rounds, messages: digest.messages, opening: digest.opening != nil, window: window,
+            session: session, items: chat.items, round: chat.round, rounds: chat.rounds, messages: digest.messages, opening: digest.opening != nil, window: window,
             fetching: digest.fetchingTranscript(at: services.speech))
         #if os(macOS)
         conversation.slot = slot

@@ -68,6 +68,8 @@ nonisolated struct SessionDigest: Sendable, Equatable {
         let session = item?.state
         let ref = session?.sessionID ?? sessionID
         let messages = try ref.map { try store.chatMessages(of: $0) } ?? []
+        // 最新那条的过程在这里先解开：摆它的主线程拿到的就是解好的，跑了几小时的一轮要解几十毫秒
+        _ = messages.last { $0.role == .known(.pi) }?.tools
         let deliveries = try ref.map { try store.deliveryRequests(toSession: $0) } ?? []
         let origins = try messages.isEmpty ? [:] : store.deliveryOrigins(among: messages.compactMap(\.deliveryID))
         return SessionDigest(

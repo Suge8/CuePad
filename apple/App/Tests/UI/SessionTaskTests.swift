@@ -221,6 +221,7 @@ struct SessionTaskTests {
             used.insert(token)
             try await recorder.update(sessionID: session, state: .settled, title: "修登录", projectID: project.id, launchToken: token)
             _ = try await eventually(store, { try $0.card(leaf.id)?.piSessionID }) { $0 == session }
+            try await eventually("这一次新建收了尾，才能再开一条") { workspace.sessionLaunching(.card(leaf.id)).launch == nil }
         }
         try await recorder.update(sessionID: "s3", state: .settled, title: "修登录", projectID: project.id)
         try await store.bindSession("s3", to: leaf.id)

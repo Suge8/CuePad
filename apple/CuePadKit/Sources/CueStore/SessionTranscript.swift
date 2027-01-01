@@ -44,16 +44,16 @@ extension CueStore {
   /// 在跑的这一轮说完了的各拍不在里面（`withProcess`）。
   public func chatMessages(of sessionID: String) throws -> [ChatMessage] {
     let condition = "sessionID = ? AND role != '\(ChatRole.beat.rawValue)'"
-    return try narrow(.piMessages, column: "sessionID", candidates: condition, arguments: [sessionID], to: { _ in true }, keeps: true) { _ in
-      try select(ChatMessage.self, where: condition, [sessionID], orderBy: "seq, role, id")
+    return try narrow(.piMessages, column: "sessionID", candidates: condition, arguments: [sessionID], to: { _ in true }) { _ in
+      try gather(ChatMessage.self, where: condition, [sessionID], orderBy: "seq, role, id")
     }
   }
 
   private static let beats = "sessionID = ? AND role = '\(ChatRole.beat.rawValue)'"
 
   private func beats(of sessionID: String) throws -> [ChatMessage.Tools] {
-    try narrow(.piMessages, column: "sessionID", candidates: Self.beats, arguments: [sessionID], to: { _ in true }, keeps: true) { _ in
-      try select(ChatMessage.self, where: Self.beats, [sessionID]).compactMap(\.tools)
+    try narrow(.piMessages, column: "sessionID", candidates: Self.beats, arguments: [sessionID], to: { _ in true }) { _ in
+      try gather(ChatMessage.self, where: Self.beats, [sessionID], orderBy: "rowid").compactMap(\.tools)
     }
   }
 
@@ -62,11 +62,11 @@ extension CueStore {
   func withProcess(_ session: SessionState) throws -> SessionState {
     guard let last = session.pendingTools else { return session }
     let answers = "sessionID = ? AND role = '\(ChatRole.pi.rawValue)'"
-    let answered = try narrow(.piMessages, column: "sessionID", candidates: answers, arguments: [session.sessionID], to: { _ in true }, keeps: true) { _ in
+    let answered = try narrow(.piMessages, column: "sessionID", candidates: answers, arguments: [session.sessionID], to: { _ in true }) { _ in
       try db.first("SELECT MAX(at) FROM piMessages WHERE \(answers)", [session.sessionID]) { $0.dateOrNil(0) } ?? nil
     }
     var session = session
-    let landed = last.items.first?.at.map { began in answered.map { began.stored <= $0.stored } ?? false } ?? false
+    let landed = last.items.lazy.compactMap(\.at).first.map { began in answered.map { began.stored <= $0.stored } ?? false } ?? false
     session.pendingTools = landed ? nil : last.following(try beats(of: session.sessionID))
     return session
   }

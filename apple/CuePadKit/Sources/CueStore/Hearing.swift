@@ -88,10 +88,7 @@ extension CueStore {
   }
 
   /// 读过在线记录的都重读。
-  private func presencesChanged() {
-    let (commit, subscribers) = subscriptions.committed([.macPresence], nil)
-    subscriptions.wake(subscribers.map(\.token), at: commit)
-  }
+  private func presencesChanged() { committed([.macPresence], nil) }
 
   /// 这一段里照最近一次拉到的判断。
   public func asLastHeard<T>(_ read: () throws -> T) rethrows -> T {

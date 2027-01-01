@@ -4,7 +4,7 @@ import CueStore
 import Foundation
 
 extension DebugScene {
-    /// `-CuePadSpeak YES`：给会话挂上一段演示的在线会话，一轮一轮地像 Claude Code 那样一小截一小截说出回答（隔一阵停一下），说完落进对话。
+    /// `-CuePadSpeak YES`：给会话挂上一段演示的在线会话，一轮一轮地像 Claude Code 那样一小截一小截说出来（隔一阵停一下）：先说一段落进过程、做两步，再说出回答落进对话。
     static func speakIfAsked(_ services: AppServices) async {
         guard args.driveOpts.speak, let session = args.session else { return }
         await running("演示说话") { try await speakRounds(session, services: services) }
@@ -35,15 +35,34 @@ extension DebugScene {
             try await store.writeTranscript(SessionTranscript(sessionID: sessionID, messages: [you], recap: Recap(pendingPrompt: you.text)))
             try await set(.thinking)
             await Task.wait(for: .seconds(1.2))
-            let reply = Array(spokenReply(round)), since = Date.now
-            var at = 0
-            while at < reply.count {
-                await Task.wait(for: .milliseconds(roll(12) == 0 ? 350 + roll(400) : 25 + roll(40)))
-                at = min(reply.count, at + 1 + roll(4))
-                services.bridge.setDraft(live.id, LiveDraft(text: String(reply[..<at]), since: since))
+            func say(_ text: String) async {
+                let text = Array(text), since = Date.now
+                var at = 0
+                while at < text.count {
+                    await Task.wait(for: .milliseconds(roll(12) == 0 ? 350 + roll(400) : 25 + roll(40)))
+                    at = min(text.count, at + 1 + roll(4))
+                    services.bridge.setDraft(live.id, LiveDraft(text: String(text[..<at]), since: since))
+                }
+                await Task.wait(for: .milliseconds(300))
             }
-            await Task.wait(for: .milliseconds(300))
-            let answer = ChatMessage(sessionID: sessionID, entryID: "speak-p\(round)", seq: seq + 1, role: .pi, text: String(reply), at: .now, roundStartedAt: you.at)
+            var running = RunningRound(asking: you, before: 0)
+            for (part, aside) in [String(localized: "先看两边出字的节奏差在哪。", table: "Demo"), String(localized: "日志里每 100 毫秒才换一次字，接着看是谁在攒。", table: "Demo")].enumerated() {
+                await say(aside)
+                var said = ChatMessage.Tools.Item(kind: .said, target: aside)
+                (said.at, said.record) = (.now, UUID())
+                running.go(said)
+                for step in 0..<2 {
+                    try await store.writeTranscript(SessionTranscript(sessionID: sessionID, messages: running.takeOver(), recap: Recap(pendingPrompt: you.text, pendingTools: running.tools)))
+                    try await set(.tool)
+                    await Task.wait(for: .seconds(1))
+                    running.go(runningStep(4 * part + step + 1, "speak-\(round)"))
+                }
+                try await store.writeTranscript(SessionTranscript(sessionID: sessionID, messages: running.takeOver(), recap: Recap(pendingPrompt: you.text, pendingTools: running.tools)))
+                try await set(.thinking)
+            }
+            let reply = spokenReply(round)
+            await say(reply)
+            let answer = ChatMessage(sessionID: sessionID, entryID: "speak-p\(round)", seq: seq + 1, role: .pi, text: reply, at: .now, tools: running.tools, roundStartedAt: you.at)
             try await store.writeTranscript(SessionTranscript(sessionID: sessionID, messages: [answer], recap: Recap(lastPrompt: you.text, lastReply: answer.text)))
             try await set(.settled)
             // 各家说完也还供着那句，落进对话之后才清；先清的话这里会空一下，真会话没有

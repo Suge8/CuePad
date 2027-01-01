@@ -13,10 +13,10 @@ import SwiftUI
 nonisolated final class ChatAnchor: Sendable {
     struct Span: Equatable {
         let id: UUID
-        let top: CGFloat
+        var top: CGFloat
         let height: CGFloat
-        /// 是一条说完了的回答（`ChatAnswer`）
-        var answers = false
+        /// 是 Agent 说完了的一段：从头看它时上面露出多高的一截（`ChatSaid`）
+        var lead: CGFloat?
     }
 
     struct Tracked: Equatable {
@@ -34,11 +34,11 @@ nonisolated final class ChatAnchor: Sendable {
 
     private let state = Mutex(State())
 
-    func laid(runs: [Span], real: Set<UUID>, live: CGFloat, to end: CGFloat, round: String?, width: CGFloat) {
+    func laid(runs: [Span], real: Set<UUID>, live: CGFloat, to end: CGFloat, speaking: Bool, width: CGFloat) {
         guard width > 0 else { return }
         state.withLock { state in
             for run in runs where real.contains(run.id) { state.segments[run.id, default: Segment()].height = run.height }
-            (state.live, state.round) = (live, round)
+            (state.live, state.speaking) = (live, speaking)
             guard runs != state.runs || end != state.end || real != state.real || width != state.width else { return }
             state.runs = runs
             state.end = end
@@ -59,7 +59,7 @@ nonisolated final class ChatAnchor: Sendable {
         }
     }
 
-    /// 对话末尾（在跑的那一轮）在不在眼前
+    /// 对话末尾（新来的字接在那里）在不在眼前
     var showsEnd: Bool { state.withLock { $0.live <= $0.top + $0.height } }
 
     var laidRuns: Set<UUID> { state.withLock { Set($0.runs.lazy.map(\.id)) } }
@@ -67,16 +67,9 @@ nonisolated final class ChatAnchor: Sendable {
     /// 那一条排没排过
     func laid(_ row: UUID) -> Bool { state.withLock { $0.extents[row] != nil } }
 
-    func leads(_ lead: CGFloat, of row: UUID) { state.withLock { $0.leads[row] = lead } }
-
-    func speaks(_ spoken: UUID, at top: CGFloat) { state.withLock { $0.spoken = (spoken, top) } }
-
-    /// 那一条从内容的哪看起，它的 `share` 成处对着 `height` 高的可见区的几成处；在跑的那一轮里最新说的那段也算，它落成回答以后就是单独的一条了
+    /// 那一条从内容的哪看起，它的 `share` 成处对着 `height` 高的可见区的几成处
     func start(of row: UUID, share: CGFloat, in height: CGFloat) -> CGFloat? {
-        state.withLock { state in
-            if let row = state.span(of: row).map({ $0.top + (state.leads[row] ?? 0) + share * ($0.height - height) }) { return row }
-            return state.spoken.flatMap { $0.id == row ? state.live + $0.top : nil }
-        }
+        state.withLock { state in state.row(row).map { $0.top - ($0.lead ?? 0) + share * ($0.height - height) } }
     }
 
     /// 内容这次变高变矮带不带动画：带着的（点开一块、细节晚到）系统一帧帧挪，不带的（新到的、收走的）一下挪完
@@ -191,9 +184,14 @@ nonisolated final class ChatAnchor: Sendable {
             (state.pending, state.gone) = (0, false)
             // 上面不够滚的挪到头为止
             state.place = max(state.place + moved, state.highest)
+            state.pushed = state.last.flatMap { last in state.span(of: last.row).map { $0.top - last.top - moved } } ?? 0
+            state.last = state.runs.last.flatMap { state.segments[$0.id]?.rows.last }.flatMap { row in state.span(of: row.id).map { (row.id, $0.top) } }
             return (moved, state.keeping, gone)
         }
     }
+
+    /// 上次取走时排在最后的那一条，被它上面长出来的推下去了多少（收走的是负的）
+    var pushed: CGFloat { state.withLock(\.pushed) }
 
     /// 他最多在 `end`：内容收短了、可见区变高了，底下没有原处可留的停到底，从那里重新认
     func ends(at end: CGFloat) {

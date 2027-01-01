@@ -256,9 +256,9 @@ extension CueStore {
     link.parent == nil ? "parentID IS NULL AND projectID = ?" : "parentID = ?"
   }
 
-  static func idList(_ ids: some Sequence<UUID>) -> String {
-    "[" + ids.map { "\"\($0.uuidString.lowercased())\"" }.joined(separator: ",") + "]"
-  }
+  /// `IN (SELECT value FROM json_each(?))` 里的那张单子。排好的：同一批总是同一份，接着上一次重读时才认得出问的是同一句（`SQLite.query`）。
+  static func idList(_ ids: some Sequence<UUID>) -> String { idList(ids.map { $0.uuidString.lowercased() }) }
+  static func idList<ID: Codable & Comparable>(_ ids: some Sequence<ID>) -> String { JSONColumn.encode(ids.sorted()) }
 
   public func conflicts() throws -> [CardConflict] {
     try select(
