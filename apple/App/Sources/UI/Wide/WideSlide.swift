@@ -126,12 +126,14 @@ enum WideSlide {
 
 /// 一块自己的滑动：只认自己上一刻在哪、多宽，这一排换了样子就从那里走到新的位置。块换位置时托管视图跟着块走（`PaneRow`），不用去查别的块原先在哪。
 final class WideColumnSlide {
-    /// 新摆出来的块从哪儿进来：这一排添了一块、它在最右，从窗口右缘滑进来；原地换下另一块的盖在它上面淡入（`swaps`，旧块垫在底下，`Workspace.leaving`）；
-    /// 否则原地等别的快落定再淡入。
-    struct Arrival {
-        let before: WideMetrics.Shape
-        let edge: CGFloat?
-        var swaps = false
+    /// 新摆出来的块从哪儿进来。
+    enum Arrival {
+        /// 这一排添了一块、它在最右：从窗口右缘滑进来
+        case slides(from: CGFloat, before: WideMetrics.Shape)
+        /// 原地换下另一块：盖在它上面淡入，旧块垫在底下（`Workspace.leaving`）
+        case covers
+        /// 原地等别的快落定再淡入
+        case waits
     }
 
     private let apply: (_ hidden: Bool) -> Void
@@ -158,12 +160,11 @@ final class WideColumnSlide {
     /// `top`：离窗口上沿多远（`WideMetrics.margin`），会话条开合时整排一起上下让一点。`leading`：这一块在最左。
     func move(_ layer: CALayer, page: CALayer, origin: CGFloat, width: CGFloat, top: CGFloat, shape: WideMetrics.Shape, leading: Bool = false, arrival: Arrival? = nil) {
         defer { previous = (origin, width, top, shape) }
-        if previous == nil, let arrival {
-            guard let edge = arrival.edge else { return arrival.swaps ? WideSlide.fadeIn(layer, key: "wide.appear") : WideSlide.appear(layer, key: "wide.appear") }
-            previous = (edge, width, top, arrival.before)
-        } else if arrival?.swaps == true, hidden || hidesWhenLanded {
-            // 连点时点回还垫在底下的那一块：同新来的一样盖上去淡入，不一下跳到最上
-            WideSlide.fadeIn(layer, key: "wide.appear")
+        // 藏着的页回来、连点时点回还垫在底下的那一块，同新来的一样盖上去淡入
+        if case .covers? = arrival, previous == nil || hidden || hidesWhenLanded { return WideSlide.fadeIn(layer, key: "wide.appear") }
+        if previous == nil {
+            if case .waits? = arrival { return WideSlide.appear(layer, key: "wide.appear") }
+            if case .slides(let edge, let before)? = arrival { previous = (edge, width, top, before) }
         }
         guard let previous, previous.shape != shape else { return }
         sequence += 1

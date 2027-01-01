@@ -2,7 +2,7 @@ import SwiftUI
 
 /// 宽屏主区的一排（Mac 的 `MainWindow`、iPad 的 `SplitRoot` 共用）。每一块一个托管视图，按它是什么认（`WideMetrics.Piece`），不按排第几：
 /// 换了位置、挤宽挤窄都还是那一个视图，位置与宽只是给它的数，页不重摆，焦点、滚动、选区留在原处。
-/// 页那一块一直挂着：不在这一排时垫在最左那块底下藏着，回来不用重排。从右头走掉的块滑出去之前照旧画着；
+/// 页那一块一直挂着：不在这一排时垫在最左那块底下藏着，里面一页都不露，回来不用重排。从右头走掉的块滑出去之前照旧画着；
 /// 被原地换下的块留在原格、垫在新块底下，新块盖在上面淡入（`WideColumnSlide.Arrival`），这一排落定才藏起（`Workspace.leaving`）。
 /// 兄弟视图的先后只看块是什么、与位置无关（`Item.id`）：换位时系统不用挪视图。垫着的块例外，排在最底下、先换下的更靠下。
 struct PaneRow: View {
@@ -35,9 +35,9 @@ struct PaneRow: View {
     private var items: [Item] {
         let panes = workspace.panes
         var items = panes.indices.map { Item(pane: panes[$0], index: $0, placed: true) }
-        if !panes.contains(where: { $0.page != nil }) { items.append(Item(pane: nil, index: 0, placed: false)) }
         let placed = Set(items.map(\.id))
         let left = workspace.leaving.map { Item(pane: $0.pane, index: $0.under ?? panes.count, placed: false, inSlot: $0.under != nil) }.filter { !placed.contains($0.id) }
+        if !(items + left).contains(where: { $0.pane?.page != nil }) { items.append(Item(pane: nil, index: 0, placed: false)) }
         return left.filter(\.inSlot) + (items + left.filter { !$0.inSlot }).sorted { $0.id < $1.id }
     }
 
@@ -49,6 +49,11 @@ struct PaneRow: View {
         return item.pane != nil && item.inSlot && panes.indices.contains(item.index) ? .replacedBy(panes[item.index]) : nil
     }
 
+    private func arrival(_ item: Item, before: WideMetrics) -> WideColumnSlide.Arrival {
+        if before.widths.count < sizes.widths.count, item.index == sizes.widths.count - 1 { return .slides(from: sizes.window, before: before.shape) }
+        return item.placed && workspace.leaving.contains { $0.under == item.index } ? .covers : .waits
+    }
+
     var body: some View {
         let before = focus.before(sizes), window = sizes.window
         ZStack(alignment: .topLeading) {
@@ -57,11 +62,10 @@ struct PaneRow: View {
                 let origin = item.inSlot ? sizes.origin(item.index) : window
                 let left = item.inSlot ? nil : item.pane.flatMap { before?.spans[WideMetrics.Piece($0)] }
                 let width = left?.width ?? sizes.width(item.index)
-                let grew = before.map { $0.widths.count < sizes.widths.count } == true && item.index == sizes.widths.count - 1
                 WideColumnHost(
                     slot: item.placed ? .pane(Workspace.Column(index: item.index)) : nil, focus: focus, origin: origin, width: width, top: sizes.margin, shape: sizes.shape,
                     hidden: !item.placed || (leading ? sizes.fill : origin >= window), rounds: item.inSlot ? sizes.rounds(item.index) : (true, true),
-                    arrival: before.map { .init(before: $0.shape, edge: grew ? window : nil, swaps: item.placed && item.pane?.page == nil && workspace.leaving.contains { $0.under == item.index }) }
+                    arrival: before.map { arrival(item, before: $0) }
                 ) {
                     PaneColumn(pane: item.pane, index: item.index, placed: item.placed)
                         .environment(\.headInset, inset(item.index))
@@ -102,7 +106,7 @@ private struct PaneColumn: View {
             case .works(let owner)?: WorksPane(session: owner)
             case .preview(let owner)?:
                 if let preview = workspace.livePreviews[owner] { LivePreviewPane(preview: preview) }
-            case .page?, nil: PageLayer(column: workspace.pageHost)
+            case .page?, nil: PageLayer(route: pane?.page, column: column)
             }
             if placed, column == workspace.pageHost { CoverLayer() }
         }

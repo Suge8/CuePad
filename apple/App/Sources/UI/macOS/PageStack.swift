@@ -3,11 +3,16 @@ import CueStore
 import SwiftUI
 
 struct PageStack: View {
+    let current: Route?
     @Environment(Workspace.self) private var workspace
 
+    private var pages: [Route] {
+        let kept = workspace.pages.kept
+        guard let current, !kept.contains(current) else { return kept }
+        return kept + [current]
+    }
+
     var body: some View {
-        let current = workspace.pageRoute
-        let pages = workspace.mountedPages
         let leaving = workspace.pages.leaving
         PageStackLayout(active: current) {
             ForEach(pages, id: \.self) { page in

@@ -54,7 +54,7 @@ final class Workspace {
     }
 
     /// 刚走掉、落定前照旧画着的块（`PaneRow`），落定后撤掉：从这一排右头走掉的（它右边没有留下来的）滑出去；
-    /// 被新开的一块原地换下的（点另一个会话）留在那一格、垫在新块底下，等它淡入完，主区不空一下。别处走掉的当场就没了，旁边的块滑过来补上。
+    /// 被另一块原地换下的（点另一个会话，从页进会话、从会话回页）留在那一格、垫在新块底下，等它淡入完，主区不空一下。别处走掉的当场就没了，旁边的块滑过来补上。
     private(set) var leaving: [Leaving] = []
     @ObservationIgnored private var leavingDone: Task<Void, Never>?
 
@@ -68,12 +68,12 @@ final class Workspace {
         #if os(macOS)
         if let opened = now.sessions.first(where: { opened in !was.sessions.contains { $0.id == opened.id } }) { replyFocus = opened.id }
         #endif
-        let out = was.panes.dropFirst(now.panes.count).reversed().prefix { $0.page == nil && !now.panes.contains($0) }
-        // 页那一块一直挂着，换下它或换上它都不用垫
+        let out = was.panes.dropFirst(now.panes.count).reversed().prefix { !now.panes.contains($0) }
         let replaced = was.panes.indices.prefix(now.panes.count).filter { index in
             let old = was.panes[index], new = now.panes[index]
-            // 任务有了会话、就地换过去的还是那一块（`SessionRoute.page`）
-            return old.page == nil && new.page == nil && !now.panes.contains(old) && !was.panes.contains(new) && (old.session == nil || old.session?.page != new.session?.page)
+            // 页换了一页、任务有了会话（`SessionRoute.page`），都还是那一块
+            let stays = old.page != nil && new.page != nil || old.session != nil && old.session?.page == new.session?.page
+            return !stays && !now.panes.contains(old) && !was.panes.contains(new)
         }
         leave(out.map { Leaving(pane: $0, under: nil) } + replaced.map { Leaving(pane: was.panes[$0], under: $0) })
         let moved = was.panes[was.host] != now.panes[now.host]
@@ -266,11 +266,6 @@ final class Workspace {
     }
 
     #if os(macOS)
-    var mountedPages: [Route] {
-        guard let page = pageRoute, !pages.kept.contains(page) else { return pages.kept }
-        return pages.kept + [page]
-    }
-
     func finishClosingCard() {
         guard openCard == nil else { return }
         presses.dismiss()

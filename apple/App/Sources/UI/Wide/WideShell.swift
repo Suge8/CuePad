@@ -44,27 +44,27 @@ struct WideShell<Rail: View, Tools: View, Cue: View>: View {
     }
 }
 
-/// 这一排里的那一页连同它的栏头。页不在这一排时照样挂着、垫在最左那块底下（`PaneRow`）。
+/// 这一排里的那一页连同它的栏头。页不在这一排时照样挂着、垫在最左那块底下（`PaneRow`），`route` 是 nil。
 struct PageLayer: View {
+    let route: Route?
     let column: Workspace.Column
     @Environment(Workspace.self) private var workspace
     @Environment(\.headInset) private var inset
     @State private var top = PageTop()
 
     var body: some View {
-        let page = workspace.pageRoute
         ZStack(alignment: .top) {
-            RouteBody(route: page, column: column)
-            if let page, page != .search, workspace.overlay == nil { head(page) }
+            RouteBody(route: route, column: column)
+            if let route, route != .search, workspace.overlay == nil { head(route) }
         }
         .environment(top)
     }
 
     @ViewBuilder private func head(_ page: Route) -> some View {
         if page == .progress {
-            WideColumnHead(column: column).padding(inset).frame(height: Chrome.band)
+            WideColumnHead(page: page, column: column).padding(inset).frame(height: Chrome.band)
         } else {
-            WideColumnHead(column: column).padding(inset).frame(height: Chrome.band).windowDragArea()
+            WideColumnHead(page: page, column: column).padding(inset).frame(height: Chrome.band).windowDragArea()
         }
     }
 }
