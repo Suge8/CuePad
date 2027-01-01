@@ -23,7 +23,7 @@ struct SessionChat: View {
             readingWidth: readingWidth, inset: inset, follow: $follow, place: .session(session.id), mine: chat.mine, ids: items.map(\.id),
             paging: Conversation.paging,
             holding: services.syncing.isCatchingUp(on: session.hostID),
-            start: start
+            start: start, saying: session.pendingTools?.spoken.map(\.id)
         ) { window in
             conversation(window: window).equatable()
         }
