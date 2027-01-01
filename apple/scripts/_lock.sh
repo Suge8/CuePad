@@ -12,7 +12,8 @@
 #    所以从生成描述文件到最后一个用它的签名步骤，全机一次一个，锁就是这个目录：signing_begin 让脚本打开它、在上面排队拿锁，signing_end 关掉。
 #    这把锁跟着脚本的描述符传给它起的进程：脚本失败退出时放，脚本被 kill 而 xcodebuild 还在归档时等它也结束才放。
 #    它不受 HOLD_LIMIT 管，排队照样有 LOCK_WAIT 与持有者列表。
-#    用它的：发版与真机（release-*.sh）、独立的 xc.sh provision、读描述文件的 CUEPAD_SIGN=development 构建。公证、上传不用描述文件，不在锁里。
+#    用它的：发手机版与真机（release-ios.sh）、独立的 xc.sh provision、读描述文件的 CUEPAD_SIGN=development 构建。公证、上传不用描述文件，不在锁里。
+#    Mac 版用的 Developer ID 那份装着的还有效就不重装（provision.py 的 developer_id_profile），编它、发它都不用拿这把锁。
 # 锁都是 flock，规则 1、2 只由这里的入口进程持有（Python 打开的文件不传给子进程），它退出时内核释放，崩了也不留死锁。持有者把 CUEPAD_SIM=<槽位号，没领为空> 传给子进程，
 # 脚本再调脚本不重复进锁。任务最多跑 HOLD_LIMIT 秒，超了连同它起的全部进程结束，防止卡死的任务一直占着；模拟器准备另受 SIM_PREP_LIMIT 管（它在任务开始前，HOLD_LIMIT 管不到）。
 # 谁拿着锁记在运行目录（app_env.py 的 RUNTIME）的 holders/<PID>.json（同一份登记也记 Mac 实例位、同步测量与发布的锁，_lock.py 头注释）（PID、检出、完整命令行、持有的每把锁与真正拿到它的时刻、在等的锁），入口退出时删掉；
@@ -29,7 +30,7 @@ SIM_SLOTS="0 1 2 3" GATE_SLOT=4
 # 任务时限从测试时限推出：一个测试最长跑 TEST_TIME_LIMIT 秒（正常的几秒内跑完，最慢的也不到一分钟；挂住的曾让测试宿主停了 34 分钟没人发现），
 # 任务要装得下它加编译与起宿主的余量；评测给 CUEPAD_TEST_TIME_LIMIT=3600 时，任务时限跟着变大，不会在测试时限之前被锁杀掉
 TEST_TIME_LIMIT=${CUEPAD_TEST_TIME_LIMIT:-120}
-# 云端的 runner 冷编 check 要 25–30 分钟（本机约 4 分钟），贴着 1800 秒，慢一点就被掐成红的：那边给 CUEPAD_HOLD_LIMIT（swift.yml）
+# 云端的 runner 冷编 check 要 25–30 分钟（本机约 4 分钟），贴着 1800 秒，慢一点就被掐成红的：那边给 CUEPAD_HOLD_LIMIT（pr.yml）
 HOLD_LIMIT=${CUEPAD_HOLD_LIMIT:-$((TEST_TIME_LIMIT + 600 > 1800 ? TEST_TIME_LIMIT + 600 : 1800))}
 LOCK_REPORT=30
 # 拿到锁之后、起命令之前的模拟器准备（列出开着的、关旧的）：simctl 挂住时不占着检出锁与槽位等到任务时限，超了结束自己起的 simctl、报错退出。机器很忙时给 CUEPAD_SIM_PREP_LIMIT=<秒>

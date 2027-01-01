@@ -6,10 +6,11 @@ import Foundation
 
 extension SyncBench {
     /// 两端一样的记录方：说的话（Cue 消息、投送请求）每过一段记一行，脚本按 `id` 把两个实例的行拼成一条时间线。
-    /// 本机写下的与同步来的按第一次读到时服务器收下过没有分（同步来的都收下过）：
+    /// 本机写下的与同步来的怎么分：你说的话看第一次读到时服务器收下过没有（同步来的都收下过）；Cue 的话只有它值班的那台（host）会写：
     /// - `msg-write`（时刻取 `createdAt`）/ `msg-arrived`：本机写下 / 同步到本机库；`msg-accepted`：本机写下的被服务器收下（已发出）；
     ///   `msg-delivered`：有了 `deliveredAt`（Cue 那台是交给 Cue，发出方是回执到了）；`msg-shown`：第一次画进页面（`shown`）。
-    /// - `req-write`、`req-accepted`、`req-arrived` 同上；`req-done`：本机读到结果（`completed` 是执行完的时刻）。
+    /// - `req-write`、`req-accepted`、`req-arrived` 同上；`req-done`：本机读到结果（`at` 是执行完的时刻）。送到了的那条，话落进对话就收走：
+    ///   结果和收走赶在同一次拉取里时只看得到它没了，也算。
     /// - `sync-status s=`、`relay live=`：同步状态、门铃通断每次变化。
     /// 第一次读到的那批记 `*-present`（启动前就在库里的），不算到达。
     enum Watch {
@@ -29,11 +30,12 @@ extension SyncBench {
             let id: UUID
             let created: Date
             let reachedServer: Bool
-            let done: Date?
+            var done: Date?
             var author: String?
 
             init(_ message: CueMessage) {
-                (id, created, reachedServer, done) = (message.id, message.createdAt, message.reachedServer, message.deliveredAt)
+                (id, created, done) = (message.id, message.createdAt, message.deliveredAt)
+                reachedServer = message.author == .known(.you) ? message.reachedServer : SyncBench.role != "host"
                 author = message.author.rawValue
             }
 
@@ -50,6 +52,11 @@ extension SyncBench {
                     for item in items.map(seen) {
                         next[item.id] = item
                         step(prefix, item, was: known.map { $0[item.id] })
+                    }
+                    for (id, was) in known ?? [:] where prefix == "req" && was.done == nil && next[id] == nil {
+                        mark("req-done", ["id": id.uuidString.lowercased()])
+                        next[id] = was
+                        next[id]?.done = .now
                     }
                     known = (known ?? [:]).merging(next) { $1 }
                 }

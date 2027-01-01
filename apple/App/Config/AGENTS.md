@@ -4,20 +4,17 @@
 
 ## Mac 版的两个通道
 
-更新源只有一个（`SUFeedURL`），里面没设通道的那条是正式版，人人收到；`sparkle:channel` 为 beta 的那条只有开了测试版的 Mac 收到。
+更新源只有一个（`SUFeedURL`），里面没设通道的那条是正式版，人人收到；`sparkle:channel` 为 beta 的那条只有开了测试版的 Mac 收到。两个通道都在维护者的 Mac 上发，发布凭据只在那里（`~/.appstoreconnect`），GitHub 上不存。
 
-- **合并 = 发测试版。** 合并后主干云端那一遍（`swift.yml`）边测边打包，签好名、公证过的候选留在那一遍里；全绿后 `release.yml` 把它原样发到测试通道，不重编：包在预发布 Release `beta`，更新源里只换测试版那一条，正式那一条原样不动。
-- **转正 = 维护者挑一版给所有人。** `xc.sh release promote <构建号>`：只能是此刻测试通道里的那一版。它叫云端发布流程把这个包原样（不重新打包、不重新公证）变成正式版：新建 Release `v<版本号>` 并成为 latest，带官网的 dmg，更新说明取 `CHANGELOG.md` 里这个版本号那一节（没有就拒绝转正），按天分批推给所有人。
+- **合并 = 发测试版。** `xc.sh land` 的检查编好的包，进了主干就接着签名、公证、发到测试通道：包在预发布 Release `beta`，更新源里只换测试版那一条，正式那一条原样不动。
+- **转正 = 维护者挑一版给所有人。** `xc.sh release promote <构建号>`：测试通道留着的最近几百版里任何一版，原样（不重新打包、不重新公证）变成正式版：新建 Release `v<版本号>` 并成为 latest，带官网的 dmg，更新说明取 `CHANGELOG.md` 里这个版本号那一节（没有就拒绝转正），按天分批推给所有人。转正前先和线上的正式版比一遍长跑，二十来分钟。
 - **版本号是正在做的下一个正式版**（`project.pbxproj` 的 `MARKETING_VERSION`，iOS 共用）。转正后先合一个改动请求把它抬到下一个版本号、在 `CHANGELOG.md` 开它的一节；没抬就合别的，那次测试版发布会失败并说怎么抬。
-- **发布没成的，解决后重跑那次**（`gh run rerun <release.yml 的 run 号>`）：包留在 `swift.yml` 那一遍里 7 天，不用重打。
 - **开测试版**（只给维护者与测试者，没有界面），偏好写在 App 的包标识（`Signing.xcconfig` 的 `CUEPAD_APP_ID`）下；下一次检查起生效，不用重启。关掉后停在手上的测试版，直到正式版比它新：
 
 ```bash
 id=$(sed -n 's/^CUEPAD_APP_ID *= *//p' apple/App/Config/Signing.xcconfig)
 defaults write "$id" betaUpdates -bool true   # 关掉：defaults delete "$id" betaUpdates
 ```
-
-凭据取自 GitHub 仓库设置里发布环境 `release` 的机密 `RELEASE_HOME`。这个环境只放行 `main`：分支与复刻提的改动请求拿不到它。凭据、证书或钥匙串里的任一样换了，跑 `xc.sh release secrets` 重存一份。
 
 ## 换成自己的身份（fork）
 

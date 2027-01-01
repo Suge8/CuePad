@@ -104,6 +104,7 @@ struct ChatWorks: View {
     @Environment(\.works) private var session
     @Environment(\.chatAnchor) private var anchor
     @Environment(\.chatRow) private var row
+    @Environment(\.chatRun) private var run
     @Environment(Workspace.self) private var workspace
     @Environment(\.openPreview) private var openPreview
     @State private var stand = WorkStand()
@@ -116,12 +117,18 @@ struct ChatWorks: View {
             if let session { workspace.quote($0, in: entry, of: session.session) }
         }
         .padding(.vertical, Spacing.tight)
-        .onGeometryChange(for: Placed.self) { Placed(works: shown, frame: $0.frame(in: .named(chatRowSpace))) } action: { [anchor, row, stand] in stand.shows($0.works, in: row, at: $0.frame, on: anchor) }
+        // 那一条从哪起问排版的记录（排好它才量得到里面的，两样出自同一次）。不给每一条都挂坐标空间来量：长对话每条一层，滚动白费
+        .onGeometryChange(for: Placed?.self) { [anchor, row, run] in
+            let place = $0.frame(in: .named(chatContentSpace))
+            return anchor?.top(of: row, in: run).map { Placed(works: shown, top: place.minY - $0, height: place.height) }
+        } action: { [anchor, row, stand] in if let placed = $0 { stand.shows(placed, in: row, on: anchor) } }
     }
 
-    private nonisolated struct Placed: Equatable {
+    /// 从那一条的上沿往下多远
+    fileprivate nonisolated struct Placed: Equatable {
         let works: [UUID]
-        let frame: CGRect
+        let top: CGFloat
+        let height: CGFloat
     }
 }
 
@@ -131,9 +138,9 @@ private final class WorkStand {
     private let id = UUID()
     private var anchor: ChatAnchor?
 
-    func shows(_ works: [UUID], in row: UUID?, at place: CGRect, on anchor: ChatAnchor?) {
+    func shows(_ placed: ChatWorks.Placed, in row: UUID?, on anchor: ChatAnchor?) {
         self.anchor = anchor
-        anchor?.shows(id, works, in: row, at: place)
+        anchor?.shows(id, placed.works, in: row, top: placed.top, height: placed.height)
     }
 
     deinit { anchor?.drops(id) }

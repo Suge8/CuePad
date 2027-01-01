@@ -17,14 +17,18 @@ struct UnveiledRuns: View {
     let reveal: Reveal
     let speaking: Bool
     @LoopsPlay private var play
+    @Environment(\.chatHighlight) private var highlight
     @State private var settledAt: Double?
     @State private var reached = 1
 
     var body: some View {
+        // 他跳去看某一处，正在出的当场整条摆出来：还在一行行长的话，要去的那一处可能暂时够不着，先停在底上，就被当成回到了最新处、跟着往下走
+        if !speaking, highlight.values.contains(true) { reveal.lines.finished = true }
+        let reveal = reveal.lines.finished ? reveal.whole : reveal
         let clock = reveal.clock, now = Date.now.timeIntervalSinceReferenceDate, still = clock.settles + (speaking ? Motion.Reveal.develop : RevealClock.linger)
         let starts = runs.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.length) }
         let due = runs.indices.prefix { clock.time(of: starts[$0]) <= now + Motion.Reveal.step }.count
-        VStack(alignment: .leading, spacing: Spacing.item) {
+        return VStack(alignment: .leading, spacing: Spacing.item) {
             ForEach(0..<min(max(reached, due), runs.count), id: \.self) { index in
                 if case .prose(let text) = runs[index] {
                     UnveiledProse(text: text, span: starts[index]..<starts[index + 1], reveal: reveal, speaking: speaking, play: play).passage(runs, at: index)
@@ -61,7 +65,7 @@ private struct FadingRun: View {
         TimelineView(.animation(paused: shownAt == clock.settles)) { context in
             let progress = clock.progress(offset, at: context.date.timeIntervalSinceReferenceDate) ?? 0
             RunView(run: run).opacity(progress)
-                .onChange(of: progress >= 1, initial: true) { _, done in if done { shownAt = clock.settles } }
+                .onChange(of: progress >= 1 ? clock.settles : nil, initial: true) { shownAt = $1 }
         }
     }
 }

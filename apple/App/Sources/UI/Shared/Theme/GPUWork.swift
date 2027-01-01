@@ -4,19 +4,30 @@ import OSLog
 
 enum GPUWork {
     private static let log = Logger(subsystem: AppIdentity.id, category: "gpu")
-    #if os(iOS)
-    private static let returned = UIApplication.didBecomeActiveNotification
-    #else
-    private static let returned = NSApplication.didBecomeActiveNotification
-    #endif
+    private static let turns = Turns()
 
-    /// 画到画成为止，不把空图当成画好的交出去。iOS 退到后台后系统不让用显卡，交上去的报错、什么都没画：每回到前台一次再画一次，中间不试。
-    /// 交上去之前就开始听：画坏与得知画坏之间回到了前台也不漏。等的时候被取消才抛出。
+    /// 画到画成为止，不把空图当成画好的交出去。没画成的等下一回（`Turns`）再画，中间不试；画着的时候来的那一回也算。等的时候被取消才抛出。
     static func untilDrawn(_ draw: () async throws -> Void) async throws {
-        var returns = NotificationCenter.default.notifications(named: returned).map { _ in }.makeAsyncIterator()
-        while true {
+        for await _ in Observations({ turns.now }) {
             do { return try await draw() } catch { log.error("显卡没画成：\(error, privacy: .public)") }
-            guard await returns.next(isolation: #isolation) != nil else { throw CancellationError() }
+        }
+        throw CancellationError()
+    }
+
+    /// 有谁来要一张还没画成的：没画成的都再画一回
+    static func again() { turns.now += 1 }
+
+    /// 没画成的该画第几回了。回到前台也算一回：iOS 退到后台后系统不让用显卡，交上去的报错、什么都没画，屏上等着它的不会再来要。
+    @Observable final class Turns {
+        var now = 0
+
+        init() {
+            #if os(iOS)
+            let returned = UIApplication.didBecomeActiveNotification
+            #else
+            let returned = NSApplication.didBecomeActiveNotification
+            #endif
+            NotificationCenter.default.addObserver(forName: returned, object: nil, queue: .main) { _ in MainActor.assumeIsolated { again() } }
         }
     }
 }

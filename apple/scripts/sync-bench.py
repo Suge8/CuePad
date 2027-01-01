@@ -218,6 +218,6 @@ def main(argv):
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--fake-extension"]:
-        fake_extension(sys.argv[2], sys.argv[3])
+        fake_extension(*sys.argv[2:])
     else:
         main(sys.argv[1:])

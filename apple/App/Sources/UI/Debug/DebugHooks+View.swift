@@ -194,15 +194,25 @@ extension View {
 }
 
 #if DEBUG
+/// 只算在屏上的：离了屏、视图还活着的，换一次深浅色照样被求一次值，它要的新图却没人去要，一直好不了。
+/// 所以忙着才摆上这一块，由它上屏、离屏来报；不用 `onChange`，那个离了屏也叫。
 private struct DebugSettling: ViewModifier {
     let busy: Bool
     let place: String
-    @State private var id = UUID()
 
     func body(content: Content) -> some View {
-        content
-            .onChange(of: busy, initial: true) { DebugScene.settling(id, busy ? place : nil) }
-            .onDisappear { DebugScene.settling(id, nil) }
+        content.background { if busy { Mark(place: place).transition(.identity) } }
+    }
+
+    private struct Mark: View {
+        let place: String
+        @State private var id = UUID()
+
+        var body: some View {
+            Color.clear
+                .onAppear { DebugScene.settling(id, place) }
+                .onDisappear { DebugScene.settling(id, nil) }
+        }
     }
 }
 #endif

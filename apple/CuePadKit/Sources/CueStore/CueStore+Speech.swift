@@ -1,6 +1,6 @@
 import Foundation
 
-/// 说出去的话。还没交到对方手上的，到没到服务器决定写「发送中」还是「已发送」（`CueStore.knowingReach`）；交到了的不再问，都算到了。
+/// 说出去的话。还没交到对方手上的，到没到服务器决定写「发送中」还是「已发送」（`completed`）；交到了的不再问，都算到了。
 protocol AwaitsServer: Record {
   var id: UUID { get }
   var waits: Bool { get }
@@ -10,6 +10,17 @@ protocol AwaitsServer: Record {
 extension DeliveryRequest: AwaitsServer { var waits: Bool { isWithdrawable } }
 
 extension CueMessage: AwaitsServer { var waits: Bool { author == .known(.you) && deliveredAt == nil } }
+
+extension AwaitsServer {
+  static func completed(_ rows: [Self], from store: isolated CueStore) throws -> [Self] {
+    let waiting = rows.indices.filter { rows[$0].waits }
+    guard !waiting.isEmpty else { return rows }
+    let names = waiting.map { rows[$0].id.uuidString.lowercased() }, reached = try store.reachedServer(names)
+    var rows = rows
+    for (index, name) in zip(waiting, names) where !reached.contains(name) { rows[index].reachedServer = false }
+    return rows
+  }
+}
 
 extension CueStore {
   public func holdsSpeech(_ id: UUID) throws -> Bool {
@@ -27,21 +38,8 @@ extension CueStore {
     }
   }
 
-  func knowingReach<R: Record>(_ rows: [R]) throws -> [R] {
-    let waiting = rows.indices.filter { (rows[$0] as! any AwaitsServer).waits }
-    guard !waiting.isEmpty else { return rows }
-    let names = waiting.map { (rows[$0] as! any AwaitsServer).id.uuidString.lowercased() }, reached = try reachedServer(names)
-    var rows = rows
-    for (index, name) in zip(waiting, names) where !reached.contains(name) {
-      var speech = rows[index] as! any AwaitsServer
-      speech.reachedServer = false
-      rows[index] = speech as! R
-    }
-    return rows
-  }
-
   /// 这几条里推上去了的。只靠它们自己的记账行：别的记录推没推上去碰不到这次读取。
-  private func reachedServer(_ names: [String]) throws -> Set<String> {
+  fileprivate func reachedServer(_ names: [String]) throws -> Set<String> {
     try narrow(
       .syncRecords, column: "recordName", candidates: "pushedModifiedAt IS NOT NULL AND recordName IN (SELECT value FROM json_each(?))",
       arguments: [Self.idList(names)], to: { _ in true }

@@ -1,4 +1,5 @@
 import CoreText
+import CueStore
 import CueText
 import Foundation
 
@@ -17,8 +18,9 @@ enum TextFloor {
         height(lines(source, markdown: true), width: width, spacing: spacing, limit: nil)
     }
 
-    static func plain(_ text: String, width: CGFloat, limit: Int?) -> CGFloat {
-        height(lines(text, markdown: false), width: width, spacing: 0, limit: limit)
+    /// 你说的一句，存着的原文
+    static func plain(_ stored: String, width: CGFloat, limit: Int?) -> CGFloat {
+        height(lines(stored, markdown: false), width: width, spacing: 0, limit: limit)
     }
 
     private static func height(_ lines: [Line], width: CGFloat, spacing: CGFloat, limit: Int?) -> CGFloat {
@@ -45,7 +47,7 @@ enum TextFloor {
     private static func lines(_ source: String, markdown: Bool) -> [Line] {
         let key = ((markdown ? "m" : "p") + source) as NSString
         if let cached = measured.object(forKey: key) { return cached.lines }
-        let lines = markdown ? markdownLines(source) : source.split(separator: "\n", omittingEmptySubsequences: false).map { .prose(Font.prose.width(of: String($0))) }
+        let lines = markdown ? markdownLines(source) : CueFormat.plainText(SkillCall.shown(source)).split(separator: "\n", omittingEmptySubsequences: false).map { .prose(Font.prose.width(of: String($0))) }
         measured.setObject(Lines(lines), forKey: key)
         return lines
     }

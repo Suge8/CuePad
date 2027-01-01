@@ -7,10 +7,8 @@ import Synchronization
 /// 会话条的分组、看板的列头与 Cue 的页头在同一次换上（Cue 那份经 `cueFeed` 交给 `CueWatch` 与小组件）。看板不另读，不在眼前时也跟着换。
 @Observable
 final class SessionFeed {
-    private(set) var items: [SessionListItem] = []
-    /// 同 `items`，按会话名记：只看其中一条的读这里
+    /// 按会话名记：只看其中一条的，别的变了不跟着重算
     let sessions = Cells<String, SessionListItem>()
-    private(set) var total = 0
     private(set) var live: [SessionListItem] = []
     private(set) var current: [SessionListItem] = []
     private(set) var recorded: [String: SessionState] = [:]
@@ -22,7 +20,6 @@ final class SessionFeed {
     private(set) var models: [String: ModelOption] = [:]
     private(set) var handoffs: [String: CueHandoff] = [:]
     private(set) var cue = CueDuty.off
-    private(set) var recentlyEnded: [SessionState] = []
     /// Cue 刚派出去的；追赶同步带回来的不算：那是不在眼前时发生过的事
     private(set) var flight: CueFlight?
     private(set) var rail = SessionRailData(waiting: [], advancing: [])
@@ -40,22 +37,19 @@ final class SessionFeed {
     @ObservationIgnored private var seen: Date?
     private let launchedAt = Date()
     private let store: CueStore
-    private let host: String?
     /// 展开着哪几个项目：主线程上改，每次读取时取
     private let listing: Listing
     @ObservationIgnored private var listers: [UUID: UUID] = [:]
     @ObservationIgnored private var start: Snapshot<Page>
     @ObservationIgnored private var page: Page
-    private nonisolated static let endedWindow = 20
 
     private let widget: Bool
 
-    init(store: CueStore, endedOn host: String?, widget: Bool, at moment: Speech.Moment) throws {
+    init(store: CueStore, widget: Bool, at moment: Speech.Moment) throws {
         self.store = store
-        self.host = host
         self.widget = widget
         listing = Listing(ChildrenAsk(at: moment))
-        start = try store.snapshot { [since = launchedAt, listing] in try Page.read(from: $0, endedOn: host, since: since, widget: widget, children: listing.ask) }
+        start = try store.snapshot { [listing] in try Page.read(from: $0, widget: widget, children: listing.ask) }
         page = start.value
         cueFeed = CueFeed(start.value.cueRead, version: start.version)
         seen = start.value.relays.latest
@@ -98,8 +92,6 @@ final class SessionFeed {
 
     nonisolated struct Page: Sendable, Equatable {
         var items: [SessionListItem]
-        var total: Int
-        var ended: [SessionState] = []
         var cue = CueDuty.off
         var handoffs: [String: CueHandoff]
         var relays: CueFlight.Facts
@@ -110,15 +102,11 @@ final class SessionFeed {
         var links: AgentLinks
         var children: Children
 
-        static func read(
-            from store: isolated CueStore, endedOn host: String? = nil, since: Date = .now, widget: Bool = false, children: ChildrenAsk = ChildrenAsk(at: .always())
-        ) throws -> Page {
+        static func read(from store: isolated CueStore, widget: Bool = false, children: ChildrenAsk = ChildrenAsk(at: .always())) throws -> Page {
             let items = try store.sessionPage(.current).items
             let tally = try store.cueTally(), done = try store.tasksDoneByDay(), cue = try store.cueDuty()
             return Page(
-                items: items, total: try store.sessionCount(),
-                ended: try host.map { try store.endedSessions(on: $0, since: since, limit: SessionFeed.endedWindow) } ?? [],
-                cue: cue, handoffs: try store.handoffs(items.map(\.state), cue), relays: try CueFlight.Facts.read(from: store),
+                items: items, cue: cue, handoffs: try store.handoffs(items.map(\.state), cue), relays: try CueFlight.Facts.read(from: store),
                 rail: try SessionRailData.read(from: store, tally: tally), board: try TaskBoard.read(from: store, tally: tally, done: done),
                 cueRead: try CueFeed.Read.read(from: store, widget: widget, tally: tally, done: done), marks: try store.sessionMarks(),
                 links: try store.part(AgentLinks.self), children: try Children.read(children, from: store))
@@ -176,7 +164,7 @@ final class SessionFeed {
     }
 
     func follow(_ services: AppServices) async throws {
-        let since = launchedAt, host = host, widget = widget, listing = listing, clock = services.speechClock
+        let widget = widget, listing = listing, clock = services.speechClock
         let ticking = Task { for await moment in Observations({ clock.moment }) { self.apply(self.page, at: moment) } }
         defer { ticking.cancel() }
         _ = tracker.alerts(for: live, cue: cue)
@@ -185,7 +173,7 @@ final class SessionFeed {
             start = try snapshot(services.store)
             take(start.value, commit: 0, version: start.version, for: services)
         }
-        for try await page in services.store.observeCommits(from: start, { try Page.read(from: $0, endedOn: host, since: since, widget: widget, children: listing.ask) }) {
+        for try await page in services.store.observeCommits(from: start, { try Page.read(from: $0, widget: widget, children: listing.ask) }) {
             take(page.value, commit: page.commit, version: page.version, for: services)
         }
     }
@@ -228,19 +216,14 @@ final class SessionFeed {
     }
 
     private func snapshot(_ store: CueStore) throws -> Snapshot<Page> {
-        try store.snapshot(after: start) { [since = launchedAt, host, widget, listing] in try Page.read(from: $0, endedOn: host, since: since, widget: widget, children: listing.ask) }
+        try store.snapshot(after: start) { [widget, listing] in try Page.read(from: $0, widget: widget, children: listing.ask) }
     }
 
     func apply(_ page: Page, at moment: Speech.Moment) {
         self.page = page
         listing.ask.at = moment
         settleChildren()
-        if page.items != items {
-            items = page.items
-            sessions.show(Dictionary(items.map { ($0.state.sessionID, $0) }) { first, _ in first })
-        }
-        if page.total != total { total = page.total }
-        set(\.recentlyEnded, page.ended)
+        sessions.show(Dictionary(page.items.map { ($0.state.sessionID, $0) }) { first, _ in first })
         set(\.live, page.items.filter { $0.state.state != .known(.ended) })
         set(\.current, page.items.filter { $0.isCurrent(at: moment) })
         set(\.recorded, Dictionary(live.map { ($0.state.sessionID, $0.state) }) { first, _ in first })

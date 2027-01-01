@@ -34,7 +34,7 @@ enum DshHistory {
             cp.cwd = line.cwd
             if (line.delegationDepth ?? 0) > 0 { cp.excluded = true }
         case "turn/start":
-            cp.roundStarted(at: at)
+            cp.roundStarted(at: at, into: &transcript)
             cp.round?.idle = true
         case "step/start":
             cp.round?.idle = nil

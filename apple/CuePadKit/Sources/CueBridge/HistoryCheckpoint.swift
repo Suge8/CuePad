@@ -110,6 +110,7 @@ extension HistoryCheckpoint {
     var projectedRecap: Recap {
         var projected = recap
         projected.pendingTools = round?.tools.soFar
+        projected.pendingTools?.since = round?.startedAt
         return projected
     }
 
@@ -135,11 +136,14 @@ extension HistoryCheckpoint {
 
     mutating func machine(_ text: String, _ entry: History.Entry, deliveryID: String? = nil, into transcript: inout History.Transcript) {
         round?.tools.stopWaiting()
-        if round?.startedAt == nil { round = Round(startedAt: entry.at, tools: round?.tools ?? ToolLog()) }
+        // 说过话的一轮，从何时起不再改：说完了的各拍已经照那时的记下
+        if round?.startedAt == nil, reply == nil { round = Round(startedAt: entry.at, tools: round?.tools ?? ToolLog()) }
         transcript.add(self, entry, role: .machine, text: text, deliveryID: deliveryID)
     }
 
-    mutating func roundStarted(at date: Date) {
+    /// 前一轮没收尾就断了的，说过的先落成它自己的回答
+    mutating func roundStarted(at date: Date, into transcript: inout History.Transcript) {
+        settleReply(into: &transcript)
         round = Round(startedAt: date)
     }
 

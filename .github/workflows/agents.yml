@@ -2,7 +2,6 @@ name: Agents
 
 # 测试连的真 Agent 每周换成各家此刻的最新版，跑一遍连它们的两套测试：绿了把新版本号推进主干；红了主干不动，下一个合并的人会听到（land.py 的 aftermath）。
 # 版本号靠人抬就会落后，厂商改了行为要等用户碰到才知道。
-# 推进主干用流程自己的令牌，GitHub 不为它触发 Swift：只换了测试用的版本，不为它多发一版测试版。
 on:
   schedule:
     - cron: "30 20 * * 0" # 北京时间每周一 04:30
@@ -46,7 +45,8 @@ jobs:
       matrix:
         args: [test kit, test mac]
     env:
-      # 三条都同 swift.yml
+      # xcodebuild 只把 TEST_RUNNER_ 开头的变量交给测试进程：测试自己起的 node 脚本（MCP 替身等）要找得到 /opt/homebrew/bin 里的 node。
+      # 真 Agent 不走这个 PATH（它们装在专用缓存里、旁边带着 node，PinnedAgent）；钉住的缺一家就红，真 Agent 用例跑全量
       TEST_RUNNER_PATH: /opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
       TEST_RUNNER_CUEPAD_AGENT_MATRIX: full
       TEST_RUNNER_CUEPAD_AGENT_TESTS: all

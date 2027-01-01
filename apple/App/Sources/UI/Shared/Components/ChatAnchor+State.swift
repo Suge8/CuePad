@@ -138,6 +138,12 @@ nonisolated extension ChatAnchor {
             return nil
         }
 
+        /// 只在它此刻排着的那一段里认：一段从中间拆成两段时，旧的那段可能还没重排，里面记着的是它先前的位置
+        func top(of row: UUID?, in run: UUID?) -> CGFloat? {
+            guard let row, let run else { return live }
+            return runs.first { $0.id == run }.flatMap { run in segments[run.id]?.rows.first { $0.id == row }.map { run.top + $0.top } }
+        }
+
         /// `row` 里的那份作品在内容的哪；一段话里写了两处的认头一处
         func spot(of work: UUID, in row: UUID?) -> (top: CGFloat, height: CGFloat)? {
             let shown = works.values.filter { $0.row == row && $0.works.contains(work) }.min { $0.top < $1.top }

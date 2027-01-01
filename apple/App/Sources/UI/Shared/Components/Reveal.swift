@@ -82,6 +82,9 @@ nonisolated struct RevealClock: Equatable {
 nonisolated struct Reveal {
     let clock: RevealClock
     let lines: RevealLines
+
+    /// 整条都已经出来了的样子
+    var whole: Reveal { Reveal(clock: RevealClock(shown: clock.length, at: 0), lines: lines) }
 }
 
 /// 一个对话区里出过字的那几段。一只时钟归一条消息（`revealEntry`），在它里面按文字认是哪一段。在跑的过程、正在说的那句还没落成哪一条，先不归谁，
@@ -224,6 +227,9 @@ nonisolated struct RevealLine {
 /// 一段话排好的、有字的行。每份 `Text` 画的时候记下自己的几行，摆在哪由排版记下（`GroundedColumn`）；出字那一层逐帧照着画还在长的那几行。
 /// 只记着，不触发界面更新：要它的那一层逐帧在读。
 nonisolated final class RevealLines: @unchecked Sendable {
+    /// 不再出字：他跳去看某一处时当场整条摆出来了。换一个视图接着画也认
+    @MainActor var finished = false
+
     private struct Row {
         var lines: [RevealLine] = []
         /// 记到整段话的第几个字；还没画过的是 `nil`

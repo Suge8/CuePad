@@ -1,7 +1,7 @@
 """全机的锁与持有者登记：谁拿着哪把锁、在等哪把，只记在这一处（运行目录 app_env.RUNTIME 的 holders/<PID>.json）。
 锁都是 flock，进程退出（连同继承了描述符的子进程都关掉）时内核释放，崩了也不留死锁；登记在持有者正常退出时删，
 被 KILL 留下的、PID 已不是那个进程的（按 ps 的启动时刻认），读的人当场清掉。
-用它的：xc.sh 的入口锁（task、signing 两种用法，规则见 _lock.sh 头注释）、Mac 实例位（app_mac.py）、同步测量（sync-bench.py）、发布（release-context.py）。
+用它的：xc.sh 的入口锁（task、signing 两种用法，规则见 _lock.sh 头注释）、Mac 实例位（app_mac.py）、同步测量（sync-bench.py）、发 iOS 版（release.py）。
 锁名全机唯一（按检出分的带上检出路径），读登记的人按锁名找持有者（holding）。
 _lock.py task <时限秒> <等待上限秒> <报告间隔秒> <模拟器准备期限秒> <可领的模拟器槽位号，空格隔开> <机型，不要模拟器给空串> <命令…>
   拿检出锁（apple/.derived/xc.lock）与（要模拟器的）一个模拟器槽位，准备模拟器（列出、关旧的；每步受准备期限管，超了结束自己起的 simctl、报错退出并放锁），

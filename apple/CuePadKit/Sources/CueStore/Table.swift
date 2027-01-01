@@ -98,10 +98,13 @@ protocol Record: Sendable {
   static var columns: RecordColumns<Self> { get }
   static var selection: String { get }
   init(row: RecordRow<Self>)
+  /// 取出的几行里，有一样由别的表说了算的在这里补上
+  static func completed(_ rows: [Self], from store: isolated CueStore) throws -> [Self]
 }
 
 extension Record {
   static var selection: String { columns.names.joined(separator: ", ") }
+  static func completed(_ rows: [Self], from store: isolated CueStore) throws -> [Self] { rows }
 
   init(row: Row) { self.init(row: RecordRow(row)) }
 

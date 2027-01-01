@@ -97,7 +97,7 @@ enum GrokHistory {
         default: break
         }
         guard !said.isNote else { return }
-        if cp.held == nil, !interjected { cp.roundStarted(at: entry.at) }
+        if cp.held == nil, !interjected { cp.roundStarted(at: entry.at, into: &transcript) }
         let first = cp.held.map { History.Entry(id: $0.id, seq: $0.seq, at: $0.at) } ?? entry
         cp.held = HistoryCheckpoint.Held(text: said.text, stored: said.stored, id: first.id, seq: first.seq, at: first.at)
     }

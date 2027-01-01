@@ -6,7 +6,7 @@ CuePad builds from a fresh clone with no Apple developer account. Code comments 
 
 | | |
 |---|---|
-| Mac | Apple silicon. Intel Macs are untested, and one of the pinned test agents (Grok) only ships for arm64. |
+| Mac | Apple silicon. CuePad and one of the pinned test agents (Grok) only ship for arm64. |
 | macOS | 26.6 or later (Xcode 27's minimum). |
 | Xcode | 27.0 (27A266a), the version the project and CI build with. Later 27.x releases are untested: `xc.sh check` fails on any compiler warning in our own code, so a newer compiler's new warnings turn it red. |
 | iOS platform | Install iOS 27 in Xcode › Settings › Components (or `xcodebuild -downloadPlatform iOS`). `xc.sh check` compiles the iPhone app even if you only touch the Mac. |
@@ -50,7 +50,7 @@ To build those yourself, switch the project to your own identity: [apple/App/Con
 2. Keep the diff to one change and match the surrounding style. Lint messages say what to use instead.
 3. Tests are end-to-end flows; don't add unit tests that restate the implementation.
 
-When you open the PR, a cloud check (`.github/workflows/pr.yml`) runs `check`, `test kit` and `test mac` on a GitHub-hosted runner with no secrets. A maintainer has to approve the first run for a new contributor. The iPhone simulator tests run after merge.
+When you open the PR, a cloud check (`.github/workflows/pr.yml`) runs `check`, `test kit` and `test mac` on a GitHub-hosted runner with no secrets. A maintainer has to approve the first run for a new contributor. The iPhone simulator tests and the ones that drive real agents run on the maintainer's Mac when your PR lands.
 
 ## Commits and PRs
 

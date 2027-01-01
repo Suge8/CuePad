@@ -5,6 +5,7 @@ import SwiftUI
 /// 段由 `segment` 排，交出来的要只按内容比较（`equatable()`）：没变的段不重算也不重排，系统直接用上次量好的尺寸。
 ///
 /// 最新那头与要跳去的地方一直是真的，回到最新、跳过去落下的那一帧不露空白，不用等"到了屏上"的回报。
+/// 正在读的那一条也是：别处来了、挪了一条，它可能划进另一段，那一段先换成空白的话就认不出它在哪了，画面跟着它原来那一段走。
 /// 哪几段在屏上、量过的段多高都出自排版的记录（`ChatAnchor`，列与段排的时候记下，滚动区每次读数按可见区算出在屏上的段），不给每段挂几何读数，
 /// 也不按系统的滚进滚出通知（`onScrollVisibilityChange`）：那个通知管的是在不在屏幕上，页一被盖住（回到列表、推入别的页）就报全都不在，
 /// 回来时没再报或报晚了，除最新一段全是空白。
@@ -41,9 +42,9 @@ struct ChatSegments<Item: Identifiable, Segment: View>: View where Item.ID == UU
     var body: some View {
         let from = max(0, items.count - window.count), onScreen = lift?.reading.onScreen ?? []
         let runs = Self.runs(items, size: size, from: from)
-        let target = target.flatMap { id in items.firstIndex { $0.id == id } }
+        let wanted = [target, anchor?.row].compactMap { id in items.firstIndex { $0.id == id } }
         let shown = runs.filter { run in
-            run.index == runs.count - 1 || onScreen.contains(run.id) || target.map(run.range.contains) == true
+            run.index == runs.count - 1 || onScreen.contains(run.id) || wanted.contains(where: run.range.contains)
         }.map(\.index)
         if from > 0 { EarlierRow(count: window.earlier, action: window.showEarlier).transition(.entry) }
         let laid = anchor?.laidRuns ?? [], firstLaid = runs.firstIndex { laid.contains($0.id) } ?? runs.count

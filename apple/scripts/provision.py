@@ -7,8 +7,8 @@
   identity <distribution|development>  本机没有该证书的私钥时创建证书，放进专用钥匙串
   profiles                      创建并安装描述文件：iOS（App Store；有已登记设备时再建 Development）与 macOS（Developer ID 复用有效的；
                                 有已登记的 Mac 时再建 Development，CloudKit 开发环境只能用它）
-  developer-id                  只装发 Mac 版用的 Developer ID 描述文件：服务端有有效的就装它，没有才建（release-mac.sh 用；profiles 对它也这样，
-                                不删了重建：云端与本机的发布同时跑，不会作废对方正在用的那份）
+  developer-id                  发 Mac 版用的 Developer ID 描述文件：本机装着的还有效就用它，不联网（xc.sh package 在合并前的门里用，断网不该算改动的错）；
+                                没有才向服务端要，服务端也没有才建。profiles 对它也这样，不删了重装：别的检出可能正用它编、导出
   device <UDID> <名称> [MAC_OS] 登记一台真机（Mac 用 Provisioning UDID，不是 Hardware UUID）
   devid-csr                     为 Developer ID Application 证书生成私钥与 CSR（证书只有账号持有人能创建，见 apple/App/Config/AGENTS.md）
   devid-import <.cer 路径>      把网页上下载的 Developer ID 证书连同私钥导入专用钥匙串
@@ -21,6 +21,7 @@
 凭据见 asc.py；私钥只存在专用钥匙串（~/.appstoreconnect/cuepad-signing.keychain-db），不落盘明文。
 """
 import base64, json, os, plistlib, secrets, subprocess, sys, tempfile
+from datetime import datetime
 
 sys.dont_write_bytecode = True
 
@@ -59,7 +60,11 @@ def api(method, path, body=None):
 
 
 def run(*args, **kwargs):
-    return subprocess.run(args, check=True, capture_output=True, text=True, **kwargs).stdout
+    """失败只报命令名与它自己的报错：参数里有钥匙串的口令，而合并检查的日志会贴进公开的 issue"""
+    done = subprocess.run(args, capture_output=True, text=True, **kwargs)
+    if done.returncode:
+        raise SystemExit(f"{' '.join(args[:2])} 失败（{done.returncode}）：{done.stderr.strip()}")
+    return done.stdout
 
 
 # ---- 钥匙串 ----
@@ -158,12 +163,17 @@ def ensure_identity(kind):
     print(f"已创建并导入 {data['attributes']['name']}")
 
 
+def local_certs(prefix):
+    """专用钥匙串里这一类证书的内容（DER）"""
+    pem = run("security", "find-certificate", "-a", "-c", prefix, "-p", KEYCHAIN)
+    return {ssl_der(block) for block in pem.split("-----END CERTIFICATE-----") if "BEGIN" in block}
+
+
 def local_cert_ids(prefix, cert_type):
     """API 里属于本机私钥的证书 id：按证书内容与钥匙串里的证书比对。"""
-    pem = run("security", "find-certificate", "-a", "-c", prefix, "-p", KEYCHAIN)
-    local = {base64.b64encode(ssl_der(block)).decode() for block in pem.split("-----END CERTIFICATE-----") if "BEGIN" in block}
+    local = local_certs(prefix)
     remote = api("GET", f"/v1/certificates?filter[certificateType]={cert_type}&limit=200")["data"]
-    return [x["id"] for x in remote if x["attributes"]["certificateContent"] in local]
+    return [x["id"] for x in remote if base64.b64decode(x["attributes"]["certificateContent"]) in local]
 
 
 def ssl_der(block):
@@ -234,7 +244,10 @@ def ensure_mac_profile(ids):
 
 
 def developer_id_profile(ids=None):
-    """Developer ID 描述文件只在没有有效的时才建，不删了重建：云端在发的 Mac 版正用着它，本机发 iOS（profiles）也不作废它。"""
+    """装着的还有效：没过期，里面有本机私钥对得上的证书（换过证书的就对不上）。"""
+    _, installed = installed_profile(MAC_PROFILE) or (None, None)
+    if installed and installed["ExpirationDate"] > datetime.now() and {*installed["DeveloperCertificates"]} & local_certs("Developer ID Application"):
+        return
     found = api("GET", f"/v1/profiles?filter[name]={MAC_PROFILE.replace(' ', '%20')}&filter[profileState]=ACTIVE&limit=1")["data"]
     if found:
         return install_profile(found[0]["attributes"], ".provisionprofile")
@@ -273,14 +286,14 @@ def export_options(platform, path):
 
 
 def installed_profile(name):
-    """本机装着的同名 macOS 描述文件：(路径, 解出的内容)。"""
+    """本机装着的同名 macOS 描述文件：(路径, 解出的内容)；没装为 None。"""
     for entry in os.listdir(PROFILES_DIR):
         path = os.path.join(PROFILES_DIR, entry)
         if entry.endswith(".provisionprofile"):
             decoded = plistlib.loads(run_bytes("security", "cms", "-D", "-i", path))
             if decoded.get("Name") == name:
                 return path, decoded
-    raise SystemExit(f"没有「{name}」描述文件：先 provision.py profiles")
+    return None
 
 
 def run_bytes(*args):
@@ -288,7 +301,7 @@ def run_bytes(*args):
 
 
 def resign(app):
-    path, profile = installed_profile(MAC_DEV_PROFILE)
+    path, profile = installed_profile(MAC_DEV_PROFILE) or sys.exit(f"没有「{MAC_DEV_PROFILE}」描述文件：先 provision.py profiles")
     identity = local_identity("Apple Development") or sys.exit("专用钥匙串里没有 Apple Development 证书（见 apple/App/Config/AGENTS.md）")
     team = profile["TeamIdentifier"][0]
     # 权限以工程的完整权限文件为准（同发布），只补上描述文件里的身份与这次要连的 iCloud 环境
