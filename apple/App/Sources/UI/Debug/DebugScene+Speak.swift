@@ -5,8 +5,9 @@ import Foundation
 
 extension DebugScene {
     /// `-CuePadSpeak YES`：给会话挂上一段演示的在线会话，一轮一轮地像 Claude Code 那样一小截一小截说出回答（隔一阵停一下），说完落进对话。
-    static func speak(_ sessionID: String, services: AppServices) async {
-        await running("演示说话") { try await speakRounds(sessionID, services: services) }
+    static func speakIfAsked(_ services: AppServices) async {
+        guard args.driveOpts.speak, let session = args.session else { return }
+        await running("演示说话") { try await speakRounds(session, services: services) }
     }
 
     /// 演示会话挂上桥用的连接：什么都不做

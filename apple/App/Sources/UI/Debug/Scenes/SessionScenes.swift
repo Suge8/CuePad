@@ -13,16 +13,14 @@ extension DebugSceneEntry {
 
 extension DebugScene {
     fileprivate static func openSession(_ workspace: Workspace, project: UUID?) async throws {
-        let store = workspace.services.store
         #if os(macOS)
         await seedDemo(workspace.services)
         if let id = sessionToOpen {
             workspace.show(.session(id))
             if args.works, let session = workspace.liveSession { workspace.toggleWorks(of: session.id) }
-            if args.driveOpts.stream { Task { await stream(id, store: store) } }
-            if args.driveOpts.speak { Task { await speak(id, services: workspace.services) } }
         }
         #else
+        let store = workspace.services.store
         if scene == "send" {
             guard let id = try await card(in: project ?? Project.defaultID, store: store), let card = try await store.card(id) else { throw Unmet("这个项目里没有灵感") }
             guard let title = args.session, let session = try await store.sessionState(title) else { throw Unmet("send 画面要带 -CuePadSession") }
@@ -39,7 +37,6 @@ extension DebugScene {
             workspace.openSession(session.id, sessionID: session.sessionID)
         }
         if args.works { workspace.toggleWorks(of: session.id) }
-        if args.driveOpts.stream { Task { await stream(session.sessionID, store: store) } }
         #endif
     }
 }

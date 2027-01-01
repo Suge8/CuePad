@@ -21,7 +21,6 @@ extension DebugSceneEntry {
         if DebugScene.args.launchFailed { await DebugScene.failNewSession(services, in: project) }
         workspace.show(.progress)
         if DebugScene.scene == "newtask" { workspace.openNewTask() }
-        if DebugScene.args.driveOpts.stream, let session = DebugScene.args.session { Task { await DebugScene.stream(session, store: services.store) } }
     }
 
     /// sessions：会话在会话条上的进展（Mac，给了 `-CuePadProject` 先把项目范围设成它）；iOS 是搜索页的会话一栏（在线的与历史的会话行）。
