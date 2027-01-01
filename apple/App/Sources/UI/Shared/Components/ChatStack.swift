@@ -45,7 +45,7 @@ struct ChatRows<Item, Row: View>: View {
         }) {
             ForEach(items, id: id) { item in
                 let enters = enters(item)
-                row(item).environment(\.chatRow, item[keyPath: id])
+                row(item).chatRow(item[keyPath: id])
                     .transition(unrolled.contains(item[keyPath: id]) ? .asymmetric(insertion: .identity, removal: enters) : enters)
             }
         }
@@ -111,11 +111,20 @@ nonisolated struct ChatSpoken: LayoutValueKey {
     static let defaultValue: UUID? = nil
 }
 
+extension View {
+    /// 对话里的一条（`nil`：在跑的那一轮的过程）。里面的位置从它的上沿量（`chatRowSpace`），它自己在哪问排版的记录（`ChatAnchor`）；里面的动画只管里面的（`geometryGroup`）。
+    /// 上面把它推到哪，滚动位置是当场跟过去的（`ContentLift`）。不成组的话，里面按值挂的动画连这一截也慢慢走：它又说一段（`RoundProcess` 带着动画让开一档）
+    /// 和上面多出一条恰好同一次到时，眼前的先跳开一条气泡那么高，再滑回来。
+    func chatRow(_ id: UUID?) -> some View { environment(\.chatRow, id).coordinateSpace(.named(chatRowSpace)).geometryGroup() }
+}
+
+nonisolated let chatRowSpace = "ChatRow"
+
 extension EnvironmentValues {
     @Entry var chatAnchor: ChatAnchor?
     /// 排着的这几条是哪一段（`ChatSegments`）
     @Entry var chatRun: UUID?
-    /// 排着的是哪一条（`ChatRows`）
+    /// 排着的是哪一条（`View.chatRow`）
     @Entry var chatRow: UUID?
     @Entry var chatOnScreen: Set<UUID> = []
 }
