@@ -87,9 +87,9 @@ nonisolated let floatingReplyPage = "FloatingReply.page"
 
     /// 对话的末尾让多高
     var open: CGFloat { size.open }
-    /// 与对话叠着的那几面让多高：藏着时不给水滴让，水滴来去只重排露着的
+    /// 与对话叠着的那几面让多高：藏着时不给水滴让，水滴来去只重排露着的。滚动条也照藏着的
     func open(shown: Bool) -> CGFloat { shown ? open : bare }
-    /// 跟着它上沿走的（两步、滚动条、选字的那一条）让多高
+    /// 跟着它上沿走的（两步、选字的那一条）让多高
     var height: CGFloat { size.height }
     /// 水滴让出的高
     var drops: CGFloat { size.parts.drops }

@@ -14,7 +14,7 @@ nonisolated final class ChatOffset: Sendable {
         /// 露着的那一片，与内容多高
         var seen = CGRect.zero
         var total: CGFloat = 0
-        /// 其中浮着的那块占的，连同留着的空白（`ChatScroll.Held`）
+        /// 其中浮着的那块占的，连同留着的空白（`ChatFloor.Held`）
         var floating: CGFloat = 0
         /// 不连空白
         var inset: CGFloat = 0

@@ -15,13 +15,12 @@ struct PassageOffer {
 
 extension View {
     /// 挂在滚动容器上：选区不管怎么挪（滚动、上面的内容变高、转屏），这一条都在同一次排版里跟着它；挂在选区旁会被后面的消息盖住。
-    /// `bottom` 是底下被浮着的回复框盖住的一截。
-    func passageBar(bottom: CGFloat) -> some View {
+    func passageBar() -> some View {
         overlayPreferenceValue(PassageOffer.Key.self) { offer in
             ZStack {
                 if let offer {
                     GeometryReader { proxy in
-                        BesidePicked(picked: proxy[offer.picked], bottom: bottom) { PassageBar(copy: offer.copy, annotate: offer.annotate) }
+                        OverReply(picked: proxy[offer.picked]) { PassageBar(copy: offer.copy, annotate: offer.annotate) }
                     }
                     .transition(.opacity)
                 }
@@ -29,6 +28,14 @@ extension View {
             .animation(Motion.fade, value: offer == nil)
         }
     }
+}
+
+private struct OverReply<Bar: View>: View {
+    let picked: CGRect
+    @ViewBuilder let bar: Bar
+    @Environment(\.replySeat) private var seat
+
+    var body: some View { BesidePicked(picked: picked, bottom: seat.height) { bar } }
 }
 
 /// 摆在选区上面，放不下就放下面

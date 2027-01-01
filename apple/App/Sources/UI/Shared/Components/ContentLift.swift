@@ -9,6 +9,7 @@ import SwiftUI
     let anchor = ChatAnchor()
     /// 箭头照它显示
     let reading = ChatReading()
+    let floor = ChatFloor()
     /// 滚动视图正由这里挪着；上一次知道它停在哪
     private var moving = false
     private var stood: CGFloat?
