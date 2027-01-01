@@ -26,7 +26,7 @@ import SwiftUI
     /// 跟着最新：内容变了，滚动位置当场放到内容里的 `newest`，画面从屏上此刻画着的地方滑过去。`above`：正在读的在滚动视图里自己往下挪了多少——上面长出来的；顶上空着的填掉了，是负的。
     /// 滑多少按屏上画着的算，不按它自己往下挪了多少（`rising`）：系统会漏报读数，漏掉的那一截已经画在新位置上，照挪的滑就是整段沉下去又上来。
     /// 键盘升降时反过来：系统带着动画挪滚动位置，屏上画着的还在半路，那一段它自己走完，算进来就是先跳开再滑回来。
-    func follow(to newest: CGFloat, above: CGFloat, rising: CGFloat) {
+    func follow(to newest: CGFloat, above: CGFloat, rising: CGFloat, unveiled: CGFloat) {
         let y = max(0, newest) - top, drawn = window.map { ($0.presentation() ?? $0).bounds.minY }, told = mark.told
         let driven = window?.animationKeys()?.contains { $0.hasPrefix("bounds") } ?? false, way = y - (drawn ?? y) - told - above
         strayed = min(strayed, max(0, way - rising + behind()))
@@ -35,7 +35,7 @@ import SwiftUI
         // Mac 上刚打开、第一帧还没画时没有层：位置照放，屏上还没有画着的可滑
         guard let drawn else { return }
         mark.told = y - drawn
-        slide(by: driven ? rising : way)
+        slide(by: driven ? rising : way, unveiled: unveiled)
     }
 
     var easing: Bool { ease != nil }
