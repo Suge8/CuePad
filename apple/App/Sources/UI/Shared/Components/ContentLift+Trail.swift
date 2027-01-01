@@ -98,11 +98,12 @@ extension ContentLift {
     }
 
     /// 离最新处还差的，不只是他自己往上挪的那一点
-    private var short: Bool { offset.left > strayed + 1 }
+    var short: Bool { offset.left > strayed + 1 }
 
     /// 他松手了。滚着、按着的时候，底下长出来的没有跟：还归最新处管、又没到，就滑过去
     func catchUp() {
         guard !scrolled else { return }
+        gripped = false
         anchor.released()
         guard rest != nil, short else { return }
         // 滑到之前他又往上拨，接着这一回算：从头算的话滚轮一格格怎么拨都走不了

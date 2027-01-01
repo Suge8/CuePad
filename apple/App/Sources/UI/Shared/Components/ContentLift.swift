@@ -16,6 +16,8 @@ import SwiftUI
     /// 他自己往上滚开了多远，跟着最新的凭它认他走没走（`strays`）：几回加起来算（滚轮一格就是一回），画面离最新处只剩多远，最多就算多远。
     /// 没跟着时就是离最新处多远；跟上以后底下再长、我们为守住原处挪的都不算
     var strayed: CGFloat = 0
+    /// 他滚起来了，松手还没办（`catchUp`）。手一离开，系统先报位置、后报滚完了：谁先到都由 `catchUp` 滑过去，不当场放回
+    var gripped = false
     /// 带着动画变的那一下（`eases`）起步时滚动视图多高、停在哪
     private var ease: (height: CGFloat, y: CGFloat)?
     let still = NSHashTable<PlatformView>.weakObjects()
@@ -78,6 +80,9 @@ import SwiftUI
     /// 它总比读数晚一步：读数先报新高，内容的框后长；窗口改矮时先挪位置、后改框。还够不着时先停在它的底，长一截再放一截。
     func keep() {
         guard !scrolled else { return yields() }
+        if gripped { catchUp() }
+        // 他自己往上拨了一点点停在那里、底下没来新的（`short`），不拽回去：手一离开，系统什么都没变也报一次
+        if rest != nil, !short, offset.left >= 0, let shown, abs(anchor.place - inside(shown.minY)) < 1 { return tells() }
         let place = rest ?? anchor.place
         move(to: eased(to: place) ?? bounded(place))
         // 放回了最新处，他该在的就是那里。不记的话还是平台刚才自己挪去的（改窗口大小），之后不跟了就停到那一处去
@@ -121,8 +126,12 @@ import SwiftUI
         let was = stood ?? 0, way = shown.minY - was, cut = way < 0 && abs(shown.minY - bounded(.infinity)) < 1 || abs(shown.minY - bounded(anchor.place)) < 1
         stood = shown.minY
         guard scrolled || way != 0 && !cut else { return keep() }
+        // 都按他动这一下之前的算：这一下就走开了的，之后「该在哪」归他，跟着最新时记的那一处会被当成欠他的。
+        // 离最新处多远问内容（`offset`），不问滚动视图的底：它的高晚一步长到，那一拍里量出来是 0，他拨过的就全作废了
+        let owed = owed(from: was), left = offset.left
         rebase()
         if scrolled {
+            gripped = true
             // 都照他看到的算：正补滑着的，滚动位置早在终点，画面还落在后面
             let goal = bounded(offset.goal), behind = behind(), from = reached(was - behind), now = reached(shown.minY - behind)
             if rest == nil {
@@ -130,7 +139,7 @@ import SwiftUI
             } else if now - goal > 1 {
                 leaves()
             } else {
-                strays(by: min(strayed, max(0, goal - from)) + from - now)
+                strays(by: min(strayed, max(0, left + behind)) + from - now)
             }
         }
         if let ease, rest == nil {
@@ -138,10 +147,16 @@ import SwiftUI
             self.ease = (ease.height, ease.y + way)
             anchor.scrolled(to: anchor.place + way, drifts: !scrolled)
         } else {
-            anchor.scrolled(to: inside(shown.minY), drifts: !scrolled)
+            anchor.scrolled(to: inside(shown.minY) + owed, drifts: !scrolled)
         }
         offset.moved(to: inside(shown.minY), by: anchor)
         tells()
+    }
+
+    /// 他从 `y` 滚起。上面刚长出来、滚动视图的高还没长到而够不着的那一截（`scroll`）照旧欠着，长到了接着补（`yields`）：按他此刻停的地方重记的话就没人补了，手底下的一下被推走
+    private func owed(from y: CGFloat) -> CGFloat {
+        guard scrolled, ease == nil, let height, offset.full - height > 1 else { return 0 }
+        return max(0, anchor.owed(at: inside(y)))
     }
 
     /// 他自己往上滚开了 `far`：够远就是走了
