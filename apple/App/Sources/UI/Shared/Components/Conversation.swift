@@ -1,5 +1,4 @@
 import CueStore
-import CueText
 import SwiftUI
 #if os(macOS)
 import CueBridge
@@ -81,7 +80,7 @@ struct Conversation: View, Equatable {
         case .user, .outgoing, .answer:
             let padding = BubbleLook.session.padding, width = column * UserBubble.widthFraction - padding.leading - padding.trailing
             return (entry.role == .answer ? 0 : ChatSegment.turnGap) + padding.top
-                + TextFloor.plain(CueFormat.plainText(SkillCall.shown(entry.text)), width: width, limit: UserBubble.foldedLines) + padding.bottom
+                + TextFloor.plain(entry.text, width: width, limit: UserBubble.foldedLines) + padding.bottom
         case .pi, .beat:
             let process = entry.round == nil && (entry.tools != nil || !entry.past.isEmpty) ? Note.lineHeight + Spacing.item : 0
             return process + TextFloor.markdown(entry.text, width: column, spacing: Typography.readingLineSpacing)
@@ -222,8 +221,7 @@ private struct ChatSegment: View, Equatable {
         if path?.held(entry.id) == true { return .identity }
         if entry.arrivesLate { return .arrival }
         return switch entry.role {
-        case .pi: swapsInPlace ? .identity : .entry
-        case .beat: swapsInPlace ? .identity : .entry
+        case .pi, .beat: swapsInPlace ? .identity : .entry
         case .outgoing, .notice: .entry
         default: .identity
         }

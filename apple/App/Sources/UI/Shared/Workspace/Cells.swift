@@ -10,6 +10,7 @@ import Observation
     private var cells: [Key: Cell] = [:]
 
     subscript(key: Key) -> Value? { cells[key]?.value }
+    var all: [Key: Value] { cells.mapValues(\.value) }
 
     func show(_ next: [Key: Value]) {
         for (key, value) in next {

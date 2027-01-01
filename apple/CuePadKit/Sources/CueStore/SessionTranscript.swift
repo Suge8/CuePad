@@ -66,8 +66,7 @@ extension CueStore {
       try db.first("SELECT MAX(at) FROM piMessages WHERE \(answers)", [session.sessionID]) { $0.dateOrNil(0) } ?? nil
     }
     var session = session
-    let landed = last.items.lazy.compactMap(\.at).first.map { began in answered.map { began.stored <= $0.stored } ?? false } ?? false
-    session.pendingTools = landed ? nil : last.following(try beats(of: session.sessionID))
+    session.pendingTools = answered.map(last.answered) == true ? nil : last.following(try beats(of: session.sessionID))
     return session
   }
 

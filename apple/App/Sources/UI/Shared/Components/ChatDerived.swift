@@ -70,9 +70,7 @@ final class ChatDerived {
         var (items, folded) = Chat.folded(entries, keeping: (key.away || shown.isEmpty ? key.noted : shown).union(key.sought.map { [$0] } ?? []))
         let tidied = facts.tidied + (shown.isDisjoint(with: folded) && (spoken.isEmpty || !key.away) ? 0 : 1)
         if key.away { spoken = [:] }
-        // 这一轮开头之后新来的头一条回答，就是它落成的（`CueStore.withProcess` 按同一条认）
-        if let running, let began = running.tools.items.lazy.compactMap(\.at).first,
-           let reply = entries.first(where: { $0.role == .pi && !shown.contains($0.id) && $0.at.map { $0.stored >= began.stored } == true }) {
+        if let running, let reply = entries.first(where: { $0.role == .pi && !shown.contains($0.id) && $0.at.map(running.tools.answered) == true }) {
             if !key.away, reply.tools != nil { spoken[reply.id] = running.round }
             self.running = nil
         }
