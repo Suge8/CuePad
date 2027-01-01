@@ -39,13 +39,11 @@ import SwiftUI
     /// 一件事常分两三次写库，这台 Mac 上的又比库里早一点：攒这么久一起换，也就是一秒最多换十次
     fileprivate static let gather = Duration.milliseconds(100)
 
-    /// 摆着的这一份
-    @ObservationIgnored private var now = Frame()
+    private var now: Frame { Frame(rail: rail, board: board, children: children, projects: projects, moving: moving, pulses: pulses.all, flight: flight) }
 
     func show(_ next: Frame, _ animation: Animation? = nil) {
         let now = now
         guard next != now else { return }
-        self.now = next
         let old = now.projects?.map(\.id) ?? [], new = next.projects?.map(\.id) ?? []
         let jumped = animation == nil ? [] : Self.jumped(from: old, to: new)
         withAnimation(animation) {

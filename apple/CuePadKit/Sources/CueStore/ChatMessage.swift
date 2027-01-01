@@ -1,6 +1,5 @@
 import CueText
 import Foundation
-import Synchronization
 
 public enum ChatRole: String, Sendable, CaseIterable {
   case user
@@ -130,35 +129,18 @@ extension ChatMessage {
 }
 
 extension ChatMessage {
-  /// 一条带着的过程，头一次要时才解开：一条会话几千条，摆出来的只有几条。解开过的跟着这一份走，抄到哪都不再解第二遍。
+  /// 一条带着的过程，头一次要时才解开：一条会话几千条，摆出来的只有几条。
   public struct StoredTools: ColumnValue, Equatable, Sendable {
-    private final class Opened: Sendable {
-      let stored: String
-      private let tools = Mutex<Tools??>(nil)
-
-      init(_ stored: String) { self.stored = stored }
-
-      var value: Tools? {
-        tools.withLock { tools in
-          if let tools { return tools }
-          let opened = Tools(stored: stored)
-          tools = .some(opened)
-          return opened
-        }
-      }
-    }
-
-    private let opened: Opened
+    private let opened: Opened<Tools?>
 
     public var value: Tools? { opened.value }
 
-    init(_ tools: Tools) { opened = Opened(tools.stored) }
-
-    public static func == (a: Self, b: Self) -> Bool { a.opened === b.opened || a.opened.stored == b.opened.stored }
+    private init(stored: String) { opened = Opened(stored) { Tools(stored: $0) } }
+    init(_ tools: Tools) { self.init(stored: tools.stored) }
 
     static var sqlType: String { String.sqlType }
-    var sqlValue: SQLValue { opened.stored.sqlValue }
-    init?(column: SQLValue) { guard let stored = String(column: column) else { return nil }; opened = Opened(stored) }
+    var sqlValue: SQLValue { opened.source.sqlValue }
+    init?(column: SQLValue) { guard let stored = String(column: column) else { return nil }; self.init(stored: stored) }
   }
 
   public struct Tools: StoredJSON, Equatable, Sendable {
@@ -316,6 +298,9 @@ extension ChatMessage {
       whole.earlier = from(before.first ?? self) > 0 ? from(before.first ?? self) : nil
       return whole
     }
+
+    /// `at` 落进对话的回答是不是这一轮的：不早于它头一样开始的那一刻。一个存过库、一个刚读出来，按毫秒比
+    public func answered(at time: Date) -> Bool { items.lazy.compactMap(\.at).first.map { $0.stored <= time.stored } ?? false }
 
     public var lastSaid: Item? { items.last { $0.kind == .said } }
 
