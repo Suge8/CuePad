@@ -173,6 +173,7 @@ struct BubbleText: View {
             .padding(look.padding)
             .background(fromCue ? .clear : palette.bubble, in: shape)
             .overlay { BubbleEdge(id: id, shape: shape, failed: stage?.failed == true, fromCue: fromCue) }
+            // 只补间深浅。整块挂 `animation(_:value:)` 的话连位置也补间：落进对话那一下上面的正好变了高，气泡就从旧位置滑过来
             .animation(Motion.fade) { $0.opacity(stage.opacity) }
             .onChange(of: fold) { folds!.bubbles[id] = fold }
     }
