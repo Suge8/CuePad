@@ -39,7 +39,7 @@ nonisolated struct RevealPainter {
     /// 在顶为 `top` 的这一格画布上画各段没画的那些行（有字在 `inked` 之后的）。
     func draw(_ lines: [RevealLine], inked: Int, from top: CGFloat, on canvas: GraphicsContext, size: CGSize) {
         let t = frame.t, head = frame.head, developed = frame.developed
-        let growing = lines.filter { $0.end > inked && Double($0.base + $0.low) < head }
+        let growing = lines.filter { $0.end > inked && Double($0.start) < head }
         let here = growing.filter { $0.rect.minY < top + size.height && $0.rect.maxY + 2 * Self.bleed > top }
         guard penHere || !here.isEmpty else { return }
         Self.pin(CGRect(origin: .zero, size: size), in: canvas)
@@ -71,7 +71,7 @@ nonisolated struct RevealPainter {
 
     /// 浮上来、网点聚成实心、从玫红经紫冷却回字自己的颜色，刚落下那一下带一点光。
     private func develop(_ slice: Text.Layout.RunSlice, _ p: Double, in context: inout GraphicsContext) {
-        let rise = Self.smooth(p / 0.4), cover = Self.smooth(p / 0.45), heat = 1 - Self.smooth(p / 0.32), glow = 1 - Self.smooth(p / 0.22)
+        let rise = smooth(p / 0.4), cover = smooth(p / 0.45), heat = 1 - smooth(p / 0.32), glow = 1 - smooth(p / 0.22)
         let rect = slice.typographicBounds.rect.insetBy(dx: -2, dy: -2)
         context.translateBy(x: 0, y: (1 - rise) * 3)
         if glow > 0 {
@@ -100,11 +100,6 @@ nonisolated struct RevealPainter {
         var caret = context
         caret.opacity = 0.55 * frame.pen
         caret.fill(Capsule().path(in: bar), with: .color(warm))
-    }
-
-    private static func smooth(_ x: Double) -> Double {
-        let t = min(max(x, 0), 1)
-        return t * t * (3 - 2 * t)
     }
 
     /// 格子对齐排版的原点，跨字连成一片（`Halftone`）。

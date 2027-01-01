@@ -27,7 +27,7 @@ struct UnveiledRuns: View {
         let reveal = reveal.lines.finished ? reveal.whole : reveal
         let clock = reveal.clock, now = Date.now.timeIntervalSinceReferenceDate, still = clock.settles + (speaking ? Motion.Reveal.develop : RevealClock.linger)
         let starts = runs.reduce(into: [0]) { $0.append($0[$0.count - 1] + $1.length) }
-        let due = runs.indices.prefix { clock.time(of: starts[$0]) <= now + Motion.Reveal.step }.count
+        let due = runs.indices.prefix { clock.time(of: starts[$0]) <= now + Motion.Reveal.lead }.count
         return VStack(alignment: .leading, spacing: Spacing.item) {
             ForEach(0..<min(max(reached, due), runs.count), id: \.self) { index in
                 if case .prose(let text) = runs[index] {
@@ -41,7 +41,7 @@ struct UnveiledRuns: View {
         .preference(key: StillRevealing.self, value: settledAt != still && now < still)
         .task(id: still) {
             for index in runs.indices.dropFirst(due) {
-                guard await waits(until: clock.time(of: starts[index]) - Motion.Reveal.step) else { return }
+                guard await waits(until: clock.time(of: starts[index]) - Motion.Reveal.lead) else { return }
                 reached = index + 1
             }
             guard await waits(until: still) else { return }
@@ -71,13 +71,15 @@ private struct FadingRun: View {
 }
 
 /// 一块正文从上往下揭开。各份 `Text` 出到之前就排好、画好，之后不为出字再排、再画；每一帧只由时钟和排好的行算一遍，要改的都在这一遍里改完：
-/// - 露多高（`Unveiled`）：隔 `Motion.Reveal.step` 长一次，一次长到下一次之前会出到的那一行。上面整栏对话只在这时跟着排。
+/// - 露多高（`Unveiled`）：每一行在它头一个字落下之前平滑地让出来（`RevealClock.opened`）。气泡、它的光边、底下的几条、对话停在哪都跟着这一个高走，
+///   字总在里面，来得再快也是匀着往上走。
 /// - 定住的几行就是那份 `Text`，裁到最后一行定住的为止。
 /// - 还在长的几行由上面几格画布照着 `Text` 排好的行画（`RevealPainter`）。
 ///
 /// 行排在哪，由垫在同一处、只排不画的另一份报（`LineRecorder`），出完就撤。两份分成一样的几份 `Text`（`Paragraphs.pieces`），折在一样的地方（`laidAsRecorded`）。
 ///
 /// 否决过的：
+/// - 隔 0.1 秒长一次、整段再滑上去（`ContentLift.slide`）：高先跳下去一两行、画面后追上来，底边每秒上下抖十回。
 /// - 出到哪排到哪、显完的段换回普通的 `Text`：隔 0.1 秒那一次，占位、出字、画布在一帧里接连更新三四遍，要 26 毫秒，屏上三次里晚一次。
 /// - 字自己分段画（`TextRenderer` 里只画定住的行）：整串画进一张贴图，高过 8192 点就一个字都没有。
 /// - 照 `Text.LayoutKey` 报的位置：它按窗口记，每往上滑一步就把整段的行重报一遍。
@@ -91,8 +93,9 @@ private struct UnveiledProse: View {
     @ScaledMetric(relativeTo: .body) private var lineSpacing = Typography.readingLineSpacing
     @Environment(\.palette) private var palette
     @Environment(\.displayScale) private var scale
+    @Environment(\.chatAnchor) private var anchor
     @State private var rested: Rest?
-    /// 排了几份。一段一份的（iOS）一起排的话，回答落下那一刻要停两三帧
+    /// 排了几份：一份一份来，各在头一行要让出来之前 0.1 秒排好。一段一份的（iOS）一起排的话，回答落下那一刻要停两三帧
     @State private var laid = 1
 
     private struct Rest: Equatable {
@@ -118,10 +121,9 @@ private struct UnveiledProse: View {
         #if os(macOS)
         let grounds = CodeGrounds(under: text, lineSpacing: lineSpacing)
         #endif
-        TimelineView(.animation(paused: !growing)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
+        EachFrame(paused: !growing) { t in
             let veil = growing ? Veil(clock: clock, span: span, laid: reveal.lines.laid(in: span), at: t) : nil
-            Unveiled(height: veil.map(\.height) ?? .infinity) {
+            Unveiled(veil: veil, anchor: anchor) {
                 if growing { recorded.allowsHitTesting(false).readerHidden(true) }
                 words.clipShape(Above(y: veil?.settledTo ?? .infinity))
             }
@@ -149,25 +151,23 @@ private struct UnveiledProse: View {
         }
         .task(id: clock.settles) {
             laid = due
-            while laid < pieces.count, await waits(until: start(pieces[laid]) - 2 * Motion.Reveal.step) { laid = self.due(pieces, by: Date.now.timeIntervalSinceReferenceDate + 2 * Motion.Reveal.step) }
+            while laid < pieces.count, await waits(until: start(pieces[laid]) - Motion.Reveal.lead - 0.1) { laid += 1 }
         }
     }
 
     /// 那一份的头一个字什么时候出
     private func start(_ piece: Paragraphs.Piece) -> Double { reveal.clock.time(of: span.lowerBound + piece.starts[0]) }
 
-    /// 到 `t` 的下一次（`Motion.Reveal.step`）之前会出到几份
-    private func due(_ pieces: [Paragraphs.Piece], by t: Double) -> Int { max(1, pieces.prefix { start($0) <= t + Motion.Reveal.step }.count) }
+    /// `t` 时有几份的头一行已经在让出来了
+    private func due(_ pieces: [Paragraphs.Piece], by t: Double) -> Int { max(1, pieces.prefix { start($0) <= t + Motion.Reveal.lead }.count) }
 
     private func column(_ pieces: Int, codes: [Range<Int>], lines: RevealLines? = nil, @ViewBuilder piece: @escaping (Int) -> some View) -> some View {
         GroundedColumn(codes: codes, spacing: lineSpacing, lines: lines) { ForEach(0..<pieces, id: \.self, content: piece) }
     }
 }
 
-/// 某一刻揭到哪
-private struct Veil {
-    /// 露多高。`nil`：还没排完，不知道各行在哪，先露一行
-    let height: CGFloat?
+/// `t` 时揭到哪
+nonisolated private struct Veil {
     /// 定住的字到多低为止
     let settledTo: CGFloat
     /// 它之前的字都定住了
@@ -176,22 +176,32 @@ private struct Veil {
     let growing: [RevealLine]
     /// 整块都定住了
     let settled: Bool
+    let t: Double
+    private let clock: RevealClock
+    private let lines: [RevealLine]
+    /// 这一块的字都排在 `lines` 里了
+    private let whole: Bool
 
     init(clock: RevealClock, span: Range<Int>, laid: (lines: [RevealLine], whole: Bool), at t: Double) {
-        let lines = laid.lines, head = clock.head(t), developed = clock.developed(t), step = Motion.Reveal.step
-        let reach = clock.head((t / step).rounded(.down) * step + step)
+        let head = clock.head(t), developed = clock.developed(t)
+        (lines, whole) = laid
+        (self.clock, self.t) = (clock, t)
         settled = developed >= Double(span.upperBound)
-        guard let last = lines.last else {
-            (height, settledTo, inked, growing) = (settled ? .infinity : nil, settled ? .infinity : 0, span.lowerBound, [])
-            return
-        }
         // 刚又来了一截、那一段还没重新排完的一两帧：最后一行还会变，不算定住
-        let done = min(lines.prefix { Double($0.base + $0.high) <= developed }.count, laid.whole ? lines.count : lines.count - 1)
-        let shown = max(1, lines.prefix { Double($0.base + $0.low) < reach }.count)
-        height = shown < lines.count ? lines[shown - 1].rect.maxY : laid.whole ? .infinity : last.rect.maxY
-        settledTo = done == lines.count ? .infinity : done == 0 ? 0 : (lines[done - 1].rect.maxY + lines[done].rect.minY) / 2
+        let done = min(lines.prefix { Double($0.base + $0.high) <= developed }.count, max(0, whole ? lines.count : lines.count - 1))
+        settledTo = settled || done > 0 && done == lines.count ? .infinity : done == 0 ? 0 : (lines[done - 1].rect.maxY + lines[done].rect.minY) / 2
         inked = done == 0 ? span.lowerBound : lines[done - 1].end
-        growing = Array(lines[max(0, done - 1)...].prefix { Double($0.base + $0.low) < head })
+        growing = Array(lines[max(0, done - 1)...].prefix { Double($0.start) < head })
+    }
+
+    /// 照此刻排好的行，`t` 时露多高：头一行一来就在，后面的一行行让出来（`RevealClock.opened`）。还没排过、不知道各行在哪的没有
+    func height(at t: Double) -> CGFloat? {
+        guard let first = lines.first, let last = lines.last else { return settled ? .infinity : nil }
+        guard !whole || clock.time(of: last.start) > t else { return .infinity }
+        let row = lines.reduce(1) { max($0, $1.high - $1.low + 1) }, reach = clock.head(t + Motion.Reveal.lead)
+        return zip(lines, lines.dropFirst()).prefix { Double($1.start) < reach }.reduce(first.rect.maxY) { height, pair in
+            height + clock.opened(pair.1.start, row: row, at: t) * (pair.1.rect.maxY - pair.0.rect.maxY)
+        }
     }
 }
 
@@ -207,17 +217,38 @@ nonisolated private struct Above: Shape {
 }
 
 /// 字照整块排，只占露出来的那么高；叠着的几份照同一个宽来排，大小都一样。
-private struct Unveiled: Layout {
-    /// `nil`：头一行那么高
+private struct Unveiled: Layout, Equatable {
+    /// 没有的整块都露着
+    let veil: Veil?
+    let anchor: ChatAnchor?
+    /// 露多高；没有的先露头一行
     let height: CGFloat?
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    init(veil: Veil?, anchor: ChatAnchor?) {
+        (self.veil, self.anchor) = (veil, anchor)
+        height = if let veil { veil.height(at: veil.t) } else { .infinity }
+    }
+
+    /// 露得一样高就不再排：字停住、只有笔尖在呼吸时，整栏不跟着每一帧排一遍
+    static func == (a: Self, b: Self) -> Bool { a.height == b.height && a.anchor === b.anchor }
+
+    /// 上一次照哪一刻摆的
+    typealias Cache = Double?
+
+    func makeCache(subviews: Subviews) -> Cache { nil }
+
+    func updateCache(_ cache: inout Cache, subviews: Subviews) {}
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
         let size = subviews[0].dimensions(in: ProposedViewSize(width: proposal.width, height: nil))
         return CGSize(width: size.width, height: min(size.height, height ?? size[.firstTextBaseline] + size.height - size[.lastTextBaseline]))
     }
 
-    /// 露多高也告诉它们：代码块的底垫到那里为止（`GroundedColumn`）
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    /// 露多高也告诉它们：代码块的底垫到那里为止（`GroundedColumn`）。
+    /// 比上一次多露的告诉对话：它一帧帧匀着长，画面当场跟着走，不用再滑过去（`ContentLift.follow`）。只算同样的行多露了多少：字重新折过行、一下多出来的那一行照样滑
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        if let was = cache.flatMap({ veil?.height(at: $0) }) { anchor?.unveils(bounds.height - min(was, bounds.height)) }
+        cache = veil?.t
         for view in subviews { view.place(at: bounds.origin, proposal: ProposedViewSize(width: proposal.width, height: bounds.height)) }
     }
 }

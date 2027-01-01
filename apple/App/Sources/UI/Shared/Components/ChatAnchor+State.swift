@@ -63,6 +63,9 @@ nonisolated extension ChatAnchor {
         var place: CGFloat = 0
         /// 读到的那一处在内容里挪了、还没取走的（`take`）：一次更新里接连排几次版（拖窗口边）时读数 action 只拿到最后一次读数，各次的挪动攒在这里。
         var pending: CGFloat = 0
+        /// 正在出的字一帧帧匀着多露的、还没取走的，与总共露过多少
+        var unveiling: CGFloat = 0
+        var unveiled: CGFloat = 0
         /// 正在读的那一处没了（那一条撤走了，或收得比那一处还短），没有原处可留
         var gone = false
         /// 可见区跟着读到的那一处走，还是停在最新处

@@ -12,8 +12,11 @@ extension ContentLift {
     /// 留在原处的那几块（`Unlifted`：在跑时的角色）在同一次提交里加一段反着的：两段都由渲染端按同一个时钟走，每一帧正好抵掉。
     /// 否决的方案：那一块用 SwiftUI 的动画反着挪——它按主线程这次更新开始的时刻起算，整段上滑按提交的时刻起算，新的一条到的那一拍主线程正忙，
     /// 两条曲线错开几十毫秒，那一块先被带下去一截再回来。
-    func slide(by height: CGFloat) {
-        guard height != 0, !mark.jumped, !carried, !Motion.reduced, let content, let shown else { return }
+    /// `unveiled`：其中正在出的字匀着多露的，滚动位置一帧帧跟着它，看着就是匀的，不滑。这样气泡的底边在屏上一动不动，只有里面的字往上走。
+    /// 不到一点的是对齐到像素差的。
+    func slide(by height: CGFloat, unveiled: CGFloat) {
+        let height = height - min(unveiled, max(0, height))
+        guard abs(height) >= 1, !mark.jumped, !carried, !Motion.reduced, let content, let shown else { return }
         let duration = Motion.Glide.duration(screens: abs(height) / shown.height)
         for (view, height) in [(content, height)] + still.allObjects.map({ ($0, -height) }) { trail(height, over: duration, in: view, as: .slide) }
     }

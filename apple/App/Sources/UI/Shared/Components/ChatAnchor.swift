@@ -27,6 +27,8 @@ nonisolated final class ChatAnchor: Sendable {
         var edge = Edge.unlaid
         /// 他翻着看的那一轮撤掉了，在原处等它的回答：底下空着，不是他翻到了最底
         var waits = false
+        /// 出着字时每一帧都报，长不到一点的也报：画面逐帧跟着它走
+        var unveiled: CGFloat = 0
     }
 
     /// 上一条从哪往上找：`before`，还没从可见区顶上过去的头一条之前；`end`，各条都过去了
@@ -76,6 +78,12 @@ nonisolated final class ChatAnchor: Sendable {
     var eased: Bool { state.withLock(\.eased) }
 
     func eases(_ eased: Bool) { state.withLock { $0.eased = eased } }
+
+    /// 正在出的字比上一帧多露了 `height`（`UnveiledRuns`）
+    func unveils(_ height: CGFloat) {
+        guard height > 0 else { return }
+        state.withLock { ($0.unveiling, $0.unveiled) = ($0.unveiling + height, $0.unveiled + height) }
+    }
 
     /// 钮在底边的折叠（`RisingFold`）要变高变矮一步：从这一步到最后一步（`ends`）留在原处的是钮底下的（`Hold`），不是正在读的那一处。`row`：它在哪一条里。
     /// 每走一步说一次，在量高时说：量在摆之前，记着的还是变之前的位置。几块一起开合按最低的那块，不在眼前的不算。
@@ -182,19 +190,21 @@ nonisolated final class ChatAnchor: Sendable {
 
     /// 正在读的那一处挪了多少（取走就清掉），他该在哪跟着挪。`keeps`：滚动区要跟过去；停在最新处时不跟，它就是上面长出、收走的那一截，不算末尾的。
     /// 按此刻攒下的取，不按某次读数报的——两次读数可能报着同一段挪动、各调一次 action，按读数取就跟了两遍。`gone`：正在读的那一处没了。
-    func take() -> (moved: CGFloat, keeps: Bool, gone: Bool) {
+    /// `unveiled`：正在出的字匀着多露了多少。
+    func take() -> (moved: CGFloat, keeps: Bool, gone: Bool, unveiled: CGFloat) {
         state.withLock { state in
-            let moved = state.pending, gone = state.gone
-            (state.pending, state.gone) = (0, false)
+            let moved = state.pending, gone = state.gone, unveiled = state.unveiling
+            (state.pending, state.gone, state.unveiling) = (0, false, 0)
             // 上面不够滚的挪到头为止
             state.place = max(state.place + moved, state.highest)
-            state.pushed = state.last.flatMap { last in state.span(of: last.row).map { $0.top - last.top - moved } } ?? 0
+            let pushed = state.last.flatMap { last in state.span(of: last.row).map { $0.top - last.top - moved } } ?? 0
+            state.pushed = unveiled > 0 ? max(unveiled, pushed) : pushed
             state.last = state.runs.last.flatMap { state.segments[$0.id]?.rows.last }.flatMap { row in state.span(of: row.id).map { (row.id, $0.top) } }
-            return (moved, state.keeping, gone)
+            return (moved, state.keeping, gone, unveiled)
         }
     }
 
-    /// 上次取走时排在最后的那一条，被它上面长出来的推下去了多少（收走的是负的）
+    /// 上次取走时对话最末那一块紧挨着的，当场往下挪了多少：排在最后的那一条被它上面长出来的推下去的（收走的是负的），或它自己正在出的字多露的
     var pushed: CGFloat { state.withLock(\.pushed) }
 
     /// 他最多在 `end`：内容收短了、可见区变高了，底下没有原处可留的停到底，从那里重新认
@@ -219,7 +229,8 @@ nonisolated final class ChatAnchor: Sendable {
             state.remark()
             let shift = state.shift(from: read)
             return Tracked(
-                shift: shift, layout: shift == 0 ? 0 : state.layout, onScreen: state.onScreen, edge: state.edge(state.top), waits: keeping && state.waits)
+                shift: shift, layout: shift == 0 ? 0 : state.layout, onScreen: state.onScreen, edge: state.edge(state.top), waits: keeping && state.waits,
+                unveiled: state.unveiled)
         }
     }
 }

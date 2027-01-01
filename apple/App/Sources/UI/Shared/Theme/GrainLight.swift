@@ -286,25 +286,3 @@ extension GrainTide: NSViewRepresentable {
     func updateNSView(_ host: Host, context: Context) {}
 }
 #endif
-
-/// 每一帧叫一声，给的是这一帧上屏的时刻；`stop` 之前一直叫。
-final class FrameLink: NSObject {
-    private var link: CADisplayLink!
-    private let run: (CFTimeInterval) -> Void
-
-    init(on view: PlatformView, _ run: @escaping (CFTimeInterval) -> Void) {
-        self.run = run
-        super.init()
-        #if os(iOS)
-        link = CADisplayLink(target: self, selector: #selector(fire))
-        #else
-        link = view.displayLink(target: self, selector: #selector(fire))
-        #endif
-        link.preferredFrameRateRange = Motion.Glide.frames
-        link.add(to: .main, forMode: .common)
-    }
-
-    func stop() { link.invalidate() }
-
-    @objc private func fire(_ link: CADisplayLink) { run(link.targetTimestamp) }
-}

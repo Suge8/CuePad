@@ -21,6 +21,7 @@ nonisolated struct RevealClock: Equatable {
         var at, from, to, rate: Double
         var ends: Double { at + max(0, to - from) / rate }
         var develop: Double { min(Motion.Reveal.develop, Motion.Reveal.front / rate) }
+        func time(of index: Int) -> Double { at + (Double(index) - from) / rate }
     }
 
     private var legs: [Leg]
@@ -32,18 +33,36 @@ nonisolated struct RevealClock: Equatable {
     }
 
     var settles: Double { legs.last?.ends ?? 0 }
-    var fedAt: Double { legs.last?.at ?? 0 }
+    /// 最后一次来字
+    var fedAt: Double { (legs.last?.at ?? 0) - Motion.Reveal.lead }
+
+    /// `t` 时正走着的那一段
+    private func leg(_ t: Double) -> Leg { legs.last { $0.at <= t } ?? legs[0] }
 
     func head(_ t: Double) -> Double {
-        guard let leg = legs.last else { return Double(length) }
+        let leg = leg(t)
         return min(leg.to, leg.from + leg.rate * max(0, t - leg.at))
     }
 
-    /// 只留最近几段：更早那段里的字早显完了，查不到段就当显完。
+    /// 落到了此刻能落的最后一个字，歇着从什么时候起；还在落的没有
+    func rests(at t: Double) -> Double? {
+        let ends = leg(t).ends
+        return ends <= t ? ends : nil
+    }
+
+    /// `t` 时来的，`Motion.Reveal.lead` 之后才接着往下落：这之前会落到哪、露多高都早已定了，来多少、来得多密都不让它们跳。
+    /// 里面的字都显完了的那几段不留，查不到段就当显完。
     mutating func receive(_ count: Int, at t: Double) {
-        let head = head(t)
-        legs = legs.suffix(Self.kept) + [Leg(at: t, from: head, to: Double(count), rate: max(Motion.Reveal.pace, (Double(count) - head) / Motion.Reveal.catchUp))]
+        legs.removeFirst(legs.dropFirst().prefix { $0.at + Motion.Reveal.develop < t }.count)
+        let at = t + Motion.Reveal.lead, head = head(at)
+        legs.append(Leg(at: at, from: head, to: Double(count), rate: max(Motion.Reveal.pace, (Double(count) - head) / Motion.Reveal.catchUp)))
         length = count
+    }
+
+    /// 以第 `index` 个字开头的那一行让出几成：它落下之前就开始让，落下时正好让完。`row`：一整行多少个字
+    func opened(_ index: Int, row: Int, at t: Double) -> Double {
+        guard let leg = leg(of: index) else { return 1 }
+        return smooth(1 - (leg.time(of: index) - t) / min(Motion.Reveal.lead, Motion.Reveal.rows * Double(row) / leg.rate))
     }
 
     /// 0 到 1；还没落下的是 nil。
@@ -66,16 +85,19 @@ nonisolated struct RevealClock: Equatable {
     }
 
     /// 第 `index` 个字落下的时刻；早就落下的、打开时就在的是最早
-    func time(of index: Int) -> Double {
-        let x = Double(index)
-        guard let leg = legs.last(where: { $0.from <= x && x < $0.to }) else { return -.infinity }
-        return leg.at + (x - leg.from) / leg.rate
-    }
+    func time(of index: Int) -> Double { leg(of: index)?.time(of: index) ?? -.infinity }
+
+    /// 它在哪一段里落下；早就落下的、打开时就在的没有
+    private func leg(of index: Int) -> Leg? { legs.last { $0.from <= Double(index) && Double(index) < $0.to } }
 
     /// 最后一个字落下后，显影与笔尖淡完要这么久
     static let linger = max(Motion.Reveal.develop, Motion.Reveal.penFade)
+}
 
-    private static let kept = 31
+/// 两头慢、中间快，头尾都停得住
+nonisolated func smooth(_ x: Double) -> Double {
+    let t = min(max(x, 0), 1)
+    return t * t * (3 - 2 * t)
 }
 
 /// 一段话出到哪：它的时钟，与排好的行。正在说的那句落进对话换一个视图来画时，照这份行接着画，不用等新的那份排完。
@@ -136,7 +158,8 @@ nonisolated struct Reveal {
         let length = length()
         let clock: RevealClock? = switch role {
         case .speaking: Self.start(shown: opening ? length : 0, of: length, at: t)
-        case .newest where !opening: Self.start(shown: 0, of: length, at: t)
+        // 整条一起到的当场就落：后面有哪几行都已知道，头几行要的地方随它一起来
+        case .newest where !opening: Self.start(shown: 0, of: length, at: t - Motion.Reveal.lead)
         case .newest, .landed: nil
         }
         // 最新那条一直记着：在跑的一轮中途说得多时把它挤掉的话，往上翻回去看它，会当成新来的从头出一遍
@@ -202,14 +225,15 @@ nonisolated struct RevealFrame {
     var developed: Double { clock.developed(t) }
 
     private static func pen(_ clock: RevealClock, at t: Double, speaking: Bool, breathes: Bool) -> Double {
-        guard clock.head(t) >= Double(clock.length) else { return 1 }
-        if speaking { return breathes ? 0.55 + 0.45 * cos((t - clock.settles) * 4.2) : 1 }
-        return max(0, 1 - (t - clock.settles) / Motion.Reveal.penFade)
+        guard let rest = clock.rests(at: t) else { return 1 }
+        if speaking { return breathes ? 0.55 + 0.45 * cos((t - rest) * 4.2) : 1 }
+        return max(0, 1 - (t - rest) / Motion.Reveal.penFade)
     }
 }
 
 /// 排好的一行：在整段话里从第几个字到第几个字，在这一块里的哪。
-nonisolated struct RevealLine {
+/// 排好就不再变；系统的 `Text.Layout.Line` 没标 `Sendable`，排版（可能不在主线程）要拿着它。
+nonisolated struct RevealLine: @unchecked Sendable {
     let line: Text.Layout.Line
     /// 它那一段从整段话的第几个字起；头一个、最后一个字在那一段里数第几
     let base: Int
@@ -218,6 +242,8 @@ nonisolated struct RevealLine {
     /// 它那一份 `Text` 的顶在这一块里多低
     var top: CGFloat = 0
 
+    /// 这一行头一个字的位置（整段话里）
+    var start: Int { base + low }
     /// 这一行最后一个字之后的位置（整段话里）。
     var end: Int { base + high + 1 }
     /// 在这一块里的位置
