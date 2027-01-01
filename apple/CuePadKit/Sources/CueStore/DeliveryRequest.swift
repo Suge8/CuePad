@@ -299,7 +299,7 @@ extension DeliveryRequest: Record {
       hostID: row[\.hostID], mode: row[\.mode], cardID: row[\.cardID], status: row[\.status], reason: row[\.reason],
       handledBy: row[\.handledBy], createdAt: row[\.createdAt], completedAt: row[\.completedAt], deadlineAt: row[\.deadlineAt],
       modifiedAt: row[\.modifiedAt], resultReceivedAt: row[\.resultReceivedAt], serverAt: row[\.serverAt], origin: row[\.origin],
-      reachedServer: row.extra("reachedServer"), sessionBindingRevision: row[\.sessionBindingRevision])
+      reachedServer: true, sessionBindingRevision: row[\.sessionBindingRevision])
   }
 }
 

@@ -2,7 +2,7 @@ import Foundation
 
 extension CueStore {
   public func sessionPage(_ query: SessionQuery) throws -> SessionListPage {
-    let (condition, arguments) = try Self.condition(query)
+    let (condition, arguments) = try condition(query)
     // 只有一种状态的范围里"已结束的排后面"是常量，留着它 SQLite 就不走按状态的索引、把整个范围排一遍（真实库已结束的一页 17 万步对 3 千步）
     let endedLast = query.scope == .all || query.scope == .current ? "state = '\(WorkState.ended.rawValue)', " : ""
     let states = try select(
@@ -19,7 +19,7 @@ extension CueStore {
     CASE WHEN projectID IN (SELECT id FROM projects WHERE deletedAt IS NULL) THEN projectID ELSE '\(Project.defaultID.uuidString.lowercased())' END
     """
 
-  private static func condition(_ query: SessionQuery) throws -> (String, [any SQLBindable]) {
+  private func condition(_ query: SessionQuery) throws -> (String, [any SQLBindable]) {
     var conditions: [String] = []
     var arguments: [any SQLBindable] = []
     switch query.scope {
@@ -40,12 +40,12 @@ extension CueStore {
       conditions.append(
         """
         (title LIKE ? ESCAPE '\\' OR folder LIKE ? ESCAPE '\\' OR lastPrompt LIKE ? ESCAPE '\\'
-          OR \(home) IN (SELECT id FROM projects WHERE \(named.sql)))
+          OR \(Self.home) IN (SELECT id FROM projects WHERE \(named.sql)))
         """)
       arguments += [pattern, pattern, pattern, pattern] + named.arguments
     }
     if let project = query.project {
-      conditions.append(project == Project.defaultID ? "\(home) = ?" : "projectID = ?")
+      conditions.append(project == Project.defaultID ? "\(Self.home) = ?" : "projectID = ?")
       arguments.append(project)
     }
     if let token = query.launchToken {
@@ -59,10 +59,13 @@ extension CueStore {
     if !query.excluding.isEmpty {
       // 按行的 id 排除：它在按状态的索引里，数"更早的"有多少条时不必为每一行回表（真实库 4 千多条已结束）。
       conditions.append("id NOT IN (SELECT value FROM json_each(?))")
-      arguments.append(JSONColumn.encode(query.excluding.map { $0.uuidString.lowercased() }))
+      arguments.append(Self.idList(query.excluding))
     }
     if !query.helpers { conditions.append("id NOT IN (SELECT id FROM piSessionStates WHERE calledBy IS NOT NULL)") }
-    if query.pinned { conditions.append("sessionID IN (\(pinnedSessions))") }
+    if query.pinned {
+      conditions.append("sessionID IN (SELECT value FROM json_each(?))")
+      arguments.append(Self.idList(try pinnedSessions()))
+    }
     return (conditions.isEmpty ? "1" : conditions.joined(separator: " AND "), arguments)
   }
 
@@ -75,13 +78,22 @@ extension CueStore {
   }
 
   /// 交出去的会话那份（看板、任务行、侧栏）：与 `sessionPage` 一样只读列表摆的列（`SessionState.listed`）。
-  public func sessionItems(sessionIDs: [String]) throws -> [String: SessionListItem] {
+  public func sessionItems(sessionIDs: [String]) throws -> [String: SessionListItem] { try items(among: sessionIDs, where: "1", column: "sessionID") { _ in true } }
+
+  /// 同上，只有结束了的那几条：还活着的天天在变，它们变了碰不到这次读取。
+  public func endedItems(among sessionIDs: [String]) throws -> [String: SessionListItem] {
+    let ended = WorkState.ended.rawValue
+    return try items(among: sessionIDs, where: "state = '\(ended)'", column: "state") { $0 == ended }
+  }
+
+  private func items(
+    among sessionIDs: [String], where condition: String, column: String, to includes: @escaping @Sendable (String) -> Bool
+  ) throws -> [String: SessionListItem] {
     guard !sessionIDs.isEmpty else { return [:] }
     let states = try narrow(
-      .piSessionStates, column: "sessionID", candidates: "sessionID IN (SELECT value FROM json_each(?))", arguments: [JSONColumn.encode(sessionIDs)],
-      to: { _ in true }
+      .piSessionStates, column: column, candidates: "sessionID IN (SELECT value FROM json_each(?)) AND \(condition)", arguments: [Self.idList(sessionIDs)], to: includes
     ) { rows in
-      try select(SessionState.self, where: "rowid IN (SELECT value FROM json_each(?))", [JSONColumn.encode(rows.sorted())], selection: SessionState.listed)
+      try select(SessionState.self, where: "rowid IN (SELECT value FROM json_each(?))", [Self.idList(rows)], selection: SessionState.listed)
     }
     return Dictionary(try listItems(states).map { ($0.state.sessionID, $0) }, uniquingKeysWith: { first, _ in first })
   }
@@ -110,9 +122,10 @@ extension CueStore {
     }
   }
 
-  private static let pinnedSessions = """
-    SELECT o.sessionID FROM (\(sessionOwnerTops(where: "1"))) o JOIN cards t ON t.id = o.top WHERE t.isPinned = 1
-    """
+  /// 置顶的那几件事的会话。只跟着任务走：单独一句，会话自己变了不必重算归属。
+  private func pinnedSessions() throws -> [String] {
+    try db.query("SELECT o.sessionID FROM (\(Self.sessionOwnerTops(where: "1"))) o JOIN cards t ON t.id = o.top WHERE t.isPinned = 1") { $0.text(0) }
+  }
 
   /// 先等的在前：会话条、看板、岛与小组件的「第一件等你的」都按这个次序。
   func sessionsAskingYou() throws -> [SessionState] {
@@ -165,7 +178,7 @@ extension CueStore {
     guard !sessions.isEmpty else { return sessions }
     let ending = Set(try db.query(
       "SELECT r.targetRef FROM deliveryRequests AS r WHERE r.targetRef IN (SELECT value FROM json_each(?)) AND \(DeliveryRequest.endingSQL("r"))",
-      [JSONColumn.encode(sessions.map(\.sessionID))]) { $0.text(0) })
+      [Self.idList(sessions.map(\.sessionID))]) { $0.text(0) })
     return sessions.filter { !ending.contains($0.sessionID) }
   }
 
@@ -174,7 +187,7 @@ extension CueStore {
     let cue = try cueDuty(), resting = SessionState.leftStops
     let left = try narrow(
       .piSessionStates, column: "state", candidates: "state IN (\(sqlList(resting))) AND (turnByCue = 0 OR sessionID NOT IN (SELECT value FROM json_each(?)))",
-      arguments: [JSONColumn.encode(cue.neverYours)], to: { WorkState(rawValue: $0).map(resting.contains) == true }
+      arguments: [Self.idList(cue.neverYours)], to: { WorkState(rawValue: $0).map(resting.contains) == true }
     ) { rows in try sessions(rows).filter { $0.awaitsReply(cue) } }
     let stranded = try sessionStates(Array(undelivered().keys)).values.filter { session in !left.contains { $0.id == session.id } }
     return try markStops(left + stranded).filter { session in
@@ -189,7 +202,7 @@ extension CueStore {
   }
 
   func sessions(_ rows: Set<Int64>) throws -> [SessionState] {
-    rows.isEmpty ? [] : try select(SessionState.self, where: "rowid IN (SELECT value FROM json_each(?))", [JSONColumn.encode(rows.sorted())])
+    rows.isEmpty ? [] : try select(SessionState.self, where: "rowid IN (SELECT value FROM json_each(?))", [Self.idList(rows)])
   }
 
   func latestRenames(to sessionIDs: [String]) throws -> [String: DeliveryRequest] {
@@ -197,7 +210,7 @@ extension CueStore {
     let configs = try select(
       DeliveryRequest.self,
       where: "targetKind = '\(SendTargetKind.piSession.rawValue)' AND mode = '\(DeliveryMode.config.rawValue)' AND targetRef IN (SELECT value FROM json_each(?))",
-      [JSONColumn.encode(sessionIDs)], orderBy: "createdAt, rowid")
+      [Self.idList(sessionIDs)], orderBy: "createdAt, rowid")
     return Dictionary(grouping: configs) { $0.target.ref ?? "" }.compactMapValues(DeliveryRequest.latestRename(in:))
   }
 
@@ -208,7 +221,7 @@ extension CueStore {
       where: """
         targetKind = '\(SendTargetKind.piSession.rawValue)' AND mode = '\(DeliveryMode.send.rawValue)'
           AND status IN ('\(DeliveryStatus.pending.rawValue)', '\(DeliveryStatus.preparing.rawValue)', '\(DeliveryStatus.failed.rawValue)') AND targetRef IN (SELECT value FROM json_each(?))
-        """, [JSONColumn.encode(sessionIDs)], orderBy: "createdAt, rowid")
+        """, [Self.idList(sessionIDs)], orderBy: "createdAt, rowid")
     return Dictionary(grouping: requests) { $0.target.ref ?? "" }
   }
 
@@ -217,7 +230,7 @@ extension CueStore {
     let requests = try select(
       DeliveryRequest.self,
       where: "targetKind = '\(SendTargetKind.piSession.rawValue)' AND mode IN (\(sqlList(DeliveryMode.toSession))) AND targetRef IN (SELECT value FROM json_each(?))",
-      [JSONColumn.encode(sessionIDs)], orderBy: "createdAt DESC, rowid DESC")
+      [Self.idList(sessionIDs)], orderBy: "createdAt DESC, rowid DESC")
     var latest: [String: DeliveryRequest] = [:]
     for request in requests {
       if let ref = request.target.ref, latest[ref] == nil { latest[ref] = request }

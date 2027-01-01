@@ -75,8 +75,8 @@ extension CueStore {
     let states = [WorkState.thinking, .tool].map(\.rawValue)
     let working = try narrow(
       .piSessionStates, column: "state", candidates: "+hostID = ? AND state IN (SELECT value FROM json_each(?))",
-      arguments: [host, JSONColumn.encode(states)], to: { states.contains($0) }
-    ) { try db.query("SELECT sessionID FROM piSessionStates WHERE rowid IN (SELECT value FROM json_each(?))", [JSONColumn.encode($0.sorted())]) { $0.text(0) } }
+      arguments: [host, Self.idList(states)], to: { states.contains($0) }
+    ) { try db.query("SELECT sessionID FROM piSessionStates WHERE rowid IN (SELECT value FROM json_each(?))", [Self.idList($0)]) { $0.text(0) } }
     let now = timing.now()
     return try taskCards(of: working).compactMapValues { cards in
       let due = cards.map(\.modifiedAt).max()!.addingTimeInterval(Self.editingPause)

@@ -99,7 +99,7 @@ extension CueStore {
   /// 这几条会话里手上有没做完的事的（`any`）、要为它留着的（`keeping`：正另开会话去做的那件马上离开，不算），与留着的里还在做、没被他收回待办的（`inHand`）。
   func openWork(of sessions: [String]) throws -> (any: Set<String>, keeping: Set<String>, inHand: Set<String>) {
     let open = try db.query(
-      "SELECT piSessionID, id, startedAt IS NOT NULL FROM cards WHERE piSessionID IN (SELECT value FROM json_each(?)) AND \(Self.taskOpen)", [JSONColumn.encode(sessions)]
+      "SELECT piSessionID, id, startedAt IS NOT NULL FROM cards WHERE piSessionID IN (SELECT value FROM json_each(?)) AND \(Self.taskOpen)", [Self.idList(sessions)]
     ) { (session: $0.text(0), card: $0.uuid(1), started: $0.int(2) == 1) }
     let launching = try launchingLeaves(open.map(\.card))
     let keeping = open.filter { !launching.contains($0.card) }

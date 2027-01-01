@@ -13,7 +13,7 @@ final class Subscriptions: Sendable {
     func depends(on table: Table) -> Bool { reads[table] != nil || scopes[table] != nil }
   }
 
-  /// `changes`：别的进程写的只知道动了哪几张表，为 nil。
+  /// `changes`：说不全改了什么的为 nil，只知道动了哪几张表（别的进程写的，或其间夹着别的进程的写入）。
   struct Commit: Sendable {
     let number: Int
     let tables: Set<Table>
@@ -24,7 +24,8 @@ final class Subscriptions: Sendable {
     var subscribers: [UUID: Subscriber] = [:]
     var commits = 0
     var recent: [Commit] = []
-    var landing: Changes?
+    /// 数到最后一次提交时，库是哪一版
+    var landed: Revision?
 
     func after(_ commit: Int) -> [Commit]? {
       let later = recent.drop { $0.number <= commit }
@@ -51,24 +52,29 @@ final class Subscriptions: Sendable {
 
   func remove(_ token: UUID) { _ = state.withLock { $0.subscribers.removeValue(forKey: token) } }
 
-  /// 数一次提交，交回它的号与读了这几张表的订阅；真被碰到的由调用方交给 `wake`。
-  func committed(_ tables: Set<Table>, _ changes: Changes?) -> (commit: Int, subscribers: [Subscriber]) {
+  /// 数一次提交，交回它的号与读了这几张表的订阅；真被碰到的由调用方交给 `wake`。没碰到 `Table` 的不数，没有谁读得到它。
+  func committed(_ tables: Set<Table>, _ changes: Changes?, at revision: Revision?) -> (commit: Int, subscribers: [Subscriber]) {
     state.withLock {
+      $0.landed = revision
+      guard !tables.isEmpty || changes == nil else { return ($0.commits, []) }
       $0.commits += 1
-      $0.landing = nil
       $0.recent.append(Commit(number: $0.commits, tables: tables, changes: changes))
       if $0.recent.count > Self.recentLimit { $0.recent.removeFirst() }
       return ($0.commits, $0.subscribers.values.filter { subscriber in tables.contains(where: subscriber.depends) })
     }
   }
 
-  /// 落库之前先登记：读到的库里有、却还没数到的提交，只会是它。
-  func landing(_ changes: Changes) { state.withLock { $0.landing = changes } }
-
-  /// `before` 之后的提交，连同正在落库的那次。此刻开着的读事务读得到的本进程提交都在里面。
-  func changes(after before: Int) -> [Commit]? {
+  /// 从 `before` 到 `revision`（读的人此刻看到的那一版）库里改了什么。说不全的为 nil：看到的不是数到最后的那一版（有谁刚提交、还没数到），
+  /// 其间有说不全的，或记着的不够往回数。
+  func changes(after before: Int, upTo revision: Revision) -> Changes? {
     state.withLock { state in
-      state.after(before).map { $0 + (state.landing.map { [Commit(number: state.commits + 1, tables: Set($0.tables.compactMap(Table.init(rawValue:))), changes: $0)] } ?? []) }
+      guard state.landed == revision, let later = state.after(before) else { return nil }
+      var changes = Changes()
+      for commit in later {
+        guard let known = commit.changes else { return nil }
+        changes.formUnion(known)
+      }
+      return changes
     }
   }
 
@@ -86,10 +92,10 @@ final class Subscriptions: Sendable {
   }
 
   /// 换上 `before` 那一刻读出的读取范围，交回那之后、换上之前数到的提交：它们没按这个范围认过，由调用方认。记着的不够往回数时为 nil。
-  func settle(_ token: UUID, reading reads: Reads, scopes: [Table: [RowScope]], since before: Int) -> [Commit]? {
+  func settle(_ token: UUID, on basis: Basis, since before: Int) -> [Commit]? {
     state.withLock { state in
-      state.subscribers[token]?.reads = reads
-      state.subscribers[token]?.scopes = scopes
+      state.subscribers[token]?.reads = basis.reads
+      state.subscribers[token]?.scopes = basis.scopes
       return state.after(before)
     }
   }

@@ -27,7 +27,7 @@ extension CueStore {
   }
 
   public func agentLibraryTexts(host: String, paths: [String]) throws -> [String: String] {
-    let ids = JSONColumn.encode(paths.map { LibraryFileText.recordID(host: host, path: $0).uuidString.lowercased() })
+    let ids = Self.idList(paths.map { LibraryFileText.recordID(host: host, path: $0) })
     let rows = try select(LibraryFileText.self, where: "id IN (SELECT value FROM json_each(?))", [ids])
     return Dictionary(rows.map { ($0.path, $0.text) }, uniquingKeysWith: { a, _ in a })
   }

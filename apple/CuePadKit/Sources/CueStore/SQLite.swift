@@ -2,7 +2,7 @@ import Foundation
 import OSLog
 import SQLite3
 
-package enum SQLValue: Codable, Sendable, Equatable {
+package enum SQLValue: Codable, Sendable, Hashable {
   case null
   case int(Int64)
   case text(String)
@@ -46,9 +46,9 @@ struct SQLiteError: LocalizedError, CustomStringConvertible {
 struct Row {
   fileprivate let statement: OpaquePointer
 
-  func index(of name: String) -> Int32? {
-    (0..<sqlite3_column_count(statement)).first { String(cString: sqlite3_column_name(statement, $0)) == name }
-  }
+  var count: Int32 { sqlite3_column_count(statement) }
+
+  func index(of name: String) -> Int32? { (0..<count).first { String(cString: sqlite3_column_name(statement, $0)) == name } }
 
   func value(_ column: Int32) -> SQLValue {
     switch sqlite3_column_type(statement, column) {
@@ -79,26 +79,6 @@ struct Row {
   func uuidOrNil(_ column: Int32) -> UUID? { isNull(column) ? nil : uuid(column) }
 }
 
-/// 一个写事务改动的行：每张表插入或更新过的 rowid，以及删过行的表。由 SQLite 的 update hook 记下（含触发器引起的改动）。
-/// `inserted` 是插过行的表，`updated` 是更新里值真变了的列（`trackChangedColumns` 装的触发器记下）。
-struct Changes {
-  var rows: [String: Set<Int64>] = [:]
-  var deleted: [String: Set<Int64>] = [:]
-  var inserted: Set<String> = []
-  var updated: [String: Set<String>] = [:]
-
-  var deletedFrom: Set<String> { Set(deleted.keys) }
-  var tables: Set<String> { deletedFrom.union(rows.keys) }
-
-  /// 读了这张表的 `columns` 这几列的读取会不会因这次提交变：增删行一律算；只有更新时，看值真变了的列与读的列有没有交集。
-  func touches(_ table: Table, columns: Set<String>) -> Bool {
-    let name = table.rawValue
-    if deleted[name] != nil || inserted.contains(name) { return true }
-    guard rows[name] != nil else { return false }
-    return updated[name].map { !$0.isDisjoint(with: columns) } ?? true
-  }
-}
-
 final class SQLite {
   private var handle: OpaquePointer?
   private let changeLog = ChangeLog()
@@ -106,11 +86,14 @@ final class SQLite {
   private var statements: [String: Compiled] = [:]
   private static let statementLimit = 128
   private static let log = Logger(subsystem: AppIdentity.id, category: "sqlite")
-  private var tracked: Reads?
+  /// 正在跟着记的那次读取（`tracking`）
+  var tracked: Tracking?
 
-  private struct Compiled {
+  struct Compiled {
     var statement: OpaquePointer
     var reads: Reads
+    /// 读了认不出改没改的表：答案不能留
+    var opaque: Bool
   }
 
   init(path: String) throws {
@@ -137,12 +120,18 @@ final class SQLite {
           SQLITE_DROP_VIEW, SQLITE_DROP_TEMP_VIEW, SQLITE_DROP_VTABLE:
           compiling.drops = true
         case SQLITE_DELETE, SQLITE_READ:
-          guard let table, let known = Table(rawValue: String(cString: table)) else { break }
+          guard let table else { break }
+          let name = String(cString: table)
+          guard let known = Table(rawValue: name) else {
+            if action == SQLITE_READ, !Compiling.derived.contains(name) { compiling.opaque = true }
+            break
+          }
           if action == SQLITE_READ {
             compiling.reads?[known, default: []].insert(column.map { String(cString: $0) } ?? "")
           } else if !compiling.drops {
             return SQLITE_IGNORE
           }
+        case SQLITE_PRAGMA: compiling.opaque = true
         default: break
         }
         return SQLITE_OK
@@ -185,17 +174,16 @@ final class SQLite {
   }
 
   func run(_ sql: String, _ arguments: [any SQLBindable] = []) throws {
-    _ = try query(sql, arguments) { _ in () }
+    _ = try run(sql, arguments.map(\.sqlValue)) { _ in () }
   }
 
-  func query<T>(_ sql: String, _ arguments: [any SQLBindable] = [], _ map: (Row) throws -> T) throws -> [T] {
+  func run<T>(_ sql: String, _ arguments: [SQLValue], _ map: (Row) throws -> T) throws -> (rows: [T], compiled: Compiled) {
     let compiled = try checkOut(sql)
     let statement = compiled.statement
-    tracked?.merge(compiled.reads) { $0.union($1) }
     defer { checkIn(compiled, sql) }
     for (index, argument) in arguments.enumerated() {
       let position = Int32(index + 1)
-      switch argument.sqlValue {
+      switch argument {
       case .null: sqlite3_bind_null(statement, position)
       case .int(let value): sqlite3_bind_int64(statement, position, value)
       case .text(let value):
@@ -210,24 +198,19 @@ final class SQLite {
     while true {
       switch sqlite3_step(statement) {
       case SQLITE_ROW: rows.append(try map(Row(statement: statement)))
-      case SQLITE_DONE: return rows
+      case SQLITE_DONE: return (rows, compiled)
       default: throw error(sql)
       }
     }
   }
 
-  func first<T>(_ sql: String, _ arguments: [any SQLBindable] = [], _ map: (Row) throws -> T) throws -> T? {
-    try query(sql, arguments, map).first
-  }
-
   var changes: Int { Int(sqlite3_changes(handle)) }
 
-  func transaction<T>(_ body: () throws -> T, landing: (Changes) -> Void = { _ in }) throws -> (result: T, changes: Changes) {
+  func transaction<T>(_ body: () throws -> T) throws -> (result: T, changes: Changes) {
     try exec("BEGIN IMMEDIATE")
     changeLog.changes = Changes()
     do {
       let result = try body()
-      landing(changeLog.changes)
       try exec("COMMIT")
       return (result, changeLog.changes)
     } catch {
@@ -236,14 +219,25 @@ final class SQLite {
     }
   }
 
+  /// 开着的读事务看到的是哪一版；`BEGIN` 之后还没读过的，就此定下。
+  var revision: Revision? { Revision(handle) }
+
+  /// 刚写完：库此刻是哪一版，连同别的连接写到了哪（`data_version` 与上次问的不同，就是其间有别的连接提交过）。
+  func landed() -> (revision: Revision?, others: Int64?) {
+    try? exec("BEGIN")
+    defer { try? exec("COMMIT") }
+    return (revision, try? first("PRAGMA data_version") { $0.int(0) })
+  }
+
   private func checkOut(_ sql: String) throws -> Compiled {
     if let cached = statements.removeValue(forKey: sql) { return cached }
     compiling.reads = [:]
     compiling.drops = false
+    compiling.opaque = false
     defer { compiling.reads = nil }
     var statement: OpaquePointer?
     guard sqlite3_prepare_v2(handle, sql, -1, &statement, nil) == SQLITE_OK, let statement else { throw error(sql) }
-    return Compiled(statement: statement, reads: compiling.reads ?? [:])
+    return Compiled(statement: statement, reads: compiling.reads ?? [:], opaque: compiling.opaque)
   }
 
   private func checkIn(_ compiled: Compiled, _ sql: String) {
@@ -253,26 +247,6 @@ final class SQLite {
       sqlite3_finalize(statements.removeValue(forKey: evicted)?.statement)
     }
     if let existing = statements.updateValue(compiled, forKey: sql) { sqlite3_finalize(existing.statement) }
-  }
-
-  func tracking<T>(_ body: () throws -> T) rethrows -> (value: T, reads: Reads) {
-    tracked = [:]
-    defer { tracked = nil }
-    let value = try body()
-    return (value, tracked ?? [:])
-  }
-
-  func untracked<T>(_ table: Table, _ body: () throws -> T) rethrows -> T {
-    try reading(table, body).value
-  }
-
-  /// 照常读，但交回 `body` 读到这张表的哪些列，不记进这次读取：调用处按行另记（`CueStore.narrow`）。
-  func reading<T>(_ table: Table, _ body: () throws -> T) rethrows -> (value: T, columns: Set<String>) {
-    let had = tracked?[table]
-    tracked?[table] = nil
-    defer { tracked?[table] = had }
-    let value = try body()
-    return (value, tracked?[table] ?? [])
   }
 
   private func error(_ sql: String) -> any Error {
@@ -285,12 +259,12 @@ final class SQLite {
 
 private let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
-/// 一次读取读到的表与列（授权回调报的；只数行、不取值的表，如 `count(*)`，报的列是空串）。
-typealias Reads = [Table: Set<String>]
-
 private final class Compiling: @unchecked Sendable {
+  /// 自己不存东西的：读它们的语句，读的是底下那些表
+  static let derived: Set<String> = ["json_each", "shadowedEmptyTasks"]
   var reads: Reads?
   var drops = false
+  var opaque = false
 }
 
 private final class ChangeLog: @unchecked Sendable {

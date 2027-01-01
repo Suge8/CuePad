@@ -23,6 +23,7 @@ final class SessionFeed {
     private(set) var flight: CueFlight?
     private(set) var rail = SessionRailData(waiting: [], advancing: [])
     private(set) var board = TaskBoard.empty
+    private(set) var links = AgentLinks()
     /// 会话条里展开着的项目各自底下的行（`list`）
     private(set) var children: [UUID: RailProjectData] = [:]
     let cueFeed: CueFeed
@@ -102,6 +103,7 @@ final class SessionFeed {
         var board: TaskBoard
         var cueRead: CueFeed.Read
         var marks: [String: SessionMarks]
+        var links: AgentLinks
         var children: Children
 
         static func read(
@@ -115,7 +117,7 @@ final class SessionFeed {
                 cue: cue, handoffs: try store.handoffs(items.map(\.state), cue), relays: try CueFlight.Facts.read(from: store),
                 rail: try SessionRailData.read(from: store, tally: tally), board: try TaskBoard.read(from: store, tally: tally, done: done),
                 cueRead: try CueFeed.Read.read(from: store, widget: widget, tally: tally, done: done), marks: try store.sessionMarks(),
-                children: try Children.read(children, from: store))
+                links: try store.part(AgentLinks.self), children: try Children.read(children, from: store))
         }
     }
 
@@ -141,6 +143,11 @@ final class SessionFeed {
             get { state.withLock { $0 } }
             set { state.withLock { $0 = newValue } }
         }
+    }
+
+    /// 这张卡交给的那条会话
+    func session(on card: UUID) -> SessionListItem? {
+        links.sessions[card].flatMap { id in items.first { $0.state.sessionID == id } ?? links.ended[id] }
     }
 
     /// 展开一个项目，或换它列几条。`lister` 是要它的那一处：收起又马上展开时，旧的那处后走，不把新的也收了。
@@ -239,6 +246,7 @@ final class SessionFeed {
         set(\.rail, page.rail)
         set(\.board, page.board)
         set(\.marks, page.marks)
+        set(\.links, page.links)
     }
 
     private func set<Value: Equatable>(_ path: ReferenceWritableKeyPath<SessionFeed, Value>, _ value: Value) {

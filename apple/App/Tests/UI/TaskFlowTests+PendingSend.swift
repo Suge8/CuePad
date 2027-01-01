@@ -206,7 +206,7 @@ extension TaskFlowTests {
         try await store.deleteDelivery(launch.id)
         ext.setState(["kind": "thinking"])
         func asked(_ id: UUID) async throws -> (session: SessionState, sleeps: Bool)? {
-            try await eventually("在做") { workspace.agentLinks.items[id].map { workspace.pulse(of: $0).shown?.agentBusy == true } ?? false }
+            try await eventually("在做") { workspace.services.sessionFeed.session(on: id).map { workspace.pulse(of: $0).shown?.agentBusy == true } ?? false }
             try await workspace.confirmComplete(id)
             defer { workspace.sessionAsk = nil }
             guard case .complete(.agent(let busy, let sleeps), _, _) = workspace.sessionAsk else { return nil }
