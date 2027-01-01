@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""更新说明，Markdown。Sparkle 的更新窗（appcast 里嵌的 description）与 GitHub Release 的正文用同一份（release-mac.sh、release-promote.sh）。
+"""更新说明，Markdown。Sparkle 的更新窗（appcast 里嵌的 description）与 GitHub Release 的正文用同一份（release-beta.sh、release-promote.sh）。
 用法：release-notes.py prs <旧提交> <新提交>   测试版的：两个提交之间合进主干的 PR，一条一行（标题，下面跟正文第一段）；旧提交不含、新提交含；没有能列的 PR 时什么也不打印
       release-notes.py changelog <版本号>        正式版的：CHANGELOG.md 里这个版本号那一节（标题以版本号结尾的 ## 那一节，如 "## January 2027 — 1.0"），不含标题；没有或是空的就失败
 PR 认主干第一父链上的合并提交（Merge pull request #N）与压缩合并（标题结尾的 (#N)）；标题与正文向 GitHub 要（gh）。
@@ -26,7 +26,7 @@ def lead(body):
 
 def entry(number):
     pr = json.loads(subprocess.run(["gh", "pr", "view", str(number), "--json", "title,body"],
-                                   capture_output=True, text=True, check=True).stdout)
+                                   capture_output=True, text=True, check=True, timeout=120).stdout)
     kind = PREFIX.match(pr["title"])
     if kind and kind[1].lower() in HIDDEN:
         return None

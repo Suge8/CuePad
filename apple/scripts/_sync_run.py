@@ -10,8 +10,7 @@ from app_env import disclaimed, isolated_env  # noqa: E402
 
 SESSIONS = int(os.environ.get("SYNC_BENCH_SESSIONS", 3))
 FLIP = float(os.environ.get("SYNC_BENCH_FLIP", 8))
-STATES = [{"kind": "thinking"}, {"kind": "tool", "tool": "bash", "tools": ["bash"], "detail": "pnpm test"},
-          {"kind": "compacting"}, {"kind": "done", "aborted": False}, {"kind": "idle"}]
+STATES = [{"kind": "thinking"}, {"kind": "tool", "tool": "bash", "detail": "pnpm test"}, {"kind": "compacting"}, {"kind": "idle"}]
 
 
 OUT_ROOT = "/tmp/cuepad-sync-bench"
@@ -34,18 +33,18 @@ class Instance:
         self.role, self.checkout, self.out, self.relay, self.home, self.cloud = role, checkout, out, relay, home, cloud
         self.sockets = f"/tmp/cpsb-{role}-{os.getpid()}"  # 每次运行一份：别的运行留下的假扩展连不进来
         os.makedirs(self.sockets, mode=0o700, exist_ok=True); os.chmod(self.sockets, 0o700)
+        self.env = dict(isolated_env(f"{home}/library", self.sockets), CUEPAD_SHOT_READY=f"{home}/ready")
         self.events, self.cond, self.proc, self.started = [], threading.Condition(), None, None
         self.raw = open(f"{out}/{role}.log", "a", buffering=1)
 
     def start(self):
-        env = dict(isolated_env(f"{self.home}/library", self.sockets), CUEPAD_SHOT_READY=f"{self.home}/ready")
         args = [exe_of(self.checkout), "-CuePadCloudKit", "YES", "-CuePadHost", f"bench-{self.role}",
                 "-CuePadSyncBench", "host" if self.role == "a" else "remote", "-CuePadScene", "cue"]
         if self.role == "a": args += ["-CuePadCueBrain", f"{self.checkout}/apple/scripts/cue-brain-stub.py"]
         if not self.relay: args += ["-CuePadSyncBenchNoRelay", "YES"]
         args += self.cloud
         self.started = time.time()
-        self.proc = subprocess.Popen(disclaimed(args), env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+        self.proc = subprocess.Popen(disclaimed(args), env=self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
         threading.Thread(target=self._read, args=(self.proc,), daemon=True).start()
         self.raw.write(f"--- start {self.started:.3f} pid={self.proc.pid}\n")
         return self.started
@@ -122,18 +121,17 @@ class Load:
         return {"mean": round(sum(s) / len(s), 1), "max": round(max(s), 1), "cpus": os.cpu_count()}
 
 
-def fake_extension(directory, checkout):
-    """假扩展（子进程里跑）：SESSIONS 个会话，各自按指数分布的间隔切状态；任何带 id 的命令都回 ack ok。"""
+def fake_extension(directory, checkout, agent_dir):
+    """假扩展（子进程里跑）：SESSIONS 个会话，各自按指数分布的间隔切状态；对它说的话落进会话文件，任何带 id 的命令都回 ack ok。"""
     version = wire.version_in(f"{checkout}/apple")
     os.makedirs(directory, mode=0o700, exist_ok=True); os.chmod(directory, 0o700)
     now = lambda: time.time() * 1000
     sessions = []
     for i in range(SESSIONS):
-        sid = f"sync-bench-{i}"
-        path = f"{directory}/{sid}.{os.getpid()}.sock"
-        if os.path.exists(path): os.remove(path)
+        file = wire.SessionFile(agent_dir, "/tmp")
+        path = f"{directory}/{file.id}.{os.getpid()}.sock"
         s = socket.socket(socket.AF_UNIX); s.bind(path); os.chmod(path, 0o600); s.listen(4); s.setblocking(False)
-        sessions.append({"id": sid, "path": path, "server": s, "clients": {}, "state": {"kind": "idle", "since": now()},
+        sessions.append({"name": f"sync-bench-{i}", "file": file, "path": path, "server": s, "clients": {}, "state": {"kind": "idle", "since": now()},
                          "next": time.time() + random.expovariate(1 / FLIP)})
     def send(c, msg):
         try: c.sendall(wire.line(msg))
@@ -148,7 +146,7 @@ def fake_extension(directory, checkout):
             ready, _, _ = select.select(readable, [], [], 0.2)
             for s in sessions:
                 if s["server"] in ready:
-                    c, _ = s["server"].accept(); s["clients"][c] = b""; send(c, wire.hello(version, s["id"], "/tmp", s["state"], name=s["id"]))
+                    c, _ = s["server"].accept(); s["clients"][c] = b""; send(c, wire.hello(version, s["file"], "/tmp", s["state"], name=s["name"]))
                 for c in list(s["clients"]):
                     if c not in ready: continue
                     data = c.recv(65536)
@@ -159,10 +157,11 @@ def fake_extension(directory, checkout):
                     for line in lines:
                         try: msg = json.loads(line.decode("utf-8"))
                         except ValueError: continue
+                        if msg.get("deliveryId"): s["file"].said(msg["text"], msg["deliveryId"])
                         if "id" in msg: send(c, wire.ack(msg["id"]))
                 if time.time() >= s["next"]:
                     state = dict(random.choice(STATES)); state["since"] = now()
-                    busy = state["kind"] not in ("idle", "done")
+                    busy = state["kind"] != "idle"
                     state["busySince"] = s["state"].get("busySince") or now() if busy else None
                     s["state"] = state; s["next"] = time.time() + random.expovariate(1 / FLIP)
                     for c in s["clients"]: send(c, wire.state(state))
@@ -200,7 +199,8 @@ class Run:
     def _start(self):
         if self.limit:
             self.timer = threading.Timer(self.limit, self._expire); self.timer.daemon = True; self.timer.start()
-        self.extension = subprocess.Popen([sys.executable, os.path.abspath(sys.argv[0]), "--fake-extension", self.a.sockets, self.checkout])
+        self.extension = subprocess.Popen([
+            sys.executable, os.path.abspath(sys.argv[0]), "--fake-extension", self.a.sockets, self.checkout, self.a.env["PI_CODING_AGENT_DIR"]])
         self.a.start()
         if not self.a.wait(kind("ready"), 60):
             raise SystemExit(f"A 60 秒没有测量打点（{self.out}/a.log）：构建要含 DebugScene+SyncBench.swift 的打点")

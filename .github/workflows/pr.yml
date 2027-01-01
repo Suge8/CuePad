@@ -1,9 +1,8 @@
 name: PR
 
 # 复刻来的改动请求的云端检查：维护者不用把陌生代码拉到有发布证书、真实资料库的机器上才知道能不能编、测试过不过。
-# 只跑不要机密的几段：check（lint 与全部编译）、test kit、test mac。真 Agent 与 bun 不装（连它们的用例跳过，结论页列为没跑）；iOS 模拟器那一遍与长跑留给合并后的 swift.yml。
-# 单独一份、不并进 swift.yml：release.yml 与 red.yml 按工作流名 Swift、分支名 main 接力，复刻里叫 main 的分支提的请求也会被记成 main。
-# 本仓库自己的分支不跑：本机合并前的门（xc.sh land）跑同样几项，而个人账号的 macOS runner 同时最多 5 台，留给主干那一遍。
+# 只跑不要机密的几段：check（lint 与全部编译）、test kit、test mac。真 Agent 与 bun 不装（连它们的用例跳过，结论页列为没跑）；iOS 模拟器那一遍与真 Agent 的由维护者合并时的门跑。
+# 本仓库自己的分支不跑：合并前的门（xc.sh land）在维护者的 Mac 上查过全部，GitHub 给个人账号的 macOS runner 是 3 核，同样几项要 35 分钟上下。
 # 复刻来的 pull_request 拿不到机密、令牌只读；第一次来的贡献者要维护者在 PR 页点 Approve and run 才开跑（GitHub 对公开仓库的缺省）。
 on:
   pull_request:
@@ -26,9 +25,9 @@ jobs:
       matrix:
         args: [check, test kit, test mac]
     env:
-      # 同 swift.yml：测试起的 node 脚本（MCP 替身等）要找得到 node
+      # 测试起的 node 脚本（MCP 替身等）要找得到 node（同 agents.yml）
       TEST_RUNNER_PATH: /opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin
-      CUEPAD_RELEASE_CONFIGURATION: Release
+      # 任务时限（_lock.sh 的 HOLD_LIMIT，缺省 30 分钟是按本机定的）：这里冷编 check 常到 33 分钟，放到 44 分钟，仍在这一步的 45 分钟之内，超时由脚本报出停在哪
       CUEPAD_HOLD_LIMIT: 2640
     steps:
       # lint 要 origin/main 与发布标签
@@ -40,9 +39,9 @@ jobs:
       - uses: ./.github/actions/xcode
       - if: matrix.args == 'check'
         run: command -v rg || brew install ripgrep
-      # 没动 apple/、relay/ 的（文档、落地页）只跑 lint，同 gate.py 的口径；签出的是合并预演提交，第一个父提交是主干
+      # 没动程序的（文档、落地页）只跑 lint；签出的是合并预演提交，第一个父提交是主干
       - id: scope
-        run: git diff --quiet HEAD^1 HEAD -- apple relay && echo "light=1" >> "$GITHUB_OUTPUT" || true
+        run: git diff --quiet HEAD^1 HEAD -- apple relay THIRD-PARTY-NOTICES.md && echo "light=1" >> "$GITHUB_OUTPUT" || true
       - if: steps.scope.outputs.light == '1' && matrix.args == 'check'
         run: apple/scripts/lint.sh
       - if: steps.scope.outputs.light != '1'

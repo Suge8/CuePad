@@ -10,39 +10,23 @@ CUEPAD_APP_ID="$(sed -n 's/^CUEPAD_APP_ID *= *//p' "$APPLE_DIR/App/Config/Signin
 CUEPAD_RELAY_HOST="$(sed -n 's/^CUEPAD_RELAY_HOST *= *//p' "$APPLE_DIR/App/Config/Signing.xcconfig")"
 team_signing=()
 
-# 构建号：年月日时分，TestFlight 与 Sparkle 按它比新旧。给了提交就取它合进主干的那一刻（Mac）：晚合的永远更大，先合的后来重打也盖不过它；
-# 不给就取此刻（iOS：同一个构建号传过一次就不能再传）。按北京时间：本机与云端（runner 是 UTC）同一把尺，接得上历来的构建号。
-# 对外的版本号只在工程里（project.pbxproj 的 MARKETING_VERSION），这里不设：TestFlight 的 Beta 审核按它算，
+# build_number <提交|now>：构建号，年月日时分，TestFlight 与 Sparkle 按它比新旧。Mac 取那个提交的时刻，也就是合进主干的那一刻：晚合的永远更大，先合的后来重打也盖不过它；
+# iOS 取此刻（now）：同一个构建号传过一次就不能再传。按北京时间，和历来的构建号接得上。
+# 对外的版本号只在工程里（project.pbxproj 的 MARKETING_VERSION），发布时不设：TestFlight 的 Beta 审核按它算，
 # 每换一个版本号第一个构建要完整审一次，同一版本号下后续构建很快放行，所以它只在愿意等一次审核时手改。
-release_versions() {
-  local number
-  if [ -n "${1:-}" ]; then
-    number="$(TZ=Asia/Shanghai git -C "$REPO_DIR" show -s --format=%cd --date=format-local:%y%m%d%H%M "$1")"
-  else
-    number="$(TZ=Asia/Shanghai date +%y%m%d%H%M)"
-  fi
-  echo "CURRENT_PROJECT_VERSION=$number"
+build_number() {
+  local -x TZ=Asia/Shanghai
+  if [ "$1" = now ]; then date +%y%m%d%H%M; else git -C "$APPLE_DIR" show -s --format=%cd --date=format-local:%y%m%d%H%M "$1"; fi
 }
 
-# iOS 的发布归档按构建号与尝试名存进 Xcode 的归档目录，不随检出或尝试目录的清理删除：
-# 真机崩溃（MetricKit、TestFlight）的栈只能靠归档里的 dSYM 还原；Xcode 的 Organizer 列得出它，Spotlight 按 UUID 找得到 dSYM。Mac 的 dSYM 随候选走（release-mac.sh）。
-# 用法：release_archive <尝试目录名> <release_versions 的输出…>；同分钟重试也不覆盖旧归档
-release_archive() {
-  echo "$HOME/Library/Developer/Xcode/Archives/$(date +%F)/CuePad ios ${2#CURRENT_PROJECT_VERSION=}-${1}.xcarchive"
-}
-
-# 在归档来源提交上打 <ios|mac>/<构建号> 标签并推到 origin（这一版源码的唯一记号）：release_tag <平台> <构建号> <提交>。
-# 已有同名标签只认同一提交（恢复时重入）；远端同名标签指向别的提交时推送被拒，发布停下。
-# 云端的令牌推不了流程文件和主干不一样的提交，打标签也算（GitHub 拒收）：主干在它之后改过 .github/workflows。那次合并会连它一起发，这次就不发
+# 在打包的那个提交上打 <ios|mac>/<构建号> 标签并推到 origin（这一版源码的唯一记号）：release_tag <平台> <构建号> <提交>。
+# 已有同名标签只认同一提交（没发成的再发一次）；远端同名标签指向别的提交时推送被拒，发布停下。
 release_tag() {
-  local tag="$1/$2" found refused
+  local tag="$1/$2" found
   found="$(git -C "$REPO_DIR" rev-parse -q --verify "refs/tags/$tag^{commit}" || true)"
   [ -n "$found" ] || { git -C "$REPO_DIR" tag "$tag" "$3"; found="$3"; }
   [ "$found" = "$3" ] || { echo "标签 $tag 已指向另一提交 $found" >&2; exit 1; }
-  refused="$(git -C "$REPO_DIR" push -q origin "refs/tags/$tag" 2>&1)" && return
-  echo "$refused" >&2
-  case "$refused" in *"create or update workflow"*) echo "主干在 ${3:0:9} 之后改过云端流程文件，它的标签推不上去，不发：随主干更新的那次一起发"; exit 0 ;; esac
-  exit 1
+  git -C "$REPO_DIR" push -q origin "refs/tags/$tag"
 }
 
 # 发布前核对中转：check_relay [打出来的 Info.plist]。门铃 /health 回 ok，实时活动 /v1/activity/health 回 204（连不上隔 10 秒再试，共 4 次：中转偶尔几十秒不应）；
