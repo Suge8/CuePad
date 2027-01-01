@@ -45,6 +45,9 @@ struct ChatColumn<Content: View, Key: Equatable>: View {
                 content(ChatWindow(column: column, count: window, earlier: first > 0 ? paging.step(size, first) : 0) { showEarlier(size) })
                     .environment(\.chatMargin, margin)
             }
+            // 条来了、走了，是当场换上的。恰好和外面的动画同一次更新时不跟着它走：整段飞过去再飞回来，又被当成他点开了一块、慢慢变高，
+            // 底下的留白不填，贴着最新的停到留白的底，回答整条在上面，眼前一屏空白
+            .animation(nil, value: ids)
             .overlay(alignment: .bottomTrailing) {
                 ChatSteps(place: place, ids: ids, mine: mine, followKey: followKey, reading: lift.reading, below: below?.go, follow: $follow).yieldsToLine()
             }

@@ -134,6 +134,7 @@ struct LiveRound: View {
                 MarkdownText(source: draft, spoken: session.id, reveal: speaking ? .speaking : .landed).equatable()
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, parted ? RoundProcess.apart : 0)
+                    .chatRow(nil)
                     .transition(.asymmetric(insertion: .entry, removal: .identity))
             }
             ChatLiveSlot(spacing: Conversation.spacing, floating: floating, taken: taken) {

@@ -34,10 +34,11 @@ struct SessionChat: View {
         }
     }
 
-    /// 从哪看起：最新那条回答；停下来等他定时，是它刚说的那段。
+    /// 从哪看起：最新那条回答，他之后又说了的没有（还挂在输入框上的也算说了）；停下来等他定时，是它刚说的那段。
     private var start: UUID? {
-        guard chat.round != nil else { return chat.rounds.latest }
-        return session.runtimeState == .known(.waitingForUser) ? session.pendingTools?.lastSaid?.record : nil
+        if chat.round != nil { return session.runtimeState == .known(.waitingForUser) ? session.pendingTools?.lastSaid?.record : nil }
+        guard let latest = chat.items.last(where: { $0.id == chat.rounds.latest }), let at = latest.at, !chat.drops.contains(where: { $0.createdAt > at }) else { return nil }
+        return latest.id
     }
 
     private func conversation(window: ChatWindow) -> Conversation {

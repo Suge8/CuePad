@@ -86,10 +86,10 @@ final class ChatDerived {
     }
 
     /// 手机上会话那一行与对话分两条队列到，谁先到都接得上：回答先到，那一轮就不算在跑了（`CueStore.withProcess`）；会话先歇下，
-    /// 说过话的一轮总会落成一条回答，它到之前原样摆着。一句没说就收尾的没有回答，跟着撤。
+    /// 它带着回答的开头（`lastReply`），回答到之前那一轮原样摆着。没有回答的一轮是空的，跟着撤。
     private func follow(_ session: SessionState?, away: Bool) {
         guard let session, let tools = session.pendingTools else {
-            if away || running?.tools.lastSaid == nil || session?.state == .known(.ended) { running = nil }
+            if away || session?.lastReply?.isEmpty != false || session?.state == .known(.ended) { running = nil }
             return
         }
         let turning = session.runtimeState.known?.isTurnRunning == true
