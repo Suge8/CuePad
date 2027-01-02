@@ -32,6 +32,18 @@ package struct SyncRow: Codable, Equatable, Sendable {
     if case .int(let value)? = fields["editedAt"] { value } else { modifiedAt }
   }
 
+  /// 各字段的值一共多少字节。
+  package var bytes: Int {
+    fields.values.reduce(0) { total, value in
+      switch value {
+      case .null: total
+      case .int: total + 8
+      case .text(let text): total + text.utf8.count
+      case .blob(let data): total + data.count
+      }
+    }
+  }
+
   func text(_ column: String) -> String? {
     if case .text(let value)? = fields[column] { value } else { nil }
   }
@@ -355,16 +367,17 @@ extension CueStore {
   package func setSyncState(_ key: String, _ value: Data?) throws { try setSyncState([key: value]) }
 
   /// 几项一起换：要么都换了，要么都没换。
-  package func setSyncState(_ values: [String: Data?]) throws {
+  package func setSyncState(_ values: [String: Data?], downloaded: Downloads = [:]) throws {
     try write {
+      if !downloaded.isEmpty { try addDownloads(downloaded) }
       for (key, value) in values {
-        if let value {
-          try db.run("INSERT INTO syncState (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [key, value])
-        } else {
-          try db.run("DELETE FROM syncState WHERE key = ?", [key])
-        }
+        if let value { try putSyncState(key, value) } else { try db.run("DELETE FROM syncState WHERE key = ?", [key]) }
       }
     }
+  }
+
+  func putSyncState(_ key: String, _ value: Data) throws {
+    try db.run("INSERT INTO syncState (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [key, value])
   }
 
   package func resetSyncMetadata() throws {

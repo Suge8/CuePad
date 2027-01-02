@@ -29,7 +29,7 @@ extension SyncCoordinator {
   /// 扫到的一页落库之后：先划掉"还没扫到"再存走到哪。断在中间，下次从上一页的令牌重取这一页，不会有扫到了却没划掉的。
   func scanned(_ page: ZoneChangeBatch, _ scan: ZoneScan) async throws {
     try await store.markSeen(page.modifications.map(\.recordID.recordName))
-    try await store.setSyncState(Self.scanKey, try JSONEncoder().encode(scan))
+    try await save([Self.scanKey: try JSONEncoder().encode(scan)])
     if page.moreComing { show(scan) }
   }
 
@@ -44,7 +44,7 @@ extension SyncCoordinator {
   func finishScan(at token: Data) async throws -> Bool {
     let gone = try await store.unseenRecords()
     if !gone.isEmpty { try await pulled([], gone.map { (recordID($0.id), $0.table.rawValue) }) }
-    try await store.setSyncState([ZonePuller.tokenKey: token, Self.scanKey: nil])
+    try await save([ZonePuller.tokenKey: token, Self.scanKey: nil])
     facts.reconciled = true
     return !gone.isEmpty
   }

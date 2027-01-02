@@ -65,10 +65,10 @@ extension SyncCoordinator {
     if let next {
       var fill = fill
       fill.after = next
-      return try await store.setSyncState(Self.fillKey, try JSONEncoder().encode(fill))
+      return try await save([Self.fillKey: try JSONEncoder().encode(fill)])
     }
     let pulled = try await pulledFields() ?? []
-    try await store.setSyncState([
+    try await save([
       Self.pulledFieldsKey: Self.encode(pulled.union(fill.columns.map { Self.field($0, of: fill.table) }).sorted()), Self.fillKey: nil,
     ])
   }

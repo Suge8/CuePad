@@ -25,6 +25,7 @@ extension SyncCoordinator {
   }
 
   func land(_ changes: [RemoteChange]) async throws {
+    for row in changes.compactMap(\.row) { downloaded(row.table.rawValue, bytes: row.bytes) }
     let failures = try await store.applyRemote(changes, filling: try await unpulledColumns())
     let failed = Dictionary(failures.map { ($0.recordName, $0.message) }, uniquingKeysWith: { $1 })
     var unapplied = try await unappliedRecords()
