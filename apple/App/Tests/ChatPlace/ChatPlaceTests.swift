@@ -146,6 +146,22 @@ struct ChatPlaceTests {
     }
 }
 
+#if os(iOS)
+extension ChatPlaceTests {
+    @Test func 贴着最新时窗口变矮又变高_末尾都露在回复框上面() async throws {
+        var talk = Talk(rounds: 10)
+        var round = Round(talk.you("第11问"), beats: 24)
+        let stage = try await ChatStage(talk.messages + round.takeOver(), running: round)
+        let window = stage.window.window, full = window.frame.height
+        for height in [full - 200, full, full - 300, full] {
+            window.frame.size.height = height
+            try await stage.rest()
+            #expect(stage.shows("第24拍"), "高 \(height) 时末尾被回复框盖住了")
+        }
+    }
+}
+#endif
+
 #if os(macOS)
 /// 只在 Mac 上抓到过的
 extension ChatPlaceTests {
