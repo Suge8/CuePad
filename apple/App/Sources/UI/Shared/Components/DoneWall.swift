@@ -41,9 +41,9 @@ struct DoneWall<Tile: View>: View {
         // 一格里收紧、格与格拉开，近的才读成一组；一天的标题离上一天远、离自己那天近
         ForEach(rows) { row in
             switch row.content {
-            case .day(let count): if case .day(let day) = row.id { head(day, count: count) }
-            case .spread(let item): tile(item, .spread).padding(.bottom, Self.apart)
-            case .tiles(let items): TileRow(items: items, across: across) { tile($0, .tile(alone: across == 1)) }.padding(.bottom, Self.apart)
+            case .day(let count): if case .day(let day) = row.id { head(day, count: count).slid().transition(.slidIn) }
+            case .spread(let item): tile(item, .spread).padding(.bottom, Self.apart).slid().transition(.slidIn)
+            case .tiles(let items): TileRow(items: items, across: across) { tile($0, .tile(alone: across == 1)) }.padding(.bottom, Self.apart).slid().transition(.slidIn)
             }
         }
     }

@@ -53,6 +53,7 @@ struct CueHold: View {
                 .animation(Motion.travel ?? Motion.fade, value: landed)
                 .background { PullPast(edge: .top, pulled: above.pulled) }
             }
+            .transaction { [active] in if !active { $0.animation = nil } }
             .safeAreaPadding(.bottom, below)
             .animation(Motion.travel, value: below)
             .scrollBounceBehavior(.always)

@@ -136,7 +136,7 @@ struct RailProjectSessions: View {
             VStack(spacing: Spacing.hair) {
                 ForEach(shown.rows) { row in
                     RailTaskLine(row: row, progress: row.task.flatMap { data?.steps[$0] }, marked: marked, open: open)
-                        .transition(Motion.appear)
+                        .transition(Motion.spatial(.slidIn))
                 }
             }
             .mask { Rectangle().padding(.horizontal, -RowMetrics.bleed) }
@@ -145,10 +145,10 @@ struct RailProjectSessions: View {
             if hidden > 0 { fold(.expand, Text("更早的会话"), count: hidden) { reach(extra + Self.step, Motion.nudge) } }
             if extra > 0 { fold(.collapse, Text("收起")) { reach(0, Motion.nudge) } }
         }
-        .overlay(alignment: .leading) { RailThread(x: Chrome.icon / 2) }
+        .overlay(alignment: .leading) { RailThread(x: Chrome.icon / 2).slid() }
         // 触屏上每个展开的项目底下都有"新会话"那一行，一行接一行分不出哪里换了项目：展开的这一组后面空一档
         .padding(.bottom, RailInput.touch ? Spacing.item : 0)
-        .transition(Motion.spatial(.modifier(active: RailCurtain(open: false), identity: RailCurtain(open: true)).combined(with: .opacity)))
+        .transition(Motion.spatial(AnyTransition(RailCurtain().combined(with: .opacity).unslid())))
         .onAppear { reach(0) }
         .onDisappear { workspace.rearrange { $0.unlist(project, for: lister) } }
     }
@@ -161,7 +161,8 @@ struct RailProjectSessions: View {
     private func fold(_ icon: Icon, _ title: Text, count: Int? = nil, action: @escaping () -> Void) -> some View {
         RailFold(icon: icon, title: title, count: count, action: action)
             .padding(.leading, SessionRailCell.indent)
-            .transition(.asymmetric(insertion: Motion.appear, removal: .identity))
+            .slid()
+            .transition(.asymmetric(insertion: Motion.spatial(.slidIn), removal: .identity))
     }
 }
 
@@ -235,9 +236,9 @@ private struct RailTaskLine: View {
             // 组头与那一行叠在同一处换：名字原地不动，只换行首的记号与行尾
             ZStack {
                 if row.grouped {
-                    RailTaskHead(items: row.items, progress: progress).transition(.opacity)
+                    RailTaskHead(items: row.items, progress: progress).slid().transition(.opacity.unslid())
                 } else {
-                    SessionRailCell(item: row.items[0], selected: marked.contains(row.items[0].id), open: open).transition(.opacity)
+                    SessionRailCell(item: row.items[0], selected: marked.contains(row.items[0].id), open: open).slid().transition(.opacity.unslid())
                 }
             }
             .railLands(row.task)
@@ -247,11 +248,12 @@ private struct RailTaskLine: View {
                     ForEach(row.items) { item in
                         SessionRailCell(item: item, selected: marked.contains(item.id), step: true, open: open)
                             .padding(.leading, RailTaskHead.childIndent)
-                            .transition(Motion.appear)
+                            .slid()
+                            .transition(Motion.spatial(AnyTransition(.opacity.unslid())))
                     }
                 }
-                .overlay(alignment: .leading) { RailThread(x: RailTaskHead.thread) }
-                .transition(Motion.spatial(.modifier(active: RailCurtain(open: false), identity: RailCurtain(open: true)).combined(with: .opacity)))
+                .overlay(alignment: .leading) { RailThread(x: RailTaskHead.thread).slid() }
+                .transition(Motion.spatial(AnyTransition(RailCurtain().combined(with: .opacity).unslid())))
             }
         }
     }
@@ -297,11 +299,9 @@ private struct RailThread: View {
 }
 
 /// 一组长开、收回：从上沿往下露出、往上收进去（遮罩从上沿缩放），左右多留出行底伸出的那一圈。
-private struct RailCurtain: ViewModifier {
-    let open: Bool
-
-    func body(content: Content) -> some View {
-        content.mask { Rectangle().padding(.horizontal, -RowMetrics.bleed).scaleEffect(y: open ? 1 : 0, anchor: .top) }
+nonisolated private struct RailCurtain: Transition {
+    nonisolated func body(content: Content, phase: TransitionPhase) -> some View {
+        content.mask { Rectangle().padding(.horizontal, -RowMetrics.bleed).scaleEffect(y: phase.isIdentity ? 1 : 0, anchor: .top) }
     }
 }
 

@@ -163,13 +163,14 @@ struct RailSessions: View, Equatable {
                     // 浮着的那一条里卡没有投影，挨得近了连成一片
                     VStack(spacing: afloat ? Spacing.item : Spacing.tight) {
                         SectionHeader(Dotted(TaskBoard.Column.waiting.title), level: .rail, count: workspace.lineup.rail.waitingCount, countInk: TaskBoard.Column.waiting.countInk(palette))
-                            .railGroupHeader()
-                        ForEach(rows.outages) { OutageCard(outage: $0, look: .rail).transition(Motion.appear) }
+                            .railGroupHeader().slid()
+                        ForEach(rows.outages) { OutageCard(outage: $0, look: .rail).slid().transition(Motion.spatial(AnyTransition(.opacity.unslid()))) }
                         ForEach(cards.prefix(out)) { cell($0) }
                         if let cap {
                             RailFold(icon: waitingUnfolded ? .collapse : .expand, title: waitingUnfolded ? Text("收起") : Text("其他等你的"), count: waitingUnfolded ? nil : cards.count - cap, lead: Chrome.icon) {
                                 withAnimation(motion) { waitingUnfolded.toggle() }
                             }
+                            .slid()
                         }
                         if !rows.laterCards.isEmpty {
                             VStack(spacing: Spacing.hair) {
@@ -178,17 +179,17 @@ struct RailSessions: View, Equatable {
                                     ForEach(rows.laterCards.flatMap(\.items)) { SessionRailCell(item: $0, selected: marked.contains($0.id), open: open) }
                                 }
                             }
-                            .transition(Motion.appear)
+                            .transition(Motion.spatial(AnyTransition(.opacity.unslid())))
                         }
                     }
-                    .transition(Motion.appear)
+                    .transition(Motion.spatial(AnyTransition(.opacity.unslid())))
                 }
                 VStack(spacing: Spacing.hair) {
-                    projectsHeader
+                    projectsHeader.slid()
                     ForEach(shownProjects(running: byProject)) { project in
                         let sessions = byProject[project.id] ?? []
                         VStack(spacing: Spacing.hair) {
-                            projectRow(project, running: sessions.count { $0.pulse.isRunning })
+                            projectRow(project, running: sessions.count { $0.pulse.isRunning }).slid()
                             if expanded.contains(project.id) { RailProjectSessions(project: project.id, waiting: Set(rows.waiting.map(\.id)), marked: marked, open: open) }
                         }
                         .modifier(RailGroupMoves(project: project.id))
@@ -196,18 +197,20 @@ struct RailSessions: View, Equatable {
                 }
             }
             .railTrips(trips)
+            .lineupStage(fades: true)
             .padding(.horizontal, RowMetrics.bleed)
             .safeAreaPadding(.bottom, Chrome.fade)
             .animation(motion, value: expanded)
         }
+        .slidLane()
         .scrollIndicators(.hidden)
         .fades(.bottom)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .onChange(of: cards) { old, new in
-            let stays = Set(new.map(\.id))
-            trips.left(old.filter { !stays.contains($0.id) }) { services.stage.lights[$0] != nil }
+            let stays = Set(new.map(\.id)), seen = { workspace.lineup.seen($0, in: nil) }
+            trips.left(old.filter { !stays.contains($0.id) }, lit: { services.stage.lights[$0] != nil }, seen: seen)
             let were = Set(old.map(\.id))
-            trips.came(new.prefix(out).filter { !were.contains($0.id) })
+            trips.came(new.prefix(out).filter { !were.contains($0.id) }, seen: seen)
         }
         .onChange(of: page) { _, route in
             if let id = workspace.catalog?.home(of: route), !expanded.contains(id) { expand { $0.insert(id) } }
@@ -226,8 +229,8 @@ struct RailSessions: View, Equatable {
     }
 
     private func cell(_ card: SessionRailRows.WaitCard) -> some View {
-        RailWaitCard(items: card.items, marked: marked, open: open)
-            .transition(.asymmetric(insertion: Motion.surface(from: .top), removal: .opacity.animation(Motion.yield)))
+        RailWaitCard(items: card.items, marked: marked, open: open).slid()
+            .transition(.asymmetric(insertion: AnyTransition(.offset(y: -Motion.Surface.shift).combined(with: .opacity).unslid()), removal: .opacity.animation(Motion.yield)))
     }
 
     private static let projectCap = 7
@@ -282,7 +285,7 @@ private struct RailGroupMoves: ViewModifier {
 
     func body(content: Content) -> some View {
         let move = workspace.lineup.projectMove, moves = move.projects.contains(project)
-        content.modifier(RailGroupTurn(turn: Double(move.turn), moves: moves)).zIndex(moves ? 1 : 0)
+        content.modifier(RailGroupTurn(turn: Double(move.turn), moves: moves)).animation(Motion.travel, value: move.turn).geometryGroup().slidLane().zIndex(moves ? 1 : 0)
     }
 }
 
@@ -305,7 +308,6 @@ private struct RailGroupTurn: ViewModifier, Animatable {
                     RoundedRectangle(cornerRadius: Radius.row, style: .continuous).fill(.thickMaterial).padding(.horizontal, -RowMetrics.bleed).opacity(away).transition(.identity)
                 }
             }
-            .geometryGroup()
             .opacity(moves ? 1 : 1 - 0.82 * away)
     }
 }
