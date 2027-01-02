@@ -64,9 +64,9 @@ final class Diagnostics {
         guard !days.isEmpty else { return }
         Task {
             for day in days {
-                do { try archive.store(usage: day.adding(try await downloads(day.start, day.end)), until: day.end) } catch {
-                    AppServices.log.error("用量存档失败：\(String(describing: error))")
-                }
+                var usage = day.json
+                do { usage = try day.adding(try await downloads(day.start, day.end)) } catch { AppServices.log.error("下载计数没并进用量：\(String(describing: error))") }
+                do { try archive.store(usage: usage, until: day.end) } catch { AppServices.log.error("用量存档失败：\(String(describing: error))") }
             }
             reload()
         }
@@ -140,7 +140,7 @@ final class Diagnostics {
     private struct Usage: Sendable {
         let start: Date
         let end: Date
-        private let json: Data
+        let json: Data
 
         nonisolated init(_ payload: MXMetricPayload) {
             (start, end) = (payload.timeStampBegin, payload.timeStampEnd)

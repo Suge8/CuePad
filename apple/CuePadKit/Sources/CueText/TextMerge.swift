@@ -24,8 +24,8 @@ public struct TextMerge: Equatable, Sendable {
     public var parted: Bool { !clashes.isEmpty }
 
     public init(base: String, mine: String, theirs: String) {
-        if mine == theirs || theirs == base { (text, clashes) = (mine, []); return }
-        if mine == base { (text, clashes) = (theirs, []); return }
+        if theirs.sameBytes(as: base) { (text, clashes) = (mine, []); return }
+        if mine.sameBytes(as: base) { (text, clashes) = (theirs, []); return }
         let old = Self.lines(base), mine = Self.lines(mine), theirs = Self.lines(theirs)
         let inMine = Self.kept(old, in: mine), inTheirs = Self.kept(old, in: theirs)
         var merged: [Substring] = [], clashes: [Clash] = []
@@ -49,16 +49,20 @@ public struct TextMerge: Equatable, Sendable {
     private static func settle(_ old: ArraySlice<Substring>, _ mine: ArraySlice<Substring>, _ theirs: ArraySlice<Substring>)
         -> (ArraySlice<Substring>, clashes: [Clash])
     {
-        if mine == theirs || theirs == old { return (mine, []) }
-        if mine == old { return (theirs, []) }
-        if mine.starts(with: old) { return (theirs + mine.dropFirst(old.count), []) }
-        if theirs.starts(with: old) { return (mine + theirs.dropFirst(old.count), []) }
-        if mine.reversed().starts(with: old.reversed()) { return (mine.dropLast(old.count) + theirs, []) }
-        if theirs.reversed().starts(with: old.reversed()) { return (theirs.dropLast(old.count) + mine, []) }
+        let same = { (one: Substring, other: Substring) in one.sameBytes(as: other) }
+        if theirs.elementsEqual(old, by: same) { return (mine, []) }
+        if mine.elementsEqual(old, by: same) { return (theirs, []) }
+        if mine.starts(with: old, by: same) { return (theirs + mine.dropFirst(old.count), []) }
+        if theirs.starts(with: old, by: same) { return (mine + theirs.dropFirst(old.count), []) }
+        if mine.reversed().starts(with: old.reversed(), by: same) { return (mine.dropLast(old.count) + theirs, []) }
+        if theirs.reversed().starts(with: old.reversed(), by: same) { return (theirs.dropLast(old.count) + mine, []) }
         if old.count > 1, old.count == mine.count, old.count == theirs.count {
             let each = zip(old, zip(mine, theirs)).map { settle([$0], [$1.0], [$1.1]) }
             return (ArraySlice(each.flatMap(\.0)), each.flatMap(\.clashes))
         }
+        // 只换了写法、看着一样的不算撞：让着真改了字的那边
+        if mine == theirs || theirs == old { return (mine, []) }
+        if mine == old { return (theirs, []) }
         return (mine, [Clash(mine: mine.joined(separator: "\n"), theirs: theirs.joined(separator: "\n"))])
     }
 
@@ -102,7 +106,7 @@ public struct TextMerge: Equatable, Sendable {
     }
 
     private static func kept(_ old: [Substring], in new: [Substring]) -> [Int?] {
-        let change = new.difference(from: old)
+        let change = new.difference(from: old) { $0.sameBytes(as: $1) }
         var removed = Set<Int>(), inserted = Set<Int>()
         for case .remove(let offset, _, _) in change { removed.insert(offset) }
         for case .insert(let offset, _, _) in change { inserted.insert(offset) }

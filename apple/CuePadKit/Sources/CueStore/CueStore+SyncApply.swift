@@ -44,7 +44,7 @@ extension CueStore {
 
   private func syncedContent(of id: String) throws -> (pushed: Int64?, content: CardContent?)? {
     try db.first("SELECT pushedModifiedAt, syncedBody, syncedPinned FROM syncRecords WHERE recordName = ?", [id]) { row in
-      (pushed: row.intOrNil(0), content: row.textOrNil(1).map { CardContent(body: $0, pinned: row.intOrNil(2) == 1) })
+      (pushed: row.intOrNil(0), content: row.textOrNil(1).map { CardContent(body: .text($0), pinned: row.intOrNil(2) == 1) })
     }
   }
 
@@ -250,15 +250,16 @@ extension CueStore {
   /// 另一台没动正文、又开了一次的，说的以那一次为准，不能把写回来的那句当成他改的。
   private func mergingBody(local: SyncRow, remote: SyncRow) throws -> String? {
     func none(_ column: String) -> Bool { [local, remote].allSatisfy { ($0.fields[column] ?? .null) == .null } }
-    guard let base = try syncedContent(of: local.id)?.content?.body, let mine = local.text("body"), let theirs = remote.text("body"),
-      mine != theirs, none("deletedAt"), none("todoAt") || ![mine, theirs].contains(base) else { return nil }
+    let synced = try syncedContent(of: local.id)?.content?.body, here = local.fields["body"], there = remote.fields["body"]
+    guard case .text(let base)? = synced, case .text(let mine)? = here, case .text(let theirs)? = there,
+      here != there, none("deletedAt"), none("todoAt") || ![here, there].contains(synced) else { return nil }
     let merge = TextMerge(base: base, mine: mine, theirs: theirs)
     return merge.parted ? nil : merge.text
   }
 
   /// 后写的赢、两边正文不同时，输的那一边真的改过它自己的正文、置顶（本机的：`contentChangedHere`；拉到的：`contentChangedThere`）
   /// 才给它留一份冲突副本（"两个版本"）；只拿着旧内容的那一边（只调过顺序、换过项目、标过完成、在下面加了一步）没有东西会丢。
-  /// 文件夹的正文只是名字，两边都改了名照后写的，不留副本。
+  /// 文件夹的正文只是名字，两边都改了名照后写的，不留副本。正文只差写法、看着一样的（`String` 的 `==`）也不留：两个版本摆在一起分不出来。
   private func keepLosingEdit(local: SyncRow, remote: SyncRow, remoteWins: Bool) throws {
     guard (local.fields["folderAt"] ?? .null) == .null, let localBody = local.text("body"), let remoteBody = remote.text("body"), localBody != remoteBody,
       try remoteWins ? contentChangedHere(local) : contentChangedThere(remote) else { return }

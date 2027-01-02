@@ -22,9 +22,11 @@ extension CueStore {
     downloadsKey + Date.ISO8601FormatStyle(timeZone: .current).year().month().day().format(day)
   }
 
+  /// 读不出的那天从零记起：它和令牌同一笔写，为它出错的话同步就停在这一天。
+  private static func read(_ day: Data) -> Downloads? { logged("当天的下载计数读不出") { try JSONDecoder().decode(Downloads.self, from: day) } }
+
   func addDownloads(_ downloads: Downloads) throws {
-    let now = timing.now(), key = Self.downloadsKey(now), known = try syncState(key)
-    let day = try known.map { try JSONDecoder().decode(Downloads.self, from: $0) } ?? [:]
+    let now = timing.now(), key = Self.downloadsKey(now), known = try syncState(key), day = known.flatMap(Self.read) ?? [:]
     try putSyncState(key, try JSONEncoder().encode(day.merging(downloads, uniquingKeysWith: +)))
     guard known == nil, let oldest = Calendar.current.date(byAdding: .day, value: -Self.daysKept, to: now) else { return }
     try db.run("DELETE FROM syncState WHERE key >= ? AND key < ?", [Self.downloadsKey, Self.downloadsKey(oldest)])
@@ -33,7 +35,7 @@ extension CueStore {
   /// 从 `start` 那天起、到 `end` 为止（不含）的几天合计。
   public func downloads(from start: Date, to end: Date) throws -> Downloads {
     try db.query("SELECT value FROM syncState WHERE key >= ? AND key < ?", [Self.downloadsKey(start), Self.downloadsKey(end)]) { $0.blobOrNil(0) }
-      .compactMap(\.self).map { try JSONDecoder().decode(Downloads.self, from: $0) }
+      .compactMap { $0.flatMap(Self.read) }
       .reduce(into: [:]) { $0.merge($1, uniquingKeysWith: +) }
   }
 }

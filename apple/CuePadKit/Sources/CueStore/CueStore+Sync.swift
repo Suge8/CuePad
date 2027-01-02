@@ -60,12 +60,12 @@ package struct SyncRow: Codable, Equatable, Sendable {
   /// 卡自己的内容（正文、置顶），别的列不算；不是卡的为 nil。`syncRecords.syncedBody`、`syncedPinned` 记服务器上那一版的，与本机现在的比。
   var cardContent: CardContent? {
     guard table == .cards else { return nil }
-    return CardContent(body: text("body") ?? "", pinned: fields["isPinned"] == .int(1))
+    return CardContent(body: .text(text("body") ?? ""), pinned: fields["isPinned"] == .int(1))
   }
 }
 
 struct CardContent: Equatable {
-  var body: String
+  var body: SQLValue
   var pinned: Bool
 }
 

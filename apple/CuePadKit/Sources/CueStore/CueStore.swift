@@ -180,7 +180,7 @@ public actor CueStore {
 
   private static let syncLog = Logger(subsystem: AppIdentity.id, category: "sync")
 
-  private static func logged<T>(_ what: String, _ body: () throws -> T) -> T? {
+  static func logged<T>(_ what: String, _ body: () throws -> T) -> T? {
     do { return try body() } catch {
       syncLog.error("\(what, privacy: .public)：\(String(describing: error), privacy: .public)")
       return nil

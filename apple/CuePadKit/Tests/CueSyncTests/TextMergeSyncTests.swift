@@ -1,4 +1,5 @@
 import CueStore
+import Foundation
 import Testing
 
 @testable import CueSync
@@ -37,5 +38,24 @@ import Testing
       let conflict = try #require(try await rig.store.conflicts().first)
       #expect(Set([conflict.original.body, conflict.copy.body]) == Set(texts))
     }
+  }
+
+  @Test(arguments: [false, true])
+  func 一台只把重音换了个写法_看着一样字节不同_另一台也改着_最后每台与服务器逐字节一致(phoneEditsBeforePulling: Bool) async throws {
+    let (mac, phone) = (devices.mac, devices.phone)
+    let old = "café がんばれ".decomposedStringWithCanonicalMapping, new = old.precomposedStringWithCanonicalMapping
+    let card = try await mac.store.createCard(body: old + "\n第二句")
+    try await devices.sync()
+    try await mac.store.updateCard(card.id) { $0.body = new + "\n第二句" }
+    try await devices.push(mac)
+    if !phoneEditsBeforePulling { try await devices.pull(phone) }
+    await nextMillisecond()
+    try await phone.store.updateCard(card.id) { $0.body = $0.body.replacing("第二句", with: "手机改的") }
+    try await devices.sync()
+    let server = try await devices.cloud.records([mac.recordID(card.id)]).first?.encryptedValues["body"] as String?
+    for body in [try await mac.store.card(card.id)?.body, try await phone.store.card(card.id)?.body, server] {
+      #expect(body.map { Data($0.utf8) } == Data((new + "\n手机改的").utf8))
+    }
+    #expect(try await phone.store.conflicts().isEmpty)
   }
 }
