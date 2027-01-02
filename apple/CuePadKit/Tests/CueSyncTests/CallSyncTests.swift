@@ -44,7 +44,7 @@ private struct BeforeCalls: ZoneChangeSource {
     return batch
   }
 
-  func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] { try await cloud.records(ids).map(Self.old) }
+  func records(_ ids: [CKRecord.ID], keys: [String]) async throws -> [CKRecord] { try await cloud.records(ids, keys: keys).map(Self.old) }
   func records(of type: String, after cursor: Data?) async throws -> RecordPage { try await cloud.records(of: type, after: cursor) }
 
   private static func old(_ record: CKRecord) -> CKRecord {

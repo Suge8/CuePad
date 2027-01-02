@@ -45,13 +45,43 @@ extension ContentLift {
             guard let scroll = lift?.scrollView else { return watches = [] }
             watches = [
                 scroll.observe(\.contentSize) { [weak self] _, _ in MainActor.assumeIsolated { self?.lift?.keep() } },
-                scroll.layer.observe(\.bounds) { [weak self] _, _ in MainActor.assumeIsolated { self?.lift?.shifted() } },
+                scroll.observe(\.bounds) { [weak self] _, _ in MainActor.assumeIsolated { self?.lift?.shifted() } },
             ]
             lift?.keep()
         }
         #endif
     }
 }
+
+#if os(iOS)
+extension ContentLift {
+    /// 垫在滚动区背后、和它一样大的一块：滚动区变高变矮由它报。滚动视图自己的 `frame` 观察不到，SwiftUI 改它时绕过 KVO
+    struct Backing: UIViewRepresentable {
+        let lift: ContentLift
+
+        func makeUIView(context: Context) -> Pane {
+            let pane = Pane()
+            pane.lift = lift
+            pane.isUserInteractionEnabled = false
+            return pane
+        }
+
+        func updateUIView(_ pane: Pane, context: Context) {}
+
+        final class Pane: UIView {
+            fileprivate weak var lift: ContentLift?
+            private var size = CGSize.zero
+
+            override func layoutSubviews() {
+                super.layoutSubviews()
+                guard bounds.size != size else { return }
+                size = bounds.size
+                lift?.keep()
+            }
+        }
+    }
+}
+#endif
 
 extension ContentLift.Anchor {
     fileprivate func made() -> ContentLift.Probe {

@@ -85,3 +85,6 @@ FORBID_IN=App/Tests forbid "等 Cue 这一轮做完用 roundDone()（CueHostTest
   '(?<![\w.])(?<!#expect\(try await )(?:\w+\.)*cueState\(\)\?\.state\s*==\s*\.known\(\.settled\)'
 forbid "页里借用的控制器继承 PagePart（iOS/PagePart.swift）：系统会挑中窗口里任意一个子控制器来问状态栏的深浅，直接继承 UIViewController 的替整屏答了默认值，黑字压在天上" \
   '\bclass \w+: UIViewController\b' '**/iOS/PagePart.swift' 'App/ShareExtension/**'
+# 两种回调都是 QuartzCore 握着 CA::Transaction::transaction_lock 叫的（CA::Layer::begin_change、end_change）；排版、显示、动画收尾、事务收尾的回调不握
+forbid "不对图层做 KVO，也不写图层的 action(for:forKey:)、action(forKey:)：系统叫它们时握着 Core Animation 全进程的那把锁，里面一改界面在观察的值就要等 SwiftUI 的锁，而 SwiftUI 的渲染线程正握着它等这一把，两边互等、整个 App 卡死（拖着对话卡死过）。观察视图自己（scroll.observe(\.bounds)，改完放了锁才通知），大小变了在 layoutSubviews 里认，动画用 CATransaction.setDisableActions 关" \
+  '(?:\b\w*[lL]ayer(?:\(\))?[!?]?\s*\.(?:observe\(\s*\\|publisher\(for:|addObserver\()|\.(?:observe|publisher)\((?:for:\s*)?\\\w*\.(?:\w+[!?]?\.)*\w*[lL]ayer[!?]?\.|\bfunc action\((?:for \w+: CALayer|forKey\b))'

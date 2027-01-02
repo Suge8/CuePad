@@ -1,3 +1,4 @@
+import CueText
 import Foundation
 import OSLog
 import SQLite3
@@ -7,6 +8,17 @@ package enum SQLValue: Codable, Sendable, Hashable {
   case int(Int64)
   case text(String)
   case blob(Data)
+
+  /// 与 SQLite 一样，文字按字节认。
+  package static func == (one: Self, other: Self) -> Bool {
+    switch (one, other) {
+    case (.null, .null): true
+    case (.int(let one), .int(let other)): one == other
+    case (.text(let one), .text(let other)): one.sameBytes(as: other)
+    case (.blob(let one), .blob(let other)): one == other
+    default: false
+    }
+  }
 }
 
 protocol SQLBindable: Sendable {

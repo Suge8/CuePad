@@ -9,7 +9,7 @@ final class ShareViewController: UIViewController {
         let providers = (extensionContext?.inputItems as? [NSExtensionItem] ?? []).flatMap { $0.attachments ?? [] }
         let model: ShareModel
         do {
-            model = ShareModel(providers: providers, location: try LibraryLocation.resolve())
+            model = ShareModel(providers: providers, exchange: try .shared())
         } catch {
             extensionContext?.cancelRequest(withError: error)
             return

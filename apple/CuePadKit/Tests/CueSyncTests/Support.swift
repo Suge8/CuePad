@@ -21,7 +21,7 @@ actor FakeZone: ZoneChangeSource {
     return try responses.removeFirst().get()
   }
 
-  func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] {
+  func records(_ ids: [CKRecord.ID], keys: [String]) async throws -> [CKRecord] {
     fetches.append(ids)
     return ids.compactMap { server[$0] }
   }

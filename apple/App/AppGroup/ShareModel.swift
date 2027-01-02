@@ -17,12 +17,12 @@ final class ShareModel {
     var selectedProject = Project.defaultID
 
     private let providers: [NSItemProvider]
-    private let location: LibraryLocation
+    private let exchange: ExchangeDirectory
 
-    init(providers: [NSItemProvider], location: LibraryLocation) {
+    init(providers: [NSItemProvider], exchange: ExchangeDirectory) {
         self.providers = providers
-        self.location = location
-        projects = Snapshots.read(ProjectsSnapshot.self, from: location.snapshotsDirectory)?.projects
+        self.exchange = exchange
+        projects = Snapshots.read(ProjectsSnapshot.self, from: exchange.snapshots)?.projects
     }
 
     func load() async {
@@ -38,7 +38,7 @@ final class ShareModel {
         guard let content, state == .ready else { return false }
         state = .saving
         do {
-            try CaptureQueue.enqueue(content, project: selectedProject, into: location.captureDirectory)
+            try CaptureQueue.enqueue(content, project: selectedProject, into: exchange.capture)
             DarwinNotifications.post(CaptureQueue.notification)
             return true
         } catch {

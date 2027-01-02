@@ -76,9 +76,10 @@ def inbox(wanted, full):
 
 def usage(paths, full):
     """MetricKit 的日用量原样列（值带着系统写的单位）：前后台时长、CPU、GPU、网络、屏幕；all 连其余各节一起列。
+    cuepadDownloads 是 App 并进去的（CueStore+Downloads.swift）：那天从 iCloud 下载的条数与内容字节，按记录类型，attachments.file 是附件原件。
     一天一份、不分页面：只看趋势，哪一版变贵了再用 xc.sh perf ab 找是哪里。"""
     print(f"\n用量 {len(paths)} 天" + ("" if paths else "：系统每天交一份，装上带它的版本隔天才有"))
-    shown_sections = ("applicationTimeMetrics", "cpuMetrics", "gpuMetrics", "networkTransferMetrics", "displayMetrics")
+    shown_sections = ("applicationTimeMetrics", "cpuMetrics", "gpuMetrics", "networkTransferMetrics", "cuepadDownloads", "displayMetrics")
     for path in paths:
         day = json.load(open(path))
         print(f"  {os.path.basename(path)}  " + " ".join(f"{k}={v}" for k, v in day.items() if not isinstance(v, (dict, list))) + f'  构建 {day.get("metaData", {}).get("appBuildVersion", "?")}')

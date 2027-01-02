@@ -16,9 +16,14 @@ struct RecordPage: Sendable {
 
 protocol ZoneChangeSource: Sendable {
   func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch
-  func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord]
+  /// 按记录名取当前版本，只带 `keys` 这几个字段。
+  func records(_ ids: [CKRecord.ID], keys: [String]) async throws -> [CKRecord]
   /// 区里现有的这一类记录，一次一页。刚写下的可能还查不到（`ZonePuller.fillPage`）。
   func records(of type: String, after cursor: Data?) async throws -> RecordPage
+}
+
+extension ZoneChangeSource {
+  func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] { try await records(ids, keys: ZonePuller.fieldsWithoutFiles) }
 }
 
 protocol RecordUploader: Sendable {
@@ -100,9 +105,9 @@ struct CloudDatabase: SyncCloud {
       moreComing: result.moreComing)
   }
 
-  func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] {
+  func records(_ ids: [CKRecord.ID], keys: [String]) async throws -> [CKRecord] {
     var found: [CKRecord] = []
-    let results = try await database { try await $0.records(for: ids, desiredKeys: ZonePuller.fieldsWithoutFiles) }
+    let results = try await database { try await $0.records(for: ids, desiredKeys: keys) }
     for outcome in ids.compactMap({ results[$0] }) {
       switch outcome {
       case .success(let record): found.append(record)

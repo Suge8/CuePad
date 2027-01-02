@@ -12,7 +12,8 @@ extension AppServices {
             metricKit: location.touchesRealWorld,
             outbox: cloud.flatMap { cloud in
                 diagnosticDevice.map { DiagnosticOutbox(archive: diagnostics.archive, sync: cloud, device: $0.id, deviceName: $0.name, timing: timing) }
-            })
+            },
+            downloads: { [store] in try await store.downloads(from: $0, to: $1) })
         #if os(macOS)
         if let cloud {
             let inbox = DiagnosticInbox(directory: deviceLogs, sync: cloud)

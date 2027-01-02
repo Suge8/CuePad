@@ -8,7 +8,7 @@ import Testing
 struct CaptureTests {
     let app = TestApp()
     var services: AppServices { app.services }
-    var queue: URL { services.location.captureDirectory }
+    var queue: URL { services.exchange.capture }
     let png = pngData()
 
     private func hash(of data: Data) throws -> String { try services.store.files.store(data) }

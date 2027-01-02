@@ -2,19 +2,18 @@ import Foundation
 
 public enum LibraryLocationError: Error, Equatable, LocalizedError {
   case relativePath(key: String, value: String)
-  case appGroupUnavailable(String)
   case releasedLibrary(key: String)
 
   public var errorDescription: String? {
     switch self {
     case .relativePath(let key, let value): String(localized: "\(key) 必须是绝对路径，收到「\(value)」")
-    case .appGroupUnavailable(let id): String(localized: "无法访问共享容器 \(id)：App 没有该 App Group 的权限（真机需要开发者签名）")
     case .releasedLibrary(let key): String(localized: "\(key) 指着正式版的资料库，本机构建不打开它：一打开就会升级库结构、改写数据并同步出去。看真实数据用它的副本")
     }
   }
 }
 
-/// 资料库的位置（唯一规则）。库文件 `cuepad.db` 在 `directory` 下，附件目录由 `CueStore.files` 管。环境变量 `CUEPAD_LIBRARY_DIR`（绝对路径）指向隔离目录，各平台通用。
+/// 资料库的位置（唯一规则，各平台一样）：`Application Support/CuePad/Library`。库文件 `cuepad.db` 在 `directory` 下，附件目录由 `CueStore.files` 管。环境变量 `CUEPAD_LIBRARY_DIR`（绝对路径）指向隔离目录。
+/// iOS 上它在 App 自己的容器里，扩展打不开：App 挂起时还锁着 App Group 容器里的文件，系统就以 0xdead10cc 结束它，而同步随时在写库。与扩展交换的文件另放（`ExchangeDirectory`）。
 /// Mac 上只有正式版（发版脚本归档的 App 与随它分发的命令行，`AppIdentity.isRelease`）打开真实资料库：本机构建的代码一打开就会就地升级库结构、改写数据，
 /// 装着的正式版之后就打不开它了，还会把改动同步出去（日常构建、测量构建、自己编的命令行都误开过）。所以没给环境变量的本机构建
 /// （Xcode 里 ⌘R、双击产物、自己编的命令行）打开自己的开发库 `~/Library/Application Support/CuePad Dev/Library/`，按隔离库对待；
@@ -22,19 +21,6 @@ public enum LibraryLocationError: Error, Equatable, LocalizedError {
 /// 这里只定库放哪：碰不碰这台设备上的真实世界（各家 Agent 的配置、通知……）是另一件事，由 App 层按 `origin` 定（`touchesRealWorld`）。
 public struct LibraryLocation: Equatable, Sendable {
   public static let environmentKey = "CUEPAD_LIBRARY_DIR"
-
-  public enum Base: Sendable {
-    case applicationSupport(URL)
-    case appGroup(container: URL?)
-
-    public static var platform: Base {
-      #if os(iOS)
-      .appGroup(container: FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppIdentity.appGroup))
-      #else
-      .applicationSupport(URL.applicationSupportDirectory)
-      #endif
-    }
-  }
 
   public enum Origin: Sendable {
     case release
@@ -49,10 +35,7 @@ public struct LibraryLocation: Equatable, Sendable {
   public var databaseURL: URL { directory.appending(path: "cuepad.db") }
 
   public var caches: URL {
-    #if os(macOS)
-    if !isIsolated { return URL.cachesDirectory }
-    #endif
-    return directory.appending(path: "Caches", directoryHint: .isDirectory)
+    isIsolated ? directory.appending(path: "Caches", directoryHint: .isDirectory) : .cachesDirectory
   }
 
   public static let deviceLogsKey = "CUEPAD_DEVICE_LOGS_DIR"
@@ -77,28 +60,21 @@ public struct LibraryLocation: Equatable, Sendable {
   }
 
   public static func resolve(
-    environment: [String: String] = ProcessInfo.processInfo.environment, base: Base = .platform, isRelease: Bool? = nil
+    environment: [String: String] = ProcessInfo.processInfo.environment, support: URL = .applicationSupportDirectory, isRelease: Bool? = nil
   ) throws -> LibraryLocation {
     let override = try overrideDirectory(environmentKey, in: environment)
-    switch base {
-    case .appGroup(let container):
-      if let override { return .isolated(override) }
-      guard let container else { throw LibraryLocationError.appGroupUnavailable(AppIdentity.appGroup) }
-      return LibraryLocation(directory: container.appending(path: "Library", directoryHint: .isDirectory), origin: .release)
-    case .applicationSupport(let support):
-      let released = support.appending(path: "CuePad/Library", directoryHint: .isDirectory)
-      #if os(macOS)
-      if !(isRelease ?? AppIdentity.isRelease) {
-        guard let override else {
-          return LibraryLocation(directory: support.appending(path: "CuePad Dev/Library", directoryHint: .isDirectory), origin: .development)
-        }
-        guard override.resolvingSymlinksInPath().path != released.resolvingSymlinksInPath().path else {
-          throw LibraryLocationError.releasedLibrary(key: environmentKey)
-        }
+    let released = support.appending(path: "CuePad/Library", directoryHint: .isDirectory)
+    #if os(macOS)
+    if !(isRelease ?? AppIdentity.isRelease) {
+      guard let override else {
+        return LibraryLocation(directory: support.appending(path: "CuePad Dev/Library", directoryHint: .isDirectory), origin: .development)
       }
-      #endif
-      if let override { return .isolated(override) }
-      return LibraryLocation(directory: released, origin: .release)
+      guard override.resolvingSymlinksInPath().path != released.resolvingSymlinksInPath().path else {
+        throw LibraryLocationError.releasedLibrary(key: environmentKey)
+      }
     }
+    #endif
+    if let override { return .isolated(override) }
+    return LibraryLocation(directory: released, origin: .release)
   }
 }

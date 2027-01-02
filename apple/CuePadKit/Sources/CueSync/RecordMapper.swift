@@ -45,7 +45,10 @@ enum RecordMapper {
     for field in table.syncedFields where field.name != "id" {
       let raw: Any? = field.storage == .encrypted ? record.encryptedValues[field.name] : record[field.name]
       switch raw {
-      case let text as String: fields[field.name] = .text(text)
+      case var text as String:
+        // CloudKit 给的是 NSString 桥接来的，内存不连着，之后每比一次、写一次都要转：在这里转一次
+        text.makeContiguousUTF8()
+        fields[field.name] = .text(text)
       case let number as NSNumber: fields[field.name] = .int(number.int64Value)
       case let data as Data: fields[field.name] = .blob(data)
       default: fields[field.name] = .null

@@ -224,18 +224,22 @@ actor ZonePuller {
   /// 本来就有的表，本机记着每条的名字，按名字取；整张表都是这一版才有的，本机一个名字也没有，按类型查。
   /// 不都按类型查：查询的索引比写入晚（开发环境 2026-12-30 实测 1.3 到 2.6 秒，写完马上查 20 次漏 18 次；按名字取没有这一截），刚拉到的可能不在里面，
   /// 漏了的那条新列一直空着，之后一改就把别台写的清掉。新表不怕这一截：旧版跳过它们之后退出、换上新版、重新连上，隔的比它久。
+  /// 按名字的只取缺的那几列：一张表几千条，多半这几列都空着，取整条的话一条条原样又来一遍（4557 条会话 8.3 MB）。
+  /// 取到的比本机记着的新的那几条，接着取整条照平常落，落了这一页才算补过：留给下一次拉取的话，这张表记成补完之后它才到，
+  /// 本机正好也改着它、又胜出时，那几列就被当成他清空的传上去，盖掉别台早先写的。
+  /// 断在哪都不漏：走到哪（`filled`）在一页落完之后才存，没存上的下次重取这一页，补过的再补一遍不变；其间新到的变更本来就带着这几列。
   /// 否决从头扫一遍全区：删过的记录照样占着页，一个用了三个月的区扫了 22 分钟、7400 个请求、132 MB，要补的是 2 条。
   private func fillPage() async throws -> Bool {
     guard let fill = try await coordinator.fillInProgress() else { return false }
     var next: Data?
-    var landed: [CKRecord] = []
+    var changed = false
     if fill.isNew {
       do {
-        landed = try await take {
+        changed = try await !take {
           let page = try await self.source.records(of: fill.table.rawValue, after: fill.after)
           next = page.next
           return page.records
-        }
+        }.isEmpty
       } catch let error as CKError where fill.after != nil && SyncFault(error) == .rejected {
         // 游标能放多久 Apple 没写：存下的那个不认了，这张表从头一页再来
         try await coordinator.restartFill()
@@ -243,13 +247,19 @@ actor ZonePuller {
       }
     } else {
       let names = try await store.recordNames(of: fill.table, after: fill.after.map { String(decoding: $0, as: UTF8.self) }, limit: CloudKitLimits.recordsPerRequest)
-      landed = try await fetch(names.map(coordinator.recordID))
+      if !names.isEmpty {
+        try await admitted()
+        let records = try await source.records(names.map(coordinator.recordID), keys: fill.missing)
+        try live()
+        _ = try await fetch(try await coordinator.fill(records))
+        changed = !records.isEmpty
+      }
       if names.count == CloudKitLimits.recordsPerRequest { next = names.last.map { Data($0.utf8) } }
     }
     try live()
     try await coordinator.filled(fill, next: next)
     if next == nil { SyncCoordinator.syncLog.notice("升级后补列：\(fill.table.rawValue, privacy: .public) 补完") }
-    return !landed.isEmpty
+    return changed
   }
 
   /// 取 `token` 之后的一页变更落库（平常拉取与全区扫描都走这里），交回这一页。

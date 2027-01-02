@@ -221,8 +221,7 @@ extension SyncCoordinator {
 
   /// 这条发出后本机又拉到过它（记下的服务器版本换了，或因它被删而没了）。
   private func pulledSince(_ sent: CKRecord) async throws -> Bool {
-    let stored = try await store.systemFields(of: sent.recordID.recordName).flatMap(RecordMapper.decodeSystemFields)
-    return stored?.recordChangeTag != sent.recordChangeTag
+    try await !knows(sent)
   }
 
   private func refused(_ fault: SyncFault, _ name: String, version: Int64, _ outcome: inout SendOutcome) {

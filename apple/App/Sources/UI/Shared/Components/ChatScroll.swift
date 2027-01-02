@@ -54,6 +54,9 @@ struct ChatScroll<Content: View>: View {
                     .coordinateSpace(.named(chatContentSpace))
                 }
             }
+                #if os(iOS)
+                .background { ContentLift.Backing(lift: lift).ignoresSafeArea() }
+                #endif
                 .modifier(HeldAtOnce(floor: lift.floor))
                 .environment(\.chatAnchor, anchor)
                 .environment(\.chatLift, lift)

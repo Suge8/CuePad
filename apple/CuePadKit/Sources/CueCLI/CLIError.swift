@@ -42,8 +42,6 @@ extension CLIError {
       self = .invalid("\(key) must be an absolute path, got \"\(value)\"")
     case LibraryLocationError.releasedLibrary(let key):
       self = .invalid("\(key) points at the release library, which local builds don't open: opening it would upgrade its schema, rewrite data, and sync it out. Use a copy to look at real data")
-    case LibraryLocationError.appGroupUnavailable(let id):
-      self = .invalid("can't access the shared container \(id)")
     case let refusal as CallRefusal:
       self = .invalid(Self.message(refusal))
     case let refusal as TellRefusal:

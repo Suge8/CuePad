@@ -11,7 +11,7 @@ import Testing
 struct ReviewWidgetVersionTests {
     let app = TestApp()
     var services: AppServices { app.services }
-    var snapshots: URL { services.location.snapshotsDirectory }
+    var snapshots: URL { services.exchange.snapshots }
 
     /// 先后次序用固定的挡板造：另起一个观察，它的第一次读在重读那条队列上停住，共用读取取了号就只能排在它后面。
     /// 1. 建「甲」：共用读取醒来取号 V，排队等读。
