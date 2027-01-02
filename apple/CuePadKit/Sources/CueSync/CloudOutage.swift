@@ -53,7 +53,9 @@ public enum CloudOutage {
     func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch {
       try await timed("fetch") { try await now.changes(since: token, keys: keys) }
     }
-    func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] { try await timed("records") { try await now.records(ids) } }
+    func records(_ ids: [CKRecord.ID], keys: [String]) async throws -> [CKRecord] {
+      try await timed("records") { try await now.records(ids, keys: keys) }
+    }
     func records(of type: String, after cursor: Data?) async throws -> RecordPage {
       try await timed("records") { try await now.records(of: type, after: cursor) }
     }

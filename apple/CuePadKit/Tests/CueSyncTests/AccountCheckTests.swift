@@ -450,9 +450,9 @@ actor ScriptedCloud: SimulatedCloudWrapper {
     await reply?()
     return sent
   }
-  func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] {
+  func records(_ ids: [CKRecord.ID], keys: [String]) async throws -> [CKRecord] {
     try await pulling()
-    return try await inner.records(ids)
+    return try await inner.records(ids, keys: keys)
   }
   private func pulling() async throws {
     pullCalls += 1

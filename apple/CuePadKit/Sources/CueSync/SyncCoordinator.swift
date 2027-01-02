@@ -165,10 +165,15 @@ actor SyncCoordinator {
   func stale(_ fetched: [(record: CKRecord, since: Int)]) async throws -> [CKRecord.ID] {
     var stale: [CKRecord.ID] = []
     for (record, since) in fetched where replies.at[record.recordID.recordName].map({ $0 > since }) == true {
-      let known = try await store.systemFields(of: record.recordID.recordName).flatMap(RecordMapper.decodeSystemFields)
-      if known?.recordChangeTag != record.recordChangeTag { stale.append(record.recordID) }
+      if try await !knows(record) { stale.append(record.recordID) }
     }
     return stale
+  }
+
+  /// 本机记着的服务器版本就是这条带着的。
+  func knows(_ record: CKRecord) async throws -> Bool {
+    let known = try await store.systemFields(of: record.recordID.recordName).flatMap(RecordMapper.decodeSystemFields)
+    return known?.recordChangeTag == record.recordChangeTag
   }
 
   func setCatchingUp(_ busy: Bool) { facts.catchingUp = busy }

@@ -59,12 +59,21 @@ struct CardContent: Equatable {
 
 package enum RemoteChange: Sendable {
   case save(SyncRow, systemFields: Data, serverAt: Date? = nil)
+  /// 升级后补列：本机记着的就是服务器上这一版，只差旧版不认得的那几列（`applyRemote` 的 `filling`），行里只有它们。
+  case fill(SyncRow)
   case delete(SyncKey)
 
   package var key: SyncKey {
     switch self {
-    case .save(let row, _, _): SyncKey(table: row.table, id: row.id)
+    case .save(let row, _, _), .fill(let row): SyncKey(table: row.table, id: row.id)
     case .delete(let key): key
+    }
+  }
+
+  package var row: SyncRow? {
+    switch self {
+    case .save(let row, _, _), .fill(let row): row
+    case .delete: nil
     }
   }
 }

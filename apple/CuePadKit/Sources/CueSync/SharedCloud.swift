@@ -86,12 +86,12 @@ struct SharedCloud: SyncCloud {
     return batch
   }
 
-  func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] {
+  func records(_ ids: [CKRecord.ID], keys: [String]) async throws -> [CKRecord] {
     let row = try admit("records")
     await wait(latency.records)
     let found = try database { db in
       _ = try Self.zone(db)
-      return try ids.compactMap { id in try db.blob("SELECT data FROM records WHERE name = ?", id.recordName).map { try Self.record($0) } }
+      return try ids.compactMap { id in try db.blob("SELECT data FROM records WHERE name = ?", id.recordName).map { try Self.record($0).keeping(keys) } }
     }
     finish(row, landed: Date.now.timeIntervalSince1970, names: found.map { "\($0.recordType):\($0.recordID.recordName)" })
     return found
