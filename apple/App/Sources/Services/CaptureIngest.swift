@@ -34,7 +34,7 @@ final class CaptureIngest {
     private func importPendingCaptures() async {
         let (entries, unreadable) = CaptureQueue.pending(in: directory)
         for reason in unreadable {
-            report(AppServices.StartupIssue(String(localized: "一条分享内容无法读取，已移到资料库的 CaptureUnreadable 文件夹"), detail: reason))
+            report(AppServices.StartupIssue(String(localized: "一条分享内容无法读取，已移到 CaptureUnreadable 文件夹"), detail: reason))
         }
         for entry in entries {
             do {

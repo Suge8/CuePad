@@ -2,9 +2,6 @@ import CueStore
 import Foundation
 
 extension LibraryLocation {
-    var captureDirectory: URL { directory.appending(path: "Capture", directoryHint: .isDirectory) }
-    var snapshotsDirectory: URL { directory.appending(path: "Snapshots", directoryHint: .isDirectory) }
-
     /// 偏好存储的套件名：隔离模式是库目录里的路径（文件是它加 `.plist`），iOS 是 App Group 标识（扩展才读得到）；
     /// macOS 用应用的标准偏好域（nil）。
     var preferencesSuite: String? {

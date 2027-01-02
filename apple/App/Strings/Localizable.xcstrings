@@ -5384,18 +5384,18 @@
         }
       }
     },
-    "一条分享内容无法读取，已移到资料库的 CaptureUnreadable 文件夹" : {
+    "一条分享内容无法读取，已移到 CaptureUnreadable 文件夹" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A shared item couldn’t be read and was moved to the CaptureUnreadable folder in the library"
+            "value" : "A shared item couldn’t be read and was moved to the CaptureUnreadable folder"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一条分享内容无法读取，已移到资料库的 CaptureUnreadable 文件夹"
+            "value" : "一条分享内容无法读取，已移到 CaptureUnreadable 文件夹"
           }
         }
       }

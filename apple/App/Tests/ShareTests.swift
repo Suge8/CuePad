@@ -32,13 +32,13 @@ struct ShareTests {
 
     @Test func 选项目保存后主App入库成所选项目里的卡片() async throws {
         let app = TestApp()
-        let location = app.services.location
+        let exchange = app.services.exchange
         let project = try await app.services.store.createProject(name: "A", color: "#111111")
         try Snapshots.write(
             ProjectsSnapshot(projects: [.init(id: project.id, name: "A", color: "#111111", icon: nil)]),
-            to: location.snapshotsDirectory)
-        let target = try #require(Snapshots.read(ProjectsSnapshot.self, from: location.snapshotsDirectory)?.projects.first)
-        let model = ShareModel(providers: [provider(text: "记一下")], location: location)
+            to: exchange.snapshots)
+        let target = try #require(Snapshots.read(ProjectsSnapshot.self, from: exchange.snapshots)?.projects.first)
+        let model = ShareModel(providers: [provider(text: "记一下")], exchange: exchange)
         #expect(model.projects?.map(\.name) == ["A"])
         await model.load()
         #expect(model.state == .ready)
@@ -53,14 +53,14 @@ struct ShareTests {
 
     @Test func 没有可保存的内容时进入失败状态_不写任何东西() async throws {
         let app = TestApp()
-        let model = ShareModel(providers: [provider(text: "   ")], location: app.services.location)
+        let model = ShareModel(providers: [provider(text: "   ")], exchange: app.services.exchange)
 
         await model.load()
         let saved = await model.save()
 
         #expect(!saved)
         guard case .failed = model.state else { Issue.record("状态应为失败：\(model.state)"); return }
-        #expect(CaptureQueue.pending(in: app.services.location.captureDirectory).entries.isEmpty)
+        #expect(CaptureQueue.pending(in: app.services.exchange.capture).entries.isEmpty)
     }
     @Test func 分享与粘贴临时副本_保留原名并只补缺少的扩展名() async throws {
         let app = TestApp()

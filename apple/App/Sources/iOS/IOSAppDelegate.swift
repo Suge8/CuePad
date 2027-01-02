@@ -26,6 +26,7 @@ final class IOSAppDelegate: NSObject, UIApplicationDelegate {
     private static func open() -> Launch {
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { return .testHost }
         return Launch.make { location in
+            try location.moveOutOfAppGroup()
             let services = try AppServices(location: location, defaults: location.makeDefaults(), sync: DebugHooks.syncSource)
             services.start()
             services.diagnostics.watchMainThread()

@@ -39,6 +39,7 @@ final class AppServices {
     private(set) var startupIssues: [StartupIssue] = []
 
     @ObservationIgnored let location: LibraryLocation
+    @ObservationIgnored let exchange: ExchangeDirectory
     /// 在跑的步最近向 Mac 取回的详情（`fetchStep`）
     @ObservationIgnored let fetchedSteps = {
         let cache = NSCache<NSString, FetchedStep>()
@@ -73,11 +74,11 @@ final class AppServices {
         report: { [weak self] in self?.reportIssue($0) })
     @ObservationIgnored private let syncStart: SyncStatus
     @ObservationIgnored private(set) lazy var thumbs = Thumbs(store: store)
-    @ObservationIgnored private(set) lazy var snapshots = SnapshotPublisher(store: store, directory: location.snapshotsDirectory) { [weak self] digest, first, resend in
+    @ObservationIgnored private(set) lazy var snapshots = SnapshotPublisher(store: store, directory: exchange.snapshots) { [weak self] digest, first, resend in
         guard let self else { throw CancellationError() }
         return try await present(digest, first: first, resend: resend)
     }
-    @ObservationIgnored private(set) lazy var captures = CaptureIngest(store: store, directory: location.captureDirectory) { [weak self] in self?.reportIssue($0) }
+    @ObservationIgnored private(set) lazy var captures = CaptureIngest(store: store, directory: exchange.capture) { [weak self] in self?.reportIssue($0) }
     #if os(iOS)
     private(set) var sessionAlert: SessionAlert?
     #endif
@@ -178,6 +179,7 @@ final class AppServices {
         settings = AppSettings(defaults: defaults, soundsByDefault: location.touchesRealWorld)
         store.remote.allow(settings.remoteControl)
         self.location = location
+        exchange = try location.exchange()
         diagnostics = Diagnostics(directory: location.directory.appending(path: "Diagnostics", directoryHint: .isDirectory))
         let (engine, status) = Self.makeSync(sync, store: store, location: location)
         self.sync = engine
@@ -222,6 +224,7 @@ final class AppServices {
         self.store = store
         settings = AppSettings(defaults: defaults, soundsByDefault: location.touchesRealWorld)
         self.location = location
+        exchange = try location.exchange()
         diagnostics = Diagnostics(directory: location.directory.appending(path: "Diagnostics", directoryHint: .isDirectory))
         let (engine, status) = Self.makeSync(sync, store: store, location: location)
         self.sync = engine

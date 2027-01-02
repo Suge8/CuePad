@@ -9,7 +9,7 @@ import Testing
 struct WidgetDataTests {
     let app = TestApp()
     var services: AppServices { app.services }
-    var snapshots: URL { services.location.snapshotsDirectory }
+    var snapshots: URL { services.exchange.snapshots }
 
     @Test func 默认项目快照按最近修改排最多五张_带名字总数与首行标题() async throws {
         for index in 1...7 {

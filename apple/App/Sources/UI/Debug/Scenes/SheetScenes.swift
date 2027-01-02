@@ -16,7 +16,7 @@ extension DebugSceneEntry {
         case "icons": AnyView(IconSheet())
         case "widgets": AnyView(DebugWidgetStage())
         case "activity": AnyView(DebugActivityStage(workspace: workspace))
-        default: AnyView(DebugShareStage(location: workspace.services.location))
+        default: AnyView(DebugShareStage(exchange: workspace.services.exchange))
         }
     })
     #endif

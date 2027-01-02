@@ -16,11 +16,11 @@ struct DebugWidgetStage: View {
         cards: [String(localized: "周末带孩子去科技馆", table: "Demo"), String(localized: "重连用例补三个", table: "Demo"), String(localized: "首页标题换成新文案", table: "Demo")].map { DefaultProjectSnapshot.Card(id: UUID(), title: $0, modifiedAt: .now) },
         total: 7, color: ProjectColor.gray.rawValue)
 
-    private var cue: CueNow { DebugScene.extensionLibrary.flatMap { Snapshots.read(CueNow.self, from: $0.snapshotsDirectory) } ?? CueNowSamples.asks }
+    private var cue: CueNow { DebugScene.extensionLibrary.flatMap { Snapshots.read(CueNow.self, from: $0.snapshots) } ?? CueNowSamples.asks }
 
     private var home: DefaultProjectSnapshot? {
-        guard let location = DebugScene.extensionLibrary else { return Self.home }
-        return Snapshots.read(DefaultProjectSnapshot.self, from: location.snapshotsDirectory)
+        guard let exchange = DebugScene.extensionLibrary else { return Self.home }
+        return Snapshots.read(DefaultProjectSnapshot.self, from: exchange.snapshots)
     }
 
     var body: some View {
@@ -73,7 +73,7 @@ struct DebugActivityStage: View {
 }
 
 struct DebugShareStage: View {
-    let location: LibraryLocation
+    let exchange: ExchangeDirectory
     @State private var model: ShareModel?
     @Environment(\.palette) private var palette
 
@@ -86,7 +86,7 @@ struct DebugShareStage: View {
             .task {
                 let text = NSItemProvider(object: String(localized: "周末带孩子去科技馆，记得提前约票", table: "Demo") as NSString)
                 let link = NSItemProvider(object: URL(string: "https://example.com/museum")! as NSURL)
-                let model = ShareModel(providers: [text, link], location: DebugScene.extensionLibrary ?? location)
+                let model = ShareModel(providers: [text, link], exchange: DebugScene.extensionLibrary ?? exchange)
                 await model.load()
                 self.model = model
             }
@@ -94,8 +94,8 @@ struct DebugShareStage: View {
 }
 
 extension DebugScene {
-    static var extensionLibrary: LibraryLocation? {
-        args.extensionLibrary.map { .isolated(URL(filePath: $0)) }
+    static var extensionLibrary: ExchangeDirectory? {
+        args.extensionLibrary.map { ExchangeDirectory(url: URL(filePath: $0)) }
     }
 }
 
