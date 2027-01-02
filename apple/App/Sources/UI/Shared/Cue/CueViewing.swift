@@ -11,9 +11,9 @@ struct CueViewing: ViewModifier {
     @Environment(Workspace.self) private var workspace
     @PageActive private var active
     #if os(iOS)
-    @Environment(\.scenePhase) private var phase
-    private var onScreen: Bool { phase == .active }
-    private var visiting: Bool { phase != .background && (workspace.layout == .narrow ? workspace.narrowTab == .cue : active) }
+    @Environment(\.windowPhase) private var window
+    private var onScreen: Bool { window.now == .active }
+    private var visiting: Bool { window.now != .background && (workspace.layout == .narrow ? workspace.narrowTab == .cue : active) }
     #else
     private var onScreen: Bool { services.viewer.present }
     private var visiting: Bool { active && onScreen }
@@ -33,7 +33,7 @@ struct CueViewing: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .environment(\.chatLooked, watching)
+            .chatLooked(watching)
             .onChange(of: visiting, initial: true) { _, on in visit(on) }
             .onAppear { appeared = true }
             .onDisappear {

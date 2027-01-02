@@ -9,14 +9,6 @@ struct CuePadApp: App {
 
     init() { LiteralText.install() }
 
-    var body: some Scene {
-        WindowGroup {
-            switch delegate.launch {
-            case .ready(let services): SceneRoot(services: services, alerts: delegate.alerts)
-            case .failed(let failure): UnreadableLibraryView(failure: failure) { delegate.relaunch() }.modifier(PaletteProvider())
-            case .testHost: EmptyView()
-            }
-        }
-    }
+    var body: some Scene { WindowGroup { WindowSeat(app: delegate) } }
 }
 #endif

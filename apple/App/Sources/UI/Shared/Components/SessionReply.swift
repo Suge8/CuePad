@@ -77,7 +77,6 @@ extension SessionPageBody {
             }
         }
         .environment(\.chatAsk, ask(session, digest))
-        .environment(\.chatLooked, seeing)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

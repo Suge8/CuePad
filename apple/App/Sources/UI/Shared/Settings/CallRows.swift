@@ -8,7 +8,7 @@ struct CallRows: View {
     @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.scenePhase) private var phase
+    @Environment(\.windowPhase) private var window
     @PageActive private var pageActive
     /// 换到系统语音听一下再换回来，还是原来那个音色
     @State private var lastCodex: CueVoice?
@@ -40,7 +40,7 @@ struct CallRows: View {
             .fixedSize(horizontal: false, vertical: true)
         }
         .onChange(of: pageActive) { if !pageActive { services.voice.preview.stop() } }
-        .onChange(of: phase) { if phase == .background { services.voice.preview.stop() } }
+        .onChange(of: window.now) { if window.now == .background { services.voice.preview.stop() } }
         .onDisappear { services.voice.preview.stop() }
         #if os(macOS)
         .task(id: mac?.callsWithCodex) { if mac?.callsWithCodex == false { await recheckCodex() } }

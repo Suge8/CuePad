@@ -29,9 +29,10 @@ struct ChatScroll<Content: View>: View {
     @Environment(\.replySeat) private var seat
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.legibilityWeight) private var typeWeight
-    @Environment(\.chatLooked) var looked
+    @Environment(\.chatLook) private var look
 
     var bottomInset: CGFloat { seat.open }
+    var looked: Bool { look.on }
 
     var body: some View {
         GeometryReader { proxy in

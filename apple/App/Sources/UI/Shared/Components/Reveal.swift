@@ -195,7 +195,7 @@ private struct Reveals: ViewModifier {
     let ledger: RevealLedger
     let newest: UUID?
     @PageActive private var active
-    @Environment(\.scenePhase) private var phase
+    @Environment(\.windowPhase) private var window
     @Environment(\.chatAnchor) private var anchor
 
     func body(content: Content) -> some View {
@@ -203,7 +203,7 @@ private struct Reveals: ViewModifier {
         (ledger.newest, ledger.hidden, ledger.anchor) = (newest, !active, anchor)
         return content
             .environment(\.revealLedger, ledger)
-            .onChange(of: active && phase == .active) { _, watching in if watching { ledger.reopen() } }
+            .onChange(of: active && window.now == .active) { _, watching in if watching { ledger.reopen() } }
     }
 }
 

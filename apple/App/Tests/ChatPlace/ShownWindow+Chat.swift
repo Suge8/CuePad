@@ -6,7 +6,7 @@ import UIKit
 /// 看对话那一页、在上面动手指
 extension ShownWindow {
     static func chat(_ services: AppServices) throws -> Self {
-        try Self(IOSRoot(services: services).environment(AlertCenter()).environment(\.scenePhase, .active))
+        try Self(IOSRoot(services: services).environment(AlertCenter()))
     }
 
     var bounds: CGRect { window.bounds }

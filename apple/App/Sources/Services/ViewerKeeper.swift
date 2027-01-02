@@ -228,18 +228,18 @@ extension ViewerKeeper {
 struct SessionViewing: ViewModifier {
     let keeper: ViewerKeeper
     let workspace: Workspace
-    @Environment(\.scenePhase) private var phase
-    @State private var window = UUID()
+    @Environment(\.windowPhase) private var window
+    @State private var id = UUID()
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: phase == .active ? workspace.shownSessions : [], initial: true) { _, page in
-                keeper.show(page, in: window)
+            .onChange(of: window.now == .active ? workspace.shownSessions : [], initial: true) { _, page in
+                keeper.show(page, in: id)
             }
-            .onChange(of: phase == .active ? workspace.shownFolder : nil, initial: true) { _, folder in keeper.showFolder(folder, in: window) }
+            .onChange(of: window.now == .active ? workspace.shownFolder : nil, initial: true) { _, folder in keeper.showFolder(folder, in: id) }
             .onDisappear {
-                keeper.show([], in: window)
-                keeper.showFolder(nil, in: window)
+                keeper.show([], in: id)
+                keeper.showFolder(nil, in: id)
             }
     }
 }
