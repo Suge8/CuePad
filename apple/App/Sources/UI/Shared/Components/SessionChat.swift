@@ -41,9 +41,13 @@ struct SessionChat: View {
         return latest.id
     }
 
+    private var cause: FigureCause {
+        FigureCause(hanging: chat.drops.contains { $0.id == session.turnOpener?.delivery }, read: chat.mine)
+    }
+
     private func conversation(window: ChatWindow) -> Conversation {
         var conversation = Conversation(
-            session: session, items: chat.items, round: chat.round, rounds: chat.rounds, messages: digest.messages, opening: digest.opening != nil, window: window,
+            session: session, items: chat.items, round: chat.round, rounds: chat.rounds, messages: digest.messages, cause: cause, opening: digest.opening != nil, window: window,
             fetching: digest.fetchingTranscript(at: services.speech))
         #if os(macOS)
         conversation.slot = slot

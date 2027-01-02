@@ -6,6 +6,14 @@ nonisolated struct FigureHandoff: Hashable {
     var speaking = false
 }
 
+/// 叫它动起来的那句话到哪了：气泡落定了它才出场（`LiveFigure.stage`）
+nonisolated struct FigureCause: Equatable {
+    /// 还挂在输入框上（`DropTray`）：对方先报在忙、后报读到
+    var hanging = false
+    /// 对话里的你的话，可能有正落下来的（`SendPath.falls`）
+    var read: Set<UUID> = []
+}
+
 nonisolated struct FigureLive: Hashable {
     var beat: CueBeat
     /// 正用着一样工具
@@ -59,7 +67,7 @@ private extension CueBeat {
 }
 
 /// 对话末尾正在干活的那只，同云上、名牌里的是一个 Cue、一份画法（`CueAvatar`）。
-/// 在不在场、是不是该走，每次画都由眼前的事实推出来（`stage`）：有没有活（`live`）、该交给哪条回复（`handoff`），
+/// 在不在场、是不是该走，每次画都由眼前的事实推出来（`stage`）：有没有活（`live`）、叫它的那句落定了没有（`cause`）、该交给哪条回复（`handoff`），
 /// 连同记着的上一次在场的样子（`last`）。否决过一步步推的状态机（来、停一下、走、歇着、没有，各步等上一步的通知）：
 /// 一帧里接连变几次时系统漏掉后面的通知，它就卡在「在场、却已经走了」，之后整轮都看不见它。
 struct LiveFigure: View {
@@ -68,6 +76,7 @@ struct LiveFigure: View {
 
     let live: FigureLive?
     let handoff: FigureHandoff
+    let cause: FigureCause
     /// 接在右边第一行末尾。它画在留在原处的那一层里（`Unlifted`），界面树上设的环境带不进那一层：开合、悬停都由这份值带进去
     var helpers: SubagentReadout?
     /// 摆在 Cue 页的天上：说的那句写在天上（`onSky`）。同 `helpers`，由值带进去
@@ -83,6 +92,7 @@ struct LiveFigure: View {
     @State private var laid = false
     @State private var visible = false
     @State private var pin: CGFloat = 0
+    @Environment(\.sendPath) private var path
 
     private struct Last {
         var live: FigureLive
@@ -94,6 +104,8 @@ struct LiveFigure: View {
 
     private enum Stage: Hashable {
         case absent
+        /// 叫它的那句正落下来：只占位，气泡一次落到终位，不等它来了再被顶上去
+        case awaited
         case here(FigureLive, FigureHandoff)
         /// 活没了，还没有回复接上：两条记录前后脚到，先停一下，不走了又来
         case lingering(FigureLive)
@@ -101,7 +113,7 @@ struct LiveFigure: View {
 
         var shown: FigureLive? {
             switch self {
-            case .absent: nil
+            case .absent, .awaited: nil
             case .here(let live, _), .lingering(let live), .leaving(let live): live
             }
         }
@@ -111,8 +123,8 @@ struct LiveFigure: View {
 
     private var stage: Stage {
         guard let last else {
-            guard let live else { return .absent }
-            return .here(live, handoff)
+            guard let live, !cause.hanging else { return .absent }
+            return path?.falls(among: cause.read) == true ? .awaited : .here(live, handoff)
         }
         guard !last.over, last.handoff == handoff else { return .leaving(last.live) }
         return live.map { .here($0, handoff) } ?? .lingering(last.live)
@@ -132,7 +144,7 @@ struct LiveFigure: View {
     var body: some View {
         let stage = stage
         let holds = switch stage {
-        case .here, .lingering: true
+        case .awaited, .here, .lingering: true
         case .absent, .leaving: false
         }
         ZStack(alignment: .topLeading) {
@@ -150,11 +162,11 @@ struct LiveFigure: View {
         .onGeometryChange(for: CGFloat?.self) { [holds] in holds ? $0.frame(in: .named(chatContentSpace)).minY : nil } action: { if let place = $0 { pin = place } }
         .onAppear { laid = true }
         .onScrollVisibilityChange(threshold: 0.4) { visible = $0 }
-        .onChange(of: holds && drawn && visible, initial: true) { appears($1) }
+        .onChange(of: holds && stage.shown != nil && drawn && visible, initial: true) { appears($1) }
         .onDisappear { appears(false) }
         .task(latest: stage) {
             switch stage {
-            case .absent: break
+            case .absent, .awaited: break
             case .here(let live, let handoff): last = Last(live: live, handoff: handoff, since: last?.since ?? .now)
             case .lingering:
                 guard (try? await Task.sleep(for: Self.lingers)) != nil else { return }
@@ -177,8 +189,6 @@ private struct FigureRow: View {
     let onSky: Bool
     /// 里面那一层晚一步才建，那时 `last` 已经记下了：新来的这件事在它进场时就定下
     @State private var arrives: Bool
-    /// 新来的先只占位，这一帧画出去了再建：它来的那一刻正是你那句落进对话的那一刻，一起建的话落下先停一两帧
-    @State private var built: Bool
     @State private var speaks: Bool
     /// 正写着的那一步与从什么时候写起：每步至少写够 `dwell`，一闪而过的读不到
     @State private var said: (live: FigureLive, at: Date)
@@ -191,7 +201,6 @@ private struct FigureRow: View {
     init(live: FigureLive, done: Bool, leaving: Bool, since: Date, helpers: SubagentReadout?, onSky: Bool, arrives: Bool) {
         (self.live, self.done, self.leaving, self.since, self.helpers, self.onSky) = (live, done, leaving, since, helpers, onSky)
         _arrives = State(initialValue: arrives)
-        _built = State(initialValue: !arrives)
         _speaks = State(initialValue: !arrives || Motion.reduced)
         _said = State(initialValue: (live, .now))
     }
@@ -204,25 +213,17 @@ private struct FigureRow: View {
     }
 
     var body: some View {
-        ZStack {
-            if built {
-                Unlifted(holds: !leaving) {
-                    HStack(alignment: .center, spacing: Spacing.item) {
-                        CueAvatar(done ? .done : shown.beat, size: .heroLarge, plate: false)
-                            .modifier(Hop(leaving: leaving, came: !arrives))
-                        FigureStatus(live: shown, since: since, helpers: helpers, onSky: onSky)
-                            .opacity(leaving || !speaks ? 0 : 1)
-                            .animation(Motion.fade, value: speaks)
-                    }
-                }
+        Unlifted(holds: !leaving) {
+            HStack(alignment: .center, spacing: Spacing.item) {
+                CueAvatar(done ? .done : shown.beat, size: .heroLarge, plate: false)
+                    .modifier(Hop(leaving: leaving, came: !arrives))
+                FigureStatus(live: shown, since: since, helpers: helpers, onSky: onSky)
+                    .opacity(leaving || !speaks ? 0 : 1)
+                    .animation(Motion.fade, value: speaks)
             }
         }
         .frame(height: Self.side)
         .task {
-            if !built {
-                await NextFrame.drawn()
-                built = true
-            }
             guard !speaks, (try? await Task.sleep(for: Self.speakAfter)) != nil else { return }
             speaks = true
         }

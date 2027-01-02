@@ -111,7 +111,7 @@ struct CueStatusRow<Trailing: View>: View {
             CueEntryAvatar()
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 Text(cue.name).font(font).emphasis(cue.unread > 0 ? .bold : nil).foregroundStyle(palette.ink).lineLimit(1)
-                if status { CueStatusLine(tally: true).lineLimit(1).transition(.opacity) }
+                if status { CueStatusLine(status: CueStatus(workspace)).lineLimit(1).transition(.opacity) }
             }
             .layoutPriority(1)
             Spacer(minLength: 0)
@@ -151,45 +151,52 @@ struct UnreadCount: View {
     }
 }
 
+/// Cue 名字底下那一行此刻写什么；nil 是没有这一行。写不写、占不占地方（`CuePlate`）都由它定。
+enum CueStatus: Equatable {
+    case syncing
+    /// Cue 那台 Mac 的近况收不到：底下的数是断开之前的，不写
+    case unheard(String)
+    case counts([CueNow.Entry])
+
+    init?(_ workspace: Workspace) {
+        let cue = workspace.cue, services = workspace.services, counts = cue.now.counts
+        if services.syncing.showsCatchingUp(on: cue.hostID) {
+            self = .syncing
+        } else if cue.hostID.map(services.speech.hears) == false { // Cue 没在哪台启用过就没有收不收得到
+            self = .unheard(SyncSummary(services.syncing.state.status).title)
+        } else if !counts.isEmpty {
+            self = .counts(counts)
+        } else {
+            return nil
+        }
+    }
+}
+
 struct CueStatusLine: View {
-    var tally = false
+    let status: CueStatus?
     var font = Typography.meta
-    @Environment(Workspace.self) private var workspace
-    @Environment(AppServices.self) private var services
     @Environment(\.palette) private var palette
+
     var body: some View {
-        let cue = workspace.cue
-        // 什么都不写时也要有一个真的视图：等同步的那个任务挂在它上面
         ZStack(alignment: .leading) {
-            if services.syncing.showsCatchingUp(on: cue.hostID) {
-                SyncingLabel().transition(.handOff)
-            } else if unheard {
-                Text(verbatim: SyncSummary(services.syncing.state.status).title).foregroundStyle(palette.ink3).transition(.handOff)
-            } else if tally {
-                // CueLedger 与小组件同一份、自己带数字滚动；App 里要跟 drawingGroup 的理由见 `rolling`
-                CueLedger(now: cue.now).drawingGroup().transition(.handOff)
-            } else if case .away(let line, let failed) = cue.now.cue {
-                Text(line).foregroundStyle(failed ? palette.failure : palette.ink3).id(line).transition(.handOff)
-            } else if let shown {
-                SessionShownLabel(shown: shown).transition(.handOff)
+            switch status {
+            case .syncing: SyncingLabel().transition(.handOff)
+            case .unheard(let title): Text(verbatim: title).foregroundStyle(palette.ink3).transition(.handOff)
+            case .counts(let counts):
+                Text(line(counts)).foregroundStyle(palette.ink2).rollingCount(counts)
+                    .accessibilityLabel(Dotted(counts.map(\.words)).spoken).transition(.handOff)
+            case nil: EmptyView()
             }
         }
         .font(font)
-        .transition(.opacity)
-        .animation(Motion.fade, value: cue.now)
-        .animation(Motion.fade, value: services.syncing.showsCatchingUp(on: cue.hostID))
-        .animation(Motion.fade, value: unheard)
+        .animation(Motion.fade, value: status)
     }
 
-    /// Cue 那台 Mac 的近况收不到：底下的数是断开之前的，不写。Cue 没在哪台启用过就没有收不收得到
-    private var unheard: Bool { workspace.cue.hostID.map(services.speech.hears) == false }
-
-    private var shown: SessionShown? {
-        guard var shown = workspace.cue.presence.shown else { return nil }
-        #if os(macOS)
-        shown.speaking = workspace.services.cue.keeper?.speech.draft != nil
-        #endif
-        return shown
+    private func line(_ counts: [CueNow.Entry]) -> AttributedString {
+        counts.enumerated().reduce(into: AttributedString()) { line, next in
+            if next.offset > 0 { line += AttributedString(Dotted.separator) }
+            line += next.element.line(number: next.element.tone.color(palette))
+        }
     }
 }
 

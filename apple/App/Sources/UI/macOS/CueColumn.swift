@@ -38,6 +38,7 @@ struct CueTitle: View {
         .clipShape(Self.shape)
         .glass(in: Self.shape, depth: open ? .thick : .thin)
         .grownInPlace(isPresented: $open) { toggle(to: false) }
+        .frame(minHeight: PlateStyle.column.height).fixedSize(horizontal: false, vertical: true)
         .overlay(alignment: .topTrailing) {
             if !open {
                 Button("收起右栏", icon: .rightColumn) { workspace.hideCue(fits: fits) }

@@ -158,7 +158,7 @@ private struct CueTalk: View {
                     })
                     .equatable()
                 }
-                CueEnding(presence: presence, newestSaid: newest?.writtenAt, joined: rows.last?.speaker == .leading,
+                CueEnding(thread: thread, presence: presence, newestSaid: newest?.writtenAt, joined: rows.last?.speaker == .leading,
                     taken: thread.rounds.latest != nil && thread.rounds.latest == last ? MessageBar.taken : 0)
                     .padding(.bottom, stepsInset)
             }

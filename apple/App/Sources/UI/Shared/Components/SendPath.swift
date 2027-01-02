@@ -25,6 +25,8 @@ import SwiftUI
 
     /// 对话里这一颗还在水滴里、或正落下来
     func holds(_ id: UUID) -> Bool { trips.contains { $0.id == id } }
+    /// 这几句里有没有正落下来的
+    func falls(among read: Set<UUID>) -> Bool { trips.contains { read.contains($0.id) } }
     /// 此刻是不是，不订阅：排进对话那一下问一次，整段对话不用跟着每颗水滴的来去重算
     func held(_ id: UUID) -> Bool { trip(id) != nil }
     private func trip(_ id: UUID) -> Trip? { _trips.first { $0.id == id } }
@@ -117,26 +119,38 @@ private struct LandingSpot: ViewModifier {
 private struct Falling: ViewModifier {
     let from: CGPoint, goal: CGPoint?, done: () -> Void
     @State private var place: CGPoint?
-    /// 还在走的几趟：改了道的那趟也会报走完，全报了才是到了
-    @State private var legs = 0
 
     init(from: CGPoint, to goal: CGPoint?, done: @escaping () -> Void) { (self.from, self.goal, self.done) = (from, goal, done) }
 
     func body(content: Content) -> some View {
-        let place = place ?? from
-        content.offset(x: place.x, y: place.y)
-            .opacity(self.place == nil ? 0 : 1).animation(Motion.yield, value: self.place == nil)
+        content.modifier(Way(at: place ?? from, goal: goal, arrived: done))
+            .opacity(place == nil ? 0 : 1).animation(Motion.yield, value: place == nil)
             // 不用 `onChange(initial:)`：它在头一帧画出来之前就跑，起点还没画过，一出来就在终点
             .onAppear { go(to: goal) }
             .onChange(of: goal) { go(to: $1) }
     }
 
     private func go(to goal: CGPoint?) {
-        guard let goal else { return }
-        legs += 1
-        withAnimation(Motion.Send.land) { place = goal } completion: {
-            legs -= 1
-            if legs == 0 { done() }
+        if let goal { withAnimation(Motion.Send.land) { place = goal } }
+    }
+
+    /// 到没到看它这一帧走到了哪，不等动画报走完：弹簧停稳之后还要过一阵才报，接着来的（`LiveFigure`）就空一拍
+    private struct Way: ViewModifier, Animatable {
+        var at: CGPoint
+        let goal: CGPoint?
+        let arrived: () -> Void
+
+        /// 差这么点看不出还在动
+        private static let near: CGFloat = 1
+
+        var animatableData: CGPoint.AnimatableData {
+            get { at.animatableData }
+            set { at.animatableData = newValue }
+        }
+
+        func body(content: Content) -> some View {
+            content.offset(x: at.x, y: at.y)
+                .onChange(of: goal.map { hypot($0.x - at.x, $0.y - at.y) < Self.near } ?? false, initial: true) { if $1 { arrived() } }
         }
     }
 }

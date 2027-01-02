@@ -108,6 +108,7 @@ struct CueRow: View, Equatable {
 }
 
 struct CueEnding: View {
+    let thread: CueThread
     let presence: CuePresence
     let newestSaid: Date?
     let joined: Bool
@@ -138,7 +139,14 @@ struct CueEnding: View {
         #endif
     }
 
+    /// 手里已经有你的话了，它就是为那句忙的，还挂着的是后来的
+    private var cause: FigureCause {
+        let cue = workspace.cue
+        let hanging = !thread.inHand && thread.drops.contains { Said.cue($0, host: cue.hostID).stage(at: services.speech, cueBusySince: cue.busySince) == .underway }
+        return FigureCause(hanging: hanging, read: thread.read)
+    }
+
     private func figure(speaking: Bool) -> some View {
-        LiveFigure(live: speaking ? nil : FigureLive(cue: presence, now: workspace.cue.now), handoff: FigureHandoff(reply: newestSaid, speaking: speaking), onSky: true, drawn: workspace.cue.face == .talk) { workspace.cue.working = $0 }
+        LiveFigure(live: speaking ? nil : FigureLive(cue: presence, now: workspace.cue.now), handoff: FigureHandoff(reply: newestSaid, speaking: speaking), cause: cause, onSky: true, drawn: workspace.cue.face == .talk) { workspace.cue.working = $0 }
     }
 }
