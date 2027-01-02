@@ -51,8 +51,9 @@ CuePad 的构建、测试、截图、测量、发布只走这里（Agent 绕开�
   xc.sh perf soak <旧检出>                         长跑：流式输出两分钟新旧各量一次，指令数或内存峰值涨多了以 1 退出（perf-ab.py）
   xc.sh release beta                                把主干这一版发到 Mac 的测试通道（release-beta.sh）。每次合并后 land 自己发；没发成的，解决后跑它，或等下一次合并连它一起发
   xc.sh release promote <构建号> [旧提交]             把测试通道发过的一版原样给所有人（release-promote.sh）：先和线上的正式版（或给的旧提交）比长跑，二十来分钟
-  xc.sh release ios | device | provision              主干最新的发到手机的内部组；签名见 App/Config/AGENTS.md，描述文件那段全机排队
-    iOS 只发到 TestFlight 内部组；给外部公测组（公开链接）：testflight.py public 开链接，testflight.py beta <构建号> 送审（testflight.py 头注释）
+  xc.sh release ios                                 把主干这一版发到手机的 TestFlight 内部组（release-ios.sh）。给外部公测组（公开链接）：testflight.py public 开链接，testflight.py beta <构建号> 送审（testflight.py 头注释）
+  xc.sh device                                      把本检出的开发版装到连着的手机上
+  xc.sh provision [一步]                             证书与描述文件（provision.py 头注释；签名见 App/Config/AGENTS.md）
   xc.sh diag [<设备> [all]] | ios crashes [all] | ips <文件…>
                                                   真机诊断，只读：读各台设备经 iCloud 送到 Mac 的诊断与日志、拉连着的手机的系统崩溃报告，按发布归档符号化（device_diag.py 头注释）
 启动参数原样传给 App（如 -CuePadDemo YES -CuePadScene editor -theme dark；Debug 认的参数见 UI/Debug/DebugArgs*.swift 的字段注释，画面见 DebugScene+Scenes.swift）。

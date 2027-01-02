@@ -55,16 +55,12 @@ prune() {
 
 # 同一版同时只有一个在发（领头的会话被停了，它起的发布还在后台跑，这时又手动发一遍）：两份包签名不同，互相盖掉就对不上更新源里的签名。后来的等它完，下面看到已经在线上就停
 alone "$build" 3600 "$build 已经有一个在发，等了一小时还没完"
-# 线上的那版之后没动过装进包里的（它就是这一版、比这一版新，或之间只动了脚本、测试、文档），就到此为止：换个号再发一遍，用户白更新一次。
-# 看主干走过的每一步、不比两头的内容：改了又撤的，两头一样，可坏的那一版也许正在发出去，撤回的这一版得跟着发
+# 线上的已经含这一版的 App 改动，就到此为止
 stop_if_live() {
-  local changed
+  local unsent
   live="$(appcast newest "$OUT/live.xml")"
-  git -C "$REPO_DIR" rev-parse -q --verify "refs/tags/mac/$live" >/dev/null || git -C "$REPO_DIR" fetch -q origin "refs/tags/mac/$live:refs/tags/mac/$live"
-  changed="$(git -C "$REPO_DIR" log --first-parent --format=%h -1 "mac/$live..$source_commit" -- apple THIRD-PARTY-NOTICES.md ':(exclude)apple/scripts' ':(exclude)apple/App/Tests' ':(exclude)apple/CuePadKit/Tests')"
-  [ -z "$changed" ] || return 0
-  echo "线上的 mac/$live 已含 ${source_commit:0:9} 里的 App 改动，没有要发的"
-  exit 0
+  unsent="$(python3 "$APPLE_DIR/scripts/release.py" unsent "$live")"
+  [ -n "$unsent" ] || exit 0
 }
 feed_begin; feed_end
 stop_if_live
