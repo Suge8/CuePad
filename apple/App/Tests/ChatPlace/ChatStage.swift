@@ -75,6 +75,14 @@ final class ChatStage {
         await window.tap(try #require(found()))
     }
 
+    /// 在回复框里写好一句，发出去
+    func say(_ text: String) async throws {
+        app.services.settings.replyDraftBinding(for: SessionState.recordID(sessionID: Talk.session)).wrappedValue.text = text
+        try await rest()
+        try await tap("发送")
+        try await rest()
+    }
+
     /// 甩一下，松手以后靠惯性接着走。往下是往回翻
     func fling(_ distance: CGFloat) async { await window.swipe(distance, over: .milliseconds(120)) }
 
@@ -116,13 +124,18 @@ final class ChatStage {
     }
 
     /// 从 `act` 起到画面歇下，写着 `words` 的那一块每次上屏时的上沿在哪；不在了的是 `nil`
-    func track(_ words: String, _ act: () async throws -> Void) async throws -> Track {
-        let track = Track(first: try #require(window.drawn(words)?.minY, "「\(words)」不在屏上"))
-        let watch = window.afterEachCommit { [window] in track.tops.append(window.drawn(words)?.minY) }
+    func track(_ words: String, _ act: () async throws -> Void) async throws -> Track { try await track({ $0.drawn(words) }, act) }
+
+    /// 末尾干着活的那只
+    func trackFigure(_ act: () async throws -> Void) async throws -> Track { try await track(\.figure, act) }
+
+    private func track(_ place: @escaping (ShownWindow) -> CGRect?, _ act: () async throws -> Void) async throws -> Track {
+        let track = Track(first: try #require(place(window)?.minY, "不在屏上"))
+        let watch = window.afterEachCommit { [window] in track.tops.append(place(window)?.minY) }
         defer { watch.stop() }
         try await act()
         try await rest()
-        track.tops.append(window.drawn(words)?.minY)
+        track.tops.append(place(window)?.minY)
         return track
     }
 

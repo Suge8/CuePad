@@ -48,10 +48,13 @@ nonisolated final class ChatOffset: Sendable {
         var nearNewest: Bool { near && !tracked.waits }
         var nearOldest: Bool { seen.minY + tracked.shift < seen.height }
 
-        /// 底下让出的是 `floating` 的话
-        func floating(_ floating: CGFloat) -> Place {
+        /// 连同已经定了、还没排出来的留白
+        @MainActor func settled(on floor: ChatFloor) -> Place {
             var place = self
-            (place.total, place.floating) = (total + floating - self.floating, floating)
+            place.floating = floor.padding(over: inset, in: container)
+            place.total += place.floating - floating
+            // 不满一屏的整段垫在底下，跟着挪
+            place.seen.origin.y += min(0, place.bottom) - min(0, bottom)
             return place
         }
     }
@@ -109,10 +112,21 @@ nonisolated final class ChatOffset: Sendable {
         place.withLock { ($0.seen.origin.y, $0.tracked.shift) = (y, shift) }
     }
 
-    /// 此刻露着哪一片，与上一次交出去的
-    @MainActor func deliver() -> (place: Place, before: Place?) {
-        let place = now
+    /// 上一次定下的，底下一共空多高
+    @MainActor var floating: CGFloat? { delivered?.floating }
+
+    /// 此刻露着哪一片，与上一次定下的
+    @MainActor func deliver(on floor: ChatFloor) -> (place: Place, before: Place?) {
+        let place = now.settled(on: floor)
         defer { delivered = place }
         return (place, delivered)
+    }
+
+    /// 刚交出去的这一次填掉、留下了空白，连同它定下来。下一次从这里接着比：和读到的比的话，填掉的那一截又算一遍，
+    /// 同一帧里接着又长一截时，末尾那几块被多推这么多，先跳开再走回来
+    @MainActor func settles(on floor: ChatFloor) -> Place {
+        let place = (delivered ?? now).settled(on: floor)
+        delivered = place
+        return place
     }
 }

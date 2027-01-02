@@ -71,6 +71,14 @@ struct ShownWindow {
         return screen.contentsAreFlipped() ? frame : fromTop(frame)
     }
 
+    /// 末尾干着活的那只画在窗口的哪。它自己一层（`Unlifted`），单独走
+    var figure: CGRect? {
+        let figure = window.contentView.map(views)?.last { String(reflecting: type(of: $0)).contains("Unlifted") }
+        guard let figure = figure?.layer?.presentation(), let screen = window.contentView?.layer?.presentation() else { return nil }
+        let frame = figure.convert(figure.bounds, to: screen)
+        return screen.contentsAreFlipped() ? frame : fromTop(frame)
+    }
+
     /// 每把一帧交出去之后叫一次。Core Animation 在一圈快歇下时交（次序 2_000_000），排在它后面
     func afterEachCommit(_ read: @escaping () -> Void) -> Watch {
         let observer = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeWaiting.rawValue, true, 2_000_001) { _, _ in MainActor.assumeIsolated { read() } }!

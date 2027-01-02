@@ -109,6 +109,20 @@ struct ChatPlaceTests {
         #expect(track.strayed < 1.5, "眼前的跳了")
     }
 
+    @Test func 补一句发出去_它接着分几段说_末尾的角色只往下走() async throws {
+        var talk = Talk(rounds: 10)
+        var round = Round(talk.you("第11问"), beats: 14)
+        let stage = try await ChatStage(talk.messages + round.takeOver(), running: round)
+        // 多敲了几个回车，框高；发出去框收矮，空出来的留着，新来的先填它：对话不动，末尾的角色自己让下去
+        try await stage.say("先这样" + String(repeating: "\n", count: 6))
+        let track = try await stage.trackFigure {
+            round.says((15...18).map { "第\($0)拍。" }.joined(separator: "\n\n"))
+            try await stage.arrive(round.takeOver(), running: round)
+        }
+        #expect(track.turnedBack < 4, "先往上跳开了一下")
+        #expect(track.moved > 20, "框收矮的那一截没留住，整段对话沉了下去")
+    }
+
     /// `held`：到了底手还搭着，或是甩过去、松手后惯性还没完
     @Test(arguments: [true, false]) func 翻回最底_还没停稳它又说一段_照样跟着最新(held: Bool) async throws {
         var talk = Talk(rounds: 10)
