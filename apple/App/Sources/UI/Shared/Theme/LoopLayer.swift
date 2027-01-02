@@ -225,7 +225,7 @@ class LoopHost: PlatformView {
 
 extension Motion {
     /// 常驻循环此刻许不许放，全 App 只这一条：减弱动态效果、省电模式时不放。
-    /// 不看 `scenePhase`：Mac 的窗口由 AppKit 托管、没有 SwiftUI 场景，它一直不是 active，看它的动效在 Mac 上永远不动；
+    /// 不看窗口在不在眼前（`WindowPhase`）：退到后台系统就不画了；
     /// 也不看窗口有没有焦点：人在别的 App 里瞟一眼，在做事的就该在动。
     @MainActor static var loops: Bool { !reduced && !LowPowerMode.shared.isOn }
 }

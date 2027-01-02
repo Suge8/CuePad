@@ -63,10 +63,15 @@ extension AppServices {
     }
 
     private func left() {
+        let done = BackgroundWork.begin()
         store.left()
         withTransaction(\.disablesAnimations, true) {
             sessionFeed.reread()
             NotificationCenter.default.post(name: CueStore.reread, object: store)
+        }
+        Task {
+            await prepareForBackground()
+            done()
         }
     }
 

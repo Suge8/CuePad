@@ -135,7 +135,7 @@ struct AlertRoutingTests {
         try await app.runtimeRecorder(on: "mac-a").update(sessionID: "atlas", state: .waitingForUser, title: "atlas", question: Question(promptID: "p", kind: .confirm, text: "合并吗？"))
         app.services.start()
         try await eventually("读到它在等你") { app.services.sessionFeed.board.held.count == 1 }
-        let window = try ShownWindow(IOSRoot(services: app.services).environment(alertCenter()).environment(\.scenePhase, .active))
+        let window = try ShownWindow(IOSRoot(services: app.services).environment(alertCenter()))
         defer { window.close() }
         try await eventually("Cue 举着那一件") { window.button("查看对话") != nil }
 

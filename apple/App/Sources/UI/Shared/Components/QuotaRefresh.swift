@@ -10,13 +10,7 @@ private struct QuotaRefreshOnAppear: ViewModifier {
     @Environment(AppServices.self) private var services
     @PageActive private var active
     @State private var openings = 0
-    #if os(iOS)
-    // 手机回到前台再看一次；Mac 的窗口由 AppKit 托管，没有 SwiftUI 场景，场景阶段一直不是 active，只看页在不在前台
-    @Environment(\.scenePhase) private var phase
-    private var foreground: Bool { phase == .active }
-    #else
-    private var foreground: Bool { true }
-    #endif
+    @Environment(\.windowPhase) private var window
 
     private struct Run: Equatable {
         let key: [String]
@@ -26,8 +20,8 @@ private struct QuotaRefreshOnAppear: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onChange(of: open) { _, open in if open { openings += 1 } }
-            .task(id: active && foreground ? Run(key: services.quotaRefreshKey, openings: openings) : nil) {
-                guard active && foreground else { return }
+            .task(id: active && window.now == .active ? Run(key: services.quotaRefreshKey, openings: openings) : nil) {
+                guard active && window.now == .active else { return }
                 await services.refreshQuota(.automatic)
             }
     }

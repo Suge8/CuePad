@@ -222,6 +222,9 @@ final class TurnLog {
         recording = true
     }
 
+    /// 正走着的是第几圈
+    var turn: Int { log.count }
+
     func finish() -> (log: [Turn], changedAt: Int?, start: CFTimeInterval) {
         recording = false
         return (log, changedAt, since)

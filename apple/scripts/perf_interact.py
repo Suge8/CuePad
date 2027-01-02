@@ -11,6 +11,7 @@ import time
 sys.dont_write_bytecode = True
 from _perf import SEED, TRACE, fail, fresh, last_error, mac, relay, rows_file, seeded, trace_path  # noqa: E402
 from app_env import APPLE, BUNDLE_ID  # noqa: E402
+from app_sim import SETTINGS  # noqa: E402
 
 
 def interact_mac(app, derived, runs, extra):
@@ -146,6 +147,11 @@ def interact_ios(app, derived, runs, extra, sim):
 
 def touch(device, name, x, y, *rest):
     axe = lambda *a: subprocess.run(["axe", *map(str, a), "--udid", device], check=True, stdout=subprocess.DEVNULL)
+    if x == "away":
+        subprocess.run(["xcrun", "simctl", "launch", device, SETTINGS], check=True, stdout=subprocess.DEVNULL)
+        time.sleep(float(y))
+        subprocess.run(["xcrun", "simctl", "launch", device, BUNDLE_ID], check=True, stdout=subprocess.DEVNULL)
+        return
     x2, y2, how, seconds = rest if rest else (None, None, None, None)
     if how == "drag":
         axe("drag", "--start-x", x, "--start-y", y, "--end-x", x2, "--end-y", y2, "--duration", seconds, "--steps", round(float(seconds) * 60))

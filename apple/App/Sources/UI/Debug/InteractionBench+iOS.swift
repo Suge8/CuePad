@@ -19,12 +19,13 @@ import UIKit
 /// - 打开长对话、长对话返回、上翻长对话、别处出字、流式出字：给了 `-CuePadSession <sessionID>` 才量那一条（配 `-CuePadLongChat YES -CuePadLongChatMessages <条数>`）。
 ///   打开与返回量 3 秒：长对话在忙的机器上 800ms 里画不完，那一圈没结束就不记账。
 ///   上翻先真拨一下离开最新处，再在进程里逐帧往上挪 40pt、挪 300 帧为一次，连着三次（越翻越早）；出字是像真的 Agent 那样追加三轮，量到写完，看主线程指令；别处出字是停在这一条、另一个会话（atlas）在出字。
+/// - 回前台、回前台带新：见 `IOSInteractionBench.returns`。
 /// - 点击回合：动作发出到主线程第一次回到空闲的主线程 CPU 毫秒（只取第一圈 ≥2ms 的 run loop）。
 /// - 合计、最重一圈：动作后 800ms 里主线程 CPU 的总数与最重的一圈；指令数（百万条）是进程在这 800ms 里执行的，不随机器忙闲变。
 /// - 掉帧：display link 相邻间隔超过 1.5 帧的次数。模拟器的合成与 GPU 和真机不同，只作参考。
 /// - 内存：量完这一项时进程的 phys_footprint。
 enum IOSInteractionBench {
-    private static let turns = TurnLog()
+    static let turns = TurnLog()
     private static let coldFrames = FrameRecorder()
 
     static func beginCold() {
@@ -90,6 +91,13 @@ enum IOSInteractionBench {
         let tasks = try await store.tasks(.inProgress, .todo).flatMap(\.tasks).filter { $0.parentID == nil }
         guard projects.count >= 2 else { fail("演示库里不到两个项目") }
         guard sessions.count >= 2 else { fail("演示库里不到两个会话") }
+        if !Self.returnSteps.filter(wants).isEmpty {
+            await returns(workspace, session: DebugScene.args.session.map(SessionState.recordID) ?? sessions[0], wants: wants, write: write, row: row)
+            if let only, only.isSubset(of: Self.returnSteps) {
+                write("DONE")
+                exit(0)
+            }
+        }
         guard let task = tasks.first(where: { $0.status == .todo && $0.piSessionID == nil }) else { fail("演示库里没有还没开始的任务") }
         guard let idea = try await store.cards(in: Project.defaultID).first else { fail("演示库的默认项目里没有灵感") }
         workspace.select(.shelf)
@@ -308,48 +316,6 @@ enum IOSInteractionBench {
         row["at"] = wall
         row["footprintMB"] = footprintMB()
         return row
-    }
-}
-
-private final class ScrollDriver: NSObject {
-    private let scroll: UIScrollView
-    private var link: CADisplayLink?
-    private var direction: CGFloat
-    private var left: (frames: Int, done: CheckedContinuation<Void, Never>)?
-
-    init(_ scroll: UIScrollView, direction: CGFloat = 1) {
-        self.scroll = scroll
-        self.direction = direction
-    }
-
-    func run(frames: Int) async {
-        await withCheckedContinuation { done in
-            left = (frames, done)
-            start()
-        }
-    }
-
-    func start() {
-        let link = CADisplayLink(target: self, selector: #selector(tick))
-        link.add(to: .main, forMode: .common)
-        self.link = link
-    }
-
-    func stop() { link?.invalidate() }
-
-    @objc private func tick() {
-        let maxY = scroll.contentSize.height - scroll.bounds.height + scroll.adjustedContentInset.bottom
-        var y = scroll.contentOffset.y + 40 * direction
-        if y >= maxY { y = maxY; direction = -1 } else if y <= -scroll.adjustedContentInset.top { direction = 1 }
-        scroll.contentOffset.y = y
-        guard let left else { return }
-        if left.frames > 1 {
-            self.left = (left.frames - 1, left.done)
-        } else {
-            self.left = nil
-            stop()
-            left.done.resume()
-        }
     }
 }
 #endif

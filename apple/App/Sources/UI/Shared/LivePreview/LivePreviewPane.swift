@@ -8,7 +8,7 @@ struct LivePreviewPane: View {
     @Environment(\.headInset) private var inset
     @Environment(Workspace.self) private var workspace
     #if os(iOS)
-    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.windowPhase) private var window
     #endif
 
     var body: some View {
@@ -32,7 +32,7 @@ struct LivePreviewPane: View {
         .background(palette.desk, ignoresSafeAreaEdges: workspace.layout == .wide ? .all : [])
         .modifier(LivePageAsks(preview: preview))
         #if os(iOS)
-        .task(id: scenePhase == .background) { if scenePhase != .background { await workspace.connectLive(preview) } }
+        .task(id: window.now == .background) { if window.now != .background { await workspace.connectLive(preview) } }
         #endif
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
             preview.paneSize = size
