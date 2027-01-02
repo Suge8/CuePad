@@ -8,7 +8,7 @@ final class Workspace {
     let services: AppServices
     var navigation: Navigation {
         didSet {
-            if layout != navigation.layout { layout = navigation.layout }
+            facets()
             MainThreadWatch.shared.page(navigation.trail)
             if case .wide(let now) = navigation, case .wide(let was) = oldValue { settle(from: was, to: now) }
             #if os(iOS)
@@ -19,6 +19,12 @@ final class Workspace {
     }
     /// 从 `navigation` 单记一份，换了才写：看板的每张卡、藏着的每一页都读它，现算的话切一次页它们全跟着重算
     private(set) var layout: Layout
+    /// 同上，眼前那一页、手机在哪一格、侧栏开没开、每格那一摞：推入一页只叫醒那一摞与看眼前那一页的，别的格与藏着的侧栏不动
+    private(set) var mainRoute: Route
+    private(set) var narrowTab = NarrowTab.cue
+    private(set) var narrowSidebar = false
+    private(set) var ideaDock: IdeaDock?
+    private let narrowStacks = Cells<NarrowTab, [Route]>()
     /// 上一次宽窄互换时两边各是什么样：哪一边都装不下另一边的全部（宽屏一排里页与会话同屏、几条灵感、预览；窄屏每格各一摞），
     /// 原样换回去时照它摆回，不从这一边重新推；这一边动过导航就不认了。
     @ObservationIgnored var layoutPair: (narrow: NarrowNavigation, wide: WideNavigation, overlay: Overlay?)?
@@ -63,6 +69,20 @@ final class Workspace {
         /// 垫在第几格底下；nil 是从右头滑出去。
         let under: Int?
     }
+
+    private func facets() {
+        func renew<T: Equatable>(_ facet: ReferenceWritableKeyPath<Workspace, T>, _ next: T) { if self[keyPath: facet] != next { self[keyPath: facet] = next } }
+        renew(\.layout, navigation.layout)
+        renew(\.mainRoute, navigation.mainRoute)
+        var narrow = NarrowNavigation()
+        if case .narrow(let state) = navigation { narrow = state }
+        renew(\.narrowTab, narrow.tab)
+        renew(\.narrowSidebar, narrow.sidebarOpen)
+        renew(\.ideaDock, narrow.dock)
+        narrowStacks.show(Dictionary(uniqueKeysWithValues: NarrowTab.allCases.map { ($0, narrow.stack(of: $0)) }))
+    }
+
+    func narrowStack(_ tab: NarrowTab) -> [Route] { narrowStacks[tab] ?? [] }
 
     private func settle(from was: WideNavigation, to now: WideNavigation) {
         #if os(macOS)
@@ -133,8 +153,13 @@ final class Workspace {
     @ObservationIgnored var apps = ExternalApps.system
     #if os(iOS)
     var moreCard: CardMoreRequest?
-    /// 见 `PagePicture`
-    var pictures: [Route: PagePicture] = [:]
+    /// 见 `PagePicture`；没把天铺到边的页不在里面
+    private(set) var pictures: [Route: PagePicture] = [:]
+
+    func picture(_ picture: PagePicture, on route: Route) {
+        let next = picture.isEmpty ? nil : picture
+        if pictures[route] != next { pictures[route] = next }
+    }
     #endif
     var voiceDetails: BubbleSource?
     var confirmsEmptyTrash = false
@@ -234,7 +259,7 @@ final class Workspace {
         #else
         let navigation = saved.map(Self.restored) ?? .narrow(NarrowNavigation())
         #endif
-        (self.navigation, layout) = (navigation, navigation.layout)
+        (self.navigation, layout, mainRoute) = (navigation, navigation.layout, navigation.mainRoute)
         paneShares = saved?.shares ?? WideMetrics.Shares()
         services.catchUpSessionFeed()
         cue = CueWatch(services.cueFeed.read.digest, at: services.speech, local: services.cueLocal, launching: launching)
@@ -248,6 +273,7 @@ final class Workspace {
         livePreviews = LivePreviews(remote: services.liveRemote)
         #endif
         MainThreadWatch.shared.page(navigation.trail)
+        facets()
         readCatalog()
         if let catalog { leaveGonePages(in: catalog) }
         lineup.show(Lineup.Frame(self))

@@ -100,10 +100,10 @@ struct RouteView: View {
             }
             .onPreferenceChange(PagePictured.self) {
                 picture = $0
-                workspace.pictures[route] = $0
+                workspace.picture($0, on: route)
             }
-            .onDisappear { workspace.pictures[route] = nil }
-            .onAppear { workspace.pictures[route] = picture }
+            .onDisappear { workspace.picture([], on: route) }
+            .onAppear { workspace.picture(picture, on: route) }
             .containerBackground(background, for: .navigation)
             .navigationBarTitleDisplayMode(.inline)
             .scrollEdgeEffectHidden(true, for: .bottom)

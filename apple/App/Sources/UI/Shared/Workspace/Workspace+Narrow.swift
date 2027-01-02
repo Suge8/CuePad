@@ -1,10 +1,6 @@
 import Foundation
 
 extension Workspace {
-    var narrowTab: NarrowTab { if case .narrow(let state) = navigation { state.tab } else { .cue } }
-
-    func narrowStack(_ tab: NarrowTab) -> [Route] { if case .narrow(let state) = navigation { state.stack(of: tab) } else { [] } }
-
     /// 系统导航栈报来的那一摞（滑回、点返回、再点一次所在的格退到根）。
     func setNarrowPath(_ next: [Route], on tab: NarrowTab) {
         guard case .narrow(var state) = navigation, state.stack(of: tab) != next else { return }
@@ -38,7 +34,6 @@ extension Workspace {
         navigation = .narrow(state)
     }
 
-    var ideaDock: IdeaDock? { if case .narrow(let state) = navigation { state.dock } else { nil } }
     var pickingDock: Bool { ideaDock.map { $0.session == nil } ?? false }
 
     func pickDock(_ card: UUID) {

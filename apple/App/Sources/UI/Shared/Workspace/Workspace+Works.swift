@@ -13,8 +13,8 @@ struct ChatSought: Equatable {
 /// 会话旁边能开的两样：它的作品、正在运行的网页（`Workspace+Live`）。宽屏是紧挨在它右边的同一块，手机盖满屏，网页可以盖在作品上面。
 extension Workspace {
     func showsWorks(_ session: UUID) -> Bool {
-        switch navigation {
-        case .wide(let state): state.panes.contains(.works(session))
+        switch layout {
+        case .wide: panes.contains(.works(session))
         case .narrow: worksCover == session && liveSession?.id == session
         }
     }

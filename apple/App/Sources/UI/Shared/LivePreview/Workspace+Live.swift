@@ -4,15 +4,17 @@ import Foundation
 extension Workspace {
     /// 没点名时说的是开着预览的那个会话，没有就是这一排最左的会话；窄屏是路上最顶上的会话页。
     var liveSession: SessionRoute? {
-        switch navigation {
-        case .wide(let state): state.sessions.first { $0.id == state.preview } ?? state.sessions.first
-        case .narrow(let state): if case .session(let route)? = state.path.last { route } else { nil }
+        switch layout {
+        case .wide: panes.lazy.compactMap(\.session).first { $0.id == previewed } ?? panes.lazy.compactMap(\.session).first
+        case .narrow: if case .session(let route)? = path.last { route } else { nil }
         }
     }
 
+    private var previewed: UUID? { panes.lazy.compactMap(\.previewed).first }
+
     func showsLivePreview(_ session: UUID) -> Bool {
-        switch navigation {
-        case .wide(let state): state.preview == session
+        switch layout {
+        case .wide: previewed == session
         case .narrow: liveCover == session && liveSession?.id == session
         }
     }

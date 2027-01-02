@@ -61,11 +61,7 @@ struct CueComposer: View {
                 workspace.cueFocusPending = false
             }
             #if os(iOS)
-            // 推入别的页就交出焦点、收起键盘，返回时不还：只由系统收起的话 SwiftUI 记着它，返回时在推出转场里把键盘弹回来，
-            // 这一页的托管控制器不认转场里到的键盘，输入框就压在键盘底下（实测）
-            .onChange(of: workspace.mainRoute) { _, top in
-                if style == .page, takesFocusRequests, top != .cue { focused = false }
-            }
+            .modifier(LeavesFocus(on: style == .page && takesFocusRequests, focused: $focused))
             #endif
             .task { if style == .page { await DebugHooks.pressSendIfAsked(session: false, send) } }
     }
@@ -262,3 +258,17 @@ struct CueComposer: View {
         #endif
     }
 }
+
+#if os(iOS)
+/// 推入别的页就交出焦点、收起键盘，返回时不还：只由系统收起的话 SwiftUI 记着它，返回时在推出转场里把键盘弹回来，
+/// 这一页的托管控制器不认转场里到的键盘，输入框就压在键盘底下（实测）。单独一层：换页时不带上整个输入框重算。
+private struct LeavesFocus: ViewModifier {
+    let on: Bool
+    let focused: FocusState<Bool>.Binding
+    @Environment(Workspace.self) private var workspace
+
+    func body(content: Content) -> some View {
+        content.onChange(of: workspace.mainRoute) { _, top in if on, top != .cue { focused.wrappedValue = false } }
+    }
+}
+#endif

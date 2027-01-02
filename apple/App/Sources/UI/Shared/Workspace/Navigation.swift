@@ -281,6 +281,13 @@ extension Workspace {
             case .wide: .wide
             }
         }
+
+        var mainRoute: Route {
+            switch self {
+            case .narrow(let state): state.path.last ?? state.tab.root
+            case .wide(let state): state.panes.lazy.compactMap(\.route).first ?? .progress
+            }
+        }
     }
 
     /// 重开时摆回的样子（`AppSettings.layout`）：导航、宽屏各块的宽度比、开着的预览是哪个地址。
@@ -291,7 +298,7 @@ extension Workspace {
     }
 
     var path: [Route] {
-        get { if case .narrow(let state) = navigation { state.path } else { [] } }
+        get { narrowStack(narrowTab) }
         set {
             guard case .narrow(var state) = navigation else { return }
             state.path = newValue
@@ -301,8 +308,8 @@ extension Workspace {
 
     var sidebarOpen: Bool {
         get {
-            switch navigation {
-            case .narrow(let state): state.sidebarOpen
+            switch layout {
+            case .narrow: narrowSidebar
             case .wide: railExpanded
             }
         }
@@ -313,13 +320,6 @@ extension Workspace {
                 navigation = .narrow(state)
             case .wide: railExpanded = newValue
             }
-        }
-    }
-
-    var mainRoute: Route {
-        switch navigation {
-        case .narrow(let state): state.path.last ?? state.tab.root
-        case .wide(let state): state.panes.lazy.compactMap(\.route).first ?? .progress
         }
     }
 
