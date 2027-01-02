@@ -6,16 +6,14 @@ import Testing
 
 @Suite(.releasesLibraries)
 struct IOSTests {
-    @Test func 模拟器里App_Group权限生效_真实位置在共享容器里_偏好用该组的套件() throws {
-        guard case .appGroup(let container) = LibraryLocation.Base.platform else {
-            Issue.record("iOS 的存储应是 App Group")
-            return
-        }
-        let root = try #require(container, "模拟器里应能取到 App Group 容器（权限没有生效？）")
+    @Test func 模拟器里App_Group权限生效_库在App自己的容器里_交换文件与偏好在共享容器里() throws {
+        let group = try #require(
+            FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: AppIdentity.appGroup), "模拟器里应能取到 App Group 容器（权限没有生效？）")
 
         let location = try LibraryLocation.resolve(environment: [:])
 
-        #expect(location.directory.path.hasPrefix(root.path))
+        #expect([location.directory, location.caches].allSatisfy { !$0.path.hasPrefix(group.path) })
+        #expect(try location.exchange().url.path == group.appending(path: "Library").path)
         #expect(location.preferencesSuite == AppIdentity.appGroup)
     }
 }

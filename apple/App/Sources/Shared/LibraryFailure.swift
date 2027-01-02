@@ -42,7 +42,7 @@ struct LibraryFailure: Equatable, Sendable {
                 return String(localized: "这份资料库由更早版本的 CuePad 创建，当前版本无法升级。你可以从 iCloud 重新下载内容。旧资料库会移到「\(folder)」里以 cuepad-old 开头的文件夹，没有同步的改动只在旧资料库里。")
             }
             #else
-            // 库在 App Group 容器里，"文件"里看不到，写路径没用
+            // 库在 App 自己的容器里，"文件"里看不到，写路径没用
             return String(localized: "这份资料库由更早版本的 CuePad 创建，当前版本无法升级。你可以从 iCloud 重新下载内容。旧资料库会移到 CuePad 资料库里的另一个文件夹，没有同步的改动只在旧资料库里。")
             #endif
         }

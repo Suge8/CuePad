@@ -54,8 +54,7 @@ struct SnapshotProvider<S: SnapshotFile>: TimelineProvider {
     }
 
     private func entries() -> [SnapshotEntry<S>] {
-        let directory = (try? LibraryLocation.resolve())?.snapshotsDirectory
-        guard let snapshot = directory.flatMap({ Snapshots.read(S.self, from: $0) }) else {
+        guard let exchange = try? ExchangeDirectory.shared(), let snapshot = Snapshots.read(S.self, from: exchange.snapshots) else {
             return [SnapshotEntry(date: .now, snapshot: nil)]
         }
         return timeline(snapshot, .now)
