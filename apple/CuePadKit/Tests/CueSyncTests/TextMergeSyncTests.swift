@@ -58,4 +58,18 @@ import Testing
     }
     #expect(try await phone.store.conflicts().isEmpty)
   }
+
+  @Test func 两台各加了同一行_其中一台又改了别处_那一行只有一份() async throws {
+    let (mac, phone) = (devices.mac, devices.phone)
+    let card = try await mac.store.createCard(body: script)
+    try await devices.sync()
+    try await phone.store.updateCard(card.id) { $0.body += "\n4. 都加的" }
+    await nextMillisecond()
+    try await mac.store.updateCard(card.id) { $0.body = $0.body.replacing("第一句", with: "会话改的") + "\n4. 都加的" }
+    try await devices.sync()
+    for rig in [mac, phone] {
+      #expect(try await rig.store.card(card.id)?.body == "# 脚本\n\n1. 会话改的\n2. 第二句\n3. 第三句\n4. 都加的")
+      #expect(try await rig.store.conflicts().isEmpty)
+    }
+  }
 }

@@ -26,6 +26,7 @@ public struct TextMerge: Equatable, Sendable {
     public init(base: String, mine: String, theirs: String) {
         if theirs.sameBytes(as: base) { (text, clashes) = (mine, []); return }
         if mine.sameBytes(as: base) { (text, clashes) = (theirs, []); return }
+        if mine == theirs { (text, clashes) = (mine, []); return }
         let old = Self.lines(base), mine = Self.lines(mine), theirs = Self.lines(theirs)
         let inMine = Self.kept(old, in: mine), inTheirs = Self.kept(old, in: theirs)
         var merged: [Substring] = [], clashes: [Clash] = []
@@ -52,6 +53,8 @@ public struct TextMerge: Equatable, Sendable {
         let same = { (one: Substring, other: Substring) in one.sameBytes(as: other) }
         if theirs.elementsEqual(old, by: same) { return (mine, []) }
         if mine.elementsEqual(old, by: same) { return (theirs, []) }
+        // 两边改成了看着一样的：只留一份。得在下面「各加的都留」之前，那里会把同一行接两遍
+        if mine == theirs { return (mine, []) }
         if mine.starts(with: old, by: same) { return (theirs + mine.dropFirst(old.count), []) }
         if theirs.starts(with: old, by: same) { return (mine + theirs.dropFirst(old.count), []) }
         if mine.reversed().starts(with: old.reversed(), by: same) { return (mine.dropLast(old.count) + theirs, []) }
@@ -61,7 +64,7 @@ public struct TextMerge: Equatable, Sendable {
             return (ArraySlice(each.flatMap(\.0)), each.flatMap(\.clashes))
         }
         // 只换了写法、看着一样的不算撞：让着真改了字的那边
-        if mine == theirs || theirs == old { return (mine, []) }
+        if theirs == old { return (mine, []) }
         if mine == old { return (theirs, []) }
         return (mine, [Clash(mine: mine.joined(separator: "\n"), theirs: theirs.joined(separator: "\n"))])
     }
