@@ -9,11 +9,15 @@ nonisolated struct CueThread: Equatable, Sendable {
     let drops: [CueMessage]
     /// 他最后说的那句它读到了、还没答（`CueDigest.LastYou.owed`）
     let owed: Bool
+    /// 它手里有读到了、还没答的
+    let inHand: Bool
     let joined: Set<UUID>
     /// 下一条紧挨着它（`joined`），底下没有空
     let joinedBelow: Set<UUID>
     let stamps: [UUID: Date]
     let mine: Set<UUID>
+    /// 你的话里它读到了的
+    let read: Set<UUID>
     let unread: Set<UUID>
     let rounds: RoundEnds
 
@@ -25,11 +29,12 @@ nonisolated struct CueThread: Equatable, Sendable {
     static let limit = 200
 
     init(
-        messages: [CueMessage], owed: Bool, shots: [UUID: [CueShown]],
+        messages: [CueMessage], owed: Bool, inHand: Bool, shots: [UUID: [CueShown]],
         unread: Set<UUID>, lines: [UUID: CueMemoryLine], homes: [UUID: TaskHome]
     ) {
         self.messages = messages
         self.owed = owed
+        self.inHand = inHand
         self.shots = shots
         self.unread = unread
         let drops = messages.filter {
@@ -45,6 +50,7 @@ nonisolated struct CueThread: Equatable, Sendable {
         joinedBelow = Set(pairs.map(\.0.id))
         rounds = RoundEnds(rows.lazy.map { ($0.id, $0.said) })
         mine = Set(messages.lazy.filter { $0.author == .known(.you) }.map(\.id))
+        read = mine.subtracting(waiting)
     }
 
     static func read(from store: isolated CueStore) throws -> CueThread {
@@ -57,8 +63,11 @@ nonisolated struct CueThread: Equatable, Sendable {
             if !shown.isEmpty { shots[message.id] = shown }
         }
         let fired = messages.flatMap { message -> [UUID] in if case .schedule(let fires)? = message.wake { fires.map(\.line) } else { [] } }
+        let last = try CueDigest.LastYou.read(from: store), owed = last?.owed == true
+        // 最后那句读到了就看它；没读到的，才往前找
+        let inHand = try owed || last?.delivered == nil && messages.first.map { try !store.cueMessagesUnanswered(since: $0.createdAt).isEmpty } == true
         return CueThread(
-            messages: messages, owed: try CueDigest.LastYou.read(from: store)?.owed == true, shots: shots, unread: Set(try store.cueUnread()),
+            messages: messages, owed: owed, inHand: inHand, shots: shots, unread: Set(try store.cueUnread()),
             lines: Dictionary(try store.cueLines(fired).map { ($0.id, $0) }) { first, _ in first },
             homes: try homes(messages, in: store))
     }

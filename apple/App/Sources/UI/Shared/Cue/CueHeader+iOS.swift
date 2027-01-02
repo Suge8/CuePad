@@ -32,6 +32,7 @@ struct CueHeader: View {
         } panel: {
             CueNowPanel(brain: brain, close: toggle)
         }
+        .frame(minHeight: Self.height).fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, style.width == nil && !expanded ? FloatingHeaderLayout.slot : 0)
         .observingCueBrain(into: $brain)
         .debugExposesCuePanel(toggle)

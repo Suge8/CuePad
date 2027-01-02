@@ -12,6 +12,7 @@ struct Conversation: View, Equatable {
     let round: UUID?
     let rounds: RoundEnds
     let messages: [ChatMessage]
+    let cause: FigureCause
     /// 开场的那句还摆在输入框上（`DropTray`）
     let opening: Bool
     let window: ChatWindow
@@ -57,7 +58,7 @@ struct Conversation: View, Equatable {
     }
 
     nonisolated static func == (a: Self, b: Self) -> Bool {
-        var same = a.session == b.session && a.items == b.items && a.round == b.round && a.messages == b.messages && a.opening == b.opening && a.window == b.window && a.fetching == b.fetching
+        var same = a.session == b.session && a.items == b.items && a.round == b.round && a.messages == b.messages && a.cause == b.cause && a.opening == b.opening && a.window == b.window && a.fetching == b.fetching
         #if os(macOS)
         same = same && a.slot === b.slot
         #endif
@@ -127,9 +128,9 @@ struct Conversation: View, Equatable {
     @ViewBuilder private func ending(_ speaking: Bool) -> some View {
         #if os(macOS)
         if let slot {
-            SessionDraft(slot: slot, shown: speaking, session: session, messages: messages, round: laid, parted: says, floating: floating, taken: taken)
+            SessionDraft(slot: slot, shown: speaking, session: session, messages: messages, cause: cause, round: laid, parted: says, floating: floating, taken: taken)
         } else if let cutOff {
-            LiveRound(session: session, round: laid, parted: says, draft: cutOff.text, figure: nil, handoff: FigureHandoff(reply: nil), floating: floating, taken: taken)
+            LiveRound(session: session, round: laid, parted: says, draft: cutOff.text, figure: nil, handoff: FigureHandoff(reply: nil), cause: cause, floating: floating, taken: taken)
         } else {
             liveRound
         }
@@ -147,7 +148,7 @@ struct Conversation: View, Equatable {
 
     private var liveRound: some View {
         LiveRound(
-            session: session, round: laid, parted: says, figure: FigureLive(session: session), handoff: FigureHandoff(reply: Chat.answer(in: messages)?.at), floating: floating,
+            session: session, round: laid, parted: says, figure: FigureLive(session: session), handoff: FigureHandoff(reply: Chat.answer(in: messages)?.at), cause: cause, floating: floating,
             taken: taken)
     }
 }
@@ -162,6 +163,7 @@ struct SessionDraft: View {
     let shown: Bool
     let session: SessionState
     let messages: [ChatMessage]
+    let cause: FigureCause
     let round: UUID?
     let parted: Bool
     let floating: CGFloat
@@ -173,7 +175,7 @@ struct SessionDraft: View {
         let speaking = slot.speaking && shown
         LiveRound(
             session: session, round: round, parted: parted, draft: shown ? slot.draft?.text : nil, speaking: speaking,
-            figure: speaking || answered && session.runtimeState.known?.isTurnRunning == true ? nil : FigureLive(session: session), handoff: FigureHandoff(reply: answer?.at, speaking: speaking),
+            figure: speaking || answered && session.runtimeState.known?.isTurnRunning == true ? nil : FigureLive(session: session), handoff: FigureHandoff(reply: answer?.at, speaking: speaking), cause: cause,
             floating: floating, taken: taken)
     }
 }

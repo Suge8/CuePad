@@ -121,6 +121,7 @@ struct LiveRound: View {
     /// 角色此刻摆不摆：Mac 上正在说的那句出来时它先让开（`nil`），会话仍在跑
     let figure: FigureLive?
     let handoff: FigureHandoff
+    let cause: FigureCause
     let floating: CGFloat
     /// 对话最末是那一排操作时它已经占去的高
     let taken: CGFloat
@@ -138,7 +139,7 @@ struct LiveRound: View {
             }
             ChatLiveSlot(spacing: Conversation.spacing, floating: floating, taken: taken) {
                 RisingFold(open: $rosterOpen, toggles: helpers != nil, press: .mark) {
-                    FigureRow(helpers: helpers, open: rosterOpen, alone: FigureLive(session: session) == nil, figure: figureBesideProcess, handoff: handoff)
+                    FigureRow(helpers: helpers, open: rosterOpen, alone: FigureLive(session: session) == nil, figure: figureBesideProcess, handoff: handoff, cause: cause)
                 } content: { unfolded in
                     if unfolded, helpers != nil { SubagentRoster(agents: agents).padding(.bottom, Spacing.item) }
                 }
@@ -165,13 +166,14 @@ private struct FigureRow: View {
     let alone: Bool
     let figure: FigureLive?
     let handoff: FigureHandoff
+    let cause: FigureCause
     @Environment(\.buttonHovered) private var hovered
 
     var body: some View {
         let readout = helpers.map { SubagentReadout(summary: $0, open: open, hovered: hovered) }
         VStack(alignment: .leading, spacing: 0) {
             if alone, let readout { readout.frame(minHeight: Note.lineHeight) }
-            LiveFigure(live: figure, handoff: handoff, helpers: alone ? nil : readout)
+            LiveFigure(live: figure, handoff: handoff, cause: cause, helpers: alone ? nil : readout)
         }
         // 角色那一层自己不接点按（`Unlifted`），按钮按这一整行的框认
         .contentShape(.rect)

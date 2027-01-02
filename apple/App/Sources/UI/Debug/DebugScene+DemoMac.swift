@@ -57,6 +57,9 @@ extension DebugScene {
                     guard try await !toDemoCue(store).isEmpty else { continue }
                     await reachable()
                     try await Task.sleep(for: .seconds(1.5))
+                    // 真的值班也是先报在忙、大脑收下了才报读到
+                    try await store.setDemoCueState(.thinking, context: try await store.cueState()?.context)
+                    try await Task.sleep(for: .seconds(0.6))
                     try await store.markCueMessagesDelivered(toDemoCue(store))
                     try await demoCueAnswers(store)
                 }
@@ -197,8 +200,9 @@ extension DebugScene {
         let you = ChatMessage(sessionID: ref, entryID: "demo-u\(request)", seq: seq, role: .user, text: asked.said, at: .now, deliveryID: request)
         await Task.wait(for: .seconds(0.6))
         guard let session = try await current() else { return }
+        try await replay(session, as: .thinking, opener: TurnOpener(delivery: request, cue: false), recorder: recorder)
+        await Task.wait(for: .seconds(0.4))
         try await store.writeTranscript(SessionTranscript(sessionID: ref, messages: [you], recap: Recap(pendingPrompt: you.text)))
-        try await replay(session, as: .thinking, recorder: recorder)
         var tools = ChatMessage.Tools()
         let steps: [(WorkState, ChatMessage.Tools.Item?, String?, Double)] = [
             (.thinking, nil, nil, 1.6),
@@ -235,11 +239,11 @@ extension DebugScene {
     }
 
     private static func replay(
-        _ session: SessionState, as state: WorkState, detail: String? = nil, question: Question? = nil, recorder: StateRecorder
+        _ session: SessionState, as state: WorkState, detail: String? = nil, question: Question? = nil, opener: TurnOpener? = nil, recorder: StateRecorder
     ) async throws {
         _ = try await recorder.update(
             sessionID: session.sessionID, state: state, detail: detail, title: session.title, directory: session.folder, projectID: session.projectID,
-            question: question, modelState: ModelState(model: session.model, thinking: session.thinking, fast: session.fast, models: demoModels.models),
+            question: question, turnOpener: opener, modelState: ModelState(model: session.model, thinking: session.thinking, fast: session.fast, models: demoModels.models),
             context: session.context, commands: demoCommands, agent: session.agent.known)
     }
 }
