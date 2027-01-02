@@ -6,8 +6,6 @@ import SwiftUI
 /// 选中的那格垫一块玻璃（`lens`），换格时它滑过去；按住横着拖，它跟着手指走，松手落在最近的一格。
 /// Cue 那一格是它静止的图形（会动的它只在页上有一只；接力的光点落在这里），右上角是等你的会话数；进展那一格右上角是工作中的数，同 Mac 会话条顶上那两格。
 struct NarrowTabBar: View {
-    /// 眼前这一页把自己的画铺到了底栏后面（空看板的云海、没有待办的那一页天，`PagePicture`）。
-    let overPicture: Bool
     @Environment(Workspace.self) private var workspace
     @Environment(\.palette) private var palette
     /// 手指按着时玻璃的中心在哪（这一排自己的坐标）；没按着时为 nil，玻璃停在选中的那格。
@@ -21,6 +19,9 @@ struct NarrowTabBar: View {
     /// 这一排的下沿探进安全区这么多：贴着安全区上沿摆的话离屏幕底边太远，像悬着（系统的底栏也探进去）
     private static let sink: CGFloat = 10
     static let clearance = lens.height + Spacing.tight * 2 - sink
+
+    /// 眼前这一页把自己的画铺到了底栏后面（空看板的云海、没有待办的那一页天，`PagePicture`）。
+    private var overPicture: Bool { workspace.pictures[workspace.mainRoute]?.contains(.floor) == true }
 
     var body: some View {
         let tabs = NarrowTab.allCases

@@ -19,11 +19,9 @@ extension Workspace {
 
     var shownSessions: [ViewerKeeper.Page] {
         let sessions: [SessionRoute]
-        switch navigation {
-        case .narrow(let state):
-            if case .session(let route)? = state.path.last { sessions = [route] } else { sessions = [] }
-        case .wide(let state):
-            sessions = state.sessions
+        switch layout {
+        case .narrow: if case .session(let route)? = path.last { sessions = [route] } else { sessions = [] }
+        case .wide: sessions = panes.compactMap(\.session)
         }
         return sessions.filter { $0.unbegun == nil }.map { ViewerKeeper.Page(id: $0.id, sessionID: $0.sessionID) }
     }
@@ -147,7 +145,8 @@ extension Workspace {
                 let route = aimed(
                     SessionRoute(id: id, sessionID: sessionID, seed: try services.store.snapshot { try SessionDigest.read(id, sessionID: sessionID, from: $0) }), at: talk.finish)
                 #if os(iOS)
-                pictures[.session(route)] = pictures.removeValue(forKey: .task(task))
+                picture(pictures[.task(task)] ?? [], on: .session(route))
+                picture([], on: .task(task))
                 #endif
                 switch navigation {
                 case .narrow(var state):

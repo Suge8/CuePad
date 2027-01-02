@@ -33,7 +33,7 @@ struct CueViewing: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .environment(\.chatLooked, watching)
+            .chatLooked(watching)
             .onChange(of: visiting, initial: true) { _, on in visit(on) }
             .onAppear { appeared = true }
             .onDisappear {

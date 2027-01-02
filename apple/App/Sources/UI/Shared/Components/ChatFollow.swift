@@ -256,13 +256,29 @@ nonisolated enum ChatLayout {
     static func margin(_ width: CGFloat, readingWidth: CGFloat, inset: CGFloat) -> CGFloat { max(inset, (width - readingWidth) / 2 + inset) }
 }
 
+/// 他此刻在不在看这一处对话。环境里放的是对象、开合不换它（同 `PageActivity`）：按值放时每次离开、回来，对话里读环境的都重新核对一遍。
+@Observable final class ChatLook {
+    fileprivate(set) var on = false
+    fileprivate static let none = ChatLook()
+}
+
+private struct ChatLooked: ViewModifier {
+    let on: Bool
+    @State private var look = ChatLook()
+
+    func body(content: Content) -> some View { content.environment(\.chatLook, look).onChange(of: on, initial: true) { look.on = on } }
+}
+
+extension View {
+    func chatLooked(_ on: Bool) -> some View { modifier(ChatLooked(on: on)) }
+}
+
 extension EnvironmentValues {
+    @Entry var chatLook = ChatLook.none
     @Entry var chatHighlight: [UUID: Bool] = [:]
     /// 最新那条回答里等他定的那一句
     @Entry var chatAsk: String?
     @Entry var chatTarget: UUID?
-    /// 他此刻在不在看这一处对话
-    @Entry var chatLooked = false
     @Entry var chatJump: ChatJump?
     @Entry var chatStay: ChatStay?
     @Entry var chatLift: ContentLift?

@@ -78,7 +78,7 @@ struct NarrowRoot: View {
         .environment(\.pagePrefetch, true)
         .environment(\.narrowBar, bar)
         .overlay(alignment: .bottom) {
-            NarrowTabBar(overPicture: workspace.pictures[workspace.mainRoute]?.contains(.floor) == true)
+            NarrowTabBar()
                 .modifier(Covered(bar: bar))
                 // 键盘起来时留在原处被它盖住，不跟着顶到键盘上方
                 .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -167,7 +167,7 @@ private struct NarrowStack: View {
                 // 要写在导航栈里面：写在栈外不起作用（iOS 27 实测）
                 .modifier(StatusBarInk())
                 .modifier(ActiveWhileSeen(top: workspace.narrowStack(tab).isEmpty))
-                .navigationDestination(for: Route.self) { RouteView(route: $0).modifier(StatusBarInk(barred: true)) }
+                .navigationDestination(for: Route.self) { RouteView(route: $0).modifier(StatusBarInk(barred: true)).modifier(UnfoldsRail(route: $0)) }
         }
         .pageActive(shown)
         // 换到这一格的同一下它那一摞也换了（从看板点开会话）：摞直接到位，看得见的只有换格那一下，不再叠一段推入
@@ -183,6 +183,23 @@ private struct NarrowStack: View {
             }
         }
         .toolbarVisibility(.hidden, for: .navigationBar)
+    }
+}
+
+/// 点开的会话，它的项目在侧栏里展开（同宽屏会话条）。该不该展开在点开时定；侧栏只在根页上拉得出来，所以等这一页整个离场（转场走完系统才报）再展开，
+/// 不在推入、返回的动画里重排藏着的侧栏。
+private struct UnfoldsRail: ViewModifier {
+    let route: Route
+    @Environment(Workspace.self) private var workspace
+    @State private var opened: Set<String>?
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                guard opened == nil, case .session(let session) = route, let id = session.sessionID else { return }
+                opened = workspace.railFolded([id])
+            }
+            .onDisappear { if let opened { workspace.unfoldRail(for: opened) } }
     }
 }
 

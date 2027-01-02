@@ -137,12 +137,7 @@ struct RailSessions: View, Equatable {
 
     private var expanded: Set<UUID> { services.settings.railOpenProjects }
 
-    private func expand(_ change: (inout Set<UUID>) -> Void) {
-        var open = expanded
-        change(&open)
-        if let live = workspace.catalog?.projects.map(\.id) { open.formIntersection(live) }
-        services.settings.railOpenProjects = open
-    }
+    private func expand(_ change: (inout Set<UUID>) -> Void) { workspace.expandRail(change) }
 
     /// 点项目、从项目开新会话是去找会话的明确动作：会话没有事件可跟的家趁这时重列（不在每次回到前台列：Antigravity 列会话要联网）
     private func relist() {
@@ -213,15 +208,7 @@ struct RailSessions: View, Equatable {
             if let id = workspace.catalog?.home(of: route), !expanded.contains(id) { expand { $0.insert(id) } }
         }
         .onChange(of: marked) { old, new in
-            let opened = new.subtracting(old).subtracting(workspace.railRows.waiting.map(\.id))
-            guard !opened.isEmpty else { return }
-            let store = services.store
-            workspace.attempt {
-                for session in opened {
-                    let project = try await store.sessionState(session)?.projectID ?? Project.defaultID
-                    if !expanded.contains(project) { expand { $0.insert(project) } }
-                }
-            }
+            workspace.unfoldRail(for: workspace.railFolded(new.subtracting(old)))
         }
     }
 
@@ -312,6 +299,30 @@ private struct RailGroupTurn: ViewModifier, Animatable {
 
 extension View {
     func railWaitingDot(hidden railHidden: Bool) -> some View { modifier(RailWaitingDot(railHidden: railHidden)) }
+}
+
+extension Workspace {
+    func expandRail(_ change: (inout Set<UUID>) -> Void) {
+        var open = services.settings.railOpenProjects
+        change(&open)
+        if let live = catalog?.projects.map(\.id) { open.formIntersection(live) }
+        services.settings.railOpenProjects = open
+    }
+
+    /// 刚点开的会话里要展开项目才看得见的：已经在顶上等你的不用
+    func railFolded(_ opened: Set<String>) -> Set<String> { opened.subtracting(railRows.waiting.map(\.id)) }
+
+    /// 这些会话所在的项目展开：关掉它、回到会话条时，它就在那一列里
+    func unfoldRail(for opened: Set<String>) {
+        guard !opened.isEmpty else { return }
+        attempt {
+            for session in opened {
+                guard let state = try await self.services.store.sessionState(session) else { continue }
+                let project = state.projectID ?? Project.defaultID
+                if !self.services.settings.railOpenProjects.contains(project) { self.expandRail { $0.insert(project) } }
+            }
+        }
+    }
 }
 
 private struct RailWaitingDot: ViewModifier {

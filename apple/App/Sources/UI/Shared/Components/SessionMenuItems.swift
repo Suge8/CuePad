@@ -5,7 +5,7 @@ import SwiftUI
 struct SessionMenuItems: View {
     let session: SessionState
     let place: String?
-    let task: SessionTaskLink?
+    var task: SessionTaskLink?
     var steps: TaskSteps?
     let pin: SessionTask?
     /// 手机的页头没有换档的钮，档在这张菜单里换；宽屏在胶囊里（`CueTierButton`），不给。
@@ -37,6 +37,19 @@ struct SessionMenuItems: View {
             }
         }
         .menuIcons()
+    }
+}
+
+extension SessionMenuItems {
+    struct Linked: View {
+        let items: SessionMenuItems
+        let link: SessionTaskLink.Watch
+
+        var body: some View {
+            var items = items
+            items.task = link.now
+            return items
+        }
     }
 }
 
