@@ -36,6 +36,13 @@ import SwiftUI
     /// 在眼前的各处看板换上新的一份（`BoardShowing`）：同在这一次里换，走之前记得下每张卡此刻在哪
     @ObservationIgnored var boards: [ObjectIdentifier: (TaskBoard) -> Void] = [:]
 
+    #if os(macOS)
+    /// 换位由渲染端挪的那几片（`lineupStage`）
+    @ObservationIgnored let stages = NSHashTable<LineupSlide.Stage>.weakObjects()
+    /// 正在换上的这一次
+    @ObservationIgnored private var slide: LineupSlide?
+    #endif
+
     /// 一件事常分两三次写库，这台 Mac 上的又比库里早一点：攒这么久一起换，也就是一秒最多换十次
     fileprivate static let gather = Duration.milliseconds(100)
 
@@ -46,7 +53,18 @@ import SwiftUI
         guard next != now else { return }
         let old = now.projects?.map(\.id) ?? [], new = next.projects?.map(\.id) ?? []
         let jumped = animation == nil ? [] : Self.jumped(from: old, to: new)
-        withAnimation(animation) {
+        #if os(macOS)
+        slide = animation == Motion.travel ? LineupSlide(stages) : nil
+        defer {
+            slide?.play()
+            slide = nil
+        }
+        #endif
+        var transaction = Transaction(animation: animation)
+        #if os(macOS)
+        if slide != nil { transaction.slides = animation }
+        #endif
+        withTransaction(transaction) {
             if next.board != now.board {
                 for board in boards.values { board(next.board) }
                 board = next.board
@@ -63,6 +81,15 @@ import SwiftUI
             if !lifted.isEmpty { movers = lifted }
             if !jumped.isEmpty { projectMove = (projectMove.turn + 1, jumped) }
         }
+    }
+
+    /// 排版上在 `frame` 的一张（看板那一列滚动区里的框；`lane` 是 nil 时是会话条内容里的框），换上这一次之前看着在哪：上一次换位还没滑完的，从看着的地方接着走
+    func seen(_ frame: CGRect, in lane: TaskBoard.Column?) -> CGRect {
+        #if os(macOS)
+        slide?.seen(frame, in: lane) ?? frame
+        #else
+        frame
+        #endif
     }
 
     /// 两边都在的那些里，除了次序没变的最长的一串，都是换了位的

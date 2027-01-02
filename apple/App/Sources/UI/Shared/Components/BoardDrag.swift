@@ -46,9 +46,9 @@ extension BoardMoves {
         shown[id] == nil ? nil : frames[id]
     }
 
-    func frame(of id: TaskBoard.Flight) -> CGRect? {
+    func frame(of id: TaskBoard.Flight, seen: (CGRect, TaskBoard.Column) -> CGRect = { frame, _ in frame }) -> CGRect? {
         guard let card = laid(of: id), let lane = lanes[card.lane] else { return nil }
-        return card.frame.offsetBy(dx: lane.minX, dy: lane.minY)
+        return seen(card.frame, card.lane).offsetBy(dx: lane.minX, dy: lane.minY)
     }
 
     // MARK: 拖着

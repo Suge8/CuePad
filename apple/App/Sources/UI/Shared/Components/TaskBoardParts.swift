@@ -35,11 +35,12 @@ struct BoardColumn: View {
 
     @ViewBuilder private var lane: some View {
         let scroll = ScrollViewReader { reader in
-            ScrollView { cards }
+            ScrollView { cards.lineupStage(fades: column == .done) }
                 .boardLane(column)
                 .scrollBounceBehavior(.basedOnSize)
                 .scrollClipDisabled()
                 .modifier(LaneAnchor(column))
+                .slidLane()
                 .onChange(of: Sought(day: sought, read: earlier != nil)) { seek(in: reader) }
         }
         if room == nil {
@@ -101,7 +102,7 @@ struct BoardColumn: View {
     private var cards: some View {
         let side = room == nil ? BoardCardMetrics.inset : Spacing.page
         return LazyVStack(spacing: column.light ? 0 : BoardCardMetrics.gap) {
-            if !blank { crown.padding(.horizontal, room == nil ? side : 0).id(Self.top) }
+            if !blank { crown.padding(.horizontal, room == nil ? side : 0).slid().id(Self.top) }
             content.frame(maxWidth: Spacing.reading, alignment: .leading).padding(.horizontal, side)
         }
         .scrollTargetLayout()
@@ -181,15 +182,15 @@ struct BoardColumn: View {
             }
             if board.advancing.isEmpty { empty("拖一件待办到这里开始") }
         case .waiting:
-            AwayMark(macs: board.away(at: workspace.services.speech)).font(Typography.meta).padding(.horizontal, Spacing.tight)
-            ForEach(board.outages) { OutageCard(outage: $0, look: .column).transition(.opacity) }
+            AwayMark(macs: board.away(at: workspace.services.speech)).font(Typography.meta).padding(.horizontal, Spacing.tight).slid()
+            ForEach(board.outages) { OutageCard(outage: $0, look: .column).slid().transition(.opacity.unslid()) }
             ForEach(board.ready) { held in
                 let session = held.session.sessionID
                 waitFace(held).boardFlight(held.id).benchSpot(held.id)
                     .boardDraggable(.task(held.item.id), flight: held.id, session: session)
             }
             if board.held.isEmpty, board.outages.isEmpty { empty("没有等你的事") }
-            if !board.later.isEmpty { LaterStack(held: board.later).padding(.horizontal, TaskMetrics.cardPadding).transition(.opacity) }
+            if !board.later.isEmpty { LaterStack(held: board.later).padding(.horizontal, TaskMetrics.cardPadding).slid().transition(.opacity.unslid()) }
         case .done:
             DoneWall(rows: DoneRow.rows(today: board.done, earlier: earlier ?? [], days: board.doneDays, across: across), across: across) { card($0, look: $1) }
             Color.clear.frame(height: 1).onScrollVisibilityChange(threshold: 0.01) { atEnd = $0 }
@@ -225,6 +226,7 @@ struct BoardColumn: View {
                 .padding(.horizontal, BoardCardMetrics.inset)
                 .frame(maxWidth: .infinity, minHeight: 64)
                 .background { BoardWell() }
+                .slid().transition(.opacity.unslid())
         }
     }
 }

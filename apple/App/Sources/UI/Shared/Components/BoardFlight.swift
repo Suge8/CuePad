@@ -45,13 +45,13 @@ extension EnvironmentValues {
     var placed: Placed?
     var pull: Pull?
 
-    fileprivate func read(_ board: TaskBoard, from before: TaskBoard) {
+    fileprivate func read(_ board: TaskBoard, from before: TaskBoard, seen: (CGRect, TaskBoard.Column) -> CGRect) {
         let moved = board.moved(from: before)
         let now = ContinuousClock.now
         // 离开看板的，或者进了这里没排出来的一列（总览里收成一块）：没有地方可飞，空位跟着它淡掉
         if let hung = self.held, before.column(of: hung.id) != nil, board.column(of: hung.id).flatMap({ lanes[$0] }) == nil { leave() }
         var from: [TaskBoard.Flight: Departure] = moved.reduce(into: [:]) { departures, move in
-            guard let frame = frame(of: move.key) else { return }
+            guard let frame = frame(of: move.key, seen: seen) else { return }
             departures[move.key] = Departure(frame: frame, at: now)
         }
         if let hand = takeoff(moved, lands: { board.column(of: $0) }), moved[hand.id] != nil { from[hand.id] = Departure(frame: hand.frame, at: now) }
@@ -151,7 +151,7 @@ private struct BoardFlight: ViewModifier {
     func body(content: Content) -> some View {
         if let moves, let lane {
             let held = moves.held.map { $0.id == id && $0.phase != .landing } ?? false
-            content
+            content.slid()
                 .changeLight(work, radius: Radius.card)
                 .relaySpot(task: work, edge: .block(Radius.card))
                 .opacity(held ? 0 : 1)
@@ -172,7 +172,7 @@ extension Transition where Self == BoardPresence {
     /// 只在类型上写 `nonisolated` 不够，`body` 照样从协议继承主线程隔离，里面的闭包都带主线程检查，渲染线程一调就崩；
     /// 写在 `body` 上，里面用到的类型、环境键、常量都得不带隔离，编译器替它把关。
     static func board(_ id: TaskBoard.Flight, _ departures: BoardDepartures) -> some Transition {
-        BoardPresence(id: id, departures: departures)
+        BoardPresence(id: id, departures: departures).unslid()
             .combined(with: BoardFade(id: id, departures: departures).animation(Motion.fade))
             .combined(with: BoardDrop(id: id, departures: departures).animation(nil))
     }
@@ -236,7 +236,7 @@ private struct BoardShowing: ViewModifier {
     private func attend() {
         let lineup = workspace.lineup
         lineup.boards[ObjectIdentifier(moves)] = active ? { next in
-            if let shown { moves.read(next, from: shown) }
+            if let shown { moves.read(next, from: shown) { lineup.seen($0, in: $1) } }
             shown = next
         } : nil
         guard active || shown == nil else { return }
