@@ -6,17 +6,25 @@ Each official Mac release is one [GitHub release](https://github.com/Suge8/CuePa
 
 The app now reports version 0.9 everywhere; builds are numbered by date (`2612101825` is 10 Dec 2026, 18:25).
 
+- **Progress, redesigned.** What needs you comes first, each with the one sentence you have to decide; below it, what every running session is doing right now. Opening one takes you straight to the question. Not ready to answer? Set it aside with Later.
+- **Conversations.** A finished turn folds into one line showing how long it took; open it to see the steps. Files an agent makes appear right where it mentions them, and Work lists everything the session made. Long conversations open faster and stay where you put them.
+- **Project files on iPhone and iPad.** Read, search and edit the files of a project on your Mac, and review an agent's changes before they are merged. Both devices need this version.
+- **Ask another agent for help.** Write @Codex or @Claude in a message, and the session brings that agent in and reads its answer in the same turn.
+- **Calls without Codex.** Cue can use the system voice, so calls work without a ChatGPT account.
+- **Idea folders and a new archive.** Drag one idea onto another to make a folder. Finished tasks can be archived too.
+- **Cue remembers only what you told it** to keep doing. Each memory can be edited and shows your own words behind it.
+- **Attachments are cleaned up.** Files you sent in conversations are deleted from your devices and iCloud 30 days after they were last sent. Attachments in ideas, tasks and sessions you still keep are not touched. Change the time, or choose never, in Settings.
+- **Apple silicon only.** Macs with an Intel processor stay on the build they have and no longer receive updates.
 - **Seven agents.** Antigravity CLI joins Pi, Claude Code, Codex, OpenCode, Grok Build and dsh. Each agent reports its own usage and quota.
 - **First launch.** The setup panel says what it is doing, and with no agent set up CuePad takes you to set one up instead of failing.
 - **iPhone and iPad run on iOS 26**, down from iOS 27. The iPhone moves to a bottom bar with a sidebar.
 - **A new Cue**, drawn as a vector line figure with a short animation per state.
-- **Failures are reported.** Interrupted sessions, a stalled background, messages that couldn't be sent, conflicts and call errors now say what happened and what to do next.
+- **Failures are reported.** Interrupted sessions, a stalled background, messages that couldn't be sent, conflicts and call errors now say what happened and what to do next. When a login, quota or network problem stops several sessions, you see it once, and they carry on by themselves when it clears.
 - **Sync safety.** Mixing app versions across devices no longer clears fields written by the newer one; records that fail to save are fetched again and shown as errors. A library too old to open can be set aside and downloaded again from iCloud.
 - **First sync on a new device** goes page by page and keeps its place when the app closes, so it moves forward even if you only open the app for a few seconds. While catching up, the sync status shows a percentage. New messages and delivery receipts no longer wait behind it.
 - **iCloud account changes.** Switching iCloud accounts, or erasing iCloud data from another device, no longer loses cards, asks twice, or names the wrong cause.
 - **Trust.** Removed the Pi extension that billed Claude subscription usage as Claude Code. Live Activity requests to the relay must be signed. Third-party licenses ship inside the app. [SECURITY.md](https://github.com/Suge8/CuePad/blob/main/.github/SECURITY.md) lists where data goes.
 - **English.** Interface copy rewritten in English as UI text, layouts fixed for long strings, large text and small windows. The `cuepad` command's help and output are in English.
-- **The Cue page** writes the time, what is going on and what happened straight on the sky, without glass cards.
 - **iPhone.** Lists and conversations fade out at the top and bottom of the page instead of stopping at an edge, and the first switch to a tab, a session or a panel no longer builds the page on the spot.
 - **Keyboard and session actions** for heavier use, and handing a session to another agent when quota runs out.
 - **Faster**: session list reads, streaming in long conversations, Live Activities and widgets, and opening or closing Cue on the Mac.
