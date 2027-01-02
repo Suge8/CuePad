@@ -143,8 +143,8 @@ struct SideTool: View {
     @Environment(Workspace.self) private var workspace
 
     var body: some View {
-        let kept = previews.filter { !$0.isMissing }.reversed(), pictures = kept.filter { DeliverableTile.pictured($0.kind) }
-        let works = Array((pictures.isEmpty ? Array(kept) : pictures).prefix(2)), live = workspace.liveButton(session.id)
+        let kept = previews.reversed().lazy.filter { !$0.isMissing }, pictures = Array(kept.filter { DeliverableTile.pictured($0.kind) }.prefix(2))
+        let works = pictures.isEmpty ? Array(kept.prefix(2)) : pictures, live = workspace.liveButton(session.id)
         if !works.isEmpty || live != nil {
             let shows = live?.isShowing == true, on = shows || workspace.showsWorks(session.id)
             let label = (works.isEmpty || shows ? live?.label : nil) ?? "作品"

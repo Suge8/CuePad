@@ -35,9 +35,9 @@ extension SessionPageBody {
     }
 
     /// 宽屏的胶囊里名字前面就是项目（`PaneCrumb`），菜单不再写一遍。
-    func menu(_ session: SessionState, _ digest: SessionDigest?, tier: CueTier? = nil) -> SessionMenuItems {
+    func menu(_ session: SessionState, _ digest: SessionDigest?, tier: CueTier? = nil) -> SessionMenuItems.Linked {
         let place = workspace.layout == .wide && digest?.project != nil ? nil : SessionPlace.menuTitle(of: session, project: digest?.project)
-        return SessionMenuItems(session: session, place: place, task: task, steps: digest?.steps, pin: digest?.task, tier: tier)
+        return SessionMenuItems.Linked(items: SessionMenuItems(session: session, place: place, steps: digest?.steps, pin: digest?.task, tier: tier), link: link)
     }
 
     /// 它那件事做完了，也没在接着做：是哪件。

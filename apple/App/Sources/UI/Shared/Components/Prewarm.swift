@@ -25,7 +25,7 @@ struct Prewarm: View {
         lastPrompt: nil, lastReply: nil, question: nil, notify: nil, stateSince: .distantPast, busySince: nil, createdAt: .distantPast,
         modifiedAt: .distantPast)
 
-    /// 带着现成的一份（`seed`）：页不去读库；不在前台，不记已读（`SessionPage.seeing`）
+    /// 带着现成的一份（`seed`）：页不去读库；不在前台，不记已读（`SessionSeen`）
     private static var route: SessionRoute {
         SessionRoute(id: session.id, sessionID: session.sessionID, seed: Snapshot(unread: SessionDigest(id: session.id, session: session, messages: messages)))
     }
