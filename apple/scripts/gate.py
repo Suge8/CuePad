@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """合并前的整套检查（xc.sh gate）：几段同时跑，全绿才过。land.py 在专用检出里对「最新主干加排着的 PR」跑它；平时改代码只跑自己碰到的测试，不用跑它。
 带一段（xc.sh gate test mac -only-testing:…）就在同样的环境里只跑这一段：land.py 确认是不是偶发、找是谁弄红的时用。
+gate.py touched 只问相对主干动到程序没有，没动到以 1 退出：贡献者的云端检查用（pr.yml）。
 
 每段是一条能单独重跑的 xc.sh 命令，产物目录各一份（xc.sh 的 DERIVED）。整段没过的（编译、lint、没跑起来）当场叫停其余的；用例红了让其余的跑完，一次看全。
 主干上的每一版都过了这道门，所以相对 origin/main 没动到的那几段不跑，结果和主干那一遍一样（LANES）。钉住的真 Agent 缺一家就红。
@@ -34,9 +35,12 @@ def besides(*paths):
 
 # 每段与它编的、读的。写成「除了它看不到的都算」：新加的文件缺省会跑
 ASIDE = ("docs", "landing", "design", ".github", ".pi", "README*.md", "CHANGELOG.md", "AGENTS.md")
+# 编正式包要的，与其中装进用户手里那份的：动了后一种才有新版要发（release.py）
+PACKAGE = besides(*ASIDE, "relay", "apple/App/Tests", "apple/CuePadKit/Tests")
+SHIPPED = [*PACKAGE, ":(exclude)apple/scripts"]
 LANES = [
     (["lint"], besides()),
-    (["package"], besides(*ASIDE, "relay")),
+    (["package"], PACKAGE),
     (["test", "kit"], besides(*ASIDE, "relay", "apple/App", "apple/CuePad.xcodeproj", "apple/Vendor")),
     (["test", "mac"], besides(*ASIDE)),
     (["test", "ios", "-only-testing:CuePadTests"], besides(*ASIDE)),
@@ -78,6 +82,8 @@ def stop(jobs):
 
 
 def main(asked):
+    if asked == ["touched"]:
+        return 0 if touched(besides(*ASIDE)) else 1
     lanes = [asked] if asked else [lane for lane, paths in LANES if touched(paths)]
     if spared := [shlex.join(lane) for lane, _ in LANES if not asked and lane not in lanes]:
         print(f"相对主干没动到、不跑的：{'、'.join(spared)}", flush=True)

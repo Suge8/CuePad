@@ -39,9 +39,9 @@ jobs:
       - uses: ./.github/actions/xcode
       - if: matrix.args == 'check'
         run: command -v rg || brew install ripgrep
-      # 没动程序的（文档、落地页）只跑 lint；签出的是合并预演提交，第一个父提交是主干
+      # 没动程序的（文档、落地页）只跑 lint
       - id: scope
-        run: git diff --quiet HEAD^1 HEAD -- apple relay THIRD-PARTY-NOTICES.md && echo "light=1" >> "$GITHUB_OUTPUT" || true
+        run: python3 apple/scripts/gate.py touched || echo "light=1" >> "$GITHUB_OUTPUT"
       - if: steps.scope.outputs.light == '1' && matrix.args == 'check'
         run: apple/scripts/lint.sh
       - if: steps.scope.outputs.light != '1'
