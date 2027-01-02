@@ -2,6 +2,10 @@
 
 Each official Mac release is one [GitHub release](https://github.com/Suge8/CuePad/releases) tagged `v<version>`, and its update window and release page show the section below whose heading ends with that version. Beta builds (Macs that opted in) carry notes taken from the titles and first paragraphs of the pull requests merged since the previous build. Every Mac build is tagged `mac/<build>` and every iPhone build `ios/<build>`, so `git log mac/<old>..mac/<new>` shows exactly what changed between two builds.
 
+## January 2027 — 0.10
+
+In progress. Beta builds carry this version.
+
 ## December 2026 — 0.9
 
 The app now reports version 0.9 everywhere; builds are numbered by date (`2612101825` is 10 Dec 2026, 18:25).
