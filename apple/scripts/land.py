@@ -208,6 +208,14 @@ def turn_back(base, car, red):
     settle(guilty, False, "\n".join([f"退回：合到最新主干{f'与先排的 {ahead} ' if ahead else ''}上就红了，合它之前是绿的。", *details, "先把主干合进来再重跑。修好推上去，再 land"]))
 
 
+def red_cases(run):
+    """GitHub 上的一遍为什么红：红了的各段的错误标注。测试的是红的用例与原因（test_summary.py 写的），别的是那一步自己报的（如断网）"""
+    def ask(path, pick):
+        return remote("gh", "api", f"repos/{{owner}}/{{repo}}/{path}", "--jq", pick, patience=0).stdout
+    jobs = ask(f"actions/runs/{run}/jobs", '.jobs[] | select(.conclusion == "failure") | .id').split()
+    return "".join(ask(f"check-runs/{job}/annotations", '.[] | select(.annotation_level == "failure" and (.message | startswith("Process completed with exit code") | not)) | .message[:2000]') for job in jobs).strip()
+
+
 def aftermath():
     """进了主干之后要让人知道的：主检出快进没有，每周换新的真 Agent（agents.yml）是不是红着（都不挡合并）"""
     news, main = [], git("worktree", "list", "--porcelain", cwd=CHECKOUT).stdout.split("\n", 1)[0].removeprefix("worktree ")
@@ -216,20 +224,18 @@ def aftermath():
     runs = remote("gh", "run", "list", "--branch", "main", "--workflow", "agents.yml", "--status", "completed", "--limit", "10", "--json", "databaseId,conclusion,displayTitle", patience=0)
     latest = next((r for r in json.loads(runs.stdout or "[]") if r["conclusion"] != "cancelled"), None)
     if latest and latest["conclusion"] != "success":
-        cases = remote(f"{CHECKOUT}/apple/scripts/red_cases.sh", str(latest["databaseId"]), patience=0).stdout.strip()
-        news.append(f"各家 Agent 的最新版没过测试，用户手上的可能已经坏了：{latest['displayTitle']}（run {latest['databaseId']}）\n{cases}\n"
+        news.append(f"各家 Agent 的最新版没过测试，用户手上的可能已经坏了：{latest['displayTitle']}（run {latest['databaseId']}）\n{red_cases(latest['databaseId'])}\n"
                     f"要修：xc.sh agents latest 换成最新版重现，修好连清单一起合进来；偶发的重跑：gh run rerun {latest['databaseId']} --failed")
     return news
 
 
 def publish(lock):
-    """专用检出停着的主干最新这一版发到测试通道（release.py；App 没变的它自己认得出、不发），交回成没成。先把编好的包拷成一份（编和拷的时候同 check 一样拿着队列锁），
+    """专用检出停着的主干最新这一版发到测试通道（release.py；没有要发的它不备），交回成没成。先把编好的包拷成一份（编和拷的时候同 check 一样拿着队列锁），
     就放下队列让下一车用这个检出，发布的一两分钟不占队。发布另起一个会话：等它的人半路被停，它照样发完，不会停在换更新源的中间"""
     copied = subprocess.run([WORK / "apple/scripts/xc.sh", "release", "stage"], cwd=WORK, env=ENV, capture_output=True, text=True, close_fds=False)
     fcntl.flock(lock, fcntl.LOCK_UN)
-    said, code = copied.stderr, copied.returncode
-    if code == 0:
-        out = copied.stdout.split()[-1]
+    said, code, out = copied.stderr, copied.returncode, copied.stdout.strip()
+    if out:
         with open(f"{out}/log", "w+") as log:
             code = subprocess.Popen([f"{out}/source/apple/scripts/xc.sh", "release", "beta", out], env=ENV, stdout=log, stderr=log, start_new_session=True).wait()
             log.seek(0)
