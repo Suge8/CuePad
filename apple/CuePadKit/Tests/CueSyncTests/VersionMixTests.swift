@@ -196,8 +196,8 @@ private struct OldBuild: ZoneChangeSource {
     return batch
   }
 
-  func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] {
-    try await cloud.records(ids).filter { $0.recordType != VersionMixTests.newTable.rawValue }.map(Self.old)
+  func records(_ ids: [CKRecord.ID], keys: [String]) async throws -> [CKRecord] {
+    try await cloud.records(ids, keys: keys).filter { $0.recordType != VersionMixTests.newTable.rawValue }.map(Self.old)
   }
 
   func records(of type: String, after cursor: Data?) async throws -> RecordPage {
@@ -235,9 +235,9 @@ private actor Opening: ZoneChangeSource {
     return try await cloud.changes(since: token, keys: keys)
   }
 
-  func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] {
+  func records(_ ids: [CKRecord.ID], keys: [String]) async throws -> [CKRecord] {
     try ask("按名字从 \(ids.first?.recordName ?? "") 起")
-    return try await cloud.records(ids)
+    return try await cloud.records(ids, keys: keys)
   }
 
   func records(of type: String, after cursor: Data?) async throws -> RecordPage {

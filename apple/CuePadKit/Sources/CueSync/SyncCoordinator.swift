@@ -40,6 +40,8 @@ actor SyncCoordinator {
   /// 对过才把它当新记录重传；否则这台会把旧数据传进别处刚清空的新区。
   var zoneDoubted = false
   var zoneCheck: (epoch: Int, doubted: Bool) { (zoneEpoch, zoneDoubted) }
+  /// 下载了、还没记进库的（`save`）。
+  var downloads: Downloads = [:]
   /// 收到上传回复的记录各是第几个回复（`ZonePuller.fresh`），拉取每发一个请求清一次。
   var replies: (count: Int, at: [String: Int]) = (0, [:])
   var quotaTimer: Task<Void, Never>?
@@ -165,10 +167,30 @@ actor SyncCoordinator {
   func stale(_ fetched: [(record: CKRecord, since: Int)]) async throws -> [CKRecord.ID] {
     var stale: [CKRecord.ID] = []
     for (record, since) in fetched where replies.at[record.recordID.recordName].map({ $0 > since }) == true {
-      let known = try await store.systemFields(of: record.recordID.recordName).flatMap(RecordMapper.decodeSystemFields)
-      if known?.recordChangeTag != record.recordChangeTag { stale.append(record.recordID) }
+      if try await !knows(record) { stale.append(record.recordID) }
     }
     return stale
+  }
+
+  /// 本机记着的服务器版本就是这条带着的。
+  func knows(_ record: CKRecord) async throws -> Bool {
+    let known = try await store.systemFields(of: record.recordID.recordName).flatMap(RecordMapper.decodeSystemFields)
+    return known?.recordChangeTag == record.recordChangeTag
+  }
+
+  func downloaded(_ type: String, bytes: Int) { downloads.merge([type: Download(count: 1, bytes: bytes)], uniquingKeysWith: +) }
+
+  /// 附件原件当场就记：下载完 App 可能随即被系统收走，等不到下一次拉取。
+  func downloadedFile(bytes: Int) async {
+    downloaded("\(Table.attachments.rawValue).\(RecordMapper.fileKey)", bytes: bytes)
+    do { try await save([:]) } catch { failed(error) }
+  }
+
+  /// 存拉取走到哪了；其间下载了多少跟着这一笔记下。
+  func save(_ progress: [String: Data?]) async throws {
+    let downloaded = downloads
+    downloads = [:]
+    try await store.setSyncState(progress, downloaded: downloaded)
   }
 
   func setCatchingUp(_ busy: Bool) { facts.catchingUp = busy }
@@ -190,7 +212,7 @@ actor SyncCoordinator {
   /// 令牌没了（作废、同步区不在了）就得从头扫一遍，扫到一半的那一遍一起丢：它开始时没标过哪些还没扫到（`beginScan`），
   /// 拿它接着扫，别处删了的就留在本机。
   func setToken(_ token: Data?) async throws {
-    try await store.setSyncState(token == nil ? [ZonePuller.tokenKey: nil, Self.scanKey: nil] : [ZonePuller.tokenKey: token])
+    try await save(token == nil ? [ZonePuller.tokenKey: nil, Self.scanKey: nil] : [ZonePuller.tokenKey: token])
     facts.reconciled = token != nil
   }
 

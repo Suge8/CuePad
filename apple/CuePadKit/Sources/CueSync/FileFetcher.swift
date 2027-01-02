@@ -269,6 +269,7 @@ actor FileFetcher {
     }
     try Task.checkCancellation()
     guard let record else { throw FileFetchFailure.gone }
+    await coordinator.downloadedFile(bytes: attachment.byteCount)
     do {
       guard let file = (record[RecordMapper.fileKey] as? CKAsset)?.fileURL else { throw CueStoreError.notFound }
       try files.adopt(fileAt: file, key: key)

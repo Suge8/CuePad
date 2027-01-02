@@ -155,7 +155,7 @@ import Testing
       _ = await coordinator.account("user-b", from: gate.begin(closing: false))
       return page
     }
-    func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] { [] }
+    func records(_ ids: [CKRecord.ID], keys: [String]) async throws -> [CKRecord] { [] }
     func records(of type: String, after cursor: Data?) async throws -> RecordPage { RecordPage(records: [], next: nil) }
   }
 
@@ -172,7 +172,7 @@ import Testing
       active -= 1
       return ZoneChangeBatch(modifications: [], deletions: [], token: Data(String((Int(current) ?? 0) + 1).utf8), moreComing: false)
     }
-    func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] { [] }
+    func records(_ ids: [CKRecord.ID], keys: [String]) async throws -> [CKRecord] { [] }
     func records(of type: String, after cursor: Data?) async throws -> RecordPage { RecordPage(records: [], next: nil) }
   }
 }

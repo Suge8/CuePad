@@ -27,8 +27,9 @@ final class Diagnostics {
     }
 
     /// 幂等。`metricKit` 只在用户的设备上（`touchesRealWorld`）才订阅，并取一次系统已经攒着的（订阅之前到的）。
+    /// `downloads`：那几天从 iCloud 下载了多少，并进系统交来的每日用量：系统只给一个总数，说不出是哪类记录、哪些是附件原件。
     /// `outbox` 在连着 iCloud 时给：存档一变就对一遍云上的，这里先对一遍（之前没送成的，账号认好才发）。
-    func start(metricKit: Bool, outbox: DiagnosticOutbox?) {
+    func start(metricKit: Bool, outbox: DiagnosticOutbox?, downloads: @escaping @Sendable (_ from: Date, _ to: Date) async throws -> Downloads) {
         if self.outbox == nil, let outbox {
             self.outbox = outbox
             #if os(iOS)
@@ -39,11 +40,11 @@ final class Diagnostics {
         guard metricKit, subscriber == nil else { return }
         let subscriber = Subscriber(
             handler: { [weak self] payloads in Task { @MainActor in self?.record(payloads) } },
-            usage: { [weak self] days in Task { @MainActor in self?.record(usage: days) } })
+            usage: { [weak self] days in Task { @MainActor in self?.record(usage: days, downloads) } })
         MXMetricManager.shared.add(subscriber)
         self.subscriber = subscriber
         record(MXMetricManager.shared.pastDiagnosticPayloads.map { $0.jsonRepresentation() })
-        record(usage: MXMetricManager.shared.pastPayloads.map(Usage.init))
+        record(usage: MXMetricManager.shared.pastPayloads.map(Usage.init), downloads)
     }
 
     /// 看着主线程卡没卡（`MainThreadWatch`，整个进程一份、只报给最后开它的）。只在 App 启动时开：测试里几百条用例共用一个主线程，
@@ -59,12 +60,16 @@ final class Diagnostics {
         reload()
     }
 
-    private func record(usage days: [Usage]) {
+    private func record(usage days: [Usage], _ downloads: @escaping @Sendable (Date, Date) async throws -> Downloads) {
         guard !days.isEmpty else { return }
-        for day in days {
-            do { try archive.store(usage: day.json, until: day.end) } catch { AppServices.log.error("用量存档失败：\(String(describing: error))") }
+        Task {
+            for day in days {
+                var usage = day.json
+                do { usage = try day.adding(try await downloads(day.start, day.end)) } catch { AppServices.log.error("下载计数没并进用量：\(String(describing: error))") }
+                do { try archive.store(usage: usage, until: day.end) } catch { AppServices.log.error("用量存档失败：\(String(describing: error))") }
+            }
+            reload()
         }
-        reload()
     }
 
     func record(activity event: ActivityDiagnosticReport.Event) {
@@ -133,12 +138,19 @@ final class Diagnostics {
 
     /// MetricKit 在自己的队列上回调；包不是 Sendable，在回调里就转成 JSON（时间按这一刻的本地时区写，`CrashReport` 按本地时区读）。
     private struct Usage: Sendable {
+        let start: Date
         let end: Date
         let json: Data
 
         nonisolated init(_ payload: MXMetricPayload) {
-            end = payload.timeStampEnd
+            (start, end) = (payload.timeStampBegin, payload.timeStampEnd)
             json = payload.jsonRepresentation()
+        }
+
+        func adding(_ downloads: Downloads) throws -> Data {
+            guard !downloads.isEmpty, var usage = try JSONSerialization.jsonObject(with: json) as? [String: Any] else { return json }
+            usage["cuepadDownloads"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(downloads))
+            return try JSONSerialization.data(withJSONObject: usage, options: [.prettyPrinted, .sortedKeys])
         }
     }
 

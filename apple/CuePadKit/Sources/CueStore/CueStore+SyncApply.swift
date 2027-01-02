@@ -33,7 +33,7 @@ extension CueStore {
       }
       if changes.contains(where: \.touchesLaunches) { try claimLaunchedCards() }
       let deliveries = Set(changes.compactMap { change -> UUID? in
-        guard case .save(let row, _, _) = change, row.table == .deliveryRequests else { return nil }
+        guard let row = change.row, row.table == .deliveryRequests else { return nil }
         return UUID(uuidString: row.id)
       })
       try reconcileDeliveredCards(cards: cards, deliveries: deliveries)
@@ -42,29 +42,9 @@ extension CueStore {
     return failures + (try removeFiles(of: removedKeys))
   }
 
-  func readSyncRow(_ table: Table, _ id: String) throws -> SyncRow? {
-    let columns = table.columns
-    return try db.first(
-      "SELECT \(columns.joined(separator: ", ")) FROM \(table.rawValue) WHERE id = ?", [id]
-    ) { row in
-      SyncRow(table: table, fields: Dictionary(uniqueKeysWithValues: columns.enumerated().map { ($1, row.value(Int32($0))) }))
-    }
-  }
-
-  /// `server`：服务器上现在的那一版（拉到的、或本机推上去被收下的），它的内容记成 `syncedBody`、`syncedPinned`。
-  func setMetadata(_ server: SyncRow, _ systemFields: Data, pushed: Int64) throws {
-    let content = server.cardContent
-    try db.run(
-      """
-      INSERT INTO syncRecords (recordName, recordType, systemFields, pushedModifiedAt, syncedBody, syncedPinned) VALUES (?, ?, ?, ?, ?, ?)
-      ON CONFLICT(recordName) DO UPDATE SET systemFields = excluded.systemFields, pushedModifiedAt = excluded.pushedModifiedAt, unseen = NULL,
-        syncedBody = excluded.syncedBody, syncedPinned = excluded.syncedPinned
-      """, [server.id, server.table.rawValue, SystemFields.pack(systemFields), pushed, content?.body, content?.pinned])
-  }
-
   private func syncedContent(of id: String) throws -> (pushed: Int64?, content: CardContent?)? {
     try db.first("SELECT pushedModifiedAt, syncedBody, syncedPinned FROM syncRecords WHERE recordName = ?", [id]) { row in
-      (pushed: row.intOrNil(0), content: row.textOrNil(1).map { CardContent(body: $0, pinned: row.intOrNil(2) == 1) })
+      (pushed: row.intOrNil(0), content: row.textOrNil(1).map { CardContent(body: .text($0), pinned: row.intOrNil(2) == 1) })
     }
   }
 
@@ -92,21 +72,6 @@ extension CueStore {
     return remote.cardContent != synced
   }
 
-  private func fill(_ columns: Set<String>, from remote: SyncRow) throws {
-    let given = columns.sorted().filter { (remote.fields[$0] ?? .null) != .null }
-    guard !given.isEmpty else { return }
-    try copyingRemote {
-      try db.run(
-        "UPDATE \(remote.table.rawValue) SET \(given.map { "\($0) = COALESCE(\($0), ?)" }.joined(separator: ", ")) WHERE id = ?",
-        given.map { remote.fields[$0] ?? .null } + [.text(remote.id)])
-    }
-  }
-
-  private func overwrite(_ row: SyncRow) throws {
-    let columns = row.table.columns
-    try copyingRemote { try db.run(Self.upsertSQL(row.table, columns), columns.map { row.fields[$0] ?? .null }) }
-  }
-
   private func apply(_ change: RemoteChange, filling: [Table: Set<String>]) throws -> String? {
     switch change {
     case .delete(let key):
@@ -131,19 +96,20 @@ extension CueStore {
         try applyVersion(remote, systemFields, filling: filling)
       }
       return nil
+    case .fill(let remote):
+      try fill(filling[remote.table] ?? [], from: Self.incoming(remote))
+      return nil
     }
   }
 
-  func applyVersion(_ remote: SyncRow, _ systemFields: Data, filling: Set<String>) throws {
-    let digest = try remote.digest()
-    var remote = remote
-    if Table.notifyFlagged.contains(remote.table) { remote.fields["notify"] = .null }
-    if remote.table == .piSessionStates, (remote.fields["agent"] ?? .null) == .null { remote.fields["agent"] = .text(AgentKind.pi.rawValue) }
+  func applyVersion(_ version: SyncRow, _ systemFields: Data, filling: Set<String>) throws {
+    let remote = Self.incoming(version), table = remote.table
     try fill(filling, from: remote)
-    let table = remote.table
-    let pushed = try db.first("SELECT pushedModifiedAt FROM syncRecords WHERE recordName = ?", [remote.id]) { $0.intOrNil(0) } ?? nil
-    let sent = try sentDigests(of: remote.id)
-    if sent.contains(digest) {
+    let known = try db.first("SELECT pushedModifiedAt, sentDigests FROM syncRecords WHERE recordName = ?", [remote.id]) {
+      (pushed: $0.intOrNil(0), sent: JSONColumn.decodeList(Int64.self, from: $0.textOrNil(1)))
+    }
+    let pushed = known?.pushed, sent = known?.sent ?? []
+    if !sent.isEmpty, case let digest = try version.digest(), sent.contains(digest) {
       try confirmSent(table, remote.id, digest: digest, among: sent)
       if remote.modifiedAt > (pushed ?? .min) { try setMetadata(remote, systemFields, pushed: remote.modifiedAt) }
       return
@@ -151,14 +117,14 @@ extension CueStore {
     guard let local = try readSyncRow(table, remote.id) else {
       // 本机推过或发出过、又已删掉：别处在服务器上那一版之上改的，删接着发出去盖掉它。
       if pushed != nil || !sent.isEmpty { return try setMetadata(remote, systemFields, pushed: remote.modifiedAt) }
-      try overwrite(remote)
+      try overwrite(remote, over: nil)
       try markArrived(table, remote.id)
       try setMetadata(remote, systemFields, pushed: remote.modifiedAt)
       return
     }
 
     if table == .deliveryRequests, let repaired = DeliveryRequest.mergingProgress(local: local, remote: remote) {
-      try overwrite(repaired)
+      try overwrite(repaired, over: local)
       try setMetadata(remote, systemFields, pushed: remote.modifiedAt)
       return
     }
@@ -177,7 +143,7 @@ extension CueStore {
       if merged != newer || content != nil || body != nil {
         if content == nil, body == nil { try keepLosingEdit(local: local, remote: remote, remoteWins: winner == remote) }
         if merged != remote { merged.fields["modifiedAt"] = .int(max(local.modifiedAt, remote.modifiedAt) + 1) }
-        try overwrite(merged)
+        try overwrite(merged, over: local)
         try setMetadata(remote, systemFields, pushed: remote.modifiedAt)
         return
       }
@@ -190,14 +156,14 @@ extension CueStore {
       }
       if merged != winner {
         merged.fields["modifiedAt"] = .int(max(local.modifiedAt, remote.modifiedAt) + 1)
-        try overwrite(merged)
+        try overwrite(merged, over: local)
         try setMetadata(remote, systemFields, pushed: remote.modifiedAt)
         return
       }
     }
 
     guard unpushed else {
-      try overwrite(remote)
+      try overwrite(remote, over: local)
       try setMetadata(remote, systemFields, pushed: remote.modifiedAt)
       return
     }
@@ -208,7 +174,7 @@ extension CueStore {
     let remoteWins = remote.modifiedAt >= local.modifiedAt
     if table == .cards { try keepLosingEdit(local: local, remote: remote, remoteWins: remoteWins) }
     if remoteWins {
-      try overwrite(remote)
+      try overwrite(remote, over: local)
       try setMetadata(remote, systemFields, pushed: remote.modifiedAt)
     } else {
       // 本机版本留下并继续待推送，但要带上服务器最新的系统字段，否则推送会再次冲突；
@@ -220,7 +186,7 @@ extension CueStore {
   private func reconcileDeliveryReceipts(_ changes: [RemoteChange]) throws {
     var messageIDs: [String] = [], requestIDs: [String] = [], sessions = Set<String>()
     for change in changes {
-      guard case .save(let row, _, _) = change else { continue }
+      guard let row = change.row else { continue }
       if row.table == .piMessages { messageIDs.append(row.id) }
       if row.table == .deliveryRequests {
         requestIDs.append(row.id)
@@ -284,15 +250,16 @@ extension CueStore {
   /// 另一台没动正文、又开了一次的，说的以那一次为准，不能把写回来的那句当成他改的。
   private func mergingBody(local: SyncRow, remote: SyncRow) throws -> String? {
     func none(_ column: String) -> Bool { [local, remote].allSatisfy { ($0.fields[column] ?? .null) == .null } }
-    guard let base = try syncedContent(of: local.id)?.content?.body, let mine = local.text("body"), let theirs = remote.text("body"),
-      mine != theirs, none("deletedAt"), none("todoAt") || ![mine, theirs].contains(base) else { return nil }
+    let synced = try syncedContent(of: local.id)?.content?.body, here = local.fields["body"], there = remote.fields["body"]
+    guard case .text(let base)? = synced, case .text(let mine)? = here, case .text(let theirs)? = there,
+      here != there, none("deletedAt"), none("todoAt") || ![here, there].contains(synced) else { return nil }
     let merge = TextMerge(base: base, mine: mine, theirs: theirs)
     return merge.parted ? nil : merge.text
   }
 
   /// 后写的赢、两边正文不同时，输的那一边真的改过它自己的正文、置顶（本机的：`contentChangedHere`；拉到的：`contentChangedThere`）
   /// 才给它留一份冲突副本（"两个版本"）；只拿着旧内容的那一边（只调过顺序、换过项目、标过完成、在下面加了一步）没有东西会丢。
-  /// 文件夹的正文只是名字，两边都改了名照后写的，不留副本。
+  /// 文件夹的正文只是名字，两边都改了名照后写的，不留副本。正文只差写法、看着一样的（`String` 的 `==`）也不留：两个版本摆在一起分不出来。
   private func keepLosingEdit(local: SyncRow, remote: SyncRow, remoteWins: Bool) throws {
     guard (local.fields["folderAt"] ?? .null) == .null, let localBody = local.text("body"), let remoteBody = remote.text("body"), localBody != remoteBody,
       try remoteWins ? contentChangedHere(local) : contentChangedThere(remote) else { return }
@@ -316,7 +283,7 @@ extension CueStore {
     fields["createdAt"] = now.sqlValue
     fields["modifiedAt"] = now.sqlValue
     fields["editedAt"] = .int(loser.edited)
-    try overwrite(SyncRow(table: .cards, fields: fields))
+    try overwrite(SyncRow(table: .cards, fields: fields), over: nil)
   }
 
   private func removeFiles(of keys: [String]) throws -> [RemoteFailure] {
@@ -330,17 +297,7 @@ extension CueStore {
 }
 
 extension RemoteChange {
-  fileprivate var touchesLaunches: Bool {
-    switch self {
-    case .save(let row, _, _): [.piSessionStates, .deliveryRequests, .cards].contains(row.table)
-    case .delete: false
-    }
-  }
+  fileprivate var touchesLaunches: Bool { row.map { [.piSessionStates, .deliveryRequests, .cards].contains($0.table) } ?? false }
 
-  fileprivate var cardID: UUID? {
-    switch self {
-    case .save(let row, _, _): row.table == .cards ? UUID(uuidString: row.id) : nil
-    case .delete(let key): key.table == .cards ? UUID(uuidString: key.id) : nil
-    }
-  }
+  fileprivate var cardID: UUID? { key.table == .cards ? UUID(uuidString: key.id) : nil }
 }

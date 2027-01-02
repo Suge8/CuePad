@@ -130,9 +130,9 @@ actor SimulatedCloud: SyncCloud {
       token: Data(String(moreComing ? page.last?.seq ?? seq : seq).utf8), moreComing: moreComing)
   }
 
-  func records(_ ids: [CKRecord.ID]) throws -> [CKRecord] {
+  func records(_ ids: [CKRecord.ID], keys: [String]) throws -> [CKRecord] {
     guard zoneExists else { throw CKError(.zoneNotFound) }
-    return ids.compactMap { zone[$0]?.record.withoutFile }
+    return ids.compactMap { zone[$0]?.record.keeping(keys) }
   }
 
   /// 游标是上一页最后一个记录名。
@@ -315,7 +315,7 @@ extension SimulatedCloudWrapper {
   func accountName() async throws -> String { await inner.accountName() }
   func relaySecret() async throws -> Data { await inner.relaySecret() }
   func changes(since token: Data?, keys: [String]) async throws -> ZoneChangeBatch { try await inner.changes(since: token, keys: keys) }
-  func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] { try await inner.records(ids) }
+  func records(_ ids: [CKRecord.ID], keys: [String]) async throws -> [CKRecord] { try await inner.records(ids, keys: keys) }
   func records(of type: String, after cursor: Data?) async throws -> RecordPage { try await inner.records(of: type, after: cursor) }
   func upload(saving: [CKRecord], deleting: [CKRecord.ID]) async throws -> SentRecords { await inner.upload(saving: saving, deleting: deleting) }
   func uploadFile(_ record: CKRecord, progress: @escaping @Sendable (Double) -> Void) async throws -> SentRecords {
@@ -354,7 +354,7 @@ struct UnreachableCloud: SyncCloud {
   func accountName() -> String { "simulated" }
   func relaySecret() throws -> Data { throw Self.failure }
   func changes(since token: Data?, keys: [String]) throws -> ZoneChangeBatch { throw Self.failure }
-  func records(_ ids: [CKRecord.ID]) throws -> [CKRecord] { throw Self.failure }
+  func records(_ ids: [CKRecord.ID], keys: [String]) throws -> [CKRecord] { throw Self.failure }
   func records(of type: String, after cursor: Data?) throws -> RecordPage { throw Self.failure }
   func upload(saving: [CKRecord], deleting: [CKRecord.ID]) throws -> SentRecords {
     let ids = saving.map(\.recordID) + deleting
@@ -390,6 +390,15 @@ extension CKRecord {
   var fileBytes: Int? {
     guard let url = (self[RecordMapper.fileKey] as? CKAsset)?.fileURL else { return nil }
     return (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int
+  }
+
+  /// 只带这几个字段的一份。
+  func keeping(_ keys: [String]) -> CKRecord {
+    guard let copy = copy() as? CKRecord else { return self }
+    for key in Set(copy.allKeys() + copy.encryptedValues.allKeys()).subtracting(keys) {
+      if copy.encryptedValues[key] != nil { copy.encryptedValues[key] = nil } else { copy[key] = nil }
+    }
+    return copy
   }
 
   var withoutFile: CKRecord {

@@ -40,9 +40,9 @@ struct ReceiptTests {
             try reachable()
             return try await inner.changes(since: token, keys: keys)
         }
-        func records(_ ids: [CKRecord.ID]) async throws -> [CKRecord] {
+        func records(_ ids: [CKRecord.ID], keys: [String]) async throws -> [CKRecord] {
             try reachable()
-            return try await inner.records(ids)
+            return try await inner.records(ids, keys: keys)
         }
         func upload(saving: [CKRecord], deleting: [CKRecord.ID]) async throws -> SentRecords {
             try reachable()

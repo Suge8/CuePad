@@ -32,6 +32,18 @@ package struct SyncRow: Codable, Equatable, Sendable {
     if case .int(let value)? = fields["editedAt"] { value } else { modifiedAt }
   }
 
+  /// 各字段的值一共多少字节。
+  package var bytes: Int {
+    fields.values.reduce(0) { total, value in
+      switch value {
+      case .null: total
+      case .int: total + 8
+      case .text(let text): total + text.utf8.count
+      case .blob(let data): total + data.count
+      }
+    }
+  }
+
   func text(_ column: String) -> String? {
     if case .text(let value)? = fields[column] { value } else { nil }
   }
@@ -48,23 +60,32 @@ package struct SyncRow: Codable, Equatable, Sendable {
   /// 卡自己的内容（正文、置顶），别的列不算；不是卡的为 nil。`syncRecords.syncedBody`、`syncedPinned` 记服务器上那一版的，与本机现在的比。
   var cardContent: CardContent? {
     guard table == .cards else { return nil }
-    return CardContent(body: text("body") ?? "", pinned: fields["isPinned"] == .int(1))
+    return CardContent(body: .text(text("body") ?? ""), pinned: fields["isPinned"] == .int(1))
   }
 }
 
 struct CardContent: Equatable {
-  var body: String
+  var body: SQLValue
   var pinned: Bool
 }
 
 package enum RemoteChange: Sendable {
   case save(SyncRow, systemFields: Data, serverAt: Date? = nil)
+  /// 升级后补列：本机记着的就是服务器上这一版，只差旧版不认得的那几列（`applyRemote` 的 `filling`），行里只有它们。
+  case fill(SyncRow)
   case delete(SyncKey)
 
   package var key: SyncKey {
     switch self {
-    case .save(let row, _, _): SyncKey(table: row.table, id: row.id)
+    case .save(let row, _, _), .fill(let row): SyncKey(table: row.table, id: row.id)
     case .delete(let key): key
+    }
+  }
+
+  package var row: SyncRow? {
+    switch self {
+    case .save(let row, _, _), .fill(let row): row
+    case .delete: nil
     }
   }
 }
@@ -346,16 +367,17 @@ extension CueStore {
   package func setSyncState(_ key: String, _ value: Data?) throws { try setSyncState([key: value]) }
 
   /// 几项一起换：要么都换了，要么都没换。
-  package func setSyncState(_ values: [String: Data?]) throws {
+  package func setSyncState(_ values: [String: Data?], downloaded: Downloads = [:]) throws {
     try write {
+      if !downloaded.isEmpty { try addDownloads(downloaded) }
       for (key, value) in values {
-        if let value {
-          try db.run("INSERT INTO syncState (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [key, value])
-        } else {
-          try db.run("DELETE FROM syncState WHERE key = ?", [key])
-        }
+        if let value { try putSyncState(key, value) } else { try db.run("DELETE FROM syncState WHERE key = ?", [key]) }
       }
     }
+  }
+
+  func putSyncState(_ key: String, _ value: Data) throws {
+    try db.run("INSERT INTO syncState (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [key, value])
   }
 
   package func resetSyncMetadata() throws {
