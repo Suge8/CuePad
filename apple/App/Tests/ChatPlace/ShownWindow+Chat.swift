@@ -41,6 +41,13 @@ extension ShownWindow {
         return elements.first { $0.words.contains(words) }?.frame.offsetBy(dx: 0, dy: motion.lag)
     }
 
+    /// 末尾干着活的那只画在窗口的哪。它自己一层（`Unlifted`），单独走
+    var figure: CGRect? {
+        func all(_ view: UIView) -> [UIView] { [view] + view.subviews.flatMap(all) }
+        guard let figure = all(window).last(where: { String(reflecting: type(of: $0)).contains("Unlifted") })?.layer.presentation(), let screen = window.layer.presentation() else { return nil }
+        return figure.convert(figure.bounds, to: screen)
+    }
+
     // MARK: 手指
 
     private var finger: Finger { Finger(window: window) }

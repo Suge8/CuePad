@@ -50,7 +50,8 @@ extension ChatScroll {
     func toNewest(_ request: ChatFollow.ToNewest) {
         if request.passes { follow.wrappedValue.pass(start) }
         switch request.cause {
-        case .sent: lift.floor.held = ChatFloor.Held(height: bottomPadding(offset.container), inset: 0, screen: offset.container)
+        // 照上一次定下的留，不问回复框此刻多高：它有时先收矮了才轮到这里（Mac）
+        case .sent: lift.floor.held = ChatFloor.Held(height: offset.floating ?? bottomPadding(offset.container), inset: 0, screen: offset.container)
         // 只收掉没露出来的那截：全收的话画面越过了新的底，一下掉下去
         case .asked: fill(offset.end - offset.read)
         case .caught: break

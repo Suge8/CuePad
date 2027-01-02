@@ -13,9 +13,7 @@ extension ChatScroll {
             follow.wrappedValue.pass(start)
             offset.pass()
         }
-        let (place, before) = offset.deliver()
-        // 水滴来去常和一条新的同一拍到：那一条先填掉的空白上次就算过了，不能再算成水滴让出的
-        let last = before.map { $0.room == place.room ? $0 : $0.floating(bottomPadding(place.container, over: $0.inset)) } ?? place
+        let (place, before) = offset.deliver(on: lift.floor), last = before ?? place
         // 滚动视图刚建好时在顶上，哪也没去过：不管之后跟不跟，先停在最新处
         if before == nil { lift.stays() }
         if before?.start != nil, place.start == nil { follow.wrappedValue.unstand() }
@@ -46,8 +44,8 @@ extension ChatScroll {
         let eased = anchor.eased && taller != 0
         // 水滴让出的高变了多少
         let hung = place.room == last.room ? 0 : place.floating - last.floating
-        // 长出来的、水滴让出的那一截由上滑带着走（`ContentLift.follow`），这里只管收走的、不带着滑的
-        if following, come <= 0 { lift.retarget(by: place.newest - last.newest - hung) }
+        // 最新处挪到了 `newest`。长出来的、水滴让出的那一截由上滑带着走（`ContentLift.follow`），这里只管收走的、不带着滑的
+        func retarget(to newest: CGFloat) { if following, come <= 0 { lift.retarget(by: newest - last.newest - hung) } }
         var next = follow.wrappedValue
         // 还没停好的（刚打开、回来了）：停在哪头一次量完就定了，不等滚动视图真放过去
         let arriving = next.arrival == .owed
@@ -63,12 +61,11 @@ extension ChatScroll {
         let holds = keeps || !following || !next.pinned
         if !next.pinned { anchor.keeps() }
         land()
-        // 底在哪，连同已经定了、还没排出来的留白；水滴刚让出的不在内，它自己下一次读数到（`hung`）
-        let bottom = place.bottom + bottomPadding(place.container, over: place.inset) - place.floating
         // 带着动画变的，和它还没走完时又来的：滚动视图的高还在半路，不动留白。留白一下就扣掉、添上，整段先跳一截再回来
         if eased || lift.easing {
+            retarget(to: place.newest)
             let from = anchor.place
-            if holds { anchor.ends(at: bottom) } else { anchor.put(min(bottom, place.start ?? .infinity)) }
+            if holds { anchor.ends(at: place.bottom) } else { anchor.put(place.newest) }
             if eased { return lift.eases() }
             let way = anchor.place - from, slid = holds ? max(0, min(grown, short - moved)) : place.newest - last.newest - moved
             lift.eases(past: place.total - last.total, by: moved + way)
@@ -80,10 +77,11 @@ extension ChatScroll {
         }
         if holds, moved != 0 { lift.scroll(by: spare > 0 ? max(0, moved - spare) : moved) }
         // 底下收走的，他该在的那一处越过新的底多少就留多少空白：跟不跟着，眼前的都不动。正在读的那一处自己没了的不留，停到新的底
-        let past = min(-grown, anchor.place - bottom), blank = past > 0 && glides && !gone ? past : 0
+        let past = min(-grown, anchor.place - place.bottom), blank = past > 0 && glides && !gone ? past : 0
         if blank > 0 { keep(blank) }
-        anchor.ends(at: bottom + blank)
-        let rising = fill(grown)
+        anchor.ends(at: place.bottom + blank)
+        let rising = fill(grown), newest = offset.settles(on: lift.floor).newest
+        retarget(to: newest)
         guard following, !next.deferred else {
             // 没在跟着：画面留在原处，长出来的在底下。只有顶上空着的那截照样先填，整段滑上去
             let slid = max(0, min(rising, short - moved))
@@ -94,9 +92,7 @@ extension ChatScroll {
             return lift.keep()
         }
         if hung != 0, follow.wrappedValue.arrival != .owed { lift.mark.unjump() }
-        // 填进留白的、收走了留成空白的那一截，底下跟着收掉、添上同样高
-        let newest = min(bottom + blank - (grown - rising), place.start ?? .infinity)
-        // 内容长了多少减去该停的那一处挪了多少，两样都和上次交出去的比：不按屏上画着的，漏报过读数时那里早就在新位置上了
+        // 内容长了多少减去该停的那一处挪了多少，两样都和上次定下的比：不按屏上画着的，漏报过读数时那里早就在新位置上了
         if glides, grown != 0 || hung != 0 { lift.push(by: moved + grown - (newest - last.newest)) }
         // 新内容、正在说的话在下面长出来：跟到新的最新处，整段滑上去。最新处自己挪了（回复框长高收矮、可见区变了、上面的变了），或系统把画面挪远了：直接放到最新处
         // 水滴来了、走了，让出的高（`hung`）也算：同是末尾那一头变的。上面同一次长出来的（`moved`）、这一帧里已经安排往下走的（`told`：滚动视图的高还没长到，位置挪不过去）不算离远了
